@@ -23,7 +23,7 @@ jobs:
       - run: npm test
       - run: npx vite build
       - id: meta
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
       - name: Unisci se è un aggiornamento minore
         if: steps.meta.outputs.update-type != 'version-update:semver-major'
         run: gh pr merge --squash --delete-branch "$PR_URL"
