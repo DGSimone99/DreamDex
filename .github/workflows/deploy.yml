@@ -40,7 +40,7 @@ jobs:
       - name: Recupera i dati già scaricati
         id: data-cache
         if: github.event_name == 'push'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
@@ -50,7 +50,7 @@ jobs:
         run: npm run fetch-data -- --strict
       - name: Metti da parte i dati per i prossimi push
         if: steps.data-cache.outputs.cache-matched-key == ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
