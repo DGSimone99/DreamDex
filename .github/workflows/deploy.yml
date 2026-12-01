@@ -62,14 +62,14 @@ jobs:
       - name: Crea il progetto Cloudflare Pages (solo la prima volta)
         if: env.HAS_CLOUDFLARE == 'true'
         continue-on-error: true
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages project create dreamdex --production-branch=master
       - name: Pubblica su Cloudflare Pages
         if: env.HAS_CLOUDFLARE == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
