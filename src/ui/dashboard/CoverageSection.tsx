@@ -53,6 +53,11 @@ const TILE_GAP = 6;
 const MORE_W = 44;
 /** Portatili stretti: nella testata "con un solo check" non sta, lì "con 1 check" (la testata ha anche i link). */
 const NARROW_HEAD = '(min-width: 1100px) and (max-width: 1279px)';
+/**
+ * Sotto questa larghezza (tablet, colonna stretta dei portatili) le 18 colonne diventano caselle da 24 px: la griglia si
+ * piega in due blocchi da 9 tipi uno sotto l'altro, con caselle e icone comode da toccare (scelta dell'utente, 2026-12-05).
+ */
+const HALVES_W = 640;
 /** Senza misura (test, scheda nascosta): sette piastrelle. */
 const TILES_DEFAULT = 7;
 
@@ -149,7 +154,9 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
     (x ? onView(areaOf(side), 'coverageMeta', { kind: 'threat', side, species: x.species }) : onView(areaOf(side), 'coverageMeta'));
   const tipThreat = thrTip.anchor ? list.find(x => x.species === thrTip.anchor!.key) : undefined;
   const tipCell = tip.anchor ? coverage.cells[tip.anchor.key.i] : null;
-  const nav = useRoving<HTMLTableElement>();
+  const nav = useRoving<HTMLDivElement>();
+  const halves = width > 0 && width < HALVES_W;
+  const blocks = halves ? [coverage.cells.slice(0, 9), coverage.cells.slice(9)] : [coverage.cells];
 
   // Per i lettori di schermo, prima delle caselle: i tipi scoperti (rossi) di ogni riga, o nessuno; nel meta quante minacce
   const summaryId = useId();
@@ -214,31 +221,40 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
           </p>
         )}
         {(!meta || stacked) && !folded && (
-            <table ref={nav.ref} className="dash-matrix" aria-label={title} aria-describedby={summaryId} onKeyDown={nav.onKeyDown} onFocus={nav.onFocus}>
-              <thead>
-                <tr>
-                  <td />
-                  {coverage.cells.map((cell, i) => (
-                    <th key={cell.type} scope="col" {...hint(names[i])}>
-                      <TypeIcon type={cell.type} />
-                      <span className="visually-hidden">{names[i]}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">{offense}</th>
-                  {coverage.cells.map((cell, i) => <Cell key={cell.type} state={cell.offense} gentle={gentle} label={`${names[i]}, ${offense.toLocaleLowerCase()}: ${lower(cell.offenseNote)}`}
-                    onEnter={el => tip.open({ side: 'offense', i }, el)} onLeave={tip.close} />)}
-                </tr>
-                <tr>
-                  <th scope="row">{defense}</th>
-                  {coverage.cells.map((cell, i) => <Cell key={cell.type} state={cell.defense} gentle={gentle} label={`${names[i]}, ${defense.toLocaleLowerCase()}: ${lower(cell.defenseNote)}`}
-                    onEnter={el => tip.open({ side: 'defense', i }, el)} onLeave={tip.close} />)}
-                </tr>
-              </tbody>
-            </table>
+          <div ref={nav.ref} className={`dash-matrix-wrap${halves ? ' halves' : ''}`} onKeyDown={nav.onKeyDown} onFocus={nav.onFocus}>
+            {blocks.map((cells, b) => {
+              const first = b * 9;
+              // Due blocchi: il nome dice quali tipi ha ognuno ("Copertura, da Normale a Terra")
+              const label = blocks.length > 1 ? t('dash.coverageHalf', { title, from: names[first], to: names[first + cells.length - 1] }) : title;
+              return (
+                <table key={b} className="dash-matrix" aria-label={label} aria-describedby={summaryId}>
+                  <thead>
+                    <tr>
+                      <td />
+                      {cells.map((cell, k) => (
+                        <th key={cell.type} scope="col" {...hint(names[first + k])}>
+                          <TypeIcon type={cell.type} />
+                          <span className="visually-hidden">{names[first + k]}</span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">{offense}</th>
+                      {cells.map((cell, k) => <Cell key={cell.type} state={cell.offense} gentle={gentle} label={`${names[first + k]}, ${offense.toLocaleLowerCase()}: ${lower(cell.offenseNote)}`}
+                        onEnter={el => tip.open({ side: 'offense', i: first + k }, el)} onLeave={tip.close} />)}
+                    </tr>
+                    <tr>
+                      <th scope="row">{defense}</th>
+                      {cells.map((cell, k) => <Cell key={cell.type} state={cell.defense} gentle={gentle} label={`${names[first + k]}, ${defense.toLocaleLowerCase()}: ${lower(cell.defenseNote)}`}
+                        onEnter={el => tip.open({ side: 'defense', i: first + k }, el)} onLeave={tip.close} />)}
+                    </tr>
+                  </tbody>
+                </table>
+              );
+            })}
+          </div>
         )}
         {meta && (
           list.length === 0

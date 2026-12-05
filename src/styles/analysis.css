@@ -1446,6 +1446,10 @@
 .dash .dash-coverage .dash-type { width: var(--cov-icon); height: var(--cov-icon); }
 .dash .dash-coverage .dash-cell { height: var(--cov-cell); }
 .dash .dash-coverage .dash-cell .icon { width: 13px; height: 13px; }
+/* Griglia piegata in due blocchi da 9 tipi (colonna stretta): caselle e icone grandi, comode da toccare */
+.dash-matrix-wrap.halves { display: grid; gap: var(--sp-6); }
+.dash .dash-coverage .halves { --cov-icon: 30px; --cov-cell: 34px; }
+.dash .dash-coverage .halves .dash-matrix thead td, .dash .dash-coverage .halves .dash-matrix th[scope='row'] { width: 58px; }
 
 /* Scheda Meta: le minacce come piastrelle in fila (Pedane): l'icona del Box su un piedistallo rosso (scoperta) o giallo
    (a fatica), il nome sotto, in alto a destra lo scudo (Difesa) e la spada (Offesa) nel colore di quel lato; il "+N"

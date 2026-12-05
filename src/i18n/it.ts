@@ -212,6 +212,7 @@ export const it: Record<keyof typeof en, string> = {
   'overview.fix.stuckMany': "Nessun cambio singolo li risolve",
   'dash.coverageAll': "Tutti i {n} tipi coperti in attacco e in difesa",
   'dash.coverageShow': "Mostra la griglia",
+  'dash.coverageHalf': "{title}, da {from} a {to}",
   'dash.threatsNone': "Nessuna minaccia del meta senza check",
   'dash.threatOpen': "senza check",
   'dash.threatThin': "un solo check",

@@ -210,6 +210,7 @@ export const en = {
   'overview.fix.stuckMany': "No single change solves them",
   'dash.coverageAll': "All {n} types covered in attack and defense",
   'dash.coverageShow': "Show the grid",
+  'dash.coverageHalf': "{title}, {from} to {to}",
   'dash.threatsNone': "No meta threat without a check",
   'dash.threatOpen': "no check",
   'dash.threatThin': "one check",
