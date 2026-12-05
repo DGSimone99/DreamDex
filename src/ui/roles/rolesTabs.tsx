@@ -2,7 +2,7 @@ import type { TeamRating } from '../../engine/rating';
 import { rolesPointsLabel, rolesTally } from '../../engine/rolesArea';
 import { ROLES_SUB, type AreaContext, type DetailTab, type T } from '../AreaDetail';
 import { RolesGeneral } from './RolesGeneral';
-import { RolesGuideSection, rolesGuidePages } from './RolesGuide';
+import { RolesGuideSection } from './RolesGuide';
 
 /**
  * La sottoscheda Ruoli di Ruoli e Bonus: il valore "X/Y" e i punti ±N sono lo stesso conteggio di Panoramica, Coaching
@@ -23,7 +23,6 @@ export function rolesTab(rating: TeamRating, t: T, ctx: AreaContext): DetailTab 
       missing ? t('rating.rolesSubMissing', { n: missing }) : '',
       points !== 0 ? t('rating.rolesPoints', { value: rolesPointsLabel(points) }) : '',
     ].filter(Boolean).join(', '),
-    help: <RolesGuideSection section="general" archetype={archetype} typeRule={rating.needs.rules.typeRule} />,
-    guidePages: rolesGuidePages(archetype, t, rating.needs.rules.typeRule),
+    help: <RolesGuideSection archetype={archetype} typeRule={rating.needs.rules.typeRule} />,
   };
 }

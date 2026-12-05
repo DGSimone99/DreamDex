@@ -9,7 +9,8 @@ export interface TabInfo {
   id: TabId | 'compare';
   label: string;
   /** Contatore accanto al nome; `level` ne dà il colore (stato). */
-  count?: { text: string; level: 'serious' | 'minor' | 'warn' | 'info' } | null;
+  /** `icon`: il segno davanti al numero che dice cosa conta (il triangolo d'avviso per i problemi). */
+  count?: { text: string; level: 'serious' | 'minor' | 'warn' | 'info'; icon?: IconName } | null;
   disabled?: boolean;
   /** Perché la scheda è disattivata. */
   note?: string;
@@ -65,7 +66,7 @@ export function Tabs({ tabs, active, onChange, orientation = 'horizontal' }: {
                 {tab.status && <span className="tab-status" id={`tab-${tab.id}-status`}>{tab.status}</span>}
               </span>
             </> : <span>{tab.label}</span>}
-            {tab.count && <span className={`tab-count ${tab.count.level}`}>{tab.count.text}</span>}
+            {tab.count && <span className={`tab-count ${tab.count.level}`}>{tab.count.icon && <Icon name={tab.count.icon} />}{tab.count.text}</span>}
           </button>
         );
       })}

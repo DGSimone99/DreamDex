@@ -19,9 +19,27 @@ export function TeamMoreMenu({ headRef, saved, io, canClear }: {
   const moreButton = useRef<HTMLButtonElement>(null);
   const moreSheet = useRef<HTMLDivElement>(null);
   useAnchoredPop(moreButton, moreSheet, moreOpen, { sheet: true, width: 260, align: 'end', gap: 6, onDismiss: () => setMoreOpen(false) });
+  // Una voce che apre un pannello (Importa, Team salvati): il fuoco entra nel pannello (la sua prima casella o il primo
+  // pulsante) e, quando si chiude (Esc, Annulla, tocco fuori), torna a questo menu se era rimasto nel pannello o perso
   const pressReal = (selector: string) => {
     setMoreOpen(false);
-    requestAnimationFrame(() => headRef.current?.querySelector<HTMLElement>(selector)?.click());
+    requestAnimationFrame(() => {
+      const real = headRef.current?.querySelector<HTMLElement>(selector);
+      real?.click();
+      const panel = real?.closest('details');
+      if (!panel) return;
+      requestAnimationFrame(() => {
+        if (!panel.open) return;
+        panel.querySelector<HTMLElement>(':scope > :not(summary) :is(textarea, input:not([type="hidden"]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"]))')?.focus();
+      });
+      const onToggle = () => {
+        if (panel.open) return;
+        panel.removeEventListener('toggle', onToggle);
+        const active = document.activeElement;
+        if (!active || active === document.body || panel.contains(active)) moreButton.current?.focus();
+      };
+      panel.addEventListener('toggle', onToggle);
+    });
   };
   return (
     <div className="team-more">

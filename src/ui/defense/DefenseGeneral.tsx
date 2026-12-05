@@ -150,7 +150,8 @@ export function DefenseGeneral({ defense, meta, ctx }: { defense: TeamDefense; m
   // Quanto porta ogni membro alla Difesa del team (sommati fanno la Difesa del team), e in parole il suo recupero
   const shares = defenseShares(defense);
   const sustainWords = useSustainWords();
-  const hasMeta = !!defense.coverageMeta;
+  // La riga Coverage meta nel tooltip solo dove conta nella Difesa (dove il Meta è un'area a sé varrebbe sempre +0)
+  const hasMeta = !!defense.coverageMeta && defense.shares.meta > 0;
   // Per lo screen reader le stesse cose del tooltip, in una frase
   const describe = (share: DefenseShare, words: SustainWord[]) => [
     `${t('detail.coverageTypes')} ${signed(share.types)}`,

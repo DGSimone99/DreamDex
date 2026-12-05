@@ -7,6 +7,7 @@ import type { CoachAdvice, CoachProblem } from '../../src/engine/coach';
 import type { CoachFix } from '../../src/engine/coachFixes';
 import { coachingOffer, FixRow, solvable } from '../../src/ui/dashboard/FixRow';
 import { LangProvider } from '../../src/i18n/react';
+import { chooseBattle } from '../helpers/format';
 
 // File lento (calcola le proposte o monta l'App intera): sotto il carico della suite completa supera i 15 s del default
 vi.setConfig({ testTimeout: 60000 });
@@ -283,9 +284,25 @@ describe('Panoramica: correzioni della revisione', () => {
 });
 
 describe('Panoramica: Copertura › scheda Meta', () => {
-  it('clic su una minaccia: la sua Coverage meta con la colonna per prima e accesa, "Mostra tutti" la spegne', async () => {
+  it('col Meta a sé (singolo col meta) la Copertura ha solo i tipi: niente scheda Meta, i link vanno alle Coverage tipi', async () => {
     const user = await setup(['Great Tusk', 'Gholdengo', 'Kingambit']);
-    await user.click(within(panel()).getByRole('tab', { name: /^Meta/ }));
+    const card = panel().querySelector<HTMLElement>('.dash-coverage')!;
+    expect(within(card).queryByRole('tab', { name: /^Meta/ })).toBeNull();
+    expect(card.querySelector('.cov-tile')).toBeNull();
+    expect(within(card).getByRole('table', { name: 'Copertura' })).toBeInTheDocument();
+    // La scheda Meta dell'Analisi c'è: le minacce stanno lì
+    expect(within(views()).getByRole('tab', { name: 'Meta' })).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: /^Difesa/ }));
+    expect(within(panel()).getByRole('tab', { name: /^Coverage tipi/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('in doppio, clic su una minaccia: la sua Coverage meta con la colonna per prima e accesa, "Mostra tutti" la spegne', async () => {
+    const user = userEvent.setup();
+    render(<App initialLang="it" data={fixtureData} loadSource={async () => fixtureData} />);
+    await chooseBattle(user, 'doubles');
+    for (const name of ['Great Tusk', 'Gholdengo', 'Kingambit']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
+    await user.click(screen.getByRole('tab', { name: /^Analisi/ }));
+    await user.click(within(panel().querySelector<HTMLElement>('.dash-coverage')!).getByRole('tab', { name: /^Meta/ }));
     // La prima piastrella della scheda Meta: porta alla Coverage meta della Difesa se lì non è coperta, sennò dell'Offesa
     const first = panel().querySelector<HTMLElement>('.dash-coverage .cov-tile:not(.more)')!;
     const species = first.getAttribute('aria-label')!.split(',')[0];
@@ -334,6 +351,23 @@ describe('Panoramica: la riga del Coaching', () => {
     expect(within(row).queryByRole('button')).toBeNull();
     await user.click(within(row).getByText('Nessun problema da sistemare'));
     expect(onView).not.toHaveBeenCalled();
+  });
+
+  it('senza problemi ma con un’area bassa (C, D): niente "Nessun problema" accanto al voto rosso, gialla e ferma', () => {
+    render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} weak={['Velocità']} onView={() => {}} /></LangProvider>);
+    const row = screen.getByRole('region', { name: 'Da sistemare' });
+    expect(row).toHaveClass('minor');
+    expect(row).not.toHaveClass('is-link');
+    expect(row).toHaveTextContent('Nessun buco grosso: Velocità bassa in media');
+  });
+
+  it('l’area bassa pesa poco nel tipo del team: la striscia dice il perché', () => {
+    render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} weak={['Velocità']} lightType="Balance" onView={() => {}} /></LangProvider>);
+    const row = screen.getByRole('region', { name: 'Da sistemare' });
+    // Rassicura: tono neutro, non giallo d'avviso
+    expect(row).toHaveClass('calm');
+    expect(row).not.toHaveClass('minor');
+    expect(row).toHaveTextContent('Nessun buco grosso: Velocità bassa, ma in un Balance pesa poco');
   });
 
   it('problemi e proposte: "N problemi · Il Coaching ha M proposte, la migliore +X", tutta la riga porta al Coaching', async () => {

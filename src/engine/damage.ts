@@ -28,10 +28,7 @@ export interface HitOptions {
   superEffectiveOnly?: boolean;
   /** Solo le mosse prioritarie (Grassy Glide col Grassy Terrain); Fake Out e First Impression valgono metà (solo al primo turno). */
   priorityOnly?: boolean;
-  /**
-   * Il colpo lo riceve il team (le minacce del meta): niente sconto della Choice. Il blocco su una mossa è un costo per
-   * chi attacca, non toglie danno a chi lo prende.
-   */
+  /** Il colpo lo riceve il team (le minacce del meta). Solo un'etichetta per chi legge: il danno è lo stesso. */
   incoming?: boolean;
   /**
    * Quanto conta l'effetto del primo colpo del difensore (Multiscale, Shadow Shield, Tera Shell): FIRST_HIT_SHARE,
@@ -77,6 +74,8 @@ export interface Hit {
    * due turni o con ricarica, lo sconto di Band/Specs, Supreme Overlord, Protean…): allora si mostra solo il numero.
    */
   exact?: boolean;
+  /** La precisione della mossa (0–1) se è sotto 100 e si tira una volta sola: già dentro `expected`, qui per mostrarla. */
+  accuracy?: number;
 }
 
 /** Il danno da tiro minimo a tiro massimo in % dei PS, come il calc di Showdown ("79–93%"): solo da mostrare. */
@@ -101,14 +100,6 @@ export function hitRange(hit: Hit | null | undefined): PctRange | null {
   if (hit.expected < hit.min - 1e-9 || hit.expected > hit.max + 1e-9) return null;
   return pctRange(hit);
 }
-
-/**
- * Band, Specs e Gorilla Tactics bloccano su una mossa: il loro ×1,5 conta come ×1,35 (un decimo in meno di danno), una
- * volta sola anche con tutti e due (2026-11-08: Gorilla Tactics + Band pagava il blocco, Gorilla Tactics da solo no).
- */
-export const CHOICE_LOCK = 0.9;
-const LOCKING = new Set(['choiceband', 'choicespecs']);
-const locks = (set: TeamSet) => LOCKING.has(toID(set.item)) || toID(battleAbility(set)) === 'gorillatactics';
 
 const WEATHER: Partial<Record<FieldCondition, 'Sun' | 'Rain' | 'Sand' | 'Snow'>> = { sun: 'Sun', rain: 'Rain', sand: 'Sand', snow: 'Snow' };
 const TERRAIN: Partial<Record<FieldCondition, 'Electric' | 'Psychic' | 'Grassy' | 'Misty'>> = {
@@ -247,6 +238,16 @@ function knownItem(item: string): string | undefined {
   return found?.exists ? found.name : undefined;
 }
 
+/**
+ * Abilità che alzano una statistica quando il Pokémon entra (2026-11-30): Dauntless Shield la Difesa, Intrepid Sword
+ * l'Attacco. La libreria non lo fa da sola: senza, Zamazenta prendeva i colpi fisici con la Difesa nuda.
+ */
+const ENTRY_BOOST: Record<string, 'atk' | 'def'> = { dauntlessshield: 'def', intrepidsword: 'atk' };
+function withEntryBoost(set: Target, boosts: HitOptions['boosts']): HitOptions['boosts'] {
+  const stat = ENTRY_BOOST[toID(battleAbility(set as TeamSet))];
+  return stat ? { ...boosts, [stat]: Math.min(6, (boosts?.[stat] ?? 0) + 1) } : boosts;
+}
+
 function tryPokemon(name: string, set: Target, options: HitOptions): Pokemon | null {
   try {
     return new Pokemon(gen, name, {
@@ -256,7 +257,7 @@ function tryPokemon(name: string, set: Target, options: HitOptions): Pokemon | n
       nature: set.nature && dex.natures.get(set.nature).exists ? dex.natures.get(set.nature).name : undefined,
       evs: set.evs,
       ivs: set.ivs,
-      boosts: options.boosts,
+      boosts: withEntryBoost(set, options.boosts),
       // Protosynthesis / Quark Drive: la libreria li accende solo con questo campo. Statistica più alta ×1,3 (×1,5 la Velocità) con la
       // Booster Energy o col sole / campo elettrico del calcolo (il campo dei compagni vale metà: vedi offense.ts)
       boostedStat: 'auto',
@@ -361,8 +362,21 @@ export const hasZMove = (set: TeamSet): boolean => set.moves.some(name => {
 });
 
 /** Il colpo migliore del set contro il difensore (mai terastallizzato); null senza mosse d'attacco o se la libreria non conosce i Pokémon. */
+/**
+ * Le opzioni nella chiave dei colpi già calcolati, scritte in un modo solo: un'opzione spenta o assente è la stessa cosa,
+ * `incoming` non cambia il danno, e la quota del primo colpo conta solo se il difensore ha quell'effetto. Così Offesa,
+ * Difesa e prova di sfondamento riusano lo stesso colpo anche quando lo chiedono con opzioni scritte diversamente.
+ */
+function optionsKey(defender: Target, o: HitOptions): string {
+  const some = (boosts?: Partial<Record<string, number>>) => (boosts && Object.values(boosts).some(Boolean) ? JSON.stringify(boosts) : '');
+  return [
+    o.conditions?.join(',') ?? '', o.tera ? 1 : 0, o.z ? 1 : 0, some(o.boosts), some(o.targetBoosts), o.moveType ?? '',
+    o.superEffectiveOnly ? 1 : 0, o.priorityOnly ? 1 : 0, firstHitOf(defender, o) ?? '', o.doubles ? 1 : 0,
+  ].join(';');
+}
+
 export function bestHit(attacker: TeamSet, defender: Target, options: HitOptions = {}): Hit | null {
-  return cached(hits, `best|${setKey(attacker)}|${setKey(defender)}|${JSON.stringify(options)}`,
+  return cached(hits, `best|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
     () => withFirstHit(defender, options, target => bestHitOn(attacker, target, options)));
 }
 
@@ -373,7 +387,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
   const field = toField(options.conditions);
   // Lo sconto di Band e Specs si applica come PS del difensore più alti di un nono: danno ×0,9 su tutte le misure
   // (solo quando attacca un membro del team: chi riceve il colpo prende il danno pieno)
-  const hp = target.maxHP() / (locks(attacker) && !options.incoming ? CHOICE_LOCK : 1);
+  const hp = target.maxHP();
   const types = target.types as string[];
   let best: Hit | null = null;
   for (const name of attacker.moves) {
@@ -392,7 +406,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
     if (data.ohko) {
       if (options.superEffectiveOnly && !superEffective(data.type, data.id, types)) continue;
       const immune = !dex.getImmunity(data.type, types) || (data.ohko === 'Ice' && types.includes('Ice'));
-      const hit = { move: data.name, expected: immune ? 0 : accuracy, min: immune ? 0 : 1, max: immune ? 0 : 1, exact: accuracy === 1 };
+      const hit: Hit = { move: data.name, expected: immune ? 0 : accuracy, min: immune ? 0 : 1, max: immune ? 0 : 1, exact: accuracy === 1, ...(accuracy < 1 ? { accuracy } : {}) };
       if (!best || hit.expected > best.expected) best = hit;
       continue;
     }
@@ -427,7 +441,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
       const ability = overlordScale(attacker) * proteanScale(attacker, results[0].move.type, !!options.tera && !!attacker.teraType);
       // Un colpo vero del calcolo (la forbice si può mostrare) solo senza stime sopra: precisione, turni, PS, abilità, sconto di Band/Specs
       const exact = !perHit && accuracy === 1 && charge === 1 && firstTurn === 1 && hpScaled === 1 && ability === 1 && hp === target.maxHP();
-      const hit = { move: data.name, expected: (avg / hp) * accuracy * charge * firstTurn * hpScaled * ability * spread, min: (low / hp) * charge * hpScaled * ability * spread, max: (high / hp) * charge * ability * spread, exact };
+      const hit: Hit = { move: data.name, expected: (avg / hp) * accuracy * charge * firstTurn * hpScaled * ability * spread, min: (low / hp) * charge * hpScaled * ability * spread, max: (high / hp) * charge * ability * spread, exact, ...(accuracy < 1 && !perHit ? { accuracy } : {}) };
       if (!best || hit.expected > best.expected) best = hit;
     } catch {
       // Una mossa che la libreria non sa calcolare non conta
@@ -503,7 +517,7 @@ function rollSums(result: unknown): { avg: number; low: number; high: number } |
 }
 
 export function standardHit(attacker: Target, defender: Target, category: 'Physical' | 'Special', options: HitOptions = {}): Hit | null {
-  return cached(hits, `standard|${category}|${setKey(attacker)}|${setKey(defender)}|${JSON.stringify(options)}`,
+  return cached(hits, `standard|${category}|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
     () => withFirstHit(defender, options, target => standardHitOn(attacker, target, category, options)));
 }
 
@@ -521,7 +535,7 @@ function standardHitOn(attacker: Target, defender: Target, category: 'Physical' 
     overrides: { type: type as never, basePower: 100, category, flags: { contact: category === 'Physical' ? 1 : 0 } },
   }));
   if (!move) return null;
-  const hp = target.maxHP() / (locks(attacker) && !options.incoming ? CHOICE_LOCK : 1);
+  const hp = target.maxHP();
   try {
     const result = calculate(gen, own, target, move, toField(options.conditions));
     const sums = rollSums(result.damage);

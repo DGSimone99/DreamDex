@@ -53,14 +53,23 @@ export interface AreaSnapshot {
   strength: number | null;
   defense: number | null;
   speed: number | null;
+  /** Il Meta (prova di sfondamento); null dove non è un'area a sé. */
+  meta: number | null;
   bonusMalus: number;
   roles: { covered: number; total: number; points: number };
+  /**
+   * Le minacce del Meta (prova di sfondamento): punteggio e membri persi. "Chi la ferma?" legge qui il punteggio di una
+   * minaccia dopo un cambio, senza rifare la prova (nel worker i voti si calcolano altrove). Assente senza Meta a sé.
+   */
+  threats?: Record<string, { score: number; lost: number }>;
 }
 
 export function areaSnapshot(rating: TeamRating): AreaSnapshot {
   const value = (key: ScoredArea) => rating.areas.find(a => a.key === key)?.value ?? null;
   const { covered, total, points } = rolesTally(rating.roles);
-  return { strength: value('strength'), defense: value('defense'), speed: value('speed'), bonusMalus: bonusMalusNet(rating), roles: { covered, total, points } };
+  const threats = rating.breakthrough ? Object.fromEntries(rating.breakthrough.rows.map(r => [r.species, { score: r.score, lost: r.lost }])) : null;
+  return { strength: value('strength'), defense: value('defense'), speed: value('speed'), meta: value('meta'), bonusMalus: bonusMalusNet(rating), roles: { covered, total, points },
+    ...(threats && { threats }) };
 }
 
 /** Variazione per tipo delle righe di Offesa e Difesa del voto, e la Difesa dopo il cambio (per "Nessuno resiste più a X"). */
@@ -85,8 +94,8 @@ export function typeShiftOf(before: TeamRating, after: TeamRating): TypeShift {
   };
 }
 
-export type ScoredArea = 'defense' | 'strength' | 'roles' | 'speed';
-const SCORED_AREAS: ScoredArea[] = ['defense', 'strength', 'roles', 'speed'];
+export type ScoredArea = 'defense' | 'strength' | 'roles' | 'speed' | 'meta';
+const SCORED_AREAS: ScoredArea[] = ['defense', 'strength', 'roles', 'speed', 'meta'];
 
 /** Le voci dei ruoli fra bonus e malus del voto: hanno i loro punti nei Ruoli, non in Bonus/Malus. */
 const ROLE_CATALOG = new Set(['essentialRole', 'importantRole']);

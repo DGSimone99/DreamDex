@@ -181,7 +181,7 @@ describe('coachAdvice', () => {
     expect(advice.steps.length).toBeGreaterThan(0);
     // Ogni cambio porta i valori delle aree col cambio (il "da → a" delle righe del Coaching)
     for (const fix of [...advice.fixes, ...advice.moves]) expect(fix.after).toEqual(expect.objectContaining({ bonusMalus: expect.any(Number) }));
-    expect(coachAdvice([three[0]], format, fixtureData, [], 'it')).toEqual({ fixes: [], moves: [], steps: [] });
+    expect(coachAdvice([three[0]], format, fixtureData, [], 'it')).toEqual({ fixes: [], moves: [], steps: [], threats: {} });
   });
 });
 
@@ -226,7 +226,8 @@ describe('conflitto di meteo: chiave senza i setter', () => {
     expect(problemsOf(team).map(p => p.key)).toContain(key);
     const swapped = [torkoal, pelipper, junk('Magikarp')];
     expect(problemsOf(swapped).find(p => p.key === key)!.text).not.toBe(problemsOf(team).find(p => p.key === key)!.text);
-    const fixes = coachFixes(team, { ...format, minUsage: 0 }, sunData, problemsOf(team), 'it').filter(f => f.member !== 'Pelipper');
+    // Senza il meta nel voto: qui conta la chiave del problema, e con un meta di un solo Pokémon il cambio non alza il voto
+    const fixes = coachFixes(team, { ...format, minUsage: 0 }, { ...sunData, ignoreMeta: true }, problemsOf(team), 'it').filter(f => f.member !== 'Pelipper');
     expect(fixes.some(f => f.member === 'Ninetales' || f.member === 'Magikarp')).toBe(true);
     for (const fix of fixes) expect(fix.solves).not.toContain(key);
   });

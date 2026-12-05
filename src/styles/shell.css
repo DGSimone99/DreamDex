@@ -77,8 +77,10 @@
 .rail-foot { display: flex; flex-direction: column; gap: var(--sp-4); padding: 0 var(--sp-8); }
 .rail-foot-row { display: flex; align-items: center; gap: var(--sp-4); }
 .rail-foot .lang-switch button { padding: 5px var(--sp-5); }
-.rail-settings { display: grid; place-items: center; width: 32px; height: 30px; margin-left: auto; padding: 0; }
+.rail-settings { display: grid; place-items: center; width: 32px; height: 30px; margin-left: auto; padding: 0; position: relative; }
 .rail-settings .icon { width: 17px; height: 17px; }
+/* Almeno 24×24 da cliccare anche quando a vista è la sola icona */
+.rail-settings::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
 .rail-foot .meta { margin: 0; color: var(--muted); font-size: var(--fs-caption); line-height: 1.35; }
 .rail-links { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); margin: -4px 0 0; }
 .rail-credits { justify-self: start; align-self: flex-start; padding: 0; border: 0; background: none; font: 400 var(--fs-caption)/1.35 var(--ui); color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; cursor: pointer; }
@@ -185,6 +187,6 @@
 
 /* Errore imprevisto (ErrorBoundary): al posto della pagina vuota, una carta al centro con Ricarica */
 .crash { min-height: 100vh; display: grid; place-items: center; padding: var(--sp-8); background: var(--ground); color: var(--text); }
-.crash-card { display: grid; gap: var(--sp-6); justify-items: start; max-width: 420px; padding: var(--sp-8) calc(var(--sp-8) + var(--sp-4)); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.crash-card { display: grid; gap: var(--sp-6); justify-items: start; max-width: 420px; padding: var(--sp-8) calc(var(--sp-8) + var(--sp-4)); border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .crash-card h1 { margin: 0; font: 800 italic var(--fs-headline)/1.15 var(--display); }
 .crash-card p { margin: 0; color: var(--muted); font: 500 var(--fs-section)/1.45 var(--ui); }

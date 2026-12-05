@@ -155,10 +155,10 @@ function TipCard({ me, opp, quick, tip, base, pick, onPick, onClose, onApply }: 
   let compare: ReactNode = <p className="duel-tip-busy">{t('duel.tipBusy')}</p>;
   if (tip && option) {
     if (tip.id === 'spe') {
-      const theirs = battleSpeed(opp);
+      const theirs = battleSpeed(opp, me);
       const place = (n: number) => t(n > theirs ? 'editor.duelSpeedFirst' : n < theirs ? 'editor.duelSpeedSecond' : 'editor.duelSpeedEven');
-      const a = battleSpeed(me);
-      const b = battleSpeed(option.set);
+      const a = battleSpeed(me, opp);
+      const b = battleSpeed(option.set, opp);
       compare = (
         <div className="duel-tip-ba">
           <span className="duel-tip-what">{t('editor.duelSpeed')} · {opp.species} {theirs}</span>

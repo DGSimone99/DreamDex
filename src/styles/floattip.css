@@ -354,6 +354,7 @@ aside.detail.compact .detail-hero.mcard-head { grid-template-columns: 64px minma
    (grigia se non toglie punti) */
 .role-tip-none { margin: 0; font: 600 var(--tip-title)/1.2 var(--display); color: var(--bad); }
 .role-tip-none.soft { color: var(--muted); }
+.role-tip-brief { margin: 0; color: var(--muted); }
 
 /* ===== Badge dei colpi (KoBadges): testata col chi e il badge, poi i bersagli (icone dei tipi o sprite delle minacce),
    in righe a parte quelli in più col setup o con Tera/Z */

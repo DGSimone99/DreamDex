@@ -18,7 +18,12 @@ const team = [
   { ...emptySet('Gholdengo'), ability: 'Good as Gold', moves: ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover'], evs: { spa: 252, spe: 252 } },
 ];
 const analysis = analyzeTeam(team, fixtureData);
-const withMeta = () => rateTeam(team, fixtureData, 'it')!;
+/**
+ * Il meta dentro l'Offesa (Coverage meta, barra Meta): resta solo dove il Meta non è un'area a sé, cioè in doppio. Nel
+ * singolo col meta l'Offesa ha solo i tipi (DefenseTabs.test.tsx, "Meta a sé").
+ */
+const metaIn = { ...fixtureData, formatId: 'natdexdoubles' as const };
+const withMeta = () => rateTeam(team, metaIn, 'it')!;
 const noMeta = () => rateTeam(team, { ...fixtureData, ignoreMeta: true }, 'it')!;
 const names = () => screen.getAllByRole('tab').map(tab => tab.querySelector('span')!.textContent);
 
@@ -52,7 +57,7 @@ describe('Offesa: navigazione e guida', () => {
     expect(panel).toHaveTextContent('Per ogni membro, il suo colpo migliore contro ogni bersaglio che fa almeno il 50%');
     // Quello che conta meno: a capo sotto il Colpo, senza un titolo suo
     expect(panel).not.toHaveTextContent('Valgono meno');
-    expect(panel.querySelector('.guide-sub')).toHaveTextContent('Band, Specs e simili, e i boost da Setup, meteo o campo e le mosse Z contano meno (pieni se il meteo o il campo lo porta il membro stesso).');
+    expect(panel.querySelector('.guide-sub')).toHaveTextContent('I boost da Setup, meteo o campo e le mosse Z contano meno (pieni se il meteo o il campo lo porta il membro stesso).');
     for (const gone of ['Scoperto', 'Non conta', 'Dal 66%', 'Statistiche medie', '×2 · ×4']) expect(panel).not.toHaveTextContent(gone);
     // Il "?" dei tipi: le medie dei 18 tipi nel tooltip; quello del meta: le sprite delle minacce
     await user.hover(within(panel).getByRole('button', { name: 'Il Pokémon medio dei 18 tipi' }));
@@ -127,7 +132,7 @@ describe('Offesa: navigazione e guida', () => {
 
   it('in inglese', async () => {
     const user = userEvent.setup();
-    render(<LangProvider lang="en"><AreaView rating={rateTeam(team, fixtureData, 'en')!} area="strength" team={team} analysis={analysis} problems={[]} /></LangProvider>);
+    render(<LangProvider lang="en"><AreaView rating={rateTeam(team, metaIn, 'en')!} area="strength" team={team} analysis={analysis} problems={[]} /></LangProvider>);
     expect(names()).toEqual(['General', 'Type coverage', 'Meta coverage']);
     expect(screen.getByRole('button', { name: 'How General works' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /^Type coverage/ }));
@@ -141,7 +146,7 @@ describe('Offesa: la velocità nella riga del membro è quella reale', () => {
   it('Victini con la Sciarpa mostra 492 e il segno Scarf, non 328', () => {
     const victini: TeamSet = { ...emptySet('Victini'), item: 'Choice Scarf', ability: 'Victory Star', nature: 'Jolly', evs: { atk: 252, spe: 252 }, moves: ['V-create', 'Bolt Strike', 'U-turn', 'Trick'] };
     const t = [victini];
-    renderIt(<AreaView rating={rateTeam(t, fixtureData, 'it')!} area="strength" team={t} analysis={analyzeTeam(t, fixtureData)} problems={[]} />);
+    renderIt(<AreaView rating={rateTeam(t, metaIn, 'it')!} area="strength" team={t} analysis={analyzeTeam(t, fixtureData)} problems={[]} />);
     const stat = document.querySelector('.def-members .def-mon-stats')!;
     expect(stat).toHaveTextContent('492');
     expect(stat).not.toHaveTextContent('328');
@@ -623,7 +628,7 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
 
   it('i tipi che nessuno colpisce oltre il 33% sono segnati anche a parole', async () => {
     const weak = [{ ...emptySet('Blissey'), moves: ['Seismic Toss'] }];
-    const rating = await open(weak, rateTeam(weak, fixtureData, 'it')!);
+    const rating = await open(weak, rateTeam(weak, metaIn, 'it')!);
     const heads = screen.getAllByRole('columnheader').slice(1);
     const holes = rating.offense.types.holes;
     expect(holes.length).toBeGreaterThan(0);
@@ -632,7 +637,7 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
 
   it("×2 solo se è superefficace la mossa che fa il danno della casella (non un'altra mossa del set)", async () => {
     const weakSe = [{ ...emptySet('Blissey'), ability: 'Natural Cure', moves: ['Seismic Toss', 'Ember'] }];
-    const rating = await open(weakSe, rateTeam(weakSe, fixtureData, 'it')!);
+    const rating = await open(weakSe, rateTeam(weakSe, metaIn, 'it')!);
     const cells = document.querySelectorAll('.ct-table tbody tr')[0].querySelectorAll('td');
     const grass = TYPES.indexOf('Grass');
     // Su Erba il danno viene da Seismic Toss (neutro): Ember superefficace non basta per l'etichetta
@@ -662,7 +667,7 @@ describe('Offesa: Coverage meta', () => {
   const ko = (pct: number) => (pct >= 100 ? 'ohko' : pct >= 50 ? 'two' : pct >= 34 ? 'three' : 'none');
   const open = async (t: TeamSet[] = team) => {
     const user = userEvent.setup();
-    const rating = rateTeam(t, fixtureData, 'it')!;
+    const rating = rateTeam(t, metaIn, 'it')!;
     renderIt(<AreaView rating={rating} area="strength" team={t} analysis={analyzeTeam(t, fixtureData)} problems={[]} />);
     await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
     // L'ordine di Coverage meta (uno solo), la regola della Panoramica: prima chi nessuno manda KO in due colpi, poi chi uno
@@ -810,7 +815,7 @@ describe('Offesa: Coverage meta', () => {
 
   it('in inglese', async () => {
     const user = userEvent.setup();
-    render(<LangProvider lang="en"><AreaView rating={rateTeam(team, fixtureData, 'en')!} area="strength" team={team} analysis={analysis} problems={[]} /></LangProvider>);
+    render(<LangProvider lang="en"><AreaView rating={rateTeam(team, metaIn, 'en')!} area="strength" team={team} analysis={analysis} problems={[]} /></LangProvider>);
     await user.click(screen.getByRole('tab', { name: /^Meta coverage/ }));
     expect(within(table()).getByRole('rowheader', { name: /^Team Coverage\s*Covered by/ })).toBeInTheDocument();
   });
@@ -822,7 +827,7 @@ describe('Offesa Generale: i colori solo sui conti del team, "· muro" sui muri'
   it('il conto di ogni membro è neutro, il muro ha "· muro"; la riga Team Coverage resta colorata', () => {
     const a = analyzeTeam(mixed, fixtureData);
     expect(a.needs.primary).toEqual(['attack', 'wall']);
-    renderIt(<AreaView rating={rateTeam(mixed, fixtureData, 'it')!} area="strength" team={mixed} analysis={a} problems={[]} />);
+    renderIt(<AreaView rating={rateTeam(mixed, metaIn, 'it')!} area="strength" team={mixed} analysis={a} problems={[]} />);
     const rows = [...document.querySelectorAll<HTMLElement>('.def-members tbody tr:not(.og-fill)')];
     const tones = (el: Element) => [...el.querySelectorAll('.kob-count')].map(c => [...c.classList].filter(k => k !== 'kob-count'));
     // Great Tusk (attaccante) e Corviknight (muro): conti neutri, senza classi di colore

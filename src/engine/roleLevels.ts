@@ -107,6 +107,15 @@ const E = 'essential' as const, I = 'important' as const, M = 'minor' as const, 
  * 2026-11-21 (utente): i minori non danno più punti, né nel singolo né in doppio (rolesArea.ts): le righe "minore" dicono
  * solo quali voci compaiono nella lista dei Ruoli del tipo di team. I "+1" nelle note sopra raccontano com'era.
  */
+/*
+ * 2026-11-29 (utente, sui 205 team da torneo di National Dex OU): nel Bulky Offense gli Hazard e il Controllo Hazard
+ * diventano essenziali, i due muri e il Recupero importanti (li portano il 99%, 96%, 98%, 94% e 97% dei 90 Bulky Offense
+ * da torneo; ai team rovinati mancano nel 9–36% dei casi). I due muri hanno lo stesso livello (utente: non si dividono);
+ * importanti e non essenziali perché nell'Hyper Offense non contano: da essenziali il voto saltava fino a 8 punti
+ * passando da un tipo all'altro (una mossa di recupero in più o in meno), così al massimo 4.
+ * Pivot e Rimozione Strumenti restano minori: da importanti toglievano punti a un team da torneo su sei senza
+ * migliorare l'ordine; per il Pivot c'è già il bonus.
+ */
 const ROWS: [LevelKey, Level, Level, Level, Level, Level][] = [
   // Attaccanti: i gruppi (le righe singole restano minori o ignorate)
   ['anySweeper', E, E, X, M, M],
@@ -121,18 +130,18 @@ const ROWS: [LevelKey, Level, Level, Level, Level, Level][] = [
   ['physicalBreaker', M, M, M, M, M],
   ['specialBreaker', M, M, M, M, M],
   // Difensori
-  ['physicalWall', M, M, E, E, E],
-  ['specialWall', M, M, E, E, E],
-  ['recovery', M, M, E, E, E],
+  ['physicalWall', M, I, E, E, E],
+  ['specialWall', M, I, E, E, E],
+  ['recovery', M, I, E, E, E],
   // Support
   ['support', X, X, X, M, E],
-  ['removal', I, I, I, I, I],
+  ['removal', I, E, I, I, I],
   // Screens minori ovunque (utente 2026-11-08): un lavoro vero, +1 a chi li ha; le partite non dicono di più (vince ~48%)
   ['screens', M, M, M, M, M],
   ['speedControl', X, X, X, X, X],
   ['phazer', X, X, M, I, E],
   // Utility
-  ['hazards', I, I, E, E, E],
+  ['hazards', I, E, E, E, E],
   ['pivot', M, M, M, M, X],
   ['dot', X, M, M, I, E],
   // Disruptor minore ovunque (utente 2026-11-20), anche dove i team da torneo di Natdex OU lo usano sotto il 30%
@@ -202,8 +211,9 @@ export function levelOf(archetype: Archetype, key: LevelKey): Level {
   const level = ROLE_LEVELS[archetype][key] ?? 'ignored';
   // L'interruttore riguarda le colonne del singolo: quella del doppio resta com'è
   if (ROLES_COUNT_MEASURED || archetype === 'doubles') return level;
-  // Il ruolo Recupero lo misura già la sottoscheda Recupero della Difesa: resta solo dove la tabella lo chiede come essenziale (Balance, semi-stall, stall)
-  if (key === 'recovery') return level === 'essential' ? 'essential' : 'ignored';
+  // Il ruolo Recupero lo misura già la sottoscheda Recupero della Difesa: resta solo dove la tabella lo chiede come
+  // essenziale (Balance, semi-stall, stall) o importante (Bulky Offense, 2026-11-29)
+  if (key === 'recovery') return level === 'minor' ? 'ignored' : level;
   if (SWITCHED.has(key) && level === 'minor') return 'ignored';
   return level;
 }

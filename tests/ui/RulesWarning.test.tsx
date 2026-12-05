@@ -21,9 +21,9 @@ async function importTeam(text: string) {
 }
 
 describe('voto con membri fuori regola', () => {
-  it('voto grigio, niente scritta sotto il giudizio (allungava la carta): il perché nel triangolo rosso (formato, chi, motivo)', async () => {
+  it('voto grigio, al posto del giudizio chi è fuori regola (la carta non si allunga): il perché nel triangolo rosso (formato, chi, motivo)', async () => {
     await importTeam('Great Tusk @ Leftovers\nAbility: Protosynthesis\n- Rapid Spin\n\nMewtwo @ Life Orb\nAbility: Pressure\n- Psystrike');
-    expect(rating().querySelector('.grade-badge .grade-rules')).toBeNull();
+    expect(rating().querySelector('.grade-badge .label')).toHaveTextContent(/^Fuori regola:\s*Mewtwo$/);
     const mark = rating().querySelector('.grade-tools .alert-mark.danger') as HTMLElement;
     // Il tooltip flottante si tiene dentro lo schermo
     expect(mark).toHaveClass('floating');

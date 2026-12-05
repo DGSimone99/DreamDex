@@ -30,7 +30,9 @@ describe('mosse quasi obbligatorie (usate almeno al 95%)', () => {
     const data = await dataWith({ 'Urshifu-Rapid-Strike': [{ name: 'Band', format: 'gen9nationaldex', set: preset }] });
     const best = bestPreset([set('Urshifu-Rapid-Strike', ['Close Combat']), sun, ...others], 0, data, 9);
     expect(best.set.moves).toContain('Surging Strikes');
-    expect(best.set.moves).toContain('Close Combat');
+    // Close Combat (93%, sotto la soglia) resta libera: il ritocco può cambiarla se il voto sale (2026-11-30: col
+    // potenziamento della minaccia che costa un turno sceglie Drain Punch)
+    expect(best.set.moves).toHaveLength(4);
   });
 
   it('una mossa sotto il 95% resta libera di cambiare', async () => {

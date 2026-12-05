@@ -70,4 +70,11 @@ export const rulesOf = (data: EngineData): FormatRules => formatRules(data.forma
  * Le opzioni dei colpi che dipendono dal formato, da aggiungere a ogni `bestHit` del voto e del coach: in doppio le
  * mosse a più bersagli fanno meno danno (damage.ts SPREAD_SHARE). La Sfida non le usa.
  */
+/**
+ * Il Meta è un'area a sé (Meta unico, 2026-11-27): in singolo, col meta. Allora Offesa e Difesa si giudicano solo sui tipi
+ * (la Difesa anche sul Recupero) e il confronto coi Pokémon del meta lo fa la prova di sfondamento (breakthrough.ts).
+ * In doppio resta la regola di prima: lo scambio uno contro uno non descrive una lotta in doppio.
+ */
+export const metaIsSeparate = (data: EngineData): boolean => !!data.stats && !data.ignoreMeta && !isOneType(rulesOf(data));
+
 export const hitRules = (data: EngineData): { doubles?: boolean } => (isOneType(rulesOf(data)) ? { doubles: true } : {});

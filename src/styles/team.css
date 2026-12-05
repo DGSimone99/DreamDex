@@ -353,8 +353,14 @@
 .slot .name-line .held { flex: none; display: grid; place-items: center; width: 20px; height: 20px; }
 .slot .name-line .held .item-icon { width: 20px; height: 20px; }
 .slot .name-line .name { min-width: 0; line-height: 20px; }
-/* Nome troppo lungo anche rimpicciolito e senza forma (TeamPanel): una riga sola coi puntini */
+/* Nome troppo lungo anche rimpicciolito: una riga sola coi puntini */
 .slot .name.dots { display: block; white-space: nowrap; text-overflow: ellipsis; }
+/* Nome con la forma come sulle carte dei candidati: la specie base nella misura del nome, la forma piccola accanto.
+   Dove il nome può andare a capo (team ridotto, telefono, tablet) la forma va sotto, intera; sul computer (una riga) cede lei */
+.slot .name .pick-name { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 3px; max-width: 100%; vertical-align: top; }
+.slot .name .pick-name b { flex: none; font: inherit; }
+.slot .name .pick-name .pick-forme { flex: 0 1 auto; }
+.slot .name .pick-name .mega-mark { align-self: center; }
 /* Altezza riga in px interi: con 12px × 1.45 (17.4px) i tipi sopra finivano a mezzo pixel e la scritta saliva verso il bordo alto */
 .slot .types { display: flex; justify-content: center; gap: var(--sp-2); flex-wrap: nowrap; margin: var(--sp-1) 0; }
 /* I chip devono stare dentro la carta: la fila è larga quanto la carta e, se due chip col nome non entrano, TeamPanel
@@ -477,6 +483,8 @@
    uso ha il fondo azzurrino */
 @media (min-width: 1100px) { .team-quick .popover[open] > .saved-panel { width: 440px; } }
 .team-head .saved-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+/* Il titolo con la ✕ è del foglio di telefono e tablet (phone.css): sul computer la tendina ha il suo pulsante */
+@media (min-width: 1100px) and (not (pointer: coarse)) { .saved-sheet-head { display: none; } }
 .saved-update {
   display: flex;
   align-items: center;

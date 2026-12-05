@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { teamArchetype, typeMix, TYPE_BLEND_ZONE } from '../../src/engine/archetype';
+import { teamArchetype } from '../../src/engine/archetype';
 import { DEFAULT_RULES, formatRules, NATDEX_OU_RULES } from '../../src/engine/formatRules';
-import { ARCHETYPE_WEIGHTS, NATDEX_OU_WEIGHTS, areaWeightTable, rateTeam } from '../../src/engine/rating';
+import { ARCHETYPE_WEIGHTS, NATDEX_OU_META_WEIGHTS, NATDEX_OU_WEIGHTS, areaWeightTable, rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { rolesTypeOf } from '../../src/engine/roleLevels';
 import { FAMILIES } from '../../src/engine/subRoles';
+import { isPassive } from '../../src/engine/roles';
 import { fixtureData } from '../fixtures/data';
 
 const mk = (species: string, item: string, ability: string, moves: string[], nature = 'Jolly', evs: TeamSet['evs'] = { atk: 252, spe: 252, spd: 4 }): TeamSet =>
@@ -61,55 +62,41 @@ describe('tipi di team in National Dex OU (recupero e velocità)', () => {
     expect(teamArchetype(stall, NATDEX_OU_RULES)?.archetype).toBe('stall');
   });
 
+  it('sei membri passivi non bastano per lo Stall: il punteggio deve dire Semi-stall', () => {
+    // Tutti con al massimo due attacchi e un recupero o statistiche da muro, ma con tre soli recuperi di chi non attacca: il punteggio dice Balance
+    const sixPassive: TeamSet[] = [
+      mk('Kyurem', 'Leftovers', 'Pressure', ['Freeze-Dry', 'Earth Power', 'Substitute', 'Roost'], 'Timid', { hp: 56, spa: 200, spe: 252 }),
+      mk('Ferrothorn', 'Leftovers', 'Iron Barbs', ['Power Whip', 'Leech Seed', 'Stealth Rock', 'Protect'], 'Careful', { hp: 252, def: 116, spd: 140 }),
+      mk('Zapdos', 'Heavy-Duty Boots', 'Static', ['Volt Switch', 'Hurricane', 'Defog', 'Roost'], 'Bold', { hp: 248, def: 188, spe: 72 }),
+      mk('Clefable', 'Leftovers', 'Magic Guard', ['Moonblast', 'Thunder Wave', 'Stealth Rock', 'Soft-Boiled'], 'Bold', { hp: 252, def: 252, spd: 4 }),
+      mk('Slowbro', 'Heavy-Duty Boots', 'Regenerator', ['Scald', 'Future Sight', 'Teleport', 'Thunder Wave'], 'Relaxed', { hp: 248, def: 252, spd: 8 }),
+      mk('Heatran', 'Leftovers', 'Flash Fire', ['Magma Storm', 'Earth Power', 'Toxic', 'Stealth Rock'], 'Calm', { hp: 248, spd: 220, spe: 40 }),
+    ];
+    expect(sixPassive.every(set => isPassive(set, NATDEX_OU_RULES))).toBe(true);
+    expect(teamArchetype(sixPassive, NATDEX_OU_RULES)?.archetype).toBe('balance');
+    // Con la regola dei muri (gli altri formati) sei passivi restano Stall
+    expect(teamArchetype(sixPassive, DEFAULT_RULES)?.archetype).toBe('stall');
+  });
+
   it('la Focus Sash non sposta il tipo, né su un attaccante né su un muro', () => {
     const slower = sunHO.map((s, i) => (i === 0 ? { ...s, item: 'Leftovers', moves: ['Swords Dance', 'Earthquake', 'Outrage', 'Roost'] } : s));
     const wallSash = slower.map((s, i) => (i === 4 ? { ...s, item: 'Focus Sash', moves: ['Roost', 'Defog', 'Iron Defense', 'Brave Bird'] } : s));
     const wall = slower.map((s, i) => (i === 4 ? { ...s, moves: ['Roost', 'Defog', 'Iron Defense', 'Brave Bird'] } : s));
     expect(teamArchetype(wallSash, NATDEX_OU_RULES)?.archetype).toBe(teamArchetype(wall, NATDEX_OU_RULES)?.archetype);
-    expect(typeMix(wallSash, NATDEX_OU_RULES)).toEqual(typeMix(wall, NATDEX_OU_RULES));
     const attackerSash = slower.map((s, i) => (i === 3 ? { ...s, item: 'Focus Sash' } : s));
-    expect(typeMix(attackerSash, NATDEX_OU_RULES)).toEqual(typeMix(slower, NATDEX_OU_RULES));
+    expect(teamArchetype(attackerSash, NATDEX_OU_RULES)?.archetype).toBe(teamArchetype(slower, NATDEX_OU_RULES)?.archetype);
   });
 
-  it('vicino a una soglia il tipo accanto ha una quota (fino a metà), lontano niente; stall e altri formati niente', () => {
+  it('niente miscela coi tipi vicini (tolta il 2026-11-29): il voto è quello del tipo riconosciuto, anche vicino a una soglia', () => {
+    // Bulky Offense a un recupero dalla soglia dell'Hyper Offense
     const slower = sunHO.map((s, i) => (i === 0 ? { ...s, item: 'Leftovers', moves: ['Swords Dance', 'Earthquake', 'Outrage', 'Roost'] } : s));
-    // Un recupero in meno lo porta oltre la soglia di Hyper Offense: così è vicino
-    const mix = typeMix(slower, NATDEX_OU_RULES)!;
-    expect(mix.archetype).toBe('bulkyOffense');
-    expect(mix.near).toBe('hyperOffense');
-    expect(mix.share).toBeGreaterThan(0);
-    expect(mix.share).toBeLessThanOrEqual(0.5);
-    expect(TYPE_BLEND_ZONE).toBe(1.5);
-    // Senza il Roost è HO, e Bulky Offense è il vicino
-    const noRoost = typeMix(slower.map((s, i) => (i === 0 ? { ...s, moves: ['Swords Dance', 'Earthquake', 'Outrage', 'Dragon Claw'] } : s)), NATDEX_OU_RULES)!;
-    expect(noRoost.archetype).toBe('hyperOffense');
-    expect(noRoost.near).toBe('bulkyOffense');
-    expect(typeMix(stall, NATDEX_OU_RULES)).toBeNull();
-    // La fascia Bulky Offense è più stretta di due zone: col recupero a metà fascia contano tutti e due i vicini
-    // (prima solo il più vicino, e un Roost tolto faceva saltare il voto); nella riga si mostra il più vicino
-    // Punteggio −4,51 (2 recuperi − velocità media 97,7 / 15): 0,60 dalla soglia HO, 0,82 da quella Balance
-    expect(mix.blends.map(b => b.near)).toEqual(['hyperOffense', 'balance']);
-    expect(mix.blends[0].share).toBeGreaterThan(mix.blends[1].share);
-    expect(mix.blends[1].share).toBeGreaterThan(0);
-    expect(mix.shown).toEqual(['hyperOffense']);
-    expect(typeMix(slower, DEFAULT_RULES)).toBeNull();
-    expect(typeMix(slower.slice(0, 5), NATDEX_OU_RULES)).toBeNull();
-  });
-
-  it('il voto miscelato: niente riga "Vicino a…" fra bonus e malus, col tipo scelto a mano niente miscela', () => {
-    const slower = sunHO.map((s, i) => (i === 0 ? { ...s, item: 'Leftovers', moves: ['Swords Dance', 'Earthquake', 'Outrage', 'Roost'] } : s));
+    expect(teamArchetype(slower, NATDEX_OU_RULES)?.archetype).toBe('bulkyOffense');
+    const noRoost = slower.map((s, i) => (i === 0 ? { ...s, moves: ['Swords Dance', 'Earthquake', 'Outrage', 'Dragon Claw'] } : s));
+    expect(teamArchetype(noRoost, NATDEX_OU_RULES)?.archetype).toBe('hyperOffense');
     const data = { ...fixtureData, formatId: 'ou' as const };
     const r = rateTeam(slower, data)!;
     const own = rateTeam(slower, data, 'it', { archetype: 'bulkyOffense' })!;
-    const near = rateTeam(slower, data, 'it', { archetype: 'hyperOffense' })!;
-    expect(r.typeMix?.near).toBe('hyperOffense');
-    expect(own.typeMix).toBeNull();
-    // Ogni vicino a portata pesa per la sua quota (nella fascia Bulky Offense anche tutti e due)
-    const votes = r.typeMix!.blends.map(b => ({ share: b.share, vote: rateTeam(slower, data, 'it', { archetype: b.near })!.overall }));
-    const rest = 1 - votes.reduce((a, v) => a + v.share, 0);
-    expect(r.overall).toBe(Math.round(rest * own.overall + votes.reduce((a, v) => a + v.share * v.vote, 0)));
-    expect(near.overall).toBe(votes[0].vote);
-    // Bonus e malus sono quelli del tipo riconosciuto: la miscela non aggiunge righe
+    expect(r.overall).toBe(own.overall);
     expect(r.penalty).toEqual(own.penalty);
     expect(r.bonus).toEqual(own.bonus);
     expect([...r.penalty.items, ...r.bonus.items].some(i => i.text.startsWith('Vicino a'))).toBe(false);
@@ -145,10 +132,25 @@ describe('tipi di team in National Dex OU (recupero e velocità)', () => {
     const ou = rateTeam(sunHO, { ...fixtureData, formatId: 'ou' })!;
     expect(ou.teamType).toBe('hyperOffense');
     expect(ou.weightTable).toBe(NATDEX_OU_WEIGHTS);
-    expect(ou.weights.defense!).toBeCloseTo(0.25);
+    // Col Meta a sé: Difesa 10, Offesa 30, Velocità 25, Meta 35 (NATDEX_OU_META_WEIGHTS)
+    expect(ou.weights.defense!).toBeCloseTo(0.1);
+    expect(ou.weights.strength!).toBeCloseTo(0.3);
+    expect(ou.weights.meta!).toBeCloseTo(0.35);
     expect(ou.weights.speed!).toBeCloseTo(0.25);
     const other = rateTeam(sunHO, { ...fixtureData, formatId: 'gen9ou' })!;
     expect(other.weightTable).toBe(ARCHETYPE_WEIGHTS);
+  });
+
+  it('col Meta a sé il Meta pesa 35 per ogni tipo di team, il resto in multipli di 5', () => {
+    for (const w of Object.values(NATDEX_OU_META_WEIGHTS)) {
+      expect(w.meta).toBe(35);
+      expect(w.defense + w.strength + w.speed + w.meta).toBe(100);
+      for (const v of Object.values(w)) expect(v % 5).toBe(0);
+    }
+    const bal = rateTeam(balance, { ...fixtureData, formatId: 'ou' })!;
+    const own = NATDEX_OU_META_WEIGHTS[bal.teamType as 'balance'];
+    expect(bal.weights.meta!).toBeCloseTo(0.35);
+    expect(bal.weights.defense!).toBeCloseTo(own.defense / 100);
   });
 });
 
@@ -171,12 +173,6 @@ describe('freno dei tank (controllo 2 punto 3.5b)', () => {
     const one = tanks.map(set => set.species === 'Alomomola' ? { ...set, evs: { atk: 252, spe: 252, spd: 4 } } : set);
     expect(teamArchetype(one, NATDEX_OU_RULES)?.archetype).toBe('hyperOffense');
   });
-
-  it('a metà fascia Bulky Offense il voto è in parte HO e in parte Balance, alla pari', () => {
-    const mix = typeMix(tanks, NATDEX_OU_RULES)!;
-    expect(mix.archetype).toBe('bulkyOffense');
-    expect(mix.shown.sort()).toEqual(['balance', 'hyperOffense']);
-  });
 });
 
 describe('il tank deve essere robusto di suo', () => {
@@ -192,5 +188,21 @@ describe('il tank deve essere robusto di suo', () => {
     const slowking = mk('Slowking-Galar', 'Heavy-Duty Boots', 'Regenerator', ['Future Sight', 'Sludge Bomb', 'Ice Beam', 'Chilly Reception'], 'Relaxed', { hp: 252, def: 252, spd: 4 });
     expect(teamArchetype([...base, slowking], NATDEX_OU_RULES)?.archetype).toBe('bulkyOffense');
     expect(teamArchetype([...base, ditto], NATDEX_OU_RULES)?.archetype).toBe('hyperOffense');
+  });
+});
+
+describe('la base del voto: niente punti nascosti (tolti il 2026-11-30)', () => {
+  it('in National Dex OU la base è la media pesata delle aree, e il voto è base, bonus e malus', () => {
+    const r = rateTeam(sunHO, { ...fixtureData, formatId: 'ou' })!;
+    const weighted = r.areas.reduce((acc, a) => acc + (r.weights[a.key] ?? 0) * (a.value ?? 0), 0);
+    // Le aree mostrate sono arrotondate: un punto di margine
+    expect(Math.abs(r.base - weighted)).toBeLessThanOrEqual(1);
+    expect(r.overall).toBe(Math.min(100, r.base - r.penalty.total + r.bonus.total));
+  });
+
+  it('e così negli altri formati', () => {
+    const r = rateTeam(sunHO, fixtureData)!;
+    const weighted = r.areas.reduce((acc, a) => acc + (r.weights[a.key] ?? 0) * (a.value ?? 0), 0);
+    expect(Math.abs(r.base - weighted)).toBeLessThanOrEqual(1);
   });
 });

@@ -128,6 +128,8 @@
 .stat-row:is(:hover, :focus-within) .ev-slider::-webkit-slider-thumb { opacity: 1; }
 .stat-row:is(:hover, :focus-within) .ev-slider::-moz-range-thumb { opacity: 1; }
 .ev-slider:focus-visible { outline: none; }
+/* Il cursore col fuoco da tastiera: la riga ha il contorno di 2 px del fuoco (quello da 1 px è il passaggio del mouse) */
+.stat-row:not(.stat-head):has(.ev-slider:focus-visible) { box-shadow: inset 0 0 0 2px var(--accent); }
 .stat-row:not(.stat-head) { position: relative; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 0.15s var(--ease), background 0.15s var(--ease); }
 /* Una riga sì e una no un po' più chiara, come le statistiche di Champions */
 .stat-row:not(.stat-head):nth-child(even) { background: color-mix(in srgb, var(--raised) 55%, transparent); }
@@ -139,9 +141,10 @@
 /* Le caselle EV e IV: fondo scuro, bordo appena visibile che si accende sulla riga attiva e scrivendo */
 .stat-row .ev-input, .stat-row .iv-input { background: color-mix(in srgb, var(--field) 85%, transparent); border-color: var(--line); transition: border-color 0.15s var(--ease); }
 .stat-row:is(:hover, :focus-within) :is(.ev-input, .iv-input) { border-color: var(--control-line); }
-/* EV a 0 spenti; IV a 31 senza casella (solo il numero, tenue): la casella torna sulla riga attiva */
-.set-editor .stat-row .ev-input.zero:not(:focus) { color: var(--faint); background: transparent; border-color: transparent; }
-.stat-row .iv-input.max { background: transparent; border-color: transparent; color: var(--faint); }
+/* EV a 0 e IV a 31 più quieti ma sempre caselle (numero tenue, bordo appena accennato): si vede che si possono scrivere;
+   la casella piena torna sulla riga attiva */
+.set-editor .stat-row .ev-input.zero:not(:focus) { color: var(--faint); background: color-mix(in srgb, var(--field) 40%, transparent); border-color: var(--line-soft); }
+.stat-row .iv-input.max { background: color-mix(in srgb, var(--field) 40%, transparent); border-color: var(--line-soft); color: var(--faint); }
 .stat-row:is(:hover, :focus-within) .iv-input.max { border-color: var(--line); color: var(--muted); }
 .stat-row :is(.ev-input, .iv-input):focus { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
@@ -181,7 +184,7 @@
 /* Alta e in riga quanto la fascia (il riquadro di un fieldset parte sotto la legenda: -25px è la cima della fascia) */
 .set-editor .evs > .spread-panel { position: absolute; z-index: 3; top: -25px; right: var(--sp-9); }
 .spread-toggle { list-style: none; display: inline-flex; align-items: stretch; gap: var(--sp-3); height: 23px; margin-top: 1px; padding: 0 var(--sp-5) 0 0; overflow: hidden; cursor: pointer;
-  white-space: nowrap; font: 600 var(--fs-caption)/1 var(--display); color: var(--text); border-radius: 9px 2px 9px 2px;
+  white-space: nowrap; font: 600 var(--fs-caption)/1 var(--display); color: var(--text); border-radius: var(--alt-r-sm);
   background: linear-gradient(90deg, var(--raised), var(--panel)); box-shadow: inset 0 0 0 1px var(--control-line); }
 .spread-toggle::-webkit-details-marker { display: none; }
 /* La testa SPREAD come quella delle targhette (chiara, tagliata in diagonale) */
@@ -453,11 +456,11 @@
   border: 1px solid var(--control-line); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6); }
 .head-help.end .help-bubble { left: auto; right: 0; }
 .nature-diamond > .help-bubble { top: auto; bottom: calc(100% + 6px); left: calc(50% - 170px); }
-/* Zeri quieti: a 0 EV niente casella (come gli IV a 31), torna sulla riga attiva */
+/* Zeri quieti: a 0 EV la casella piena torna sulla riga attiva */
 .stat-row:is(:hover, :focus-within) .ev-input.zero { background: color-mix(in srgb, var(--field) 85%, transparent); border-color: var(--control-line); }
 /* Tastiera: scrivendo in una casella EV, una freccetta ciano indica l'IV della riga (ci si arriva con →), che torna in casella */
 .stat-row:has(.ev-input:focus)::after { content: '›'; position: absolute; top: 50%; right: calc(var(--sp-5) + 44px + var(--sp-5) / 2);
-  transform: translate(50%, -55%); font: 700 16px/1 var(--display); color: var(--accent); pointer-events: none; }
+  transform: translate(50%, -55%); font: 700 var(--fs-title-s)/1 var(--display); color: var(--accent); pointer-events: none; }
 .stat-row:has(.ev-input:focus) .iv-input.max { border-color: var(--control-line); color: var(--text); }
 /* Il riquadro delle Statistiche misura sé stesso: stretto (sotto 560px), lo Spread scrive solo "2°" */
 .spread-toggle .sp-narrow { display: none; }

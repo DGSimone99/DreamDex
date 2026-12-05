@@ -64,13 +64,21 @@ export function parseSpread(spread: string | undefined): { nature: string; evs: 
   return { nature, evs };
 }
 
-export function mostCommonSet(stats: StatsData | null, speciesName: string): TeamSet | null {
+/**
+ * Il set più usato della specie. Di norma si parte dallo strumento più usato e si scartano le mosse che con quello non
+ * servono. Con `movesFirst` si parte dalle quattro mosse più usate e si prende lo strumento più usato che le lascia usare
+ * tutte: così un muro resta un muro (Alomomola con Wish e Protect e le Boots, non con l'Assault Vest e soli attacchi).
+ */
+export function mostCommonSet(stats: StatsData | null, speciesName: string, movesFirst = false): TeamSet | null {
   const entry = statsEntry(stats, speciesName);
   if (!entry) return null;
   const { nature, evs } = parseSpread(sortedKeys(entry.spreads)[0]);
   const abilityId = sortedKeys(entry.abilities)[0];
   const tera = sortedKeys(entry.teraTypes)[0];
-  const itemId = sortedKeys(entry.items)[0];
+  const topMoves = sortedKeys(entry.moves).map(id => getMove(id)?.name ?? id).slice(0, 4);
+  const fits = (id: string) => !lockedStatusMoves({ species: speciesName, item: dex.items.get(id).name, ability: '', moves: topMoves, nature: '', evs: {} }).length;
+  const itemIds = sortedKeys(entry.items);
+  const itemId = (movesFirst ? itemIds.find(fits) : undefined) ?? itemIds[0];
   const item = itemId ? dex.items.get(itemId).name : '';
   // Strumento e mosse più usati sono contati a parte: con la Choice o l'Assault Vest si saltano le mosse di stato che
   // non servono e si prendono le successive (Alomomola Assault Vest: niente Wish e Protect, i suoi attacchi)

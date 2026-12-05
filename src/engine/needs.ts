@@ -1,5 +1,5 @@
 import { teamArchetype, type Archetype } from './archetype';
-import { battleName } from './dex';
+import { battleAbility, battleName, toID } from './dex';
 import { roleLabel } from './roles';
 import { rulesOf, type FormatRules } from './formatRules';
 import type { EngineData } from './data';
@@ -44,6 +44,28 @@ export interface TeamNeeds {
   credited: SubRoleValues[];
   /** Regole del formato con cui sono stati riconosciuti i ruoli (per giudicare allo stesso modo i candidati). */
   rules: FormatRules;
+  /**
+   * I membri che non soffrono le trappole, quando sono loro a coprire il Controllo Hazard (hazardProofCover): vuoto se
+   * un membro le toglie già o se la regola non vale.
+   */
+  hazardProof: { species: string; source: string }[];
+}
+
+/**
+ * Controllo Hazard senza chi toglie le trappole (2026-11-28, utente): in un team di 6 la voce è coperta se almeno
+ * HAZARD_PROOF_MEMBERS membri non le soffrono (Heavy-Duty Boots o Magic Guard). I team da torneo senza controllo ne
+ * portano più degli altri (1,8 contro 1,3 a team): il malus scende dall'11% al 4% dei team da torneo, e resta al 20–25%
+ * dei team peggiori (era 30%). Con 3 membri cambiava poco (8%).
+ */
+export const HAZARD_PROOF_MEMBERS = 2;
+/** Perché il membro non soffre le trappole (lo strumento o l'abilità), o null. */
+export const hazardProofSource = (set: TeamSet): string | null =>
+  (toID(set.item) === 'heavydutyboots' ? 'Heavy-Duty Boots' : toID(battleAbility(set)) === 'magicguard' ? 'Magic Guard' : null);
+/** I membri che coprono il Controllo Hazard al posto di chi toglie le trappole: solo team di 6 con almeno HAZARD_PROOF_MEMBERS. */
+function hazardProofCover(team: TeamSet[]): TeamNeeds['hazardProof'] {
+  if (team.length !== 6) return [];
+  const proof = team.flatMap(set => { const source = hazardProofSource(set); return source ? [{ species: battleName(set), source }] : []; });
+  return proof.length >= HAZARD_PROOF_MEMBERS ? proof : [];
 }
 
 /** Archetipo con cui giudicare i ruoli del team. */
@@ -64,12 +86,14 @@ export const isSummedKey = (key: LevelKey): boolean => key === 'dot';
  * Chi copre una voce: i membri col valore misurato (col credito del secondario) almeno MISSING_BELOW, come i bisogni.
  * Per il DoT, se nessuno basta da solo ma la somma copre la voce, tutti quelli che ci contribuiscono (insieme).
  */
-export const ownersOf = (team: TeamSet[], needs: Pick<TeamNeeds, 'credited' | 'members'>, need: Need): string[] => {
+export const ownersOf = (team: TeamSet[], needs: Pick<TeamNeeds, 'credited' | 'members'> & Partial<Pick<TeamNeeds, 'hazardProof'>>, need: Need): string[] => {
   const value = (i: number) => keyValue(needs.credited[i] ?? needs.members[i] ?? {}, need);
   let owners = team.filter((_, i) => value(i) >= MISSING_BELOW).map(set => battleName(set));
   if (!owners.length && isSummedKey(need) && combineChances(team.map((_, i) => value(i))) >= MISSING_BELOW) {
     owners = team.filter((_, i) => value(i) > 0).map(set => battleName(set));
   }
+  // Controllo Hazard coperto da chi non soffre le trappole (hazardProofCover)
+  if (!owners.length && need === 'removal' && needs.hazardProof?.length) owners = needs.hazardProof.map(p => p.species);
   // Il secondo attaccante (e in doppio i due con Protect o con la priorità) c'è solo con almeno due membri
   return SECOND_KEYS.has(need) && owners.length < 2 ? [] : owners;
 };
@@ -97,6 +121,9 @@ export function teamNeeds(team: TeamSet[], data: EngineData, members?: SubRoleVa
   const primary = team.map((set, i) => primaryFamily(set, measured[i] ?? {}));
   const credited = team.map((_, i) => creditedValues(measured[i] ?? {}, primary[i], judged));
   const values = Object.fromEntries(LEVEL_KEYS.map(k => [k, teamValue(credited, k)])) as Record<LevelKey, number>;
+  // Senza chi toglie le trappole, il Controllo Hazard lo coprono i membri che non le soffrono
+  const hazardProof = values.removal < MISSING_BELOW ? hazardProofCover(team) : [];
+  if (hazardProof.length) values.removal = 1;
   const missing = (level: Level) => LEVEL_KEYS.filter(k => levels[k] === level && values[k] < MISSING_BELOW);
   const essentialMissing = missing('essential');
   const importantMissing = missing('important');
@@ -106,11 +133,16 @@ export function teamNeeds(team: TeamSet[], data: EngineData, members?: SubRoleVa
     archetype, levels, values, essentialMissing, importantMissing,
     missingRoles: [...new Set([...essentialMissing, ...importantMissing].flatMap(keyRoles))],
     members: measured, primary, credited,
-    rules,
+    rules, hazardProof,
   };
 }
 
 /** Nome del bisogno: i sotto-ruoli col loro nome, "Sweeper", "Wallbreaker", "Attaccante fisico" / "Attaccante speciale" per i gruppi. */
 export function needLabel(need: Need, lang: Lang = 'it'): string {
   return isGroupKey(need) ? t(lang, `need.${need}`) : roleLabel(need, lang);
+}
+
+/** Cosa fa un ruolo o un gruppo in una frase ("Attacca e cambia: il compagno entra al sicuro"), per i fumetti accanto al nome. */
+export function needBrief(need: Need, lang: Lang = 'it'): string {
+  return t(lang, `roleBrief.${need}`);
 }

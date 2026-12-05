@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { needLabel } from '../../engine/needs';
+import { needBrief, needLabel } from '../../engine/needs';
 import type { DashboardData, RoleChip } from '../../engine/overviewDashboard';
 import { useLang, useT } from '../../i18n/react';
 import type { AnalysisView } from '../analysisView';
@@ -46,6 +46,8 @@ function RoleTip({ chip, total }: { chip: RoleChip; total: number }) {
         {...(chip.covered
           ? { num: <>{n}<small>/{total}</small></>, qualifier: t('roleTip.ofTeam') }
           : { badge: <span className="tip-kind">{t('roleTip.missing')}</span> })} />
+      {/* Cosa fa il ruolo, in una frase */}
+      <TipSec><p className="role-tip-brief">{needBrief(chip.need, lang)}</p></TipSec>
       <TipSec>
         {chip.covered
           ? <TipRows className="role-tip-mons">{chip.owners.map(name => (

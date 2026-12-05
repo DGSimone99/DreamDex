@@ -11,10 +11,10 @@ import { tabStep } from './tabStep';
  * Le schede interne di Analisi, nell'ordine: Panoramica e Coaching, poi Offesa, Difesa e Velocità, con "Ruoli e Bonus" in
  * fondo (la scheda bonusMalus: due sottoschede grandi, Bonus/Malus e Ruoli; i Ruoli non hanno un peso nel voto).
  */
-export const ANALYSIS_VIEWS: TabView[] = ['overview', 'coaching', 'strength', 'defense', 'speed', 'bonusMalus'];
+export const ANALYSIS_VIEWS: TabView[] = ['overview', 'coaching', 'strength', 'defense', 'speed', 'meta', 'bonusMalus'];
 
-/** Telefono: le schede sono una barra a icone (le aree con icona e voto, le altre con icona e nome corto). */
-const TAB_ICON: Record<TabView, IconName> = { overview: 'roles', coaching: 'target', strength: 'sword', defense: 'shield', speed: 'speed', bonusMalus: 'star' };
+/** Telefono: le schede sono una barra a icone con la parola corta sotto (le aree col voto accanto all'icona). */
+const TAB_ICON: Record<TabView, IconName> = { overview: 'roles', coaching: 'target', strength: 'sword', defense: 'shield', speed: 'speed', meta: 'globe', bonusMalus: 'star' };
 
 /** Il nome della scheda: le aree col nome dell'area, Bonus/Malus (che tiene anche i Ruoli) col suo, "Ruoli e Bonus". */
 export const viewLabelKey = (view: TabView) => (view === 'overview' || view === 'coaching' || view === 'bonusMalus' ? `analysis.view.${view}` : `area.${view}`) as 'analysis.view.overview';
@@ -69,12 +69,14 @@ const badgeTitle = ({ serious, minor }: TabBadge, t: ReturnType<typeof useT>) =>
   minor ? t(minor === 1 ? 'analysis.minorOne' : 'analysis.minorMany', { n: minor }) : null,
 ].filter(Boolean).join(' · ');
 
-export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, scores = {}, badges = {}, noOverview = false, aside = null }: { view: TabView; onView: (view: AnalysisView) => void; panelId: string; areasDisabled?: boolean; scores?: Partial<Record<TabView, number | string | null>>; badges?: Partial<Record<TabView, TabBadge>>;
+export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, scores = {}, badges = {}, noOverview = false, noMeta = false, aside = null }: { view: TabView; onView: (view: AnalysisView) => void; panelId: string; areasDisabled?: boolean; scores?: Partial<Record<TabView, number | string | null>>; badges?: Partial<Record<TabView, TabBadge>>;
   /** Telefono: niente scheda Panoramica (l'Analisi si apre sul Coaching). `aside`: in fondo a destra, fuori dalle schede (il voto del team). */
-  noOverview?: boolean; aside?: ReactNode }) {
+  noOverview?: boolean;
+  /** Senza prova di sfondamento (doppio, niente statistiche) la scheda Meta non c'è. */
+  noMeta?: boolean; aside?: ReactNode }) {
 
   const t = useT();
-  const VIEWS = noOverview ? ANALYSIS_VIEWS.filter(item => item !== 'overview') : ANALYSIS_VIEWS;
+  const VIEWS = ANALYSIS_VIEWS.filter(item => !(noOverview && item === 'overview') && !(noMeta && item === 'meta'));
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   // Telefono: la fila delle schede scorre col dito; la scheda aperta si porta in vista (sul desktop non scorre: niente)
   useLayoutEffect(() => {
@@ -110,7 +112,8 @@ export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, sco
             onClick={() => { if (!(areasDisabled && item !== 'overview')) onView(item); }} onKeyDown={e => onKey(e, i)}>
             <span className="tab-icon" aria-hidden="true"><Icon name={TAB_ICON[item]} /></span>
             <span className="tab-name">{t(viewLabelKey(item))}</span>
-            {scores[item] == null && <span className="tab-short" aria-hidden="true">{t(item === 'bonusMalus' ? 'analysis.view.bonusMalusShort' : viewLabelKey(item))}</span>}
+            {/* Telefono: la parola corta sotto l'icona su ogni scheda (le aree col voto accanto all'icona) */}
+            <span className="tab-short" aria-hidden="true">{t(item === 'bonusMalus' ? 'analysis.view.bonusMalusShort' : viewLabelKey(item))}</span>
             {/* Il voto dell'area si vede ma non entra nel nome della scheda */}
             {/* Problemi: numero fuori dal nome della scheda, rosso con almeno un grave (a team completo) */}
             {!!badges[item] && <span className={`tab-badge${badges[item]!.serious && !badges[item]!.neutral ? '' : ' minor'}`} aria-hidden="true">{badges[item]!.n}</span>}

@@ -59,7 +59,7 @@ const TILES_DEFAULT = 7;
 /**
  * Copertura, con due schede nel titolo (si apre su Tipi, o su Meta se i tipi sono tutti verdi e c'è il meta):
  * - Tipi: i 18 tipi, una riga per l'Offesa e una per la Difesa (l'ordine delle schede); non si comprime mai.
- * - Meta (solo col meta): le sole minacce del meta che il team gestisce peggio (regola di `metaThreats`), come piastrelle
+ * - Meta (solo col meta, e solo dove il Meta non è un'area a sé: lì le minacce stanno nella scheda Meta dell'Analisi): le sole minacce del meta che il team gestisce peggio (regola di `metaThreats`), come piastrelle
  *   in fila: l'icona del Box su un piedistallo rosso (scoperta) o giallo (a fatica), il nome sotto e in alto a destra lo
  *   scudo (Difesa) e la spada (Offesa) nel colore di quel lato (rosso nessuno, giallo uno solo, verde due o più). Quelle
  *   che non stanno nel "+N". Senza minacce un segno verde. Le due schede sono alte uguali.
@@ -98,6 +98,9 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
   const [chosen, setView] = useState<'types' | 'meta' | null>(null);
   const allGreen = coverage.cells.every(cell => cell.offense === 'ok' && cell.defense === 'ok');
   const view = chosen ?? (threats && allGreen ? 'meta' : 'types');
+  // Tutti i tipi verdi: una riga sola al posto delle 36 caselle uguali; la griglia si apre a richiesta
+  const [gridOpen, setGridOpen] = useState(false);
+  const folded = allGreen && !gentle && !gridOpen;
   const stacked = both && !!threats;
   const meta = (view === 'meta' || stacked) && !!threats;
   const reasonText = useReasonText();
@@ -188,7 +191,8 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
   const weakCls = (g?: 'C' | 'D') => (g ? `weak-${g}` : undefined);
   const typesMeta = <><b className={weakCls(weak.strength)}>{coverage.offense}</b> {offense.toLocaleLowerCase()} · <b className={weakCls(weak.defense)}>{coverage.defense}</b> {defense.toLocaleLowerCase()}</>;
   const narrowHead = useMediaQuery(NARROW_HEAD);
-  const threatsMeta = list.length > 0 && <><b className={openCount && !gentle && !incomplete ? 'bad' : undefined}>{openCount}</b> {t('dash.headOpen')} · <b>{thinCount}</b> {t(narrowHead ? 'dash.headThinShort' : 'dash.headThin')}</>;
+  // Il fumetto dice cos'è un check (parola di Smogon che resta)
+  const threatsMeta = list.length > 0 && <span {...hint(t('dash.checkHint'))}><b className={openCount && !gentle && !incomplete ? 'bad' : undefined}>{openCount}</b> {t('dash.headOpen')} · <b>{thinCount}</b> {t(narrowHead ? 'dash.headThinShort' : 'dash.headThin')}</span>;
   const sideMark = (x: MetaThreat, side: Side) => (
     <span className={`cov-side ${gentle && stateOf(x, side) !== 'ok' ? 'soft' : stateOf(x, side)}`}><Icon name={side === 'defense' ? 'shield' : 'sword'} /></span>
   );
@@ -204,7 +208,12 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
       </>}>
       <p id={summaryId} hidden>{summary}</p>
       <div ref={panel} role={threats && !stacked ? 'tabpanel' : undefined} className={`dash-cov-panel${stacked ? ' both' : ''}`} aria-describedby={meta ? summaryId : undefined}>
-        {(!meta || stacked) && (
+        {(!meta || stacked) && folded && (
+          <p className="dash-note good dash-cov-all"><Icon name="check" />{t('dash.coverageAll', { n: coverage.cells.length })}
+            <button type="button" className="dash-link dash-cov-show" onClick={() => setGridOpen(true)}>{t('dash.coverageShow')}</button>
+          </p>
+        )}
+        {(!meta || stacked) && !folded && (
             <table ref={nav.ref} className="dash-matrix" aria-label={title} aria-describedby={summaryId} onKeyDown={nav.onKeyDown} onFocus={nav.onFocus}>
               <thead>
                 <tr>

@@ -97,9 +97,9 @@
 .meta-kv dd { margin: 0; font-weight: 500; }
 .meta-kv small { color: var(--faint); font-size: var(--fs-caption); font-weight: 400; }
 /* I titoli della scheda (Mosse più usate, Spesso con, Contro il tuo team) come la fascia di Champions a sinistra */
-.meta-sub h4, .meta-vs .mvs-head h4 { position: relative; margin: 0 0 var(--sp-3); padding: 4px 24px 4px 9px; color: var(--text); font: 600 var(--fs-small)/1.2 var(--display); letter-spacing: 0.01em; text-transform: none;
+.meta-sub h3, .meta-vs .mvs-head h3 { position: relative; margin: 0 0 var(--sp-3); padding: 4px 24px 4px 9px; color: var(--text); font: 600 var(--fs-small)/1.2 var(--display); letter-spacing: 0.01em; text-transform: none;
   background: linear-gradient(90deg, var(--champ-band), transparent 70%); }
-.meta-sub h4::after, .meta-vs .mvs-head h4::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--control-line), transparent 75%); }
+.meta-sub h3::after, .meta-vs .mvs-head h3::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--control-line), transparent 75%); }
 .meta-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
 .meta-moves li { display: flex; min-width: 0; }
 .meta-moves li .mvp { flex: 1; }
@@ -115,7 +115,7 @@ ul.meta-mates .meta-mate-off { opacity: 0.7; }
    scudo e della spada su Raised (sprite 28px dei membri, parole, conto colorato) e i link ciano alla Coverage meta */
 .meta-vs { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-3); }
 .mvs-head { display: flex; align-items: center; gap: var(--sp-4); }
-.meta-vs .mvs-head h4 { flex: 1; min-width: 0; margin: 0; }
+.meta-vs .mvs-head h3 { flex: 1; min-width: 0; margin: 0; }
 .mvs-tag { padding: 0 9px 0 7px; font: 600 var(--fs-caption)/16px var(--ui); color: var(--k); background: var(--k-bg); white-space: nowrap;
   clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .mvs-tag.open, .mvs-count.open { --k: var(--bad); --k-bg: var(--bad-bg); }
@@ -135,6 +135,24 @@ ul.meta-mates .meta-mate-off { opacity: 0.7; }
 .mvs-count { min-width: 20px; padding: 1px 5px; border-radius: 3px; text-align: center; font: 700 var(--fs-caption)/16px var(--ui); font-variant-numeric: tabular-nums;
   color: var(--k); background: var(--k-bg); }
 .mvs-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-left: -6px; }
+/* Col Meta a sé: il punteggio della minaccia nei colori delle soglie del voto (come la lista della scheda Meta), quanto
+   costa e la giocata in piccolo: sprite in fila con una freccia fra l'una e l'altra e l'esito sotto (rosso chi cade) */
+.mvs-score { --grade: var(--accent-ink); font: 700 var(--fs-title)/1 var(--display); font-style: italic; font-variant-numeric: tabular-nums; color: var(--grade); white-space: nowrap; }
+.mvs-score.grade-S { --grade: var(--accent-2-ink); }
+.mvs-score.grade-A { --grade: var(--good); }
+.mvs-score.grade-C { --grade: var(--warn); }
+.mvs-score.grade-D { --grade: var(--bad); }
+.mvs-of { font-size: var(--fs-caption); font-style: normal; color: var(--muted); }
+.mvs-cost { margin: 0; color: var(--muted); font-size: var(--fs-small); line-height: 1.3; }
+.mvs-play { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-7); margin: 0; padding: 0; list-style: none; }
+.mvs-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.mvs-step + .mvs-step::before { content: '▸'; position: absolute; left: calc(-1 * var(--sp-7)); top: 16px; width: var(--sp-7); transform: translateY(-50%); text-align: center; color: var(--faint); }
+.mvs-step .sprite, .mvs-step .sprite.missing { width: 32px; height: 32px; image-rendering: pixelated; }
+.mvs-step.r-ko .sprite { filter: grayscale(1) brightness(0.75); }
+.mvs-res { padding: 0 var(--sp-3); border-radius: var(--alt-r-sm); font: 700 var(--fs-caption)/1.4 var(--ui); white-space: nowrap; background: var(--good-bg); color: var(--good); }
+.mvs-res.r-ko { background: var(--bad-bg); color: var(--bad); }
+.mvs-res.r-sets { background: var(--accent-soft); color: var(--accent-ink); }
+.meta-vs p.mvs-none { margin: 0; font-size: var(--fs-small); line-height: 1.3; }
 /* Schermi bassi (1280×620): la scheda si stringe (spazi, sprite della testa 72px) e le righe di Contro il tuo team
    tengono il solo conto, senza sprite (i nomi restano per lo screen reader); quello che non sta va nel pulsante in fondo */
 @media (max-height: 700px) {

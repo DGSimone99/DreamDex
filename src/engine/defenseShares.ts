@@ -1,4 +1,4 @@
-import { DEFENSE_DEPTH, DEFENSE_SHARES, DEFENSE_SHARES_NO_META, holdCredit, type TeamDefense } from './defense';
+import { DEFENSE_DEPTH, holdCredit, type TeamDefense } from './defense';
 import { depthShares } from './offense';
 
 /** Il credito di un membro su una minaccia del meta, come nella Coverage meta: sotto metà PS pieno, sotto il KO a metà. */
@@ -58,7 +58,7 @@ export function defenseShares(defense: TeamDefense): DefenseShare[] {
     const sum = part.reduce((a, b) => a + b, 0);
     return part.map(x => (sum > 0 ? (x / sum) * value : value / n));
   };
-  const shares = defense.coverageMeta ? DEFENSE_SHARES : { ...DEFENSE_SHARES_NO_META, meta: 0 };
+  const shares = defense.shares;
   const types = scaled(typePart, defense.coverageTypes.value).map(x => shares.types * x);
   const meta = defense.coverageMeta ? scaled(metaPart, defense.coverageMeta.value).map(x => shares.meta * x) : types.map(() => 0);
   const sustain = defense.members.map(m => (shares.sustain * m.sustain) / n);

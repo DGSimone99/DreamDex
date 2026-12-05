@@ -69,10 +69,11 @@ export function ShowdownPanel({ team, format, choice, tera = true, onImport, onE
         {/* Importa: una riga che dice cosa incollare, la scatola con un esempio in grigio, Importa in evidenza (spento finché
             la scatola è vuota) e Annulla, come nel pannello del testo di un membro */}
         <div className="import-panel">
-          <p className="import-hint">{t('showdown.importHint')}</p>
+          {/* Col team già fatto il pulsante dice che lo sostituisce (e la riga che si può annullare); col team vuoto "Importa" */}
+          <p className="import-hint">{t(team.length ? 'showdown.importHint' : 'showdown.importHintEmpty')}</p>
           <textarea aria-label={t('showdown.text')} rows={8} value={text} placeholder={t('showdown.importPlaceholder')} onChange={e => setText(e.target.value)} />
           <div className="actions">
-            <button type="button" className="apply" disabled={!filled} onClick={doImport}><Icon name="paste" />{t('showdown.import')}</button>
+            <button type="button" className="apply" disabled={!filled} onClick={doImport}><Icon name="paste" />{t(team.length ? 'showdown.importReplace' : 'showdown.import')}</button>
             {open && <button type="button" onClick={cancel}>{t('showdown.cancel')}</button>}
           </div>
           {review && <ImportDialog review={review.review} onYes={unlock} onClose={() => setReview(null)} />}

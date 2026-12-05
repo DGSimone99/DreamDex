@@ -92,11 +92,11 @@ describe('testata dell\'editor', () => {
   it('le icone della testata hanno un fumetto col nome, col mouse e col fuoco', async () => {
     const { user, slot } = await openEditor();
     const bubbleOf = (el: HTMLElement) => el.closest('.hint-wrap')!.querySelector('.hint-bubble')!;
-    const copy = within(slot()).getByRole('button', { name: 'Copia il set' });
+    const copy = within(slot()).getByRole('button', { name: 'Copia set' });
     expect(bubbleOf(copy)).not.toBeVisible();
     await user.hover(copy);
     expect(bubbleOf(copy)).toBeVisible();
-    expect(bubbleOf(copy)).toHaveTextContent('Copia il set');
+    expect(bubbleOf(copy)).toHaveTextContent('Copia set');
     await user.unhover(copy);
     expect(bubbleOf(copy)).not.toBeVisible();
     const shiny = within(slot()).getByRole('button', { name: 'Shiny' });
@@ -117,7 +117,7 @@ describe('testata dell\'editor', () => {
 
   it('Copia il set è a un clic, accanto al pulsante Set, senza aprire il riquadro', async () => {
     const { slot } = await openEditor();
-    const copy = within(slot()).getByRole('button', { name: 'Copia il set' });
+    const copy = within(slot()).getByRole('button', { name: 'Copia set' });
     expect(copy.closest('.editor-actions')).toContainElement(within(slot()).getByRole('button', { name: /^Set:/ }));
     expect(within(slot()).queryByLabelText('Set in testo Showdown')).toBeNull();
   });

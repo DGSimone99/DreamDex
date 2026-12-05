@@ -3,7 +3,8 @@ import { createContext } from 'react';
 /**
  * Tipi nelle carte del team, a passi uguali per tutte le carte (TeamPanel misura la fila e scende di un passo appena
  * una delle coppie del team non entra): 3 = una larghezza unica (il nome più lungo), 2 = tre larghezze fisse (nomi
- * corti, medi, lunghi), 1 = larghezza che segue il nome (scritta più piccola nelle carte strette), 0 = solo le icone.
+ * corti, medi, lunghi), 1 = larghezza che segue il nome (scritta più piccola nelle carte strette). Sotto non si scende
+ * per tutte: a 1 solo le carte la cui coppia ancora non entra passano alle icone (il valore del contesto, per carta).
  */
 export const TypeTextContext = createContext(true);
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
 import {
-  CORE_TRIO_POINTS, SAME_TYPE_POINTS, TYPE_VARIETY_MIN, WEAK_COVERED_POINTS, CONDITION_USED_POINTS,
-  coreTrioBonus, typeVarietyBonus, weakCoveredBonus, conditionUsedBonus, rateTeam, redundancies,
+  CORE_TRIO_POINTS, CONDITION_USED_POINTS, FAST_MEMBER_POINTS,
+  coreTrioBonus, conditionUsedBonus, fastMemberBonus, rateTeam, redundancies,
 } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -31,46 +31,6 @@ describe('bonus core a tre', () => {
   });
 });
 
-describe('bonus tipi vari', () => {
-  // Ground, Fighting · Steel, Ghost · Electric, Flying · Poison, Water · Dark, (Steel) · Grass, (Poison) = 10 tipi
-  const varied = ['Great Tusk', 'Gholdengo', 'Zapdos', 'Toxapex', 'Kingambit', 'Venusaur'].map(n => mk(n));
-  it(`almeno ${TYPE_VARIETY_MIN} tipi diversi: +1`, () => {
-    const items = typeVarietyBonus(varied);
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ points: 1, catalog: 'typeVariety' });
-    expect(items[0].text).toContain('10');
-  });
-  it('con meno tipi niente', () => {
-    // Gholdengo, Kingambit, Corviknight, Scizor, Heatran, Great Tusk: Steel ripetuto, 9 tipi
-    expect(typeVarietyBonus(['Gholdengo', 'Kingambit', 'Corviknight', 'Scizor', 'Heatran', 'Great Tusk'].map(n => mk(n)))).toEqual([]);
-  });
-});
-
-describe('bonus debolezze coperte', () => {
-  const covered = ['Great Tusk', 'Gholdengo', 'Zapdos', 'Toxapex', 'Kingambit', 'Garchomp'].map(n => mk(n));
-  const uncovered = ['Great Tusk', 'Landorus-Therian', 'Hippowdon', 'Gholdengo', 'Zapdos', 'Kingambit'].map(n => mk(n));
-  it('team da 6 in cui ogni debolezza condivisa ha chi resiste: +1', () => {
-    const analysis = analyzeTeam(covered, fixtureData);
-    // Il test regge solo se il team è davvero coperto: lo controlliamo sulle righe
-    expect(analysis.weakness.every(r => r.weak < 2 || r.resist >= 1)).toBe(true);
-    expect(weakCoveredBonus(covered, analysis)).toEqual([expect.objectContaining({ points: WEAK_COVERED_POINTS, catalog: 'weakCovered' })]);
-  });
-  it('una debolezza condivisa senza chi resiste toglie il bonus', () => {
-    const analysis = analyzeTeam(uncovered, fixtureData);
-    // Water: Tusk, Landorus e Hippowdon deboli, nessuno resiste
-    expect(analysis.weakness.some(r => r.type === 'Water' && r.weak >= 2 && r.resist === 0)).toBe(true);
-    expect(weakCoveredBonus(uncovered, analysis)).toEqual([]);
-  });
-  it('solo nei team da 6', () => {
-    const five = covered.slice(0, 5);
-    expect(weakCoveredBonus(five, analyzeTeam(five, fixtureData))).toEqual([]);
-  });
-  it('non con specie sconosciute: senza tipi non ci sono debolezze da coprire', () => {
-    const unknown = Array.from({ length: 6 }, (_, i) => ({ ...emptySet(`Fakemon${i}`), species: `Fakemon${i}` }));
-    expect(weakCoveredBonus(unknown, analyzeTeam(unknown, fixtureData))).toEqual([]);
-  });
-});
-
 describe('bonus condizione sfruttata', () => {
   const pelipper = mk('Pelipper', ['Hurricane', 'U-turn'], 'Drizzle');
   const barraskewda = mk('Barraskewda', ['Liquidation'], 'Swift Swim');
@@ -95,21 +55,35 @@ describe('bonus condizione sfruttata', () => {
   });
 });
 
-describe('malus stesso tipo nel voto', () => {
-  it('tre membri Steel: −1 con la chiave di catalogo', () => {
-    const team = ['Gholdengo', 'Kingambit', 'Corviknight'].map(n => mk(n));
-    expect(redundancies(team, analyzeTeam(team, fixtureData)).items)
-      .toContainEqual(expect.objectContaining({ text: '3 membri di tipo Steel: le stesse debolezze', points: SAME_TYPE_POINTS, catalog: 'sameType' }));
-  });
-  it('quattro membri Steel: −2', () => {
+describe('tolti il 2026-11-28: stesso tipo, debolezze coperte, tipi vari', () => {
+  it('tre o quattro membri dello stesso tipo non costano più', () => {
     const team = ['Gholdengo', 'Kingambit', 'Corviknight', 'Heatran'].map(n => mk(n));
-    expect(redundancies(team, analyzeTeam(team, fixtureData)).items)
-      .toContainEqual(expect.objectContaining({ text: '4 membri di tipo Steel: le stesse debolezze', points: 2 * SAME_TYPE_POINTS }));
+    expect(redundancies(team, analyzeTeam(team, fixtureData)).items.map(i => i.catalog as string)).not.toContain('sameType');
+  });
+  it('un team vario con ogni debolezza coperta non prende più i due +1', () => {
+    const team = [garchomp, scizor, valiant, mk('Zapdos'), mk('Toxapex'), mk('Great Tusk')];
+    const keys = rateTeam(team, fixtureData)!.bonus.items.map(i => i.catalog as string);
+    expect(keys).not.toContain('weakCovered');
+    expect(keys).not.toContain('typeVariety');
+  });
+});
+
+describe('bonus Scheggia: un membro velocissimo', () => {
+  const m = (species: string, own: number) => ({ species, own });
+  it('il più veloce supera almeno il 90% dei rivali coi suoi potenziamenti: +1, col suo nome', () => {
+    expect(fastMemberBonus([m('Toxapex', 0.1), m('Zamazenta', 0.93), m('Garchomp', 0.7)])).toEqual([
+      expect.objectContaining({ text: 'Zamazenta supera il 93% dei rivali', points: FAST_MEMBER_POINTS, catalog: 'fastMember', parts: { member: 'Zamazenta', pct: '93' } }),
+    ]);
+  });
+  it('sotto il 90% niente; due velocissimi valgono come uno', () => {
+    expect(fastMemberBonus([m('Garchomp', 0.89), m('Toxapex', 0.1)])).toEqual([]);
+    expect(fastMemberBonus([])).toEqual([]);
+    expect(fastMemberBonus([m('Zamazenta', 0.93), m('Weavile', 0.95)])).toHaveLength(1);
   });
 });
 
 describe('niente tetti', () => {
-  it('la penalità è la somma delle voci anche oltre 15', () => {
+  it('la penalità è la somma delle voci, senza tetto', () => {
     const team = [
       ...Array(5).fill(0).map(() => mk('Great Tusk', ['Stealth Rock', 'Rapid Spin'])),
       mk('Ninetales', ['Flamethrower'], 'Drought'),
@@ -117,7 +91,7 @@ describe('niente tetti', () => {
     ];
     const r = redundancies(team, analyzeTeam(team, fixtureData));
     const sum = r.items.reduce((n, i) => n + i.points, 0);
-    expect(sum).toBeGreaterThan(15);
+    expect(sum).toBeGreaterThan(8);
     expect(r.total).toBe(sum);
   });
   it('il bonus è la somma delle voci e il voto le somma tutte', () => {
@@ -125,7 +99,7 @@ describe('niente tetti', () => {
     const r = rateTeam(team, fixtureData)!;
     expect(r.bonus.total).toBe(r.bonus.items.reduce((n, i) => n + i.points, 0));
     expect(r.penalty.total).toBe(r.penalty.items.reduce((n, i) => n + i.points, 0));
-    expect(r.bonus.items.map(i => i.catalog)).toContain('coreTrio');
+    expect(r.bonus.items.map(i => i.catalog)).toContain('coreDefense');
     expect(r.overall).toBe(Math.min(100, Math.max(0, r.base - r.penalty.total + r.bonus.total)));
   });
 });

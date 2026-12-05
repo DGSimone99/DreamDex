@@ -34,9 +34,15 @@ export function coachingOffer(problems: CoachProblem[], advice: Pick<CoachAdvice
  * Team incompleto (meno di 6): la striscia è neutra, senza rosso né giallo, "4 di 6 nel team" come la barra laterale e
  * i problemi contati nel testo (mancano per forza membri, non è un allarme).
  */
-export function FixRow({ problems, advice, members = 6, onView }: { problems: CoachProblem[]; advice: CoachAdvice | null;
+export function FixRow({ problems, advice, members = 6, weak = [], lightType, onView }: { problems: CoachProblem[]; advice: CoachAdvice | null;
   /** Quanti Pokémon ha il team: sotto 6 la striscia è neutra. */
   members?: number;
+  /** I nomi delle aree deboli (C, D) a team completo: senza problemi la striscia non dice "nessun problema" accanto a un
+   * voto rosso, ma che non ci sono buchi grossi e quale area è bassa in media (gialla, ferma). */
+  weak?: string[];
+  /** Il nome del tipo del team quando tutte le aree deboli vi pesano poco (meno di un terzo del voto): la striscia dice
+   * il perché ("ma in un Balance pesa poco") invece di "bassa in media". */
+  lightType?: string;
   onView: (v: AnalysisView) => void }) {
   const t = useT();
   if (problems.length === 0) {
@@ -46,6 +52,22 @@ export function FixRow({ problems, advice, members = 6, onView }: { problems: Co
         <section className="fix-row building" aria-label={t('overview.fix.title')}>
           <span className="fix-label">{t('overview.fix.building', { n: members })}</span>
           <span className="fix-items">{t('overview.fix.noneYet')}</span>
+        </section>
+      );
+    }
+    // Tutte le aree basse pesano poco nel tipo del team: è una rassicurazione, non un avviso. Tono neutro (azzurro
+    // tenue), frase normale, niente etichetta maiuscola; il giallo resta per "bassa in media", che chiede di alzarla
+    if (weak.length && lightType) {
+      return (
+        <section className="fix-row calm" aria-label={t('overview.fix.title')}>
+          <span className="fix-items">{t(weak.length === 1 ? 'overview.fix.lightOne' : 'overview.fix.lightMany', { list: weak.join(', '), type: lightType })}</span>
+        </section>
+      );
+    }
+    if (weak.length) {
+      return (
+        <section className="fix-row minor" aria-label={t('overview.fix.title')}>
+          <span className="fix-label">{t(weak.length === 1 ? 'overview.fix.lowOne' : 'overview.fix.lowMany', { list: weak.join(', ') })}</span>
         </section>
       );
     }

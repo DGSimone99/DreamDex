@@ -512,6 +512,7 @@ describe('Completa team coi dati veri', () => {
     const mk = (name: string, item = '') => { const base = { ...emptySet(name), item }; return presetsForSet(real, base, 9)[0]?.set ?? base; };
     const list = [...fillProposals([mk('Alomomola'), mk('Latios', 'Latiosite')], { archetype: 'bulkyOffense', style: null }, [], DEFAULT_FORMAT, real)]
       .filter((p): p is Proposal => p !== null);
+    // 2026-11-28 erano scese a 4 (campo che si paga, bonus tolti); coi core nuovi tornano almeno 5
     expect(list.length).toBeGreaterThanOrEqual(5);
     for (const p of list) expect(p.gaps).toEqual([]);
   }, 120_000);

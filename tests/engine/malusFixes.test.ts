@@ -55,6 +55,13 @@ describe('malus corretti', () => {
     ]);
   });
 
+  it('Solar Beam col Grassium Z non aspetta il sole: è la mossa Z (Bloom Doom)', () => {
+    expect(unmetBeneficiaries([set('Heatran', ['Magma Storm', 'Solar Beam'], 'Flash Fire', 'Grassium Z')])).toEqual([]);
+    // Con un altro strumento, o con un cristallo di un altro tipo, resta la dipendenza dal sole
+    expect(unmetBeneficiaries([set('Heatran', ['Magma Storm', 'Solar Beam'], 'Flash Fire', 'Leftovers')])).toHaveLength(1);
+    expect(unmetBeneficiaries([set('Heatran', ['Magma Storm', 'Solar Beam'], 'Flash Fire', 'Firium Z')])).toHaveLength(1);
+  });
+
   it('Hydration, Rain Dish, Ice Body e Harvest non sono dipendenze: il Pokémon funziona anche senza meteo', () => {
     expect(unmetBeneficiaries([set('Manaphy', ['Surf'], 'Hydration')])).toEqual([]);
     expect(unmetBeneficiaries([set('Ludicolo', ['Surf'], 'Rain Dish')])).toEqual([]);

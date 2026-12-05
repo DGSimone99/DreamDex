@@ -21,12 +21,13 @@ describe('schermi in Difesa', () => {
     expect(teamScreens([snow])).toEqual({ physical: SCREEN_SHARE_CLAY, special: SCREEN_SHARE_CLAY });
   });
 
-  it('i colpi ricevuti scendono e la Difesa sale', () => {
+  it('i colpi ricevuti scendono e la Difesa non scende', () => {
     const alone = typedHits(tusk, fixtureData, [tusk]).plain;
     const screened = typedHits(tusk, fixtureData, [tusk, grimm('Light Clay')]).plain;
     expect(screened.every((x, i) => x <= alone[i])).toBe(true);
     expect(screened.some((x, i) => x < alone[i])).toBe(true);
     const noScreens = { ...grimm('Light Clay'), moves: ['Spirit Break'] };
-    expect(teamDefense([tusk, grimm('Light Clay')], fixtureData).value).toBeGreaterThan(teamDefense([tusk, noScreens], fixtureData).value);
+    // In singolo la Difesa è tipi e Recupero: con gli schermi non scende (i colpi veri delle minacce stanno nel Meta)
+    expect(teamDefense([tusk, grimm('Light Clay')], fixtureData).value).toBeGreaterThanOrEqual(teamDefense([tusk, noScreens], fixtureData).value);
   });
 });

@@ -84,6 +84,12 @@ export type DetailTab = 'brings' | 'loses' | 'set';
 const HEX_PART_H = 168;
 const wideScreen = () => mediaMatches('(min-width: 1100px)', true);
 
+/** La fila delle azioni sborda, o il nome del pulsante principale (il primo) è tagliato. */
+const actionsOver = (el: HTMLElement) => {
+  const first = el.firstElementChild as HTMLElement | null;
+  return el.scrollWidth > el.clientWidth + 1 || (!!first && first.scrollWidth > first.clientWidth + 1);
+};
+
 export function SuggestionDetail({ item, rank, team, replaceIndex, data, format, rating, usage, banMark, actionLabel, onAction, teamCollapsed = false, sheet = false, tab: tabProp, onTab }: {
   item: (Suggestion | Replacement) & { teamGain?: TeamGain; alternatives?: SwapOption[] };
   rank: number;
@@ -167,7 +173,12 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
   // Azioni su una riga: se «Metti al posto di …» (nome lungo, inglese) non lascia posto, Copia set e Smogon restano icone
   const actionsRef = useRef<HTMLDivElement>(null);
   // Copia set e Smogon: coi nomi interi se c'è posto (2), coi nomi brevi "Copia" / "Smogon" (1), sennò solo icone (0)
-  const actionsFit = useFitCount(actionsRef, 2, `${lang}|${actionLabel}`, undefined, true);
+  // Conta anche il pulsante principale stretto dentro la fila (col dito ha una larghezza minima di 44px e si stringe
+  // invece di far sbordare la fila): se il suo nome non entra, prima cedono Copia set e Smogon
+  // 3 = tutto coi nomi interi, 2 = Copia / Smogon brevi, 1 = solo icone, 0 = anche il pulsante principale col nome breve
+  // («Sostituisci»: chi esce è scritto appena sopra; il nome intero resta ai lettori di schermo e nel fumetto)
+  const actionsFit = useFitCount(actionsRef, 3, `${lang}|${actionLabel}`, undefined, true, actionsOver);
+  const actionShort = actionsFit === 0 && 'replaces' in item && item.replaces !== undefined ? tr('suggest.improve') : null;
   const asideRef = useRef<HTMLElement>(null);
   // Copia set: per un attimo "Copiato" con la spunta (come la carta del team), detto anche ai lettori di schermo
   const [copied, setCopied] = useFlash(1500);
@@ -193,7 +204,16 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
   const tab = tabProp ?? ownTab;
   const chooseTab = onTab ?? setOwnTab;
   const fitKey = `${item.species}|${replaceIndex}|${set.moves.join(',')}|${brings.length}|${loses.length}|${teamCollapsed}`;
-  useLayoutEffect(() => { setTabs(false); setTight(false); }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Il nome sta su una riga: se non entra accanto al voto, le aree (Dif, Off, Vel…) scendono sotto "B 70 → B 77" e il
+  // nome prende il loro posto; i puntini solo se non basta ancora
+  const [marksBelow, setMarksBelow] = useState(false);
+  useLayoutEffect(() => { setTabs(false); setTight(false); setMarksBelow(false); }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (marksBelow) return;
+    const name = asideRef.current?.querySelector<HTMLElement>('.detail-hero .detail-id h3 > span:first-child');
+    const base = name?.querySelector<HTMLElement>('[aria-hidden="true"]');
+    if ([name, base].some(el => !!el && el.scrollWidth - el.clientWidth > 1)) setMarksBelow(true);
+  });
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (tabs || !body || !wideScreen()) return;
@@ -205,7 +225,7 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
     }
   });
   useEffect(() => {
-    const reset = () => { setTabs(false); setTight(false); };
+    const reset = () => { setTabs(false); setTight(false); setMarksBelow(false); };
     window.addEventListener('resize', reset);
     return () => window.removeEventListener('resize', reset);
   }, []);
@@ -272,7 +292,7 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
       {...(sheet ? { role: 'dialog', 'aria-modal': true, tabIndex: -1 } : {})}>
       {/* Testata come la carta del tooltip: diagonale nei colori dei tipi, sprite grande, nome in corsivo con le icone dei
           tipi; a destra quanto sale il voto e, sotto, il verso di ogni area */}
-      <header className="detail-hero mcard-head" style={typePair(types)}>
+      <header className={`detail-hero mcard-head${marksBelow ? ' marks-below' : ''}`} style={typePair(types)}>
         {/* Il candidato aperto si muove (idle animato), come il membro aperto nel team */}
         <span className="mcard-mon detail-mon">
           <Sprite species={battleName(set)} item={set.item} size={96} />
@@ -421,8 +441,9 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
         </div>
       </div>
 
-      <div ref={actionsRef} className={actionsFit === 2 ? 'detail-actions' : actionsFit === 1 ? 'detail-actions short' : 'detail-actions tight'}>
-        <button type="button" className={rank === 1 ? 'primary' : 'go'} onClick={onAction}>{actionLabel}</button>
+      <div ref={actionsRef} className={actionsFit === 3 ? 'detail-actions' : actionsFit === 2 ? 'detail-actions short' : 'detail-actions tight'}>
+        <button type="button" className={rank === 1 ? 'primary' : 'go'} onClick={onAction}
+          {...(actionShort ? { 'aria-label': actionLabel, ...hint(actionLabel) } : {})}>{actionShort ?? actionLabel}</button>
         {/* Nome intero, nome breve o solo l'icona, secondo lo spazio; il nome intero per i lettori di schermo e nel fumetto */}
         <button type="button" className={copied ? 'detail-copy done' : 'detail-copy'} aria-label={tr('suggest.copySet')}
           onClick={async () => { if (await copyText(exportShowdown([set]))) setCopied(true); }} {...hint(tr('suggest.copySet'))}>

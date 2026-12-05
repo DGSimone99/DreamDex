@@ -84,7 +84,8 @@
 .help-frame.with-peek:has(> .area-guide) { --frame-w: 980px; }
 .help-frame.with-peek:has(> .tt-dialog) { --frame-w: 600px; }
 .help-frame.with-peek > .help-dialog { max-height: min(620px, calc(100vh - 48px - var(--peek-room))); }
-.help-frame.with-peek > .help-dialog.area-guide { height: min(620px, calc(100vh - 48px - var(--peek-room))); }
+/* Le guide delle aree più alte (2026-12-03, utente): meno pagine da scorrere */
+.help-frame.with-peek > .help-dialog.area-guide { height: min(820px, calc(100vh - 48px - var(--peek-room))); max-height: min(820px, calc(100vh - 48px - var(--peek-room))); }
 /* Sul computer, sopra le guide con Eevee, il margine in alto è quasi niente (6 px): Eevee arriva quasi al bordo dello schermo e la finestra sale con lui */
 @media (min-width: 1100px) {
   .help-backdrop:has(> .help-frame.with-peek) { padding-top: var(--sp-3); }

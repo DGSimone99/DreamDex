@@ -230,6 +230,37 @@
 .bm-cores-ghost path, .bm-cores-ghost circle { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .bm-cores-ghost ellipse { fill: color-mix(in srgb, var(--line) 45%, transparent); }
 .bm-cores-none b { display: block; margin-bottom: var(--sp-1); font: 700 var(--fs-body)/1.2 var(--display); font-style: italic; color: var(--text); }
+/* Singolo (CoreSlots): due posti fissi, difensivo verde e offensivo arancio; un posto vuoto è tratteggiato e spento */
+.bm-cores.slots .bm-core.off { background: linear-gradient(115deg, color-mix(in srgb, var(--move-physical) 12%, transparent), transparent 70%); }
+.bm-cores.slots .bm-core.off .bm-core-pts, .bm-cores.slots .bm-core.off .bm-core-mini, .bm-cores.slots .bm-core.off .bm-core-kind { color: var(--move-physical); }
+.bm-cores.slots .bm-core-ghost { background: none; }
+.bm-cores.slots .bm-core-ghost .bm-core-pts { color: var(--faint); }
+.bm-cores.slots .bm-core-ghost .bm-core-who { color: var(--muted); }
+.bm-cores.slots .core-ghost { width: 112px; }
+.bm-cores.slots .bm-core.shut .core-ghost { width: 72px; }
+.bm-cores.slots .bm-core-row.pair .core-off { --tri-w: 100px; }
+/* Come le etichette delle Sinergie del Riassunto (CORE DIFENSIVO): stessa voce in tutta l'app */
+.bm-core-kind { font: var(--col-head); font-style: normal; letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--good); white-space: nowrap; }
+.bm-core-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-core-facts { margin: 0 0 var(--sp-2); font-size: var(--fs-caption); color: var(--muted); }
+.bm-core-how { margin: 0; max-width: 34ch; font-size: var(--fs-small); line-height: 1.4; color: var(--faint); }
+/* Una riga per chi para o attacca, mai a capo: quello che non sta finisce coi puntini (la carta ha altezza fissa) */
+.bm-cores.slots .bm-core-body, .bm-cores.slots .bm-core-lines, .bm-cores.slots .bm-core-lines li { min-width: 0; }
+.bm-cores.slots .bm-core-lines li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Tablet e telefono (stack): la pagina scorre, i due posti uno sotto l'altro, aperti; il disegno a sinistra, le righe vanno
+   a capo invece di finire coi puntini, i nomi del titolo pure */
+.bm-core-row.stack .bm-core { flex-wrap: nowrap; align-items: center; gap: var(--sp-8); padding: var(--sp-5) var(--sp-7); }
+.bm-core-row.stack .bm-core-body { flex: 1 1 auto; }
+.bm-core-row.stack .bm-core-who { white-space: normal; }
+.bm-core-row.stack .bm-core-lines li > span { white-space: normal; }
+.bm-core-row.stack .sum-tri, .bm-core-row.stack .core-off { --tri-w: 110px; }
+.bm-core-row.stack .core-ghost { width: 110px; }
+/* Schermi bassi (carta da 118px): via la riga dei numeri, restano chi è e chi para cosa */
+@media (max-height: 799px) {
+  .bm-cores.slots .bm-core-facts { display: none; }
+  .bm-cores.slots .bm-core-how { font-size: var(--fs-caption); line-height: 1.3; }
+  .bm-cores.slots .core-ghost { width: 84px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .bm-core, .bm-core-body, .bm-core-mini { transition: none; }
 }
@@ -290,12 +321,12 @@
 
 /* Il catalogo nella guida della scheda: tutte le voci con la medaglia, quando scattano e quanto valgono */
 .bm-cat { margin: 0; padding: 0; list-style: none; }
-.bm-cat li { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(90px, auto); align-items: center; gap: var(--sp-6); padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.bm-cat li { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(90px, auto); align-items: center; gap: var(--sp-6); padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .bm-cat .bm-medal { width: 30px; height: 34px; }
 .bm-cat-tx { display: grid; gap: 1px; }
 .bm-cat-tx b { font: 700 var(--fs-section)/1.2 var(--display); font-style: italic; color: var(--text); }
 .bm-cat-tx span { max-width: 32em; font-size: var(--fs-small); line-height: 1.35; color: var(--muted); }
-.bm-cat-pts { max-width: 180px; text-align: right; font-size: var(--fs-small); font-weight: 600; line-height: 1.3; }
+.bm-cat-pts { max-width: 180px; text-align: right; white-space: pre-line; font-size: var(--fs-small); font-weight: 600; line-height: 1.3; }
 .bm-cat-pts.bonus { color: var(--good); }
 .bm-cat-pts.malus { color: var(--bad); }
 

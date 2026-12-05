@@ -2,7 +2,7 @@ import { usesMeta } from './analysis';
 import { metaThreats } from './attackers';
 import { dexPool, ownConditions } from './coverage';
 import { bestHit, FIRST_HIT_SHARE, hasZMove, FIRST_HIT_SHARE_RECOVERY, hitRange, orbStatus, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target } from './damage';
-import { hitRules } from './formatRules';
+import { hitRules, metaIsSeparate } from './formatRules';
 import { conditionsOf, fieldCombos, ONE_USE_SHARE, rankWeighted } from './offense';
 import { DEFAULT_FORMAT } from './format';
 import { pokedexOf, teraAllowed } from './formats';
@@ -57,6 +57,18 @@ function selfDamageMove(set: TeamSet, ability: string): string | null {
 }
 /** Le mosse d'attacco che assorbono (Drain Punch, Giga Drain, Horn Leech, Draining Kiss…): circa un ottavo per turno. */
 const DRAIN_RECOVERY = 0.125;
+/**
+ * Quanto costa a chi attacca usare QUESTA mossa, in quota di PS: il contraccolpo (o metà dei PS) meno la cura di una
+ * mossa che assorbe. Per lo scambio del Meta, dove conta la mossa usata davvero e non la media del set.
+ */
+export function attackSelfLoss(moveName: string, ability: string): number {
+  const move = getMove(moveName);
+  if (!move || move.category === 'Status') return 0;
+  const recoil = ability === 'magicguard' ? 0
+    : HALF_HP_MOVES.has(move.id) || move.mindBlownRecoil ? HALF_HP_LOSS
+      : move.recoil && ability !== 'rockhead' ? RECOIL_LOSS_PER_SHARE * move.recoil[0] / move.recoil[1] : 0;
+  return recoil - (move.drain ? DRAIN_RECOVERY : 0);
+}
 /** Abilità che curano solo col meteo del team: Rain Dish e Dry Skin con la pioggia, Ice Body con la neve. */
 const WEATHER_HEAL: Record<string, { condition: FieldCondition; heal: number }> = {
   raindish: { condition: 'rain', heal: 0.0625 }, dryskin: { condition: 'rain', heal: 0.125 }, icebody: { condition: 'snow', heal: 0.0625 },
@@ -316,10 +328,11 @@ const screenFactor = (screens: TeamScreens, category: 'Physical' | 'Special' | s
  * Lo calcola la libreria: sole e pioggia su Fuoco e Acqua, Dif. Speciale ×1,5 alle Roccia con la sabbia, Difesa ×1,5
  * alle Ghiaccio con la neve, i terreni (Misty sul Drago, Grassy sul Terremoto), le difese dei Paradox.
  */
-function onField(own: FieldCondition[], combos: FieldCondition[][], damage: (conditions: FieldCondition[]) => number): number {
+function onField(own: FieldCondition[], combos: FieldCondition[][], damage: (conditions: FieldCondition[]) => number, share = 0.5): number {
   const off = damage(own);
   if (!combos.length) return off;
-  return (off + combos.reduce((acc, c) => acc + damage(c), 0) / combos.length) / 2;
+  // `share`: quanto conta il campo dei compagni; 1 quando è acceso davvero (prova di sfondamento, breakthrough.ts)
+  return (1 - share) * off + share * combos.reduce((acc, c) => acc + damage(c), 0) / combos.length;
 }
 
 /**
@@ -381,6 +394,9 @@ export function typedHits(member: TeamSet, data: EngineData, team: TeamSet[] = [
  */
 export const DEFENSE_SHARES = { types: 0.4, meta: 0.4, sustain: 0.2 };
 export const DEFENSE_SHARES_NO_META = { types: 0.8, sustain: 0.2 };
+/** Le quote della Difesa nel formato: senza meta, o col Meta a sé (formatRules.ts metaIsSeparate), tipi e Recupero. */
+export const defenseSharesOf = (data: EngineData): { types: number; meta: number; sustain: number } =>
+  (metaThreats(data).length && !metaIsSeparate(data) ? DEFENSE_SHARES : { ...DEFENSE_SHARES_NO_META, meta: 0 });
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 /** Quota (0–1) dei colpi che il membro regge: pieno 1, a metà 0,5. `side` 0 i fisici, 1 gli speciali, assente tutti. */
@@ -412,9 +428,8 @@ export function memberDefense(set: TeamSet, team: TeamSet[], data: EngineData): 
   const valueOf = (hits: number[]) => {
     // Dai numeri mostrati nelle colonne, così il conto si rifà a mano
     const hold = Math.round(100 * holdShare(hits));
-    return Math.max(0, Math.round(metaHold === null
-      ? DEFENSE_SHARES_NO_META.types * hold + DEFENSE_SHARES_NO_META.sustain * sustain
-      : DEFENSE_SHARES.types * hold + DEFENSE_SHARES.meta * metaHold + DEFENSE_SHARES.sustain * sustain));
+    const shares = defenseSharesOf(data);
+    return Math.max(0, Math.round(shares.types * hold + shares.meta * (metaHold ?? 0) + shares.sustain * sustain));
   };
   const value = valueOf(held);
   const setup = defensiveSetup(set);
@@ -472,6 +487,8 @@ export interface TypeHoldRow {
 }
 
 export interface TeamDefense {
+  /** Le quote con cui `value` è fatto (tipi, meta, Recupero): col Meta a sé o senza meta il meta vale 0. */
+  shares: { types: number; meta: number; sustain: number };
   /** Coverage tipi 40 + Coverage meta 40 + Recupero 20 (senza meta 80 + 20). */
   value: number;
   /** Recupero del team, con segno (media pesata per posizione di quelle dei membri). */
@@ -491,9 +508,12 @@ export interface TeamDefense {
 }
 
 /** Danno del colpo migliore vero di una minaccia su un membro; Tera e mossa Z della minaccia a un quarto. */
-function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField: FieldCondition[] = [], firstHit = FIRST_HIT_SHARE): Hit | null {
-  // Il meteo della minaccia è sempre il suo; quello del team, dove la minaccia non ne porta uno, a metà
-  const own = ownConditions(threat);
+function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField: FieldCondition[] = [], firstHit = FIRST_HIT_SHARE, fieldShare = 0.5, fieldWins = false): Hit | null {
+  // Il meteo della minaccia è sempre il suo; quello del team, dove la minaccia non ne porta uno, a metà.
+  // `fieldWins` (prova di sfondamento): il campo del team è acceso davvero ed è arrivato dopo, quindi prende il posto di
+  // quello della minaccia dello stesso genere (un meteo e un terreno alla volta)
+  const weather = (c: FieldCondition) => c === 'sun' || c === 'rain' || c === 'sand' || c === 'snow';
+  const own = ownConditions(threat).filter(c => !fieldWins || !teamField.some(f => weather(f) === weather(c)));
   const conditions = own;
   const incoming = { incoming: true, firstHitShare: firstHit, ...hitRules(data) };
   const base = bestHit(threat, member, { conditions, ...incoming });
@@ -505,7 +525,7 @@ function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField
   const oneUse = base && once.length ? ONE_USE_SHARE * Math.max(0, Math.max(...once.map(h => h.expected)) - base.expected) : 0;
   if (!base) return base;
   const combos = fieldCombos(own, teamField);
-  const expected = onField(own, combos, field => (field === own ? base : bestHit(threat, member, { conditions: field, ...incoming }))?.expected ?? 0);
+  const expected = onField(own, combos, field => (field === own ? base : bestHit(threat, member, { conditions: field, ...incoming }))?.expected ?? 0, fieldShare);
   // Col meteo dei compagni (metà e metà) o Tera/Z a un quarto il numero è una media pesata: niente forbice (hitRange)
   return { ...base, expected: expected + oneUse, exact: !!base.exact && !combos.length && oneUse === 0 };
 }
@@ -515,19 +535,22 @@ function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField
  * membro non contano (subisce il colpo): un set che cambia solo le mosse riusa i calcoli (cambi di mossa del Coaching).
  */
 const threatCache = new Map<string, (Hit | null)[]>();
-function threatHitsOf(member: TeamSet, data: EngineData, team: TeamSet[] = [member]): (Hit | null)[] {
+/** `fieldShare`: quanto conta il campo dei compagni (metà; 1 = acceso davvero); `screens: false`: senza gli schermi a quota di partita. */
+export interface ThreatHitOptions { fieldShare?: number; screens?: boolean; fieldWins?: boolean }
+export function threatHitsOf(member: TeamSet, data: EngineData, team: TeamSet[] = [member], options: ThreatHitOptions = {}): (Hit | null)[] {
   const teamField = conditionsOf(member, team).all;
   // Le mosse non contano, salvo per la quota del primo colpo (con un recupero metà invece di un quarto)
   const firstHit = firstHitShare(member, team);
-  const screens = teamScreens(team);
-  const key = `${setKey({ ...member, moves: [] })}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${!!data.stats}|${teamField.join(',')}|${firstHit}|${screens.physical}|${screens.special}`;
+  const screens = options.screens === false ? { physical: 0, special: 0 } : teamScreens(team);
+  const fieldShare = options.fieldShare ?? 0.5;
+  const key = `${setKey({ ...member, moves: [] })}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${!!data.stats}|${teamField.join(',')}|${firstHit}|${screens.physical}|${screens.special}|${fieldShare}|${!!options.fieldWins}`;
   let hits = threatCache.get(key);
   if (hits) return hits;
   if (threatCache.size >= TYPED_LIMIT) threatCache.clear();
   const target = member;
   // Gli schermi del team tolgono la loro parte al colpo migliore della minaccia, dal lato della sua mossa
   hits = metaThreats(data).map(({ set }) => {
-    const hit = threatHit(set, target, data, teamField, firstHit);
+    const hit = threatHit(set, target, data, teamField, firstHit, fieldShare, !!options.fieldWins);
     if (!hit) return hit;
     const cut = screenFactor(screens, getMove(hit.move)?.category ?? 'Status');
     // Gli schermi a quota di partita: una media pesata, niente forbice
@@ -612,8 +635,7 @@ export function teamDefense(team: TeamSet[], data: EngineData): TeamDefense {
     coverageMeta = { value: softScore(total), unanswered: threatRows.filter(r => !r.heldBy.some(h => !h.partial)).map(r => r.species), rows: threatRows };
   }
 
-  const value = !known.length ? 0 : Math.max(0, coverageMeta
-    ? Math.round(DEFENSE_SHARES.types * typeValue + DEFENSE_SHARES.meta * coverageMeta.value + DEFENSE_SHARES.sustain * sustain)
-    : Math.round(DEFENSE_SHARES_NO_META.types * typeValue + DEFENSE_SHARES_NO_META.sustain * sustain));
-  return { value, sustain, coverageTypes: { value: typeValue, weak, rows }, coverageMeta, members, typed };
+  const shares = defenseSharesOf(data);
+  const value = !known.length ? 0 : Math.max(0, Math.round(shares.types * typeValue + shares.meta * (coverageMeta?.value ?? 0) + shares.sustain * sustain));
+  return { value, shares, sustain, coverageTypes: { value: typeValue, weak, rows }, coverageMeta, members, typed };
 }

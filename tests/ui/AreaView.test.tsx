@@ -19,11 +19,13 @@ const team = [
 const analysis = analyzeTeam(team, fixtureData);
 const withMeta = () => rateTeam(team, fixtureData, 'it')!;
 const noMeta = () => rateTeam(team, { ...fixtureData, ignoreMeta: true }, 'it')!;
+/** Il meta dentro Offesa e Difesa (Coverage meta): solo dove il Meta non è un'area a sé, cioè in doppio. */
+const metaInside = () => rateTeam(team, { ...fixtureData, formatId: 'natdexdoubles' }, 'it')!;
 const tabs = () => screen.getAllByRole('tab').map(tab => tab.textContent!.trim());
 
 describe('vista di un\'area sulla pagina', () => {
   it('Difesa: sottostatistiche calcolate, Generale aperta di default', () => {
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
+    renderIt(<AreaView rating={metaInside()} area="defense" team={team} analysis={analysis} problems={[]} />);
     expect(tabs()).toEqual(expect.arrayContaining(['Recupero', 'Coverage tipi', 'Coverage meta']));
     expect(tabs()).not.toContain('Robustezza');
     expect(screen.getByRole('tab', { name: /^Generale/ })).toHaveAttribute('aria-selected', 'true');
@@ -44,7 +46,7 @@ describe('vista di un\'area sulla pagina', () => {
     renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis} problems={[]} />);
     expect(screen.getAllByRole('tab')[0].querySelector('span')!.textContent).toBe('Bonus/Malus');
     expect(screen.getByRole('region', { name: 'Sul voto' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Core' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /^(\d )?Core( \+\d+)?$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Tutte le voci possibili/ })).toBeInTheDocument();
   });
 
@@ -243,6 +245,22 @@ describe('problemi delle aree', () => {
     expect(keys('strength')).toEqual(['meta:Zapdos', 'coverage:Fairy', 'metaHit:Toxapex']);
     expect(keys('bonusMalus')).toEqual(['roles:important', 'conditions:pivot', 'redundancy:hazards']);
     expect(keys('speed')).toEqual([]);
+    // Col Meta a sé le minacce del meta non stanno nelle strisce di Offesa e Difesa (regola vecchia, fuori dal voto)
+    const apart = (area: Parameters<typeof problemsOf>[1]) => problemsOf(all, area, true).map(x => x.key);
+    expect(apart('defense')).toEqual(['defense:Fire']);
+    expect(apart('strength')).toEqual(['coverage:Fairy']);
+    expect(apart('bonusMalus')).toEqual(['roles:important', 'conditions:pivot', 'redundancy:hazards']);
+  });
+
+  it('col Meta a sé una minaccia che arriva lo stesso nella testata porta alla scheda Meta su di lei', async () => {
+    const user = userEvent.setup();
+    const onArea = vi.fn();
+    const threat: CoachProblem = { severity: 'minor', category: 'meta', text: 'Minaccia scoperta: Zapdos', fixes: [], key: 'meta:Zapdos', subjects: ['Zapdos'], usage: 0.118 };
+    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[threat]} onArea={onArea} />);
+    const chip = screen.getByRole('list', { name: 'Problemi in Difesa' }).querySelector<HTMLElement>('.area-chip')!;
+    expect(chip).toHaveAccessibleDescription(/Vai a Meta$/);
+    await user.click(chip);
+    expect(onArea).toHaveBeenCalledWith('meta', { kind: 'metaThreat', species: 'Zapdos', open: true });
   });
 
   it('una minaccia del meta nella testata della Difesa: icona e nome del Pokémon, il testo intero nel tooltip', async () => {
@@ -270,7 +288,7 @@ describe('problemi delle aree', () => {
 
 describe('dai problemi delle aree a dove si sistemano', () => {
   const threatOf = (side: 'defense' | 'strength') => {
-    const rating = withMeta();
+    const rating = metaInside();
     const rows = side === 'defense' ? rating.defense.coverageMeta!.rows : rating.offense.coverageMeta!.rows;
     return rows.at(-1)!.species;
   };
@@ -307,13 +325,14 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     expect(onCoaching).toHaveBeenLastCalledWith(undefined);
   });
 
+  // In doppio (meta dentro Offesa e Difesa); col Meta a sé la pillola porta alla scheda Meta ("problemi delle aree")
   it('una minaccia nella testata porta a Coverage meta con la minaccia accesa (prima colonna), non al Coaching', async () => {
     const user = userEvent.setup();
     const onCoaching = vi.fn();
     for (const area of ['defense', 'strength'] as const) {
       const species = threatOf(area);
       const problem = metaProblem(species, area === 'defense' ? 'meta' : 'metaHit');
-      const { unmount } = renderIt(<AreaView rating={withMeta()} area={area} team={team} analysis={analysis} problems={[problem]} advice={adviceFor(problem.key)} onCoaching={onCoaching} />);
+      const { unmount } = renderIt(<AreaView rating={metaInside()} area={area} team={team} analysis={analysis} problems={[problem]} advice={adviceFor(problem.key)} onCoaching={onCoaching} />);
       const chip = within(screen.getByRole('list', { name: /^Problemi in / })).getByRole('button', { name: new RegExp(species) });
       expect(chip).toHaveAccessibleDescription(`${problem.text} · Vai a Coverage meta`);
       await user.click(chip);
@@ -347,7 +366,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
       const user = userEvent.setup();
       const species = threatOf('defense');
       const water: CoachProblem = { ...fireProblem, key: 'defense:Water', text: 'Nessuno regge Acqua', subjects: ['Water'] };
-      renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, metaProblem(species)]} onCoaching={() => {}} />);
+      renderIt(<AreaView rating={metaInside()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, metaProblem(species)]} onCoaching={() => {}} />);
       const more = screen.getByRole('button', { name: /^Altri 2 problemi:/ });
       expect(more).toHaveAttribute('aria-expanded', 'false');
       await user.click(more);
@@ -379,7 +398,7 @@ describe('dai problemi ai fogli, sulle carte', () => {
   it('la pillola di una minaccia apre Coverage meta col foglio della minaccia; nel foglio "Sistemalo nel Coaching" sul problema', async () => {
     const user = userEvent.setup();
     const onCoaching = vi.fn();
-    const rating = withMeta();
+    const rating = metaInside();
     const species = rating.defense.coverageMeta!.rows.at(-1)!.species;
     const problem: CoachProblem = { severity: 'minor', category: 'meta', text: `Senza check contro ${species}`, fixes: [], key: `meta:${species}`, subjects: [species] };
     renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[problem]} onCoaching={onCoaching} />);

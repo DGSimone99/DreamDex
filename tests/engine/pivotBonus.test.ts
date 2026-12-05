@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { rankedChanges } from '../../src/engine/coach';
 import { PIVOT_POINTS, pivotLinks, type PivotParts } from '../../src/engine/pivotBonus';
@@ -7,6 +6,7 @@ import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { rankByTeamGain, type TeamGain } from '../../src/engine/teamGain';
 import { TYPES, type TypeName } from '../../src/engine/types';
 import { fixtureData } from '../fixtures/data';
+import { SAMPLE_TEAMS } from '../fixtures/sampleTeams';
 
 /** Un membro coi soli numeri che la regola legge: velocità, quanto regge, quanto attacca, e i tipi che para. */
 interface Spec {
@@ -146,12 +146,12 @@ describe('Pivot sfruttato: nel voto', () => {
 
 describe('Pivot sfruttato: nel Coaching', () => {
   const ouData = { ...fixtureData, formatId: 'ou' as const };
-  // Il team di riferimento del banco: Corviknight (posto 4) ha U-turn, regge il colpo e fa entrare i compagni fragili
-  const reference = (JSON.parse(readFileSync('tests/fixtures/referenceTeams.json', 'utf8')) as { team: TeamSet[] }[])[0].team;
+  // Un team d'esempio: Corviknight (posto 4) ha U-turn, regge il colpo e fa entrare i compagni fragili
+  const reference = SAMPLE_TEAMS[0].team;
   const without = reference.map((set, i) => (i === 4 ? { ...set, moves: set.moves.map(move => (move === 'U-turn' ? 'Defog' : move)) } : set));
   const hasBonus = (team: TeamSet[]) => rateTeam(team, ouData)!.bonus.items.some(i => i.catalog === 'pivotLink');
 
-  it('il team di riferimento ha il bonus; senza la mossa pivot no', () => {
+  it('il team di esempio ha il bonus; senza la mossa pivot no', () => {
     expect(reference[4].species).toBe('Corviknight');
     expect(hasBonus(reference)).toBe(true);
     expect(hasBonus(without)).toBe(false);

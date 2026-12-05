@@ -1,4 +1,4 @@
-import { battleAbility, battleSpecies, getMove, getSpecies, hasPriorityAttack, isDefined, STAT_ABILITIES, toID } from './dex';
+import { battleAbility, battleSpecies, dex, getMove, getSpecies, hasPriorityAttack, isDefined, STAT_ABILITIES, toID } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
 import { mostCommonSet, type TeamSet } from './sets';
 import { statLines } from './statCalc';
@@ -102,6 +102,21 @@ export const DOUBLES_LIST: SubRole[] = [
  */
 export const rolesListFor = (v: SubRoleValues, rules: FormatRules, min = 0.5): SubRole[] =>
   (isOneType(rules) ? DOUBLES_LIST.filter(r => (v[r] ?? 0) >= min) : rolesList(v, min));
+
+/**
+ * La soglia del muro speciale per chi investe nella Difesa Speciale (natura che la alza e almeno SPECIAL_WALL_EVS EV):
+ * 88 mila invece di 95 mila in National Dex OU, la stessa proporzione negli altri formati. Il Gliscor difensivo speciale
+ * (Careful, 170–230 EV) fa 89–94 mila ed è il muro speciale tipico del formato: restava fuori, e "Balance senza Muro
+ * Speciale" colpiva team da torneo che lo avevano (2026-11-28). La soglia non scende per tutti: a 88 mila entrerebbero
+ * attaccanti robusti di natura (Volcarona, Tapu Lele, Raging Bolt).
+ */
+export const INVESTED_SPECIAL_WALL = 88 / 95;
+export const SPECIAL_WALL_EVS = 128;
+/** La soglia del muro speciale per questo set: quella del formato, più bassa se investe nella Difesa Speciale. */
+export function specialWallBar(set: TeamSet, rules: FormatRules): number {
+  const invests = dex.natures.get(set.nature ?? '').plus === 'spd' && (set.evs?.spd ?? 0) >= SPECIAL_WALL_EVS;
+  return rules.wallIndex.special * (invests ? INVESTED_SPECIAL_WALL : 1);
+}
 
 /** Indice di muro: PS x Dif e PS x DifSp sulle statistiche reali (livello 100), con i moltiplicatori di strumento e abilità. */
 export function wallIndex(set: TeamSet): { physical: number; special: number } {
@@ -235,7 +250,7 @@ function computeSetSubRoles(set: TeamSet, rules: FormatRules): SubRoleValues {
   // Difesa
   const wall = wallIndex(set);
   if (wall.physical >= rules.wallIndex.physical) put('physicalWall', 1);
-  if (wall.special >= rules.wallIndex.special) put('specialWall', 1);
+  if (wall.special >= specialWallBar(set, rules)) put('specialWall', 1);
   ids.forEach(id => put('recovery', RECOVERY[id] ?? 0));
   if (ability === 'regenerator') put('recovery', 1);
   // Poison Heal col veleno di Toxic Orb cura un ottavo a turno, sempre: un recupero vero (Gliscor)
@@ -448,7 +463,7 @@ export function measureWith(set: TeamSet, team: TeamSet[], data: EngineData, poo
   if (base.specialWall) put('specialWall', base.specialWall, 'wall');
   for (const r of reasons) {
     if (r.role === 'physicalWall') { r.index = wall.physical; r.threshold = rules.wallIndex.physical; }
-    if (r.role === 'specialWall') { r.index = wall.special; r.threshold = rules.wallIndex.special; }
+    if (r.role === 'specialWall') { r.index = wall.special; r.threshold = specialWallBar(set, rules); }
   }
   const clay = toID(set.item) === 'lightclay' ? 1 : 0.75;
   const snow = teamField(team).weather === 'snow';

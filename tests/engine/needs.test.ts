@@ -78,7 +78,10 @@ describe('tabella dei livelli per archetipo', () => {
       expect(levelOf(a, 'speedControl')).toBe('ignored');
     }
     expect(levelOf('hyperOffense', 'hazards')).toBe('important');
-    expect(levelOf('bulkyOffense', 'hazards')).toBe('important');
+    // 2026-11-29: nel Bulky Offense Hazard e Controllo Hazard essenziali, i due muri e il Recupero importanti
+    expect(levelOf('bulkyOffense', 'hazards')).toBe('essential');
+    expect(levelOf('bulkyOffense', 'removal')).toBe('essential');
+    expect(levelOf('bulkyOffense', 'physicalWall')).toBe('important');
     expect(levelOf('balance', 'hazards')).toBe('essential');
     expect(levelOf('semiStall', 'hazards')).toBe('essential');
     expect(levelOf('stall', 'hazards')).toBe('essential');
@@ -173,7 +176,8 @@ describe('tabella dei livelli per archetipo', () => {
   it('interruttore spento: i muri minori diventano ignorati, Recupero essenziale da balance in giù e ignorato altrove', () => {
     setRolesCountMeasured(false);
     expect(levelOf('hyperOffense', 'physicalWall')).toBe('ignored');
-    expect(levelOf('bulkyOffense', 'specialWall')).toBe('ignored');
+    expect(levelOf('hyperOffense', 'specialWall')).toBe('ignored');
+    expect(levelOf('bulkyOffense', 'specialWall')).toBe('important');
     expect(levelOf('hyperOffense', 'physicalSweeper')).toBe('ignored');
     expect(levelOf('stall', 'physicalBreaker')).toBe('ignored');
     // Le voci essenziali non cambiano, i gruppi degli attaccanti nemmeno
@@ -183,7 +187,8 @@ describe('tabella dei livelli per archetipo', () => {
     expect(levelOf('stall', 'recovery')).toBe('essential');
     expect(levelOf('semiStall', 'recovery')).toBe('essential');
     expect(levelOf('balance', 'recovery')).toBe('essential');
-    expect(levelOf('bulkyOffense', 'recovery')).toBe('ignored');
+    expect(levelOf('bulkyOffense', 'recovery')).toBe('important');
+    expect(levelOf('hyperOffense', 'recovery')).toBe('ignored');
     expect(levelOf('hyperOffense', 'recovery')).toBe('ignored');
     // Le altre famiglie restano com'erano
     expect(levelOf('hyperOffense', 'pivot')).toBe('minor');
@@ -373,6 +378,40 @@ describe('interruttore del doppio conteggio', () => {
     expect(levelOf('hyperOffense', 'physicalWall')).toBe('ignored');
     expect(levelOf('stall', 'recovery')).toBe('essential');
     expect(levelOf('balance', 'recovery')).toBe('essential');
-    expect(levelOf('bulkyOffense', 'recovery')).toBe('ignored');
+    expect(levelOf('bulkyOffense', 'recovery')).toBe('important');
+    expect(levelOf('hyperOffense', 'recovery')).toBe('ignored');
+  });
+});
+
+describe('Controllo Hazard coperto dai membri che non soffrono le trappole (2026-11-28)', () => {
+  // L'Hyper Offense di sopra senza chi toglie le trappole: Glimmora e Great Tusk senza Mortal Spin e Rapid Spin
+  const noRemoval = (items: Record<string, string>, abilities: Record<string, string> = {}): TeamSet[] => hyperOffense.map(m => ({
+    ...m, item: items[m.species] ?? m.item, ability: abilities[m.species] ?? m.ability,
+    moves: m.moves.map(x => (x === 'Mortal Spin' ? 'Sludge Wave' : x === 'Rapid Spin' ? 'Close Combat' : x)),
+  }));
+  const failures = (team: TeamSet[]) => teamRolesArea(team, fixtureData, 'it').failures.map(f => f.text);
+
+  it('senza controllo e con un solo membro al sicuro il malus resta', () => {
+    const team = noRemoval({ 'Tapu Lele': 'Heavy-Duty Boots' });
+    expect(teamNeeds(team, fixtureData).importantMissing).toContain('removal');
+    expect(failures(team).some(f => f.includes('Controllo Hazard'))).toBe(true);
+  });
+
+  it('con due membri con Heavy-Duty Boots o Magic Guard la voce è coperta, e li mostra come chi la porta', () => {
+    const team = noRemoval({ 'Tapu Lele': 'Heavy-Duty Boots' }, { 'Iron Valiant': 'Magic Guard' });
+    const needs = teamNeeds(team, fixtureData);
+    expect(needs.importantMissing).not.toContain('removal');
+    expect(needs.hazardProof.map(p => p.species)).toEqual(['Iron Valiant', 'Tapu Lele']);
+    const area = teamRolesArea(team, fixtureData, 'it', needs);
+    expect(failures(team).some(f => f.includes('Controllo Hazard'))).toBe(false);
+    expect(area.rows.find(r => r.key === 'removal')?.by.map(b => b.source)).toEqual(['Magic Guard', 'Heavy-Duty Boots']);
+  });
+
+  it('se un membro toglie già le trappole la regola non serve; in un team incompleto non vale', () => {
+    const boots = hyperOffense.map(m => (m.species === 'Tapu Lele' || m.species === 'Kingambit' ? { ...m, item: 'Heavy-Duty Boots' } : m));
+    expect(teamNeeds(boots, fixtureData).hazardProof).toEqual([]);
+    const four = noRemoval({ 'Tapu Lele': 'Heavy-Duty Boots', Kingambit: 'Heavy-Duty Boots' }).slice(0, 4);
+    expect(teamNeeds(four, fixtureData).hazardProof).toEqual([]);
+    expect(teamNeeds(four, fixtureData).values.removal).toBeLessThan(0.5);
   });
 });

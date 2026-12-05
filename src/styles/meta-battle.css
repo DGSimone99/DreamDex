@@ -1,0 +1,340 @@
+/* Scheda Meta: il piano e la sua prova (2026-12-02, critique 26/40 + mockup chiaro.html A in Materiale DreamDex/meta-schermo-lotta).
+   Dall'alto: un solo titolo (nome, punteggio, quanto costa, con quanta vita resta chi la chiude), le carte del piano (l'unico
+   comando), sotto i turni del passo scelto a tutta larghezza (una riga per azione, tutti in vista), in fondo le altre strade
+   e chi non mandare. */
+
+/* Il set della minaccia (nel foglio del telefono): chip per strumento e abilità, pillole per le mosse */
+/* Una famiglia sola di pezzetti (2026-12-03, critique coerenza): mosse, chip, ruoli, "T1", Velocità e "+N" alti 22 px */
+.ma-detail, .ma-sheet, .bt-menu { --pill-h: 22px; }
+.bt-row .mvp-sm { --mvp-h: var(--pill-h); }
+.bt-row .bt-speed { height: var(--pill-h); }
+
+/* ===== Il dettaglio: una colonna; i turni prendono l'altezza che resta ===== */
+.ma-detail:has(.bt) { display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-6) var(--sp-9) var(--sp-5); }
+/* Alto quanto il contenuto (si stringe solo se manca spazio): "Da non mandare" subito sotto il piano */
+.ma-detail .ma-play { display: flex; flex-direction: column; gap: var(--sp-5); flex: 0 1 auto; min-height: 0; }
+.ad-panel .ma-play-head { display: flex; align-items: baseline; gap: var(--sp-5); margin: 0; min-width: 0; }
+.ma-play-head .ma-top { display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0; flex: none; }
+.ad-panel .ma-play-head .ma-top-name { white-space: nowrap; cursor: help; }
+.ad-panel .ma-play-head .ma-top-line { font-size: var(--fs-small); }
+/*
+ * Il verdetto (2026-12-03): sul computer una riga sola accanto al nome (utente: il riquadro grande schiacciava i turni):
+ * il punteggio, la frase del piano coi nomi colorati (chi perdi rosso, chi la chiude verde), poi in grigio la fascia e le
+ * altre strade: un riquadro basso su due righe, accanto al nome sul computer.
+ */
+.ad-panel .ma-play-head { flex-wrap: nowrap; align-items: center; gap: var(--sp-6); }
+.ma-verdict { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px var(--sp-6); padding: var(--sp-3) var(--sp-6);
+  border-radius: var(--alt-r); background: linear-gradient(90deg, color-mix(in srgb, var(--good) 9%, var(--band)), var(--band)); box-shadow: inset 0 0 0 1px var(--line); }
+.ma-v-score { grid-column: 1; grid-row: 1 / 3; }
+.ma-v-say, .ma-v-sub { grid-column: 2; }
+.ma-v-score .ma-top-score { font: 800 italic 24px/1 var(--display); }
+.ma-v-score .ma-top-line { font-size: var(--fs-body); }
+.ma-v-say { min-width: 0; margin: 0; font: 700 var(--fs-section)/1.3 var(--ui); color: var(--text); }
+.ma-v-lost { color: var(--bad); }
+.ma-v-closer { color: var(--good); }
+.ma-v-sub { margin: 0; font-size: var(--fs-small); color: var(--muted); }
+/* Sul computer (2026-12-04, utente): lo sprite della minaccia apre il riquadro al posto del titolo, a destra chi la manda fuori */
+.ma-verdict.has-lead { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.ma-verdict .ma-top { grid-column: 1; grid-row: 1 / 3; }
+.ma-verdict.has-lead .ma-v-score { grid-column: 2; }
+.ma-verdict.has-lead .ma-v-say, .ma-verdict.has-lead .ma-v-sub { grid-column: 3; }
+.ma-top-mon { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--alt-r); }
+.ma-top-mon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ma-v-mini { grid-column: -2; grid-row: 1 / 3; display: flex; align-items: center; gap: var(--sp-2); }
+.ma-v-mini > span { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.ma-v-mini > span + span::before { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: var(--sp-1); }
+.ma-v-fell img, .ma-v-fell canvas { opacity: .45; filter: grayscale(1); }
+/* Nella pagina della minaccia (lo sprite della minaccia è già nella barra in alto): punteggio, frase, chi la manda fuori;
+   sul telefono stretto gli sprite del piano stanno solo nelle carte */
+.ma-verdict:not(.has-lead):has(.ma-v-mini) { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-width: 599px) { .ma-sheet .ma-v-mini { display: none; } }
+@media (max-width: 599px) { .ma-sheet .ma-verdict.has-stop:has(.ma-stop) { grid-template-columns: auto minmax(0, 1fr); } .ma-sheet .ma-stop { grid-column: 1 / -1; grid-row: 3; justify-self: end; margin-top: var(--sp-2); } }
+/*
+ * "Chi la ferma?" (2026-12-04, utente, mockup 1 e 1b): l'ultima colonna del verdetto, dopo gli sprite del piano. Dove la
+ * frase non ci sta più in una riga (.tight, misurato) gli sprite si nascondono, il pulsante resta.
+ */
+.ma-stop { grid-column: -2; grid-row: 1 / 3; display: inline-flex; align-items: center; gap: var(--sp-2); height: 30px; padding: 0 var(--sp-5);
+  border: 0; border-radius: var(--alt-r); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent);
+  font: 700 var(--fs-body)/1 var(--ui); white-space: nowrap; cursor: pointer; }
+.ma-stop::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+@media (hover: hover) { .ma-stop:hover { background: color-mix(in srgb, var(--accent) 22%, var(--band)); } }
+.ma-stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ma-verdict.has-stop .ma-v-mini { grid-column: -3; }
+.ma-verdict.has-lead.has-stop:has(.ma-v-mini) { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+.ma-verdict:not(.has-lead).has-stop:has(.ma-v-mini) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.ma-verdict.has-lead.has-stop:not(:has(.ma-v-mini)), .ma-verdict.has-lead.has-stop.tight { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.ma-verdict:not(.has-lead).has-stop:not(:has(.ma-v-mini)), .ma-verdict:not(.has-lead).has-stop.tight { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ma-verdict.has-stop.tight .ma-v-mini { display: none; }
+
+/* ===== Le carte del piano: l'unico comando ===== */
+.bt { display: flex; flex-direction: column; gap: var(--sp-5); flex: 1; min-height: 0; min-width: 0; }
+.bt > * { min-width: 0; }
+.bt-steps { display: flex; align-items: stretch; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.bt-step { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
+/* Fra una carta e la successiva la freccia dell'app (due bordi di 2 px ruotati), al centro del varco */
+.bt-step + .bt-step::before { content: ''; position: absolute; left: calc(-1 * var(--sp-8)); top: 50%; width: 7px; height: 7px; margin-left: calc(var(--sp-8) / 2 - 6px);
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-50%) rotate(-45deg); }
+.bt-step-btn { display: grid; grid-template-columns: auto 48px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-4); width: 100%; min-width: 0;
+  padding: var(--sp-3) var(--sp-6) var(--sp-3) var(--sp-4); border: 0; border-radius: var(--alt-r); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line);
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.bt-step-btn .sprite, .bt-step-btn .bt-anon { grid-row: 1 / 3; grid-column: 2; margin: -4px 0; }
+.bt-step-n { grid-row: 1 / 3; font: 800 italic var(--fs-title-l)/1 var(--display); color: var(--faint); }
+.bt-step-top { grid-column: 3; display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.bt-step-name { min-width: 0; font-size: var(--fs-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-step-top .ma-role { flex: none; margin: 0; }
+/* "Check possibile": chi cade nel piano ma da solo la batterebbe; più leggero del ruolo, il quando nel fumetto */
+/* Sul bordo in alto della carta, come il "+N" ma a sinistra: non ruba spazio a nome e frase */
+.bt-step-use .ma-role.ma-maybe { position: absolute; top: -11px; left: var(--sp-8); z-index: 1; margin: 0; padding: 0 var(--sp-3); background: var(--ground); }
+.ma-role.ma-maybe { color: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); cursor: help; }
+.bt-step-use { grid-column: 3; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-step-r { grid-column: 4; grid-row: 1 / 3; text-align: right; font: 800 italic var(--fs-section)/1.1 var(--display); color: var(--good); white-space: nowrap; }
+.bt-step-r small { display: block; margin-top: var(--sp-1); font: 600 var(--fs-small)/1.2 var(--ui); color: var(--muted); }
+/* Rosso quando cade il tuo, verde quando cade lei */
+.bt-step-r.r-ko { color: var(--bad); }
+.bt-step-r.r-sets, .bt-step-r.r-pivot, .bt-step-r.r-out { color: var(--accent-ink); }
+@media (hover: hover) { .bt-step-btn:not(.on):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--line)); } }
+.bt-step-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bt-step-btn.on { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--accent); }
+.bt-step-btn.on .bt-step-n { color: var(--accent-ink); }
+/* Chi la chiude (2026-12-02, utente): è il passo che conta. Carta più larga, sprite più grande, tinta e bordo verdi,
+   nome ed esito più grandi; scelta, resta col bordo ciano come le altre */
+.bt-step.closer { flex-grow: 1.45; }
+.bt-step-btn.closer { grid-template-columns: auto 60px minmax(0, 1fr) auto; background: color-mix(in srgb, var(--good) 9%, var(--raised));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 70%, var(--line)); }
+.bt-step-btn.closer .bt-step-name { font-size: var(--fs-title-s); }
+.bt-step-btn.closer .bt-step-r { font-size: var(--fs-title); }
+.bt-step-btn.closer .bt-step-n { color: var(--good); }
+.bt-step-btn.closer.on { background: color-mix(in srgb, var(--good) 9%, var(--accent-wash)); box-shadow: inset 0 0 0 2px var(--accent); }
+@media (hover: hover) { .bt-step-btn.closer:not(.on):hover { box-shadow: inset 0 0 0 2px var(--good); } }
+.bt-anon { display: grid; place-items: center; width: 48px; height: 48px; border: 1px dashed var(--line); border-radius: 50%; font: 800 var(--fs-small)/1 var(--display); color: var(--faint); }
+
+/* ===== I turni del passo scelto: una riga per azione, a tutta larghezza ===== */
+.bt-log { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.bt-log-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-6); padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid var(--line-soft);
+  font-size: var(--fs-small); color: var(--muted); }
+.bt-log-title { min-width: 0; }
+.bt-log-title > b { font-weight: 600; color: var(--text); }
+.bt-head-risk { display: block; font-size: var(--fs-small); line-height: 1.3; }
+.bt-head-risk b { color: var(--warn); font-weight: 600; }
+/* La vita della minaccia che scende in questo passo: in rosso la parte persa */
+.bt-foe-hp { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-caption); white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); }
+.bt-foe-name { font-weight: 600; color: var(--accent-2-ink); }
+.bt-bar { position: relative; display: block; width: 110px; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--accent-2) 14%, var(--field)); overflow: hidden; }
+.bt-bar i { position: absolute; inset: 0 auto 0 0; background: var(--warn); }
+.bt-bar s { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--bad) 60%, transparent); }
+.bt-lines { flex: 1; min-height: 0; overflow: hidden; margin: 0; padding: var(--sp-3) var(--sp-3); list-style: none; }
+/* I turni divisi (2026-12-02, utente): ogni turno è un riquadro a fondo alterno, staccato dal precedente; l'ingresso prima
+   del turno 1 ha la tinta ciano leggera. Dentro un turno le righe non hanno righe di separazione */
+.bt-row { display: grid; grid-template-columns: 34px minmax(0, 230px) auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-5); min-height: 32px; padding: var(--sp-2) var(--sp-4);
+  background: color-mix(in srgb, var(--raised) 22%, transparent); }
+.bt-row.teven { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.bt-row.tentry { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.bt-row.tstart, .bt-row.tentry:first-child { margin-top: var(--sp-3); box-shadow: inset 0 1px 0 var(--line); }
+.bt-row:first-child { margin-top: 0; }
+.bt-t b { display: inline-flex; align-items: center; height: var(--pill-h); padding: 0 var(--sp-3); border-radius: var(--alt-r-sm); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line);
+  font: 800 italic var(--fs-caption)/1 var(--display); color: var(--text); }
+.bt-whocell { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+.bt-who { --bar: var(--accent); min-width: 0; padding-left: var(--sp-4); border-left: 3px solid var(--bar); font-size: var(--fs-small); font-weight: 700; color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-row.foe .bt-who { --bar: var(--accent-2); color: var(--accent-2-ink); cursor: help; }
+.bt-row.foe .bt-who:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Chi muove prima: il chip della Velocità della Matchup dell'editor (.duel-speed), qui fuori dalla sua griglia */
+.bt-speed { flex: none; grid-column: auto; grid-row: auto; justify-self: auto; cursor: help; }
+.bt-foe-name { cursor: help; }
+/* Sprite e nome che aprono la carta del set: il contenitore non cambia la griglia o la riga della carta */
+.bt-mon { display: contents; }
+.bt-step-name { cursor: help; }
+.bt-row .mvp { min-width: 0; padding-right: var(--sp-3); }
+.bt-row .mvp-tail { display: none; }
+.bt-chip { display: inline-flex; align-items: center; height: var(--pill-h); padding: 0 var(--sp-3); border-radius: var(--alt-r-sm); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--fs-caption); font-weight: 600; white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+.bt-rest { min-width: 0; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-n { min-width: 64px; text-align: right; font: 800 italic var(--fs-body)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+/* Il danno del colpo che manda KO, prima di "KO": nel colore del testo, non del KO */
+.bt-n-dmg { margin-right: var(--sp-3); color: var(--text); }
+.bt-n.ko { color: var(--bad); }
+.bt-n.ko-foe, .bt-n.up { color: var(--good); }
+/* Aperti tutti i turni a mano: lì scorrono */
+
+/* ===== I passi in fila (2026-12-02, utente, mockup responsive.html): pagina del telefono e del tablet, dettaglio stretto.
+   Ogni carta coi suoi turni subito sotto; niente carta scelta, si scorre ===== */
+.ma-sheet .an-sheet-body > * { min-width: 0; }
+.ma-sheet .ma-play { display: flex; flex-direction: column; gap: var(--sp-6); }
+.ma-sheet .ma-play-head { display: flex; gap: var(--sp-3); }
+.ma-sheet .ma-verdict, .ma-detail.stacked .ma-verdict { gap: 2px var(--sp-5); padding: var(--sp-3) var(--sp-5); }
+.bt-stack > .bt-steps { flex-direction: column; gap: var(--sp-8); }
+.bt-stack .bt-step { flex-direction: column; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.bt-stack .bt-step.closer { background: color-mix(in srgb, var(--good) 6%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 70%, var(--line)); }
+/* Fra un passo e il successivo la freccia in giù, nel varco */
+.bt-stack .bt-step + .bt-step::before { left: 50%; top: calc(-1 * var(--sp-8) / 2); margin: -6px 0 0 -4px; transform: rotate(45deg); }
+/* La carta è la testa del passo: non un pulsante (niente bordo proprio, niente puntatore) */
+/* Spaziature (2026-12-03, utente): un solo margine interno di 12 px per testa, turni ed esito */
+.bt-stack .bt-card { grid-template-columns: auto 48px minmax(0, 1fr); padding: var(--sp-6) var(--sp-6) var(--sp-5); background: none; box-shadow: none; cursor: default; }
+.bt-stack .bt-card.closer { grid-template-columns: auto 60px minmax(0, 1fr); background: none; box-shadow: none; }
+.bt-stack .bt-step-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+.bt-stack .bt-step-name { overflow: visible; white-space: normal; }
+/* La frase e "Check possibile" sulla stessa linea, centrati fra loro */
+.bt-stack .bt-step-use { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); white-space: normal; }
+/* "Check possibile" nella riga della frase, non sul bordo (il bordo è del passo intero) */
+.bt-stack .bt-step-use .ma-role.ma-maybe { position: static; margin: 0; background: none; }
+.bt-stack .bt-log { margin: 0 var(--sp-6); }
+.bt-stack .bt-log-head { grid-template-columns: 1fr; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); }
+.bt-stack .bt-foe-hp { display: flex; }
+.bt-stack .bt-bar { flex: 1; width: auto; min-width: 60px; }
+.bt-stack .bt-lines { overflow: visible; padding: var(--sp-4); }
+.bt-stack .bt-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who n' 'mv mv' 'rest rest'; row-gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+.bt-stack .bt-whocell { grid-area: who; flex-wrap: wrap; row-gap: var(--sp-1); }
+/* "T1" dentro la riga, prima del nome: niente colonna vuota */
+.bt-stack .bt-whocell .bt-t { flex: none; }
+/* La mossa sta in un involucro nascosto ai lettori (leggono la frase intera): fuori dalla griglia */
+.bt-mv { display: contents; }
+.bt-stack .bt-row .bt-mv > .mvp, .bt-stack .bt-row > .bt-chip { grid-area: mv; justify-self: start; }
+.bt-stack .bt-row > .bt-nomove { display: none; }
+.bt-stack .bt-rest { grid-area: rest; white-space: normal; }
+.bt-stack .bt-rest:empty { display: none; }
+.bt-stack .bt-n { grid-area: n; align-self: start; }
+/* L'esito in fondo al passo, come il registro di una lotta: chi, poi l'esito nel suo colore */
+.bt-step-end { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-4); margin: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6);
+  font: 800 italic var(--fs-title)/1.2 var(--display); color: var(--text); }
+.bt-step-end b { font-weight: 800; color: var(--good); }
+.bt-step-end.r-ko b { color: var(--bad); }
+.bt-step-end.r-sets b, .bt-step-end.r-pivot b, .bt-step-end.r-out b { color: var(--accent-ink); }
+.bt-step-end small { flex-basis: 100%; font: 600 var(--fs-small)/1.3 var(--ui); color: var(--muted); }
+/* Le alternative: una riga larga in fondo al passo, alta 44 px */
+.bt-plus.wide { position: static; display: flex; align-items: center; gap: var(--sp-4); width: 100%; height: auto; min-height: 44px; padding: 0 var(--sp-6);
+  border-top: 1px solid var(--line-soft); border-radius: 0; background: none; box-shadow: none; font: 700 var(--fs-small)/1.2 var(--ui); text-align: left; }
+.bt-plus.wide::after { content: ''; flex: none; width: 7px; height: 7px; margin: 0 var(--sp-2) 0 var(--sp-1); border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.bt-plus-title { flex: 1; min-width: 0; }
+.bt-plus-n { display: inline-flex; align-items: center; height: 26px; padding: 0 var(--sp-5); font-size: var(--fs-small); border-radius: var(--alt-r-sm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+@media (hover: hover) { .bt-plus.wide:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: none; } }
+.bt-plus.wide.open { background: var(--accent-wash); color: var(--accent-ink); }
+.bt-plus.wide:focus-visible { outline-offset: -2px; }
+.ma-detail.stacked .ma-play-head { flex-wrap: wrap; position: sticky; top: calc(-1 * var(--sp-6)); z-index: 3; margin: calc(-1 * var(--sp-6)) calc(-1 * var(--sp-9)) 0; padding: var(--sp-5) var(--sp-9);
+  background: var(--panel); border-bottom: 1px solid var(--line-soft); }
+.ma-detail.stacked .ma-verdict { flex-basis: 100%; }
+/* Nel dettaglio stretto il riquadro resta fisso in alto: piccolo (sprite 48, senza gli sprite del piano: le carte sono subito
+   sotto), così i turni hanno spazio (2026-12-04, utente) */
+.ma-detail.stacked .ma-top-mon img.sprite { width: 48px; height: 48px; }
+.ma-detail.stacked .ma-v-mini { display: none; }
+.ma-detail.stacked .ma-verdict.has-lead { grid-template-columns: auto auto minmax(0, 1fr); }
+.ma-detail.stacked .ma-verdict.has-lead.has-stop { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+/* Nel dettaglio stretto nome e punteggio restano in alto mentre si scorre (2026-12-03, critique) */
+/* La carta con un altro membro dopo una scelta: un lampo ciano che si spegne */
+@keyframes bt-flash { 0%, 35% { background-color: var(--accent-wash); } }
+.bt-step.bt-flash > .bt-step-btn, .bt-stack .bt-step.bt-flash { animation: bt-flash 1.2s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .bt-step.bt-flash > .bt-step-btn, .bt-stack .bt-step.bt-flash { animation: none; } }
+/* Nel dettaglio stretto il piano è alto quanto il contenuto (scorre il dettaglio): "Da non mandare" sotto, mai sopra i turni */
+.ma-detail.stacked .ma-play, .ma-detail.stacked .bt, .ma-detail.stacked .bt-log { flex: none; }
+
+/* ===== La pagina della minaccia (sotto i 1100 px, tranne il tablet in orizzontale): come il profilo Meta. Sul telefono
+   a tutto schermo; dal 760 px un pannello largo 620 che entra da destra sopra la lista scurita. In cima la barra
+   "‹ Torna alle minacce" con ‹ › per la minaccia vicina, ferma; il resto scorre insieme ===== */
+.an-sheet-back:has(> .ma-sheet) { place-items: stretch; padding: 0; }
+.help-dialog.an-sheet.ma-sheet { width: 100% !important; max-width: none; height: 100dvh; max-height: none; display: block; overflow-y: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 0; animation: sheet-up 0.24s var(--ease); }
+.an-sheet-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--sp-4); height: 52px; padding: 0 var(--sp-4) 0 var(--sp-2);
+  background: var(--panel); border-bottom: 1px solid var(--line-soft); }
+.an-sheet-backbtn { display: inline-flex; align-items: center; gap: var(--sp-3); height: 44px; padding: 0 var(--sp-5); border: 0; border-radius: var(--alt-r-sm); background: none;
+  font: 600 var(--fs-body) var(--ui); color: var(--accent-ink); cursor: pointer; }
+.an-sheet-backbtn .icon { width: 20px; height: 20px; }
+.an-sheet-backbtn:focus-visible, .an-sheet-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.an-sheet-nav { display: flex; gap: var(--sp-3); margin-left: auto; }
+.an-sheet-nav button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--alt-r-sm); background: var(--raised); color: var(--text); cursor: pointer; }
+.an-sheet-nav button .icon { width: 20px; height: 20px; }
+.an-sheet-nav button:disabled { opacity: 0.35; cursor: default; }
+@media (hover: hover) { .an-sheet-backbtn:hover { background: var(--raised); } .an-sheet-nav button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); } }
+.ma-sheet .an-sheet-head { padding: var(--sp-5) var(--sp-6); }
+.ma-sheet .an-sheet-body { overflow: visible; padding: var(--sp-6) var(--sp-6) calc(var(--sp-10) + env(safe-area-inset-bottom)); }
+@media (min-width: 760px) {
+  .an-sheet-back:has(> .ma-sheet) { place-items: stretch end; }
+  /* Più larga degli altri fogli (2026-12-03, utente): i turni ci stanno comodi */
+  .help-dialog.an-sheet.ma-sheet { width: min(760px, 94vw) !important; border-left: 1px solid var(--line); box-shadow: -18px 0 44px rgb(0 0 0 / 0.5); animation: sheet-left 0.24s var(--ease); }
+}
+/* Telefono in orizzontale: la testata più bassa (la sprite piccola) */
+@media (max-height: 500px) {
+  .ma-sheet .an-sheet-head { padding-block: var(--sp-3); }
+  .ma-sheet .an-sheet-lead { width: 40px; height: 40px; }
+  .ma-sheet .an-sheet-lead .sprite { transform: scale(0.72); }
+}
+@media (prefers-reduced-motion: reduce) { .help-dialog.an-sheet.ma-sheet { animation: none; } }
+
+/* ===== Col dito: tasti da 44 px ===== */
+@media (pointer: coarse) {
+  /* Il "+N" sul bordo della carta resta piccolo a vedersi, ma il tocco prende 44 px */
+  .bt-plus:not(.wide)::before { content: ''; position: absolute; inset: -12px -6px; }
+  .ma-other-btn { height: 44px; }
+  .bt-opt { min-height: 44px; }
+  /* "Chi la ferma?" resta come si vede, il tocco prende 44 px d'altezza */
+  .ma-stop { position: relative; }
+  .ma-stop::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
+  /* Le frecce dei turni: piccole a vedersi, il tocco su 44 × 44 */
+  .bt-page { position: relative; }
+  .bt-page::before { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%; }
+}
+
+/* Le alternative nel "+N" sulla carta (2026-12-02, utente, mockup B): il pulsante sul bordo in alto a destra della carta,
+   la tendina larga quanto la carta, una riga per piano */
+/* Più grande e più giù (2026-12-03, utente): metà dentro la carta */
+.bt-plus { position: absolute; top: -13px; right: var(--sp-6); z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-3); height: 26px; padding: 0 var(--sp-5); border: 0; border-radius: var(--alt-r-sm);
+  font: 700 var(--fs-small)/1 var(--ui); color: var(--accent-ink); background: var(--ground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); cursor: pointer; }
+/* La carta col "+N alternative" sul bordo scende un po' dentro: il pulsante non copre l'esito */
+.bt-step:has(> .bt-plus:not(.wide)) > .bt-step-btn { padding-top: var(--sp-8); }
+.bt-plus:not(.wide)::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.bt-plus.open:not(.wide)::after { margin-top: 3px; transform: rotate(225deg); }
+@media (hover: hover) { .bt-plus:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
+.bt-plus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bt-plus.open { background: var(--accent); color: var(--ground); }
+.bt-menu { position: fixed; z-index: 40; inset: auto; margin: 0; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-1);
+  padding: var(--sp-3); color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: var(--alt-r); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); animation: tip 0.14s var(--ease); }
+.bt-menu-h { padding: var(--sp-2) var(--sp-3) var(--sp-3); font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--col-head-ink); }
+.bt-opt { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); min-height: 40px; padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-3);
+  border: 0; border-radius: var(--alt-r-sm); color: inherit; background: none; font: 400 var(--fs-body)/1.2 var(--ui); text-align: left; cursor: pointer; }
+.bt-opt.cur { background: var(--accent-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.bt-opt.peek, .bt-opt:focus-visible { outline: none; background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
+.bt-opt-star { color: var(--warn); font-size: var(--fs-caption); }
+.bt-opt-who { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; white-space: nowrap; }
+.bt-opt-who b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.bt-opt-who .sprite { flex: none; margin: -4px -2px; }
+.bt-opt-anon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); color: var(--faint); font: 700 var(--fs-caption)/1 var(--ui); }
+.bt-opt-tag .ma-role { margin: 0; }
+/* Sotto il nome: chi perdi e chi cambia passo (2026-12-03, critique) */
+.bt-opt-main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.bt-opt-sub { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); padding-left: 32px; font: 600 var(--fs-caption)/1.3 var(--ui); }
+.bt-opt-cost { color: var(--warn); }
+.bt-opt-moved { color: var(--accent-ink); }
+.bt-opt-left { color: var(--muted); }
+.bt-menu-h { display: flex; justify-content: space-between; gap: var(--sp-4); }
+.bt-menu-best { color: var(--warn); text-transform: none; letter-spacing: 0; }
+.bt-menu[data-sheet] { max-height: none; border-radius: var(--alt-r) var(--alt-r) 0 0; padding-bottom: var(--sp-6); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); }
+.bt-menu[data-sheet] .bt-opt { min-height: 48px; }
+
+/* Quello che cambia rispetto al piano di prima: rosso se peggio, verde se meglio, giallo se solo diverso */
+.chg { border-radius: 3px; padding: 0 var(--sp-2); }
+.chg.worse { background: var(--bad-bg) !important; color: var(--bad) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
+.chg.better { background: var(--good-bg) !important; color: var(--good) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 45%, transparent); }
+.chg.same { background: var(--warn-bg) !important; color: var(--warn) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+.ma-role.chg { margin: 0; padding: 0 var(--sp-4); }
+
+/* Computer piccolo (sotto i 1280 px): nome e ruolo della carta vanno a capo invece di tagliarsi, e la frase dei turni
+   pure (su due righe); "+N turni" tiene conto dell'altezza */
+@media (max-width: 1279px) {
+  .bt:not(.bt-stack) .bt-step-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .bt:not(.bt-stack) .bt-step-name { overflow: visible; }
+  .bt:not(.bt-stack) .bt-rest { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+}
+/* Nei passi in fila la carta non si sceglie: niente bordo passandoci sopra */
+.bt-stack .bt-card.bt-step-btn:hover { box-shadow: none; }
+
+/* Le pagine dei turni (2026-12-04, utente: niente "Mostra altri turni", tutto rientra; se no pagine di turni interi) */
+.bt-pager { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.bt-page { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--alt-r-sm); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); cursor: pointer; }
+.bt-page:disabled { opacity: .35; cursor: default; }
+.bt-page:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .bt-page:not(:disabled):hover { background: var(--band); } }
+.bt-page-n { min-width: 3ch; text-align: center; font: 700 var(--fs-small)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--muted); }
+.bt-chev { width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateX(-1px) rotate(45deg); }
+.bt-chev.prev { transform: translateX(1px) rotate(-135deg); }
+
+/* Tornati dal Coaching dopo Applica (2026-12-04, mockup schermo 3): la riga verde sopra il verdetto, fino al prossimo cambio del team */
+.ma-back-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-5); border-radius: var(--alt-r-sm);
+  font: 700 var(--fs-body)/1.3 var(--ui); color: var(--text); background: color-mix(in srgb, var(--good) 14%, var(--band)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 45%, var(--line)); }
+.ma-back-line > .icon { flex: none; width: 14px; height: 14px; color: var(--good); }

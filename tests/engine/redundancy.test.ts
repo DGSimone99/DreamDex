@@ -36,19 +36,12 @@ describe('ridondanze', () => {
     expect(items(team)).toEqual([]);
   });
 
-  it('tre o più membri dello stesso tipo: −1 nel voto e nel coach', () => {
-    const team = ['Gholdengo', 'Kingambit', 'Corviknight'].map(n => withMoves(n, []));
-    expect(items(team)).toContainEqual(expect.objectContaining({ text: '3 membri di tipo Steel: le stesse debolezze', points: 1, catalog: 'sameType' }));
-    expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).problems)
-      .toContainEqual(expect.objectContaining({ category: 'redundancy', text: '3 membri di tipo Steel: le stesse debolezze' }));
-  });
-
   it('team senza ridondanze', () => {
     expect(redundancies([tusk, gholdengo], analyzeTeam([tusk, gholdengo], fixtureData))).toEqual({ total: 0, items: [] });
   });
 
   it('nessun tetto: la penalità è la somma delle voci', () => {
-    // 5 Tusks con Stealth Rock + Spin (4 + 4), un conflitto di meteo (3), due mosse STAB indebolite (2 + 2), 5 dello stesso tipo
+    // 5 Tusks con Stealth Rock + Spin (4 + 4), un conflitto di meteo (3), due mosse STAB indebolite (2 + 2)
     const team = [
       ...Array(5).fill(0).map(() => withMoves('Great Tusk', ['Stealth Rock', 'Rapid Spin'])),
       { ...withMoves('Ninetales', ['Flamethrower']), ability: 'Drought' },
@@ -56,7 +49,7 @@ describe('ridondanze', () => {
     ];
     const r = redundancies(team, analyzeTeam(team, fixtureData));
     expect(r.total).toBe(r.items.reduce((n, i) => n + i.points, 0));
-    expect(r.total).toBeGreaterThan(15);
+    expect(r.total).toBeGreaterThan(8);
   });
 });
 
@@ -120,29 +113,18 @@ describe('penalità e bonus del meteo', () => {
     expect(bonusOf([ninetales, withMoves('Kingambit', ['Sucker Punch'])])).toEqual({ total: 0, items: [] });
   });
 
-  it('bonus: +1 una volta sola se il meteo smorza una debolezza di un compagno', () => {
-    const team = [ninetales, withMoves('Great Tusk', ['Headlong Rush'])];
-    const rating = rateTeam(team, fixtureData)!;
-    expect(rating.bonus.total).toBe(1);
-    expect(rating.bonus.items).toEqual([expect.objectContaining({ text: 'Il sole di Ninetales aiuta il team: Great Tusk', points: 1 })]);
+  it('il meteo che smorza una debolezza di un compagno non dà più punti (tolto "Scudo del clima", 2026-11-28)', () => {
+    // Great Tusk usa il sole (Protosynthesis) e col sole non è più debole all'Acqua: prima +1, ora niente
+    const rating = rateTeam([ninetales, withMoves('Great Tusk', ['Headlong Rush'])], fixtureData)!;
+    expect(rating.bonus).toEqual({ total: 0, items: [] });
     expect(rating.overall).toBe(Math.min(100, Math.max(0, rating.base - rating.penalty.total + rating.bonus.total)));
   });
 
-  it('bonus: abilitare Clorofilla non conta nel "meteo che protegge" (ma il sole sfruttato da due compagni è un bonus a parte)', () => {
+  it('il sole sfruttato da due compagni resta un bonus: +1, una volta', () => {
     const team = [ninetales, withMoves('Great Tusk', ['Headlong Rush']), { ...withMoves('Leafeon', ['Leaf Blade']), ability: 'Chlorophyll' }];
-    const bonus = bonusOf(team);
-    const help = bonus.items.filter(i => i.catalog === 'weatherHelp');
-    expect(help).toHaveLength(1);
-    expect(help[0].text).not.toContain('Leafeon');
-    // Protosynthesis di Great Tusk e Clorofilla di Leafeon sfruttano il sole: +1 "condizione sfruttata"
-    expect(bonus.items).toContainEqual(expect.objectContaining({ catalog: 'conditionUsed', points: 1 }));
-  });
-
-  it('bonus: il meteo che nessun compagno usa non protegge (una mossa meteo non regala il +1)', () => {
-    // Heatran con Earth Power non usa il sole: niente +1 anche se il sole gli toglie la debolezza all'Acqua
-    expect(bonusOf([ninetales, withMoves('Heatran', ['Earth Power'])]).items.filter(i => i.catalog === 'weatherHelp')).toEqual([]);
-    // Con Solar Beam lo usa (le mosse Fire da sole non contano, come nel malus "non usata"): il +1 torna
-    expect(bonusOf([ninetales, withMoves('Heatran', ['Solar Beam'])]).items).toContainEqual(expect.objectContaining({ catalog: 'weatherHelp', points: 1 }));
+    // Protosynthesis di Great Tusk e Clorofilla di Leafeon sfruttano il sole
+    expect(bonusOf(team).items.map(i => i.catalog)).toEqual(['conditionUsed']);
+    expect(bonusOf(team).total).toBe(1);
   });
 
   it('bonus: il meteo primordiale da solo con un compagno debole non dà bonus', () => {
@@ -156,7 +138,7 @@ describe('penalità e bonus del meteo', () => {
   });
 
   it('senza meteo nessun bonus', () => {
-    expect(rateTeam([tusk, gholdengo], fixtureData)!.bonus).toEqual({ total: 0, items: [] });
+    expect(rateTeam([tusk, gholdengo], fixtureData)!.bonus.items.map(i => i.catalog)).not.toContain('conditionUsed');
   });
 });
 

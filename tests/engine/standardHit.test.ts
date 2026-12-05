@@ -9,11 +9,11 @@ const chomp = set('Garchomp', 'Leftovers', 'Rough Skin', ['Earthquake'], 'Adaman
 const kyogre = set('Kyogre', 'Leftovers', 'Drizzle', ['Water Spout'], 'Modest', { spa: 252 });
 
 describe('standardHit: colpo standard senza tipo, potenza 100', () => {
-  it('conta lo strumento dell\'attaccante (Band col suo sconto da mossa bloccata)', () => {
+  it('conta lo strumento dell\'attaccante (Band, ×1,5 pieno)', () => {
     const tank = set('Ting-Lu', 'Leftovers', 'Vessel of Ruin', [], 'Impish', { hp: 252, def: 252 });
     const ratio = standardHit({ ...chomp, item: 'Choice Band' }, tank, 'Physical')!.expected / standardHit(chomp, tank, 'Physical')!.expected;
-    expect(ratio).toBeGreaterThan(1.3);
-    expect(ratio).toBeLessThan(1.4);
+    expect(ratio).toBeGreaterThan(1.45);
+    expect(ratio).toBeLessThan(1.55);
   });
 
   it('conta strumenti e abilità del difensore: Assault Vest, Eviolite, Multiscale', () => {

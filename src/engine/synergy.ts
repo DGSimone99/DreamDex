@@ -101,8 +101,8 @@ const PASSIVE_ABILITIES = new Set(['hydration', 'raindish', 'dryskin', 'icebody'
 const POWER_HERB_MOVES = new Set(['solarbeam', 'solarblade', 'meteorbeam', 'electroshot']);
 /** Abilitatori che potenziano chi li ha (Attacco o Attacco Speciale col proprio meteo/campo): sfruttano da sé la condizione. */
 const SELF_BOOST_ENABLERS = new Set(['orichalcumpulse', 'hadronengine']);
-/** Mosse che il meteo migliora ma che funzionano bene anche senza (precisione o carica): sinergia sì, dipendenza no. */
-const OPTIONAL_MOVES = new Set(['hurricane', 'thunder', 'electroshot', 'blizzard']);
+/** Mosse che il meteo o il campo migliorano ma che funzionano bene anche senza (precisione, carica, potenza): sinergia sì, dipendenza no. Misty Explosion fa 100 anche senza campo: si usa per sacrificarsi. */
+const OPTIONAL_MOVES = new Set(['hurricane', 'thunder', 'electroshot', 'blizzard', 'mistyexplosion']);
 /** Meteo che fa danno agli avversari a ogni turno: è sempre sfruttato. */
 const CHIP: Condition[] = ['sand'];
 /** Meteo primordiale: dura solo finché chi lo porta è in campo (non tocca i compagni, che entrano dopo). */
@@ -130,7 +130,15 @@ export function conditionTools(condition: Condition): Rule {
   return RULES[condition];
 }
 
+// I set non si modificano mai (ogni cambio ne crea uno nuovo): il risultato si tiene per oggetto. Chi lo riceve non lo cambia
+const enablesCache = new WeakMap<TeamSet, ConditionLink[]>();
 export function enables(set: TeamSet): ConditionLink[] {
+  let links = enablesCache.get(set);
+  if (!links) { links = findEnables(set); enablesCache.set(set, links); }
+  return links;
+}
+
+function findEnables(set: TeamSet): ConditionLink[] {
   const ability = battleAbility(set);
   const moveIds = set.moves.map(toID);
   const links: ConditionLink[] = [];
@@ -284,6 +292,8 @@ export function unmetBeneficiaries(team: TeamSet[]): TeamConditionIssue[] {
       .filter(b => !GENERIC_MOVES.has(toID(b.via)))
       .filter(b => !PARADOX.has(toID(b.via)) && !OPTIONAL_MOVES.has(toID(b.via)) && !PASSIVE_ABILITIES.has(toID(b.via)))
       .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && toID(member.item) === 'powerherb'))
+      // Col cristallo Z del suo tipo la mossa a due turni parte subito (Heatran con Grassium Z e Solar Beam: Bloom Doom)
+      .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && !!getMove(b.via) && dex.items.get(member.item).zMoveType === getMove(b.via)!.type))
       .filter(b => b.via !== SLOW)
       .map(b => ({ member: battleName(member), ...b })));
 }

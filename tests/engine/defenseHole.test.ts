@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFENSE_HOLE_POINTS, UNANSWERED_META_POINTS, UNANSWERED_POINTS, rateTeam, unanswered } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
+import { LOST_FOR_ZERO } from '../../src/engine/breakthrough';
 import { fixtureData } from '../fixtures/data';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature = 'Jolly'): TeamSet =>
@@ -51,15 +52,22 @@ describe('Senza risposta', () => {
     }
   });
 
-  it('un Pokémon del meta conta quando nessuno lo regge e nessuno lo batte prima nel duello: −2, −1 a pari velocità', () => {
+  it('un Pokémon del meta senza risposta: col Meta a sé è quello che porta via due membri, non più il duello', () => {
     const r = rateTeam(glass, fixtureData)!;
     const { threats } = unanswered(glass, r.offense, r.defense);
-    const items = r.penalty.items.filter(i => i.key?.startsWith('unanswered:meta:'));
-    expect(items.map(i => i.key!.slice('unanswered:meta:'.length))).toEqual(threats.map(t => t.species));
-    for (const [k, row] of threats.entries()) {
+    expect(threats.length).toBeGreaterThan(0);
+    for (const row of threats) {
       expect(row.best).toBeLessThan(1);
       expect(r.defense.coverageMeta!.rows.find(x => x.species === row.species)!.heldBy.some(h => !h.partial)).toBe(false);
-      expect(items[k].points).toBe(row.best ? UNANSWERED_META_POINTS / 2 : UNANSWERED_META_POINTS);
     }
+    // In singolo il Meta è un'area a sé: il duello non dà più malus, lo dà la prova di sfondamento (zero contro la minaccia)
+    expect(unanswered(glass, r.offense, r.defense, fixtureData).threats).toEqual([]);
+    const swept = r.breakthrough!.rows.filter(row => row.lost >= LOST_FOR_ZERO).map(row => `unanswered:meta:${row.species}`);
+    const items = r.penalty.items.filter(i => i.key?.startsWith('unanswered:meta:'));
+    expect(items.map(i => i.key).sort()).toEqual([...swept].sort());
+    for (const i of items) expect(i.points).toBe(UNANSWERED_META_POINTS);
+    // Tutte le minacce valgono uguale nel Meta
+    for (const row of r.breakthrough!.rows) expect(row.weight).toBeCloseTo(1 / r.breakthrough!.rows.length, 9);
+    expect(UNANSWERED_META_POINTS).toBe(2);
   });
 });

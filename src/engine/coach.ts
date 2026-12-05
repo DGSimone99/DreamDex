@@ -20,10 +20,12 @@ import type { TeamSet } from './sets';
 import { coachFixes, type CoachFix } from './coachFixes';
 import { buildSteps, type CoachStep } from './coachSteps';
 import { moveFixes, type MoveFix } from './moveFixes';
+import { threatAdvice, type ThreatAdvice } from './coachThreats';
 import { PIVOT_POINTS } from './pivotBonus';
 import type { ScoredArea, TeamGain, TypeShift } from './teamGain';
 import { teamOffense } from './offense';
 import { DEFENSE_DEPTH } from './defense';
+import { LOST_FOR_ZERO } from './breakthrough';
 import { defensiveMultiplier, superEffectiveMove, type TypeName } from './types';
 import { withUsableMoves } from './lockedMoves';
 import { duplicateSpecies, missingFormeItem, voteTeam } from './legalTeam';
@@ -79,6 +81,8 @@ export interface CoachAdvice {
    * coachProposals.ts); restano per i controlli del motore.
    */
   steps: CoachStep[];
+  /** "Chi la ferma?" (2026-12-04): per ogni minaccia difficile o senza risposta del Meta, i cambi che la sistemano (specie → consigli). */
+  threats?: Record<string, ThreatAdvice>;
 }
 
 export interface Coaching {
@@ -258,6 +262,16 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // Un problema solo per minaccia. Una minaccia scoperta da un lato solo è gestita dall'altro (chi la manda KO, o chi la
   // regge) e non è più un problema del Coaching (scelta di Simone, 2026-11-24: sui team da torneo erano 5,4 a team).
   // Le liste sono vuote senza meta. Il voto non cambia
+  // Col Meta a sé (prova di sfondamento, rating.breakthrough) vale la sua regola, una sola in tutta l'app (2026-12-04,
+  // utente): è un problema grave ogni minaccia "Senza risposta" (per fermarla perdi LOST_FOR_ZERO membri o più, la stessa
+  // regola del malus). Le difficili con una risposta no: ci si arriva da "Chi la ferma?" del Matchup
+  if (rating?.breakthrough) {
+    for (const row of rating.breakthrough.rows) {
+      if (row.lost < LOST_FOR_ZERO) continue;
+      add('meta', true, t(lang, 'coach.problem.threatNone', { species: row.species }), [], `meta:${row.species}`, undefined, [row.species]);
+    }
+    return [...serious, ...minor];
+  }
   const offenseMeta = rating?.offense.coverageMeta;
   const unhit = new Set((offenseMeta?.holes ?? []).map(label => offenseMeta!.rows.find(row => row.label === label)?.species ?? label));
   for (const threat of ratingThreats(rating, data)) {
@@ -416,9 +430,9 @@ export function coachTeam(team: TeamSet[], format: Format, data: EngineData, lan
 
 /** I cambi della classifica di Sostituisci e i cambi di mossa per i problemi di coachTeam, e le tappe. */
 export function coachAdvice(team: TeamSet[], format: Format, data: EngineData, problems: CoachProblem[], lang: Lang = 'it'): CoachAdvice {
-  if (team.length < 2) return { fixes: [], moves: [], steps: [] };
+  if (team.length < 2) return { fixes: [], moves: [], steps: [], threats: {} };
   if (data.formatId !== format.formatId) data = { ...data, formatId: format.formatId };
   const fixes = coachFixes(team, format, data, problems, lang);
   const moves = data.stats ? moveFixes(team, format, data, problems, lang) : [];
-  return { fixes, moves, steps: buildSteps(problems, fixes, moves) };
+  return { fixes, moves, steps: buildSteps(problems, fixes, moves), threats: threatAdvice(team, format, data, lang, moves) };
 }

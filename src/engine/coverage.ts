@@ -260,9 +260,15 @@ function hitsOf(set: TeamSet, data: EngineData, targets: CoverageTarget[], kind:
 const creditOf = (x: number, kind: CoverageKind) => (kind === 'meta' ? (x >= COVER_HIT ? Math.min(1, x) : 0) : x >= COVER_HIT ? 1 : kind === 'types' && x >= HOLE_HIT ? 0.5 : 0);
 /** Profondità: i crediti dei membri dal più alto, al 70, 20 e 10%. */
 /** Meteo e terreni che il set porta con la sua abilità: per lui sono sempre attivi. */
+const ownCache = new WeakMap<TeamSet, FieldCondition[]>();
 export function ownConditions(set: TeamSet): FieldCondition[] {
-  const ability = toID(battleAbility(set));
-  return enables(set).filter(l => toID(l.via) === ability && l.condition !== 'trickroom').map(l => l.condition as FieldCondition);
+  let own = ownCache.get(set);
+  if (!own) {
+    const ability = toID(battleAbility(set));
+    own = enables(set).filter(l => toID(l.via) === ability && l.condition !== 'trickroom').map(l => l.condition as FieldCondition);
+    ownCache.set(set, own);
+  }
+  return own;
 }
 
 const depthOf = (credits: number[], kind: CoverageKind) => [...credits].sort((a, b) => b - a).reduce((acc, c, i) => acc + (depthWeights(kind)[i] ?? 0) * c, 0);

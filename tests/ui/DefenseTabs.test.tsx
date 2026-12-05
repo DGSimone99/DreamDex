@@ -28,7 +28,12 @@ const team = [
   { ...emptySet('Gholdengo'), ability: 'Good as Gold', moves: ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover'], evs: { spa: 252, spe: 252 } },
 ];
 const analysis = analyzeTeam(team, fixtureData);
-const withMeta = () => rateTeam(team, fixtureData, 'it')!;
+/**
+ * Il meta dentro la Difesa (Coverage meta, barra Meta): resta solo dove il Meta non è un'area a sé, cioè in doppio. Nel
+ * singolo col meta la Difesa ha solo tipi e Recupero (in fondo, "Meta a sé").
+ */
+const metaIn = { ...fixtureData, formatId: 'natdexdoubles' as const };
+const withMeta = () => rateTeam(team, metaIn, 'it')!;
 const noMeta = () => rateTeam(team, { ...fixtureData, ignoreMeta: true }, 'it')!;
 
 describe('Difesa: Generale e guida', () => {
@@ -103,7 +108,7 @@ describe('Difesa: recupero a metà', () => {
   it('il segno "conta meno" spiega perché (regge pochi colpi), senza numeri', async () => {
     const user = userEvent.setup();
     const zam: TeamSet[] = [{ ...emptySet('Alakazam'), item: 'Life Orb', ability: 'Magic Guard', moves: ['Psychic', 'Recover'], evs: { spa: 252, spe: 252 } }];
-    const rating = rateTeam(zam, fixtureData, 'it')!;
+    const rating = rateTeam(zam, metaIn, 'it')!;
     expect(rating.defense.members[0].sustainParts.halved).toBe(true);
     renderIt(<AreaView rating={rating} area="defense" team={zam} analysis={analyzeTeam(zam, fixtureData)} problems={[]} />);
     await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
@@ -116,7 +121,7 @@ describe('Difesa: recupero a metà', () => {
 describe('Difesa: Coverage tipi e Coverage meta', () => {
   const openTypes = async (t: TeamSet[] = team) => {
     const user = userEvent.setup();
-    const rating = rateTeam(t, fixtureData, 'it')!;
+    const rating = rateTeam(t, metaIn, 'it')!;
     renderIt(<AreaView rating={rating} area="defense" team={t} analysis={analyzeTeam(t, fixtureData)} problems={[]} />);
     await user.click(screen.getByRole('tab', { name: /^Coverage tipi/ }));
     return { rating, table: within(screen.getByRole('tabpanel')).getByRole('table') };
@@ -499,7 +504,7 @@ describe('Difesa Generale: i colori solo sui conti del team, "· attacca" sugli 
   it('il conto di ogni membro è neutro, chi attacca ha "· attacca"; la riga Team Coverage resta colorata', () => {
     const a = analyzeTeam(mixed, fixtureData);
     expect(a.needs.primary).toEqual(['attack', 'wall']);
-    renderIt(<AreaView rating={rateTeam(mixed, fixtureData, 'it')!} area="defense" team={mixed} analysis={a} problems={[]} />);
+    renderIt(<AreaView rating={rateTeam(mixed, metaIn, 'it')!} area="defense" team={mixed} analysis={a} problems={[]} />);
     const rows = [...document.querySelectorAll<HTMLElement>('.def-members tbody tr:not(.og-fill)')];
     const tones = (el: Element) => [...el.querySelectorAll('.kob-count')].map(c => [...c.classList].filter(k => k !== 'kob-count'));
     // Great Tusk (attaccante) e Corviknight (muro): conti neutri, senza classi di colore
@@ -511,5 +516,51 @@ describe('Difesa Generale: i colori solo sui conti del team, "· attacca" sugli 
     expect(rows[0].querySelector('.kob-count')!.getAttribute('aria-label')).toMatch(/^ne regge \d+ su \d+$/);
     expect(rows[0].querySelector('td')).not.toHaveTextContent(/muro/i);
     for (const tone of tones(document.querySelector('.def-members tfoot')!)) expect(tone.some(k => k === 'full' || k === 'warn' || k === 'bad')).toBe(true);
+  });
+});
+
+// Meta unico (2026-11-30): dove il Meta è un'area a sé (singolo col meta) Offesa e Difesa non hanno più le parti contro il
+// meta (regola vecchia, fuori dal voto); in doppio il meta resta dentro Offesa e Difesa come prima
+describe('Meta a sé: Offesa e Difesa senza le parti contro il meta', () => {
+  const subTabs = () => screen.getAllByRole('tab').map(tab => tab.textContent!.trim());
+  const heads = () => [...document.querySelectorAll('.def-members thead th')].map(th => visibleText(th as HTMLElement));
+  const apart = () => rateTeam(team, fixtureData, 'it')!;
+  const doubles = () => rateTeam(team, metaIn, 'it')!;
+
+  it('Offesa: Generale e Coverage tipi; nella Generale niente colonna Meta', () => {
+    expect(apart().breakthrough).not.toBeNull();
+    renderIt(<AreaView rating={apart()} area="strength" team={team} analysis={analysis} problems={[]} />);
+    expect(subTabs()).toEqual(['Generale', 'Coverage tipi']);
+    expect(heads().some(h => /^Meta/.test(h))).toBe(false);
+    expect(heads().some(h => /^Tipi/.test(h))).toBe(true);
+  });
+
+  it('Difesa: Generale, Coverage tipi e Recupero; nella Generale niente colonna Meta', () => {
+    renderIt(<AreaView rating={apart()} area="defense" team={team} analysis={analysis} problems={[]} />);
+    expect(subTabs()).toEqual(['Generale', 'Coverage tipi', 'Recupero']);
+    expect(heads().some(h => /^Meta/.test(h))).toBe(false);
+  });
+
+  it('le guide di Offesa e Difesa non parlano dei Pokémon più usati', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderIt(<AreaView rating={apart()} area="strength" team={team} analysis={analysis} problems={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Come funziona Generale' }));
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('più usati');
+    unmount();
+    renderIt(<AreaView rating={apart()} area="defense" team={team} analysis={analysis} problems={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Come funziona Generale' }));
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('più usati');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('delle minacce');
+  });
+
+  it('in doppio il meta resta dentro Offesa e Difesa', () => {
+    expect(doubles().breakthrough).toBeNull();
+    const { unmount } = renderIt(<AreaView rating={doubles()} area="strength" team={team} analysis={analysis} problems={[]} />);
+    expect(subTabs()).toEqual(['Generale', 'Coverage tipi', 'Coverage meta']);
+    expect(heads().some(h => /^Meta/.test(h))).toBe(true);
+    unmount();
+    renderIt(<AreaView rating={doubles()} area="defense" team={team} analysis={analysis} problems={[]} />);
+    expect(subTabs()).toEqual(['Generale', 'Coverage tipi', 'Coverage meta', 'Recupero']);
+    expect(heads().some(h => /^Meta/.test(h))).toBe(true);
   });
 });

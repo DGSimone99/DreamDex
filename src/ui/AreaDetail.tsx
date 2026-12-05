@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { HoldPiece } from './defense/HoldBars';
 import type { TeamAnalysis } from '../engine/analysis';
+import type { EngineData } from '../engine/data';
 import type { FormatId } from '../engine/format';
 import type { TeamSet } from '../engine/sets';
 import type { TeamRating } from '../engine/rating';
@@ -13,6 +14,7 @@ import { defenseTabs } from './defense/defenseTabs';
 import { offenseTabs } from './offense/offenseTabs';
 import { rolesTab } from './roles/rolesTabs';
 import { speedTabs } from './speed/speedTabs';
+import { metaTabs } from './meta/metaTabs';
 
 /** Una scheda del dettaglio: etichetta, valore (per lo screen reader) e contenuto. */
 export type T = ReturnType<typeof useT>;
@@ -36,6 +38,8 @@ export interface DetailTab { key: string; label: string; value: number | string 
 
 /** Il contesto dell'area oltre al voto: il team e la sua analisi (lo ricevono la Difesa e l'Offesa). */
 export interface AreaContext { team: TeamSet[]; analysis: TeamAnalysis; open?: (key: string) => void;
+  /** I dati del motore (la scheda Meta ci calcola i ruoli dei membri contro ogni minaccia). */
+  data?: EngineData;
   /** Squadra chiusa: più spazio, la scheda Generale della Difesa mostra più colonne. */
   roomy?: boolean;
   /** Formato scelto (la guida dell'Offesa mostra i bersagli del suo Pokédex, e Tera / mosse Z solo dove ci sono). */
@@ -68,7 +72,16 @@ export interface AreaContext { team: TeamSet[]; analysis: TeamAnalysis; open?: (
    * Il Coaching dei problemi dell'area: `keyOf` dice se un soggetto (una minaccia, un tipo) è un problema dell'area (la
    * sua chiave), `go` apre il Coaching su quel problema. Nei fogli dal basso il link "Sistemalo nel Coaching".
    */
-  coach?: { keyOf: (subject: string) => string | undefined; go: (key?: string) => void } }
+  coach?: { keyOf: (subject: string) => string | undefined; go: (key?: string) => void };
+  /** "Chi la ferma?" del Matchup (2026-12-04): apre il Coaching sui cambi che sistemano questa minaccia; senza, niente pulsante. */
+  stopThreat?: (species: string) => void;
+  /** Riduce il team (le strade della Meta che non ci stanno: "+N strade"). */
+  collapseTeam?: () => void;
+  /** Tornati dal Coaching dopo Applica su una minaccia: la riga verde sopra il suo verdetto. */
+  returned?: ThreatReturn | null }
+
+/** Il ritorno al Matchup dopo Applica: la minaccia, il suo punteggio e il voto di prima, il cambio fatto ("Garchomp al posto di Gholdengo"). */
+export interface ThreatReturn { species: string; from: number; vote: number; change: string }
 
 /**
  * La famiglia principale del membro al posto `slot` ('attack', 'wall' o null), la stessa regola dei Ruoli. La usano le
@@ -85,13 +98,15 @@ export const familyAt = (ctx: AreaContext, slot: number) => ctx.analysis.needs.p
 export type KoFocus = { kind: 'types' | 'meta'; slot: number; band: 'ohko' | 'two' | 'rest' }
   | { kind: 'dtypes' | 'dmeta'; slot: number; band: HoldPiece }
   | { kind: 'threat'; side: 'defense' | 'offense'; species: string; open?: boolean }
-  | { kind: 'type'; side: 'defense' | 'offense'; type: string; open?: boolean };
+  | { kind: 'type'; side: 'defense' | 'offense'; type: string; open?: boolean }
+  /** Scheda Meta: la minaccia della prova di sfondamento da accendere (`open`: anche il suo dettaglio). */
+  | { kind: 'metaThreat'; species: string; open?: boolean };
 
 /**
  * Dettaglio di un'area (Offesa o Difesa): una scheda generale e una per sottostatistica, ognuna con come si calcola
  * e il valore di ogni membro. Stesso guscio del modale "Come funziona il voto", con le schede a sinistra.
  */
-export type AreaKey = 'strength' | 'defense' | 'speed' | 'bonusMalus';
+export type AreaKey = 'strength' | 'defense' | 'speed' | 'meta' | 'bonusMalus';
 /**
  * Le aree che si possono aprire da un link (voto accanto al team, Panoramica, Coaching): quelle con una scheda in Analisi
  * e i Ruoli, che non hanno più una scheda loro ma stanno in Bonus/Malus, nella sottoscheda Ruoli.
@@ -104,8 +119,10 @@ export const ROLES_SUB = 'roles';
 /** Le schede di un'area (sottostatistiche col loro valore e contenuto): le usano la finestra e la vista in Analisi. */
 export function areaTabs(rating: TeamRating, area: AreaKey, t: T, lang: Lang, ctx: AreaContext): DetailTab[] {
   if (area === 'bonusMalus') return catalogueTabs(rating, t, lang, ctx);
+  if (area === 'meta') return metaTabs(rating, t, ctx);
   return area === 'strength' ? offenseTabs(rating, t, ctx)
-    : area === 'defense' ? defenseTabs(rating.defense, !!rating.meta, t, ctx)
+    // Col Meta a sé (la scheda Meta) la Difesa non ha più le parti contro il meta
+    : area === 'defense' ? defenseTabs(rating.defense, !!rating.meta && !rating.breakthrough, t, ctx)
     : speedTabs(rating.speed, !!rating.meta, t, ctx);
 }
 
@@ -126,7 +143,8 @@ function catalogueTabs(rating: TeamRating, t: T, lang: Lang, ctx: AreaContext): 
     key: 'all', label: t('area.bonusMalus'), value: signed(bonusMalusTotals(rating).net),
     panel: <BonusMalusView rating={rating} lang={lang} t={t} onCatalogue={ctx.guide && (() => ctx.guide!('bonus'))} />,
     // Il "?" della scheda sta qui, nella testata dell'area, come nelle altre aree (non più sulla scheda di Analisi, dove copriva "Malus")
-    help: t('help.view.bonusMalus').split(/\n/).map(line => <p key={line}>{line}</p>),
+    // Niente pagina di spiegazione (2026-12-03, utente: "non serve"): il "?" apre subito tutti i bonus
+    help: true, guideKey: 'bonus',
     guidePages: [
       { key: 'bonus', label: t('catalogue.allBonus'), content: <CatalogueList lang={lang} kind="bonus" rules={rating.needs.rules} /> },
       { key: 'malus', label: t('catalogue.allMalus'), content: <CatalogueList lang={lang} kind="malus" rules={rating.needs.rules} /> },

@@ -18,9 +18,9 @@ describe('analisi in inglese', () => {
     for (const title of ['Overview', 'Coaching', 'Defense', 'Offense', 'Roles', 'Speed']) {
       expect(within(analysis).getAllByText(title).length).toBeGreaterThan(0);
     }
-    // La scheda Meta: il tuo team e i Pokémon del meta
+    // La voce Usage (2026-12-05, era Meta): il tuo team e i Pokémon del meta
     await user.click(document.getElementById('tab-meta')!);
-    const meta = screen.getByRole('region', { name: 'Meta' });
+    const meta = screen.getByRole('region', { name: 'Usage' });
     for (const title of ['Your team', 'Meta Pokémon']) expect(within(meta).getAllByText(title).length).toBeGreaterThan(0);
     // In fondo alla Panoramica la riga dei problemi; nel Voto il tipo di team, ancora da riconoscere
     // I consigli si calcolano solo con l'Analisi aperta

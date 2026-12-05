@@ -19,6 +19,7 @@ import { useLang, useT } from '../i18n/react';
 import { FloatTip, useFloatAnchor } from './FloatTip';
 import { Icon, type IconName } from './icons';
 import { Pager } from './Pager';
+import { FormeName } from './candidateParts';
 import { PokemonIcon } from './PokemonName';
 import { Sprite, typePair } from './Sprite';
 import { EeveeMoment } from './EeveeMoment';
@@ -375,7 +376,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
                     {/* Una casella vera (tastiera, lettori di schermo), a vista il lucchetto chiuso o aperto */}
                     <input type="checkbox" className="visually-hidden" checked={keep[i]} aria-label={t('fill.keepN', { name: battleName(set) })} onChange={() => toggleKeep(i)} />
                     <PokemonIcon name={battleName(set)} />
-                    <span className="fill-keep-name">{battleName(set)}</span>
+                    <span className="fill-keep-name"><FormeName species={battleName(set)} /></span>
                     <Icon name={keep[i] ? 'lock' : 'unlock'} filled={keep[i]} />
                   </label>
                 ))}
@@ -443,7 +444,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
                           {changed && <span className="fill-mon-mark is-edit" role="img" aria-label={title}><Icon name="edit" /></span>}
                           {favorite && <span className="fill-mon-mark is-fav" role="img" aria-label={t('fill.favorite', { name: battleName(set) })}><Icon name="heart" /></span>}
                         </span>
-                        <span className="fill-mon-name">{battleName(set)}</span>
+                        <span className="fill-mon-name"><FormeName species={battleName(set)} /><span className="visually-hidden">{battleName(set)}</span></span>
                       </span>
                     );
                   })}
@@ -487,7 +488,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
                       <span className="fill-mon-sprite">
                         {j < team.length ? <Sprite species={team[j].species} item={team[j].item} size={48} /> : <span className="fill-bone-mon" />}
                       </span>
-                      <span className="fill-mon-name">{j < team.length ? battleName(team[j]) : <span className="fill-bone-text" />}</span>
+                      <span className="fill-mon-name">{j < team.length ? <FormeName species={battleName(team[j])} /> : <span className="fill-bone-text" />}</span>
                     </span>
                   ))}
                 </span>

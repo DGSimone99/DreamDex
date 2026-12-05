@@ -75,7 +75,7 @@ function sample(overrides: Partial<DashboardData> = {}): DashboardData {
 /** Il Riassunto costruito: Hyper Offense, due attaccanti, un muro, nessun meteo, Stealth Rock. */
 function summaryOf(overrides: Partial<TeamSummary> = {}): TeamSummary {
   return {
-    archetype: 'hyperOffense', typeRule: 'recoverySpeed', styles: [],
+    archetype: 'hyperOffense', typeRule: 'recoverySpeed', styles: [], coreDefense: null, coreOffense: null,
     typedTaken: { Toxapex: { Fire: 24, Ground: 100 }, Corviknight: { Grass: 20 }, Garchomp: { Electric: 0 } },
     attackers: ['Garchomp', 'Zapdos'], walls: ['Toxapex'],
     offenseOf: { Garchomp: 92, Zapdos: 86 },
@@ -554,9 +554,51 @@ describe('Riassunto', () => {
     expect(within(summary).getByRole('heading', { name: 'Hazards' }).closest('.sum-sec')).toHaveTextContent(/None$/);
   });
 
+  it('Sinergie in singolo: prima il core difensivo del voto, poi quello offensivo; non i trii a giro', () => {
+    italianNames();
+    const coreDefense = { kind: 'trio' as const, members: ['Heatran', 'Ferrothorn', 'Zapdos'], held: 15, parried: 6 / 7, weak: 7, covered: 6,
+      sides: [{ from: 'Heatran', to: 'Ferrothorn', types: ['Fire' as const] }, { from: 'Zapdos', to: 'Heatran', types: ['Ground' as const, 'Fighting' as const] }] };
+    const coreOffense = { members: ['Keldeo', 'Metagross-Mega'], cover: 0.6, ways: [
+      { from: 'Keldeo', to: 'Metagross-Mega', stops: ['Fire' as const, 'Ghost' as const], attacks: ['Fire' as const] },
+      { from: 'Metagross-Mega', to: 'Keldeo', stops: ['Fairy' as const, 'Grass' as const], attacks: ['Fairy' as const] },
+    ] as [never, never] };
+    mount({ density: 'roomy', summary: summaryOf({ cores: [trio], coreDefense, coreOffense }) });
+    const rows = within(section('Sinergie')).getAllByRole('button');
+    expect(rows.map(row => row.querySelector('.sum-syn-tag')!.textContent)).toEqual(['Core difensivo', 'Core offensivo']);
+    expect(rows[0].querySelector('.sum-syn-title')).toHaveTextContent('Heatran / Ferrothorn / Zapdos');
+    expect(rows[0].querySelector('.core-def')).not.toBeNull();
+    expect(rows[0].querySelector('.sum-tri-badge')).toBeNull();
+    // Nel Riassunto la riga corta dei numeri; chi para cosa sta nella carta dei Core
+    expect(rows[0].querySelector('.sum-syn-text')).toHaveTextContent(/^Reggono 15\/18 tipi · parano 6\/7 debolezze$/);
+    expect(rows[1].querySelector('.core-off')).not.toBeNull();
+    expect(rows[1].querySelector('.sum-syn-text')).toHaveTextContent(/^Insieme attaccano 17\/18 tipi$/);
+    expect(section('Sinergie')).not.toHaveTextContent('Drago / Acciaio / Folletto');
+    // Chi para e chi attacca cosa, e dove porta il clic: nella descrizione per i lettori di schermo
+    expect(rows[0]).toHaveAccessibleDescription(/Heatran para Fuoco\. .*Clic: vai a Ruoli e Bonus/);
+    expect(rows[1]).toHaveAccessibleDescription(/Keldeo attacca Fuoco\. .*Clic: vai a Ruoli e Bonus/);
+  });
+
+  it('Sinergie in singolo, Riassunto normale: i due core affiancati (disegno e nome), il dettaglio nella descrizione', () => {
+    italianNames();
+    const coreDefense = { kind: 'trio' as const, members: ['Heatran', 'Ferrothorn', 'Zapdos'], held: 15, parried: 6 / 7, weak: 7, covered: 6,
+      sides: [{ from: 'Heatran', to: 'Ferrothorn', types: ['Fire' as const] }] };
+    const coreOffense = { members: ['Keldeo', 'Metagross-Mega'], cover: 0.6, ways: [
+      { from: 'Keldeo', to: 'Metagross-Mega', stops: ['Fire' as const], attacks: ['Fire' as const] },
+      { from: 'Metagross-Mega', to: 'Keldeo', stops: ['Fairy' as const], attacks: ['Fairy' as const] },
+    ] as [never, never] };
+    mount({ summary: summaryOf({ coreDefense, coreOffense }) });
+    const duo = section('Sinergie').querySelector<HTMLElement>('.sum-duo')!;
+    const [def, off] = within(duo).getAllByRole('button');
+    expect(def).toHaveAccessibleName('Core difensivo Heatran / Ferrothorn / Zapdos');
+    expect(def.querySelector('.core-def')).not.toBeNull();
+    expect(def).toHaveAccessibleDescription(/^Reggono 15\/18 tipi · parano 6\/7 debolezze\. Heatran para Fuoco.*Clic: vai a Ruoli e Bonus/);
+    expect(off).toHaveAccessibleName('Core offensivo Keldeo / Metagross-Mega');
+    expect(off.querySelector('.core-off')).not.toBeNull();
+  });
+
   it('Sinergie: il core da 3 è un triangolo (tre sprite, tre icone di tipo sui lati) col giro letto in parole', () => {
     italianNames();
-    mount({ summary: summaryOf({ cores: [trio] }) });
+    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [trio] }) });
     const row = within(section('Sinergie')).getByRole('button');
     const tri = row.querySelector<HTMLElement>('.sum-tri')!;
     expect(tri.querySelectorAll('.sprite')).toHaveLength(3);
@@ -573,7 +615,7 @@ describe('Riassunto', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-height: 759px'), media: query, addEventListener() {}, removeEventListener() {} }));
     try {
       const second: Core = { ...trio, members: ['Pelipper', 'Ferrothorn', 'Heatran'] };
-      mount({ density: 'tight', summary: summaryOf({ cores: [trio, second] }) });
+      mount({ density: 'tight', summary: summaryOf({ typeRule: 'oneType', cores: [trio, second] }) });
       const rows = within(section('Sinergie')).getAllByRole('button');
       expect(rows).toHaveLength(2);
       const [row] = rows;
@@ -596,23 +638,23 @@ describe('Riassunto', () => {
   it('Sinergie: due core a tre affiancati (solo triangolo e titolo); nel Riassunto ricco ognuno intero con chi para cosa', () => {
     italianNames();
     const second: Core = { ...trio, members: ['Pelipper', 'Ferrothorn', 'Heatran'] };
-    mount({ summary: summaryOf({ cores: [trio, second] }) });
+    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [trio, second] }) });
     expect(section('Sinergie').querySelector('.sum-duo')).not.toBeNull();
     cleanup();
-    mount({ density: 'roomy', summary: summaryOf({ cores: [trio, second] }) });
+    mount({ density: 'roomy', summary: summaryOf({ typeRule: 'oneType', cores: [trio, second] }) });
     expect(section('Sinergie').querySelector('.sum-duo')).toBeNull();
     expect(section('Sinergie').querySelectorAll('.sum-tri-row.roomy .sum-cover')).toHaveLength(2);
   });
 
   it('Sinergie: cruscotto basso su uno schermo alto, il triangolo resta', () => {
     italianNames();
-    mount({ density: 'tight', summary: summaryOf({ cores: [trio] }) });
+    mount({ density: 'tight', summary: summaryOf({ typeRule: 'oneType', cores: [trio] }) });
     expect(within(section('Sinergie')).getByRole('button').querySelector('.sum-tri')).not.toBeNull();
   });
 
   it('Sinergie: il core da 2 (senza core da 3) è una riga a due sprite con etichetta, titolo e frase; i pivot non compaiono', () => {
     italianNames();
-    mount({ summary: summaryOf({ cores: [pair], links: [pivotLink] }) });
+    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [pair], links: [pivotLink] }) });
     const rows = within(section('Sinergie')).getAllByRole('button');
     expect(rows).toHaveLength(1);
     const [core] = rows;
@@ -626,7 +668,7 @@ describe('Riassunto', () => {
   it('Sinergie: il core da 2 ha il tooltip del core come quello da 3 (chi para cosa), al passaggio e col fuoco da tastiera', async () => {
     italianNames();
     const user = userEvent.setup();
-    mount({ summary: summaryOf({ cores: [pair] }) });
+    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [pair] }) });
     const core = within(section('Sinergie')).getByRole('button');
     // Niente tooltip del browser sulle sprite: il tooltip del core dice già chi è
     expect(core.querySelector('.sum-pair-mon')).not.toHaveAttribute('title');
@@ -647,7 +689,7 @@ describe('Riassunto', () => {
   it('Sinergie: tutti i core, prima il triangolo e poi la coppia (riga piccola); poi i legami nel loro ordine, senza pivot; clic: core a Bonus/Malus, legami a Ruoli', async () => {
     italianNames();
     const user = userEvent.setup();
-    const { onView } = mount({ summary: summaryOf({ cores: [pair, trio], links: [pivotLink, wishLink] }) });
+    const { onView } = mount({ summary: summaryOf({ typeRule: 'oneType', cores: [pair, trio], links: [pivotLink, wishLink] }) });
     const rows = within(section('Sinergie')).getAllByRole('button');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveClass('trio');
@@ -666,7 +708,7 @@ describe('Riassunto', () => {
   });
 
   it('Sinergie in inglese: nomi dei tipi e frasi', () => {
-    render(<LangProvider lang="en"><OverviewDashboard data={sample()} summary={summaryOf({ cores: [trio], links: [pivotLink] })} members={6} onView={vi.fn()} density="normal" /></LangProvider>);
+    render(<LangProvider lang="en"><OverviewDashboard data={sample()} summary={summaryOf({ typeRule: 'oneType', cores: [trio], links: [pivotLink] })} members={6} onView={vi.fn()} density="normal" /></LangProvider>);
     const syn = within(screen.getByRole('region', { name: 'Summary' })).getByRole('heading', { name: 'Synergies' }).closest<HTMLElement>('.sum-sec')!;
     const [core, ...rest] = within(syn).getAllByRole('button');
     expect(rest).toHaveLength(0);
@@ -931,7 +973,7 @@ describe('Cruscotto: misure', () => {
       { kind: 'batonpass', from: ['Hatterene'], to: ['Iron Valiant'], move: 'Baton Pass' },
       { kind: 'phazer', from: ['Landorus-Therian'], to: ['Skarmory'], move: 'Whirlwind' },
     ];
-    mount({ summary: summaryOf({ cores: [trio, pair], links }) });
+    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [trio, pair], links }) });
     const syn = within(screen.getByRole('region', { name: 'Riassunto' })).getByRole('heading', { name: 'Sinergie' }).closest<HTMLElement>('.sum-sec')!;
     expect(within(syn).getAllByRole('button')).toHaveLength(2);
     const more = syn.querySelector('.sum-more')!;
@@ -1056,10 +1098,16 @@ describe('Copertura › schede Tipi e Meta', () => {
     expect(within(cov()).queryByRole('table')).toBeNull();
     await user.click(within(cov()).getByRole('tab', { name: 'Tipi' }));
     expect(within(cov()).getByRole('tab', { name: 'Tipi' })).toHaveAttribute('aria-selected', 'true');
+    // Tutti verdi: una riga sola al posto delle 36 caselle; la griglia a richiesta
+    expect(within(cov()).queryByRole('table')).toBeNull();
+    expect(cov()).toHaveTextContent('Tutti i 18 tipi coperti in attacco e in difesa');
+    await user.click(within(cov()).getByRole('button', { name: 'Mostra la griglia' }));
     expect(cov().querySelectorAll('thead .dash-type')).toHaveLength(18);
     cleanup();
-    // Tipi tutti verdi ma senza meta: niente schede, la tabella dei tipi
+    // Tipi tutti verdi ma senza meta: niente schede, la riga sola (la tabella col pulsante)
     mount({ data: { ...green, threats: { pods: [], list: [], total: 0, available: false, metaOff: true } } });
+    expect(within(cov()).queryByRole('table')).toBeNull();
+    await user.click(within(cov()).getByRole('button', { name: 'Mostra la griglia' }));
     expect(within(cov()).getByRole('table')).toBeInTheDocument();
   });
 
@@ -1152,8 +1200,8 @@ describe('Riassunto: la riga Bonus/Malus', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   const bonusMalus = { net: 6, pieces: [
     { key: 'coreTrio', name: '2 core', points: 6, kind: 'bonus' as const },
-    { key: 'sameType', name: 'Tipi doppioni', points: -1, kind: 'malus' as const },
-    { key: 'weakCovered', name: 'Rete di sicurezza', points: 1, kind: 'bonus' as const },
+    { key: 'weakMember', name: 'Peso morto', points: -1, kind: 'malus' as const },
+    { key: 'conditionUsed', name: 'Clima sfruttato', points: 1, kind: 'bonus' as const },
   ] };
   /** Layout finto: il corpo del Riassunto alto `body`, ogni contenuto finisce a `content` px; la riga delle voci alta 18. */
   function stubSummary(body: number, content: number) {
@@ -1170,11 +1218,11 @@ describe('Riassunto: la riga Bonus/Malus', () => {
     const pieces = [
       { key: 'coreTrio', name: '2 core', points: 6, kind: 'bonus' as const },
       { key: 'weatherClash', name: 'Scontro di climi', points: -6, kind: 'malus' as const },
-      { key: 'weakCovered', name: 'Rete di sicurezza', points: 1, kind: 'bonus' as const },
+      { key: 'conditionUsed', name: 'Clima sfruttato', points: 1, kind: 'bonus' as const },
       { key: 'noAnswer', name: 'Senza risposta', points: -2, kind: 'malus' as const },
     ];
     renderIt(<OverviewDashboard data={sample()} summary={summaryOf()} members={6} bonusMalus={{ net: -1, pieces }} onView={vi.fn()} density="normal" />);
-    expect([...document.querySelectorAll('.sum-bm-item')].map(e => e.textContent)).toEqual(['2 core +6', 'Senza risposta −2', 'Rete di sicurezza +1']);
+    expect([...document.querySelectorAll('.sum-bm-item')].map(e => e.textContent)).toEqual(['2 core +6', 'Senza risposta −2', 'Clima sfruttato +1']);
     expect(screen.getByRole('button', { name: /^Bonus\/Malus −1/ })).toHaveAccessibleName(/Scontro di climi −6/);
   });
 
@@ -1206,8 +1254,8 @@ describe('Riassunto: la riga Bonus/Malus', () => {
     const user = userEvent.setup();
     const onView = vi.fn();
     renderIt(<OverviewDashboard data={sample()} summary={summaryOf()} members={6} bonusMalus={bonusMalus} onView={onView} density="normal" />);
-    const row = screen.getByRole('button', { name: 'Bonus/Malus +6: 2 core +6, Tipi doppioni −1, Rete di sicurezza +1' });
-    expect(row).toHaveTextContent('Bonus/Malus+62 core +6Tipi doppioni −1Rete di sicurezza +1');
+    const row = screen.getByRole('button', { name: 'Bonus/Malus +6: 2 core +6, Peso morto −1, Clima sfruttato +1' });
+    expect(row).toHaveTextContent('Bonus/Malus+62 core +6Peso morto −1Clima sfruttato +1');
     await user.click(row);
     expect(onView).toHaveBeenCalledWith('bonusMalus');
   });
@@ -1234,8 +1282,8 @@ describe('Riassunto: la riga Bonus/Malus', () => {
     expect(more).toHaveTextContent(/^\+2 altre · −1$/);
     expect(more.querySelector('b.bad')).toHaveTextContent('−1');
     expect(more).toHaveClass('more-n');
-    expect(more).toHaveAttribute('data-hint', 'Tipi doppioni −1 · Rete di sicurezza +1');
-    expect(screen.getByRole('button', { name: 'Bonus/Malus +6: 2 core +6, Tipi doppioni −1, Rete di sicurezza +1' })).toBeInTheDocument();
+    expect(more).toHaveAttribute('data-hint', 'Peso morto −1 · Clima sfruttato +1');
+    expect(screen.getByRole('button', { name: 'Bonus/Malus +6: 2 core +6, Peso morto −1, Clima sfruttato +1' })).toBeInTheDocument();
   });
 
   it('senza layout (altezza 0) la riga c\'è lo stesso; senza voci né netto non c\'è', () => {

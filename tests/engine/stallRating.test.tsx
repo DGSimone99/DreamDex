@@ -1,7 +1,7 @@
 import { DEFAULT_RULES } from '../../src/engine/formatRules';
 import { teamOffense } from '../../src/engine/offense';
 import { describe, expect, it } from 'vitest';
-import { ARCHETYPE_WEIGHTS, rateTeam } from '../../src/engine/rating';
+import { ARCHETYPE_WEIGHTS, rateTeam, withMetaWeight } from '../../src/engine/rating';
 import { teamNeeds } from '../../src/engine/needs';
 import { LEVEL_KEYS } from '../../src/engine/roleLevels';
 
@@ -133,19 +133,19 @@ describe('membro passivo e riconoscimento dello stall', () => {
 describe('voto dello stall', () => {
   // Le aree coi pesi effettivi del voto (la difesa divisa tra Coverage difensiva e Robustezza); il Meta non pesa
   const weighted = (rating: NonNullable<ReturnType<typeof rateTeam>>) =>
-    Math.round(rating.areas.filter(a => a.key !== 'meta' && !a.inactive).reduce((acc, a) => acc + rating.weights[a.key]! * a.value!, 0));
+    Math.round(rating.areas.filter(a => !a.inactive).reduce((acc, a) => acc + rating.weights[a.key]! * a.value!, 0));
   it('anche nello stall l\'Offesa è la media dei membri, ma pesa poco', () => {
     const rating = rateTeam(stall, fixtureData)!;
     // L'Offesa è quella del danno vero (offense.ts), anche per uno stall
     expect(rating.areas.find(a => a.key === 'strength')!.value).toBe(teamOffense(stall, fixtureData).value);
     expect(rating.areas.find(a => a.key === 'strength')!.label).toBe('Offesa');
-    expect(rating.weights.strength!).toBeCloseTo(ARCHETYPE_WEIGHTS.stall.strength / 100);
+    expect(rating.weights.strength!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.stall).strength / 100);
   });
 
   it('pesi da stall: la Difesa pesa più di tutto, la Velocità conta poco', () => {
     const rating = rateTeam(stall, fixtureData)!;
     expect(Math.abs(rating.base - weighted(rating))).toBeLessThanOrEqual(1);
-    expect(rating.weights.defense!).toBeCloseTo(ARCHETYPE_WEIGHTS.stall.defense / 100);
+    expect(rating.weights.defense!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.stall).defense / 100);
     expect(rating.areas.find(a => a.key === 'speed')!.inactive).toBeUndefined();
     expect(rating.weights.speed!).toBeCloseTo(ARCHETYPE_WEIGHTS.stall.speed / 100);
     // Il voto non cambia: la base usa solo le aree attive

@@ -68,7 +68,7 @@ export function TypeChip({ type }: { type: string }) {
 }
 
 /** Id degli sprite di Showdown: "landorus-therian", "charizard-megay". */
-function spriteId(name: string): string | null {
+export function spriteId(name: string): string | null {
   const species = getSpecies(name);
   if (!species) return null;
   const base = toID(species.baseSpecies);

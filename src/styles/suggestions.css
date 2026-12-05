@@ -303,8 +303,10 @@ kbd { font: 600 var(--fs-label)/1 var(--ui); padding: var(--sp-1) var(--sp-3); b
   gap: var(--sp-7);
 }
 .detail-swap-mark { place-items: center; }
-.detail-hero .detail-id h3 { flex-wrap: wrap; font-size: var(--fs-headline-l); }
-.detail-hero .detail-id h3 > span:first-child { white-space: normal; overflow-wrap: break-word; }
+.detail-hero .detail-id h3 { flex-wrap: wrap; font-size: var(--fs-headline-l); min-width: 0; }
+/* Il nome su una riga sola: se non entra le aree del voto scendono (.marks-below); i puntini solo se non basta ancora */
+.detail-hero .detail-id h3 > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail-hero .detail-id .detail-name > span[aria-hidden] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .detail-hero .detail-score { align-self: center; text-align: right; }
 .detail-hero .detail-score strong { font-size: var(--fs-score); }
 .detail-hero .detail-score span { display: block; margin-top: var(--sp-2); white-space: nowrap; }
@@ -536,7 +538,8 @@ kbd { font: 600 var(--fs-label)/1 var(--ui); padding: var(--sp-1) var(--sp-3); b
   box-sizing: border-box; height: var(--foot-h); padding: calc(var(--foot-air) * 0.4) var(--sp-4) calc(var(--sp-5) + 4px); text-align: center; }
 .card .name-line { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); max-width: 100%; min-width: 0; height: 18px; }
 .card .name-line > :not(.pick) { flex: none; }
-.card .pick { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: inherit; text-align: center; }
+.card .pick { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: inherit; text-align: center; position: relative; z-index: 1; padding-block: 4px; margin-block: -4px; }
+/* Il nome si clicca su almeno 24 px (il riquadro cresce sopra e sotto, a vista non cambia niente) */
 .card .pick[aria-pressed='true'] { background: none; }
 .card .pick strong { display: block; font: 800 var(--fs-body)/1.15 var(--display); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .name-line .list-mark { font-size: var(--fs-caption); }
@@ -550,8 +553,13 @@ kbd { font: 600 var(--fs-label)/1 var(--ui); padding: var(--sp-1) var(--sp-3); b
   font: 700 var(--fs-label)/1 var(--display); font-style: italic; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .pick-name .mega-mark { display: inline-flex; flex: none; align-items: center; gap: 1px; color: var(--accent-ink); font: 800 var(--fs-label)/1 var(--display); font-style: italic; }
 .pick-name .mega-mark .mega-icon { display: block; width: 15px; height: 15px; }
+/* Sulle carte (candidati, Meta) la forma non si perde mai coi puntini: se accanto al nome non entra, va sotto, intera */
+.card .name-line:has(.pick-name) { height: auto; min-height: 18px; }
+.card .pick-name { flex-wrap: wrap; justify-content: center; row-gap: 1px; }
+.card .pick-name .pick-forme { line-height: 1.1; }
 .card .who small { display: flex; flex-direction: column; align-items: stretch; gap: calc(2px + var(--foot-air) / 4); width: 100%; max-width: 100%; min-width: 0; }
-.card .reason { display: block; max-width: 100%; min-width: 0; text-align: left; font: 500 var(--fs-caption)/16px var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Riga di lettura (--fs-small, vedi DESIGN.md): i motivi si leggono, non sono etichette */
+.card .reason { display: block; max-width: 100%; min-width: 0; text-align: left; font: 500 var(--fs-small)/16px var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .reason b { margin-right: 3px; font-weight: 700; color: var(--good); }
 
 /* Motivi a segni: ⚔️ chip dei tipi colpiti, 🛡️ chip dei tipi retti (gli immuni con la parola), "vs" chi
@@ -674,6 +682,11 @@ aside.detail.compact .detail-cols { padding-block: var(--sp-5); }
 .detail-area-marks .down .area-arrow { fill: var(--bad); }
 .detail-area-marks .same .area-arrow { fill: rgb(255 255 255 / 0.65); }
 aside.detail.compact .detail-area-marks { margin-top: var(--sp-1); }
+/* Il nome non entrava accanto al voto: "+4 B 78 → A 82" su una riga e le aree sotto, a destra (testata bassa); nella
+   testata alta le aree vanno su due righe corte. La colonna del voto si stringe e il nome resta intero */
+aside.detail.compact .detail-hero.marks-below .detail-score { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: baseline; column-gap: var(--sp-4); }
+aside.detail.compact .detail-hero.marks-below .detail-area-marks { grid-column: 1 / -1; }
+aside.detail:not(.compact) .detail-hero.marks-below .detail-area-marks { max-width: 96px; gap: var(--sp-1) var(--sp-4); }
 
 /* Chi esce: ⇄, lo sprite ingrigito, "Esce" e il nome barrato, i ruoli che il team perde */
 .detail-swap { flex: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-9);

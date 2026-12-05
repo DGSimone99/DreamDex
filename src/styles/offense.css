@@ -32,10 +32,12 @@
 /* Il "?" accanto ai bersagli (guida e testate della Generale): la variante in riga del pulsante d'aiuto, stessa icona e stessi
    colori in piccolo (16px), con un alone ciano al passaggio; il fuoco col solito anello */
 .guide-ask { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: var(--sp-2); padding: 0; vertical-align: -3px; border: 0; border-radius: 50%;
-  background: none; color: var(--muted); cursor: help; }
+  background: none; color: var(--muted); cursor: help; position: relative; }
 .guide-ask .icon { width: 16px; height: 16px; vertical-align: 0; }
 .guide-ask:hover, .guide-ask:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .guide-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Piccolo a vista, 24×24 da cliccare (col dito 44, phone-analysis.css) */
+.guide-ask::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; translate: -50% -50%; }
 .ftip.gat:not(.tip-w-m) { width: var(--tip-l); }
 .tip-sec .gat-mons, .tip-sec .gat-cols { padding: 0; }
 /* La tabella dei 18 tipi dei "?": due metà da 9 divise da un filo Line Soft, righe a strisce come la Generale (una sì e
@@ -289,8 +291,8 @@
    verde oltre metà, giallo fino a 1/5, rosso sotto); in un colpo il timbro rosso "KO" al posto del numero */
 .cm-hp { display: flex; align-items: center; gap: 3px; width: 72%; margin: var(--sp-3) auto 0; }
 /* L'etichetta del gioco ("HP" in inglese, "PS" in italiano), disegnata dal CSS dal data-hp (non è testo della casella) */
-.cm-hp::before { content: attr(data-hp); font: 800 var(--fs-label)/1 var(--display); font-style: normal; letter-spacing: 0.02em; color: #f0b33a; }
-.cm-hp-bar { position: relative; flex: 1; height: 5px; border-radius: 3px; background: #15171f; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); overflow: hidden; }
+.cm-hp::before { content: attr(data-hp); font: 800 var(--fs-label)/1 var(--display); font-style: normal; letter-spacing: 0.02em; color: var(--warn); }
+.cm-hp-bar { position: relative; flex: 1; height: 5px; border-radius: 3px; background: var(--field); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); overflow: hidden; }
 .cm-hp-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--good); }
 .cm-hp-bar i.warn { background: var(--warn); }
 .cm-hp-bar i.bad { background: var(--bad); }

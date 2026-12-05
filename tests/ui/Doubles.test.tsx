@@ -143,26 +143,19 @@ describe('doppio: la scheda e la guida dei Ruoli', () => {
   });
 
   it('la tabella della guida in doppio ha una colonna sola e solo le voci del doppio', () => {
-    const { container } = renderIt(<RolesGuideSection section="types" archetype="doubles" typeRule="oneType" />);
+    const { container } = renderIt(<RolesGuideSection archetype="doubles" typeRule="oneType" />);
     expect(texts(container.querySelectorAll('thead th')).slice(1)).toEqual(['Doppio']);
     const names = texts(container.querySelectorAll('tbody tr:not(.rl-fam) th'));
     expect(names.sort()).toEqual(['Attaccante', 'Protect (2 membri)', 'Muro', 'Mossa a più bersagli', 'Fake Out'].sort());
     expect(container).not.toHaveTextContent('Controllo Hazard');
     expect(container).not.toHaveTextContent('Recupero');
-    // I minori del doppio stanno nella riga sotto, senza la frase del bonus pivot (solo nel singolo)
-    const foot = container.querySelector('.guide-foot')!;
-    for (const name of ['Redirector', 'Hazard', 'Pivot', 'Priorità (2 membri)']) expect(foot).toHaveTextContent(name);
-    expect(foot).not.toHaveTextContent('bonus');
-    // Come funziona: il tipo è Doppio
-    const how = renderIt(<RolesGuideSection section="general" archetype="doubles" typeRule="oneType" />).container;
-    expect(how).toHaveTextContent('Doppio');
+    expect(container.querySelector('.guide-foot')).toBeNull();
   });
 
   it('la tabella della guida in singolo è quella di prima: cinque colonne, nessuna voce del doppio', () => {
-    const { container } = renderIt(<RolesGuideSection section="types" archetype="balance" typeRule="recoverySpeed" />);
+    const { container } = renderIt(<RolesGuideSection archetype="balance" typeRule="recoverySpeed" />);
     expect(texts(container.querySelectorAll('thead th')).slice(1)).toEqual(['HO', 'BO', 'Balance', 'Semi-stall', 'Stall']);
     for (const name of ['Protect (2 membri)', 'Mossa a più bersagli', 'Fake Out', 'Redirector', 'Priorità (2 membri)']) expect(container).not.toHaveTextContent(name);
-    expect(container.querySelector('.guide-foot')).not.toBeNull();
   });
 });
 

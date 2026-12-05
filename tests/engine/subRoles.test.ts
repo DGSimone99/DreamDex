@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES, formatRules, UBERS_RULES } from '../../src/engine/formatRules';
 import type { TeamSet } from '../../src/engine/sets';
-import { attackSide, rolesList, subRoleReasons, uninvestedWall, setSubRoles, statusSources, wallIndex } from '../../src/engine/subRoles';
+import { attackSide, rolesList, subRoleReasons, uninvestedWall, setSubRoles, specialWallBar, statusSources, wallIndex } from '../../src/engine/subRoles';
 
 const set = (species: string, moves: string[], item = '', ability = '', evs: TeamSet['evs'] = {}, nature = 'Serious'): TeamSet =>
   ({ species, ability, item, moves, nature, evs });
@@ -33,6 +33,22 @@ describe('subRoles', () => {
   it('Fur Coat raddoppia la Difesa', () => {
     const base = wallIndex(set('Furfrou', ['Cotton Guard'])).physical;
     expect(wallIndex(set('Furfrou', ['Cotton Guard'], '', 'Fur Coat')).physical).toBeCloseTo(base * 2, 0);
+  });
+
+  it('muro speciale da 88 mila per chi investe nella Difesa Speciale (natura che la alza e almeno 128 EV)', () => {
+    const moves = ['Earthquake', 'Toxic', 'Spikes', 'Protect'];
+    // Il Gliscor difensivo speciale: sotto 95 mila, ma investe → muro speciale
+    const careful = set('Gliscor', moves, 'Toxic Orb', 'Poison Heal', { hp: 248, def: 36, spd: 172, spe: 52 }, 'Careful');
+    const index = wallIndex(careful).special;
+    expect(index).toBeGreaterThanOrEqual(88000);
+    expect(index).toBeLessThan(95000);
+    expect(roles(careful).specialWall).toBe(1);
+    expect(specialWallBar(careful, DEFAULT_RULES)).toBeCloseTo(88000, 6);
+    // Senza la natura o con pochi EV resta la soglia di sempre
+    expect(roles(set('Gliscor', moves, 'Toxic Orb', 'Poison Heal', { hp: 248, def: 36, spd: 224 }, 'Impish')).specialWall).toBeUndefined();
+    expect(specialWallBar(set('Gliscor', moves, 'Toxic Orb', 'Poison Heal', { hp: 248, spd: 120 }, 'Careful'), DEFAULT_RULES)).toBe(95000);
+    // Un attaccante robusto di natura che non investe resta fuori (Volcarona Timid)
+    expect(roles(set('Volcarona', ['Quiver Dance', 'Bug Buzz', 'Flamethrower', 'Roost'], 'Heavy-Duty Boots', 'Flame Body', { hp: 248, spa: 8, spe: 252 }, 'Timid')).specialWall).toBeUndefined();
   });
 
   it('soglie Ubers più alte', () => {

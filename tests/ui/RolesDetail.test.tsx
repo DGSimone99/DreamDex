@@ -30,7 +30,7 @@ async function importRolesTeam(lang: 'it' | 'en' = 'it') {
 
 async function openRoles(lang: 'it' | 'en' = 'it') {
   const { user, rating } = await importRolesTeam(lang);
-  const bar = within(rating).getByRole('button', { name: lang === 'it' ? /^Ruoli \d+\/\d+, .*punti (0|[+−]\d+), apri il dettaglio/ : /^Roles \d+\/\d+, .*points (0|[+−]\d+), open details/ });
+  const bar = within(rating).getByRole('button', { name: lang === 'it' ? /^Ruoli \d+\/\d+, .*punti (±0|[+−]\d+), apri il dettaglio/ : /^Roles \d+\/\d+, .*points (±0|[+−]\d+), open details/ });
   await user.click(bar);
   // La scheda Ruoli di Analisi, sulla pagina
   const view = within(document.getElementById('panel-analysis')!).getAllByRole('region').find(r => r.classList.contains('area-view'))!;
@@ -139,16 +139,16 @@ describe('Ruoli in Ruoli e Bonus: la sottoscheda Ruoli a fasce', () => {
     const head = panel.querySelector('.rl-band.essential .rl-band-head')!;
     expect(head.querySelector('.rl-mark.ok svg')).not.toBeNull();
     expect(head).toHaveTextContent(/^Essenziali\s*non manca nessuno$/);
-    expect(panel.querySelector('.rl-net')).toHaveTextContent('Ruoli 0');
+    expect(panel.querySelector('.rl-net')).toHaveTextContent('Ruoli ±0');
     expect(panel.querySelector('.rl-net')).toHaveClass('zero');
   });
 
-  it('il link "Tabella dei ruoli" apre la guida sulla pagina Ruoli per tipo di team', async () => {
+  it('il link "Tabella dei ruoli" apre la guida sulla pagina Ruoli, con la tabella', async () => {
     const { user, view } = await openRoles();
     await user.click(within(view).getByRole('button', { name: 'Tabella dei ruoli' }));
     const dialog = screen.getByRole('dialog', { name: /Ruoli e Bonus/ });
-    expect(within(dialog).getByRole('tab', { name: 'Ruoli per tipo di team' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialog).getByRole('tabpanel')).toHaveTextContent(/Non contano in nessun tipo di team/);
+    expect(within(dialog).getByRole('tab', { name: 'Ruoli' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(within(dialog).getByRole('tabpanel')).getByRole('table')).toBeInTheDocument();
   });
 
   it('in inglese', async () => {
@@ -159,33 +159,29 @@ describe('Ruoli in Ruoli e Bonus: la sottoscheda Ruoli a fasce', () => {
     // In testa il tipo di team sulla sua targa (team incompleto accanto) e i punti dei Ruoli; niente regole nei titoli
     expect(view.querySelector('.rl-type')).toHaveTextContent('Balance');
     expect(view.querySelector('.rl-incomplete')).toHaveTextContent('incomplete team');
-    expect(view.querySelector('.rl-net')).toHaveTextContent(/^Roles (0|[+−]\d+)$/);
+    expect(view.querySelector('.rl-net')).toHaveTextContent(/^Roles (±0|[+−]\d+)$/);
     expect(view.querySelector('.rl-band-head small')).toBeNull();
     expect(view).not.toHaveTextContent(/if missing|Judged as/);
   });
 
-  it('il ? della sottoscheda Ruoli: la guida di Bonus/Malus aperta su Ruoli, poi Ruoli per tipo di team (niente pagine su come si ottiene un ruolo)', async () => {
+  it('il ? della sottoscheda Ruoli: una pagina Ruoli, coi due livelli che tolgono punti sopra la tabella (2026-12-03)', async () => {
     const { user, view } = await openRoles();
     await user.click(within(view).getByRole('button', { name: 'Come funziona Ruoli' }));
     const dialog = screen.getByRole('dialog', { name: /Ruoli e Bonus/ });
-    expect(within(dialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual([
-      'Bonus/Malus', 'Tutti i bonus', 'Tutti i malus',
-      'Ruoli', 'Ruoli per tipo di team',
-    ]);
+    // Niente pagina Bonus/Malus né Ruoli per tipo di team (utente, 2026-12-03): i cataloghi e una pagina Ruoli
+    expect(within(dialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Tutti i bonus', 'Tutti i malus', 'Ruoli']);
     expect(within(dialog).getByRole('tab', { name: 'Ruoli' })).toHaveAttribute('aria-selected', 'true');
-    // Le voci che non contano: nella guida, non più in un filtro
-    expect(within(dialog).getByRole('tabpanel')).not.toHaveTextContent(/filtro/i);
-    await user.click(within(dialog).getByRole('tab', { name: 'Ruoli per tipo di team' }));
+    const page = within(dialog).getByRole('tabpanel');
+    expect([...page.querySelectorAll('.rl-guide-tiles li')].map(li => li.querySelector('.rl-tile-val')!.textContent)).toEqual(['−4', '−2']);
+    expect(page).not.toHaveTextContent(/filtro/i);
     const table = within(within(dialog).getByRole('tabpanel')).getByRole('table');
     // La colonna del tipo di team (Balance, team incompleto) in evidenza
     expect(within(table).getByRole('columnheader', { name: 'Balance' })).toHaveClass('now');
     const hazard = within(table).getByRole('row', { name: /^Hazard/ });
-    expect([...hazard.querySelectorAll('td')].map(td => td.textContent)).toEqual(['Importante', 'Importante', 'Essenziale', 'Essenziale', 'Essenziale']);
-    // Le voci che non tolgono mai punti stanno sotto la tabella, minori compresi (Sweeper e Wallbreaker fisici e speciali
-    // contano dentro i gruppi degli attaccanti); il Pivot ha la sua frase
-    const foot = within(dialog).getByRole('tabpanel').querySelector('.guide-foot')!;
-    expect(foot).toHaveTextContent(/^Non contano in nessun tipo di team: .+\. Il Pivot ha un bonus suo quando il team lo sfrutta\.$/);
-    for (const name of ['Speed Control', 'Disruptor', 'Pivot', 'Rimozione Strumenti']) expect(foot).toHaveTextContent(name);
+    expect([...hazard.querySelectorAll('td')].map(td => td.textContent)).toEqual(['Importante', 'Essenziale', 'Essenziale', 'Essenziale', 'Essenziale']);
+    // Le voci che non tolgono mai punti non si elencano più
+    expect(page.querySelector('.guide-foot')).toBeNull();
+    expect(page).not.toHaveTextContent('Non contano in nessun tipo di team');
     expect(within(dialog).queryByRole('row', { name: /^Disruptor/ })).toBeNull();
     // Nella tabella nessuna casella "Minore"
     expect(table).not.toHaveTextContent('Minore');
@@ -195,7 +191,7 @@ describe('Ruoli in Ruoli e Bonus: la sottoscheda Ruoli a fasce', () => {
     const { bar } = await openRoles();
     expect(bar).toHaveClass('grade-roles');
     expect(bar.querySelector('.meter')).toBeNull();
-    expect(bar).toHaveTextContent(/^Ruoli\d+\/\d+(0|[+−]\d+)$/);
+    expect(bar).toHaveTextContent(/^Ruoli\d+\/\d+(±0|[+−]\d+)$/);
     expect(bar.querySelector('.grade-roles-miss')).toBeNull();
     // A parole nel nome del pulsante
     expect(bar).toHaveAccessibleName(/(\d+ mancano|1 manca)/);
@@ -426,7 +422,7 @@ describe('Bonus/Malus senza i ruoli', () => {
   const rated = () => {
     const base = rateTeam([tusk, gholdengo], fixtureData, 'it')!;
     const penalty = [
-      { text: 'Tipi doppioni: 2 membri di tipo Drago', points: 4, catalog: 'sameType' as const },
+      { text: 'Peso morto: 2 membri di tipo Drago', points: 4, catalog: 'weakMember' as const },
       { text: 'Balance senza Hazard (importante)', points: IMPORTANT_POINTS, catalog: 'importantRole' as const },
       { text: 'Balance senza Controllo Hazard (importante)', points: IMPORTANT_POINTS, catalog: 'importantRole' as const },
     ];
@@ -435,13 +431,13 @@ describe('Bonus/Malus senza i ruoli', () => {
 
   it('le voci dei ruoli non ci sono e i totali non le contano: netto, bonus e malus, medaglie e la sottoscheda grande', () => {
     renderIt(<AreaView rating={rated()} area="bonusMalus" team={[]} analysis={analyzeTeam([], fixtureData)} problems={[]} />);
-    // La sottoscheda grande: −4 (solo Tipi doppioni), non −7
+    // La sottoscheda grande: −4 (solo Peso morto), non −7
     expect(screen.getByRole('tab', { name: 'Bonus/Malus' })).toHaveAccessibleDescription('−4');
     expect(document.querySelector('.bm-net')).toHaveTextContent('−4');
     expect(document.querySelector('.bm-parts')).toHaveTextContent('Bonus 0·Malus −4');
     // Una medaglia sola: le voci dei ruoli non ci sono
     const cards = [...document.querySelectorAll<HTMLElement>('.bm-list > .bm-row')];
-    expect(cards.map(c => c.querySelector('.bm-row-tx b')!.textContent)).toEqual(['Tipi doppioni']);
+    expect(cards.map(c => c.querySelector('.bm-row-tx b')!.textContent)).toEqual(['Peso morto']);
     expect(cards[0].querySelector('.bm-row-pts')).toHaveTextContent('−4');
     expect(screen.queryByRole('button', { name: /apri i Ruoli/ })).toBeNull();
   });
@@ -464,8 +460,8 @@ describe('Bonus/Malus senza i ruoli', () => {
     expect(bm.querySelector('b')).toHaveTextContent('−4');
     expect(bm).toHaveAccessibleName('Apri Bonus/Malus: −4, senza i ruoli');
     const row = screen.getByRole('button', { name: /^Ruoli \d+\/\d+/ });
-    expect(row.querySelector('.grade-roles-val b')).toHaveTextContent(roles > 0 ? `+${roles}` : roles < 0 ? `−${-roles}` : '0');
-    expect(row).toHaveAccessibleName(new RegExp(`punti ${roles > 0 ? `\+${roles}` : roles < 0 ? `−${-roles}` : '0'}, apri il dettaglio$`));
+    expect(row.querySelector('.grade-roles-val b')).toHaveTextContent(roles > 0 ? `+${roles}` : roles < 0 ? `−${-roles}` : '±0');
+    expect(row).toHaveAccessibleName(new RegExp(`punti ${roles > 0 ? `\+${roles}` : roles < 0 ? `−${-roles}` : '±0'}, apri il dettaglio$`));
     expect(document.querySelector('.overall')).toHaveTextContent(`${rating.overall} / 100`);
   });
 });

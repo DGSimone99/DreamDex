@@ -7,9 +7,12 @@ import { DefenseGuideSection } from './DefenseGuide';
 import { DefenseSustain } from './DefenseSustain';
 import type { AreaContext, DetailTab, T } from '../AreaDetail';
 
-/** Le schede della Difesa: Generale, Coverage di tipi, Coverage del meta, Recupero. */
+/**
+ * Le schede della Difesa: Generale, Coverage di tipi, Coverage del meta, Recupero. `meta`: il meta conta qui (falso senza
+ * meta e dove il Meta è un'area a sé, cioè con la scheda Meta: lì niente Coverage meta né barra Meta nella Generale).
+ */
 export function defenseTabs(defense: TeamDefense, meta: boolean, t: T, ctx: AreaContext): DetailTab[] {
-  const coverageMeta = defense.coverageMeta;
+  const coverageMeta = meta ? defense.coverageMeta : null;
   type Key = 'sustain' | 'coverageTypes' | 'coverageMeta';
   const subs: Key[] = coverageMeta ? ['coverageTypes', 'coverageMeta', 'sustain'] : ['coverageTypes', 'sustain'];
   const values: Record<Key, number | null> = {

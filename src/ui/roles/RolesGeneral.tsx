@@ -4,8 +4,9 @@ import type { TeamRating } from '../../engine/rating';
 import { SECOND_KEYS, type Level } from '../../engine/roleLevels';
 import { MISSING_BELOW } from '../../engine/needs';
 import { useT } from '../../i18n/react';
-import type { AreaContext, T } from '../AreaDetail';
+import { ROLES_SUB, type AreaContext, type T } from '../AreaDetail';
 import { Icon } from '../icons';
+import { hint } from '../MoveTip';
 import { holderReason, keyLabel, RoleMon } from './RoleParts';
 import { missingFirst, roleLines, rolePoints, rolesMalusOn, type RoleLine } from './rolesRows';
 
@@ -65,9 +66,9 @@ export function RolesGeneral({ rating, ctx }: { rating: TeamRating; ctx: AreaCon
           <span className="rl-type" title={t(`archetype.${needs.archetype}.note`)}><span>{archetype}</span></span>
           {roles.members.length < 6 && <small className="rl-incomplete">{t('rdetail.incomplete')}</small>}
         </p>
-        <p className={`rl-net ${net > 0 ? 'good' : net < 0 ? 'bad' : 'zero'}`}>{t('area.roles')} <b>{signed(net)}</b></p>
+        <p className={`rl-net ${net > 0 ? 'good' : net < 0 ? 'bad' : 'zero'}`}>{t('area.roles')} <b>{signed(net, '±0')}</b></p>
         {ctx.guide && (
-          <button type="button" className="rl-more" onClick={() => ctx.guide!('types')}>
+          <button type="button" className="rl-more" onClick={() => ctx.guide!(ROLES_SUB)}>
             {t('rdetail.rolesTableLink')} <span aria-hidden="true">›</span>
           </button>
         )}
@@ -122,7 +123,8 @@ function RoleRow({ line, full, rating, ctx }: { line: RoleLine; full: boolean; r
   const together = line.together ? t('rdetail.together', { list }) : undefined;
   return (
     <li className={`rl-row${state ? ` ${state}` : ''}`} title={partly ?? together}>
-      <span className="rl-name">{keyLabel(line.key, t)}</span>
+      {/* Il nome del ruolo (Pivot, Cleric…) col fumetto che dice cosa fa */}
+      <span className="rl-name" {...hint(t(`roleBrief.${line.key}`))}>{keyLabel(line.key, t)}</span>
       <span className="rl-by">
         {lone.length === 1
           ? <RoleMon h={lone[0]} t={t} named why={partly} />

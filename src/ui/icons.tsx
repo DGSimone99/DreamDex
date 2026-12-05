@@ -14,6 +14,7 @@ const paths = {
   arrow: 'M5 12h14m0 0-5-5m5 5-5 5',
   prev: 'M14.5 6 8.5 12l6 6',
   next: 'M9.5 6l6 6-6 6',
+  play: 'M8 5.5v13l10.5-6.5z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   unlock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 5.8-1.1M12 14.5v2',
   // Membro fisso del team: lo stesso lucchetto, chiuso

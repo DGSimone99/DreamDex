@@ -74,8 +74,11 @@
 .def-mon-speed em.down { color: var(--bad); }
 .sp-wall { color: var(--muted); }
 /* "priorità" dopo il nome: un'etichetta come i tag (fondo Accent Soft, testo ciano); la mossa nel tooltip */
-.sp-prio { flex: none; padding: var(--sp-1) 5px; border-radius: 3px; background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-label)/1 var(--ui); letter-spacing: 0.03em; cursor: help; }
+.sp-prio { flex: none; padding: var(--sp-1) 5px; border-radius: 3px; background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-label)/1 var(--ui); letter-spacing: 0.03em; cursor: help; position: relative; }
 .sp-prio:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* L'etichetta resta piccola; il suo tooltip si apre su almeno 24 px di altezza (col dito 44) */
+.sp-prio::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 24px; translate: 0 -50%; }
+@media (pointer: coarse) { .sp-prio::after { left: 50%; right: auto; width: max(100%, 44px); height: 44px; translate: -50% -50%; } }
 @media (min-width: 1100px) and (max-height: 640px) {
   :is(.def-frame, .def-frame.roomy).sp-general { --sp-bar-h: 16px; --sp-scale-h: 12px; --sp-val: 112px; --def-row-min: 25px; }
   .sp-total { font-size: var(--fs-heading); }

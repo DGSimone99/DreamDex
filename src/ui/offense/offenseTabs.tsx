@@ -6,17 +6,22 @@ import { OffenseMeta } from './OffenseMeta';
 import { OffenseTypes } from './OffenseTypes';
 import { OffenseGuide } from './OffenseGuide';
 
-/** Le schede dell'Offesa, nell'ordine della Difesa: Generale, Coverage tipi (il pacchetto dei tipi), Coverage meta. */
+/**
+ * Le schede dell'Offesa, nell'ordine della Difesa: Generale, Coverage tipi (il pacchetto dei tipi), Coverage meta. Dove il
+ * Meta è un'area a sé (`rating.breakthrough`, la scheda Meta) niente Coverage meta e niente barra Meta nella Generale: usano
+ * la regola vecchia, non contano nel voto e potrebbero dire il contrario della scheda Meta.
+ */
 export function offenseTabs(rating: TeamRating, t: T, ctx: AreaContext): DetailTab[] {
   const offense = rating.offense;
-  const meta = !!rating.meta;
-  const coverageMeta = offense.coverageMeta;
+  const apart = !!rating.breakthrough;
+  const meta = !!rating.meta && !apart;
+  const coverageMeta = apart ? null : offense.coverageMeta;
   const value = rating.areas.find(a => a.key === 'strength')?.value ?? null;
   // Il valore delle sottoschede (detto ai lettori di schermo), come nella Generale: quanti tipi e quante minacce il team manda KO in due colpi (il colpo semplice
   // del membro migliore), sul totale
   const typesKo = offense.types.rows.filter((_, i) => offense.members.some(m => (m.hits[i]?.plainPct ?? 0) >= 50)).length;
   const metaKo = coverageMeta ? coverageMeta.rows.filter(r => (r.cells ?? []).some(c => c.pct >= 50)).length : 0;
-  const guide = <OffenseGuide offense={offense} formatId={ctx.formatId} />;
+  const guide = <OffenseGuide offense={offense} meta={!apart} formatId={ctx.formatId} />;
 
   const tabs: { key: 'general' | 'types' | 'coverageMeta'; label: string; value: number | string | null; panel: ReactElement; effSide?: 'offense' }[] = [
     { key: 'general', label: t('detail.tab.general'), value, panel: <OffenseGeneral offense={offense} meta={meta} ctx={ctx} value={value} /> },

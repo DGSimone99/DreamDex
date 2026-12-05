@@ -1,69 +1,46 @@
-import type { ReactNode } from 'react';
 import type { Archetype } from '../../engine/archetype';
 import type { FormatRules } from '../../engine/formatRules';
 import { ESSENTIAL_POINTS, IMPORTANT_POINTS } from '../../engine/rolesArea';
 import { levelFor, levelKeysFor, type Level } from '../../engine/roleLevels';
-import { FAMILIES } from '../../engine/subRoles';
 import { useT } from '../../i18n/react';
 import { keyLabel, LevelTag } from './RoleParts';
 import { FAMILY_ORDER, familyOf } from './rolesRows';
 
 type Key = Parameters<ReturnType<typeof useT>>[0];
-export type RolesSection = 'general' | 'types';
 
 const ARCHETYPES: { key: Archetype; short: string }[] = [
   { key: 'hyperOffense', short: 'HO' }, { key: 'bulkyOffense', short: 'BO' }, { key: 'balance', short: 'Balance' },
   { key: 'semiStall', short: 'Semi-stall' }, { key: 'stall', short: 'Stall' },
 ];
-type Shown = Exclude<Level, 'minor'>;
-const LEVEL_TILES: Shown[] = ['essential', 'important', 'ignored'];
+type Shown = 'essential' | 'important';
+const LEVEL_TILES: Shown[] = ['essential', 'important'];
 /** Il livello come lo mostra la guida: un minore non dà e non toglie punti, per chi legge non conta (2026-11-22, utente). */
-const shownLevel = (level: Level): Shown => (level === 'minor' ? 'ignored' : level);
+const shownLevel = (level: Level): Shown | 'ignored' => (level === 'minor' ? 'ignored' : level);
 
 /**
- * La guida dei Ruoli (schematica, senza i valori del team): come funziona l'area e i livelli di ogni voce per tipo di
- * team (la colonna del team in evidenza).
+ * La guida dei Ruoli (schematica, senza i valori del team), una pagina sola: quanto tolgono un essenziale e un importante
+ * che mancano, poi i livelli di ogni voce per tipo di team (la colonna del team in evidenza).
  */
-export function RolesGuideSection({ section, archetype, typeRule }: { section: RolesSection; archetype: Archetype; typeRule?: FormatRules['typeRule'] }) {
+export function RolesGuideSection({ archetype, typeRule }: { archetype: Archetype; typeRule?: FormatRules['typeRule'] }) {
   const t = useT();
   const g = (key: string, params?: Record<string, string | number>) => t(`guide.roles.${key}` as Key, params);
+  // Solo i due livelli che tolgono punti (2026-12-03, utente): quanto vale ognuno, sopra la tabella
+  const tile: Record<Shown, string> = { essential: `−${ESSENTIAL_POINTS}`, important: `−${IMPORTANT_POINTS}` };
 
-  if (section === 'general') {
-    const tile: Record<Shown, { value: string; rule: string }> = {
-      essential: { value: `−${ESSENTIAL_POINTS}`, rule: g('essential.rule') },
-      important: { value: `−${IMPORTANT_POINTS}`, rule: g('important.rule') },
-      ignored: { value: '0', rule: g('ignored.rule') },
-    };
-    return (
-      <>
-        <h4>{g('what')}</h4>
-        <ul className="guide-lines">
-          <li>{g('what.level', { archetype: t(`archetype.${archetype}`) })}</li>
-          <li>{g('what.value')}</li>
-          <li>{g('what.points')}</li>
-        </ul>
-        <h4>{g('levels')}</h4>
-        <ul className="guide-tiles rl-guide-tiles">
-          {LEVEL_TILES.map(level => (
-            <li key={level} className={level}>
-              <span className="guide-tile-head"><LevelTag level={level} t={t} /><b className="rl-tile-val">{tile[level].value}</b></span>
-              <small>{tile[level].rule}</small>
-            </li>
-          ))}
-        </ul>
-      </>
-    );
-  }
-
-  // Ruoli per tipo di team: le voci che contano almeno in un tipo di team, per famiglia; quelle che non contano mai in una riga sotto.
-  // Sweeper e Wallbreaker fisici e speciali non vanno nella riga (utente, 2026-11-20): contano dentro i gruppi degli attaccanti
-  // In doppio c'è un tipo solo: una colonna, con le sole voci del doppio
+  // Ruoli per tipo di team: le voci che contano almeno in un tipo di team, per famiglia (quelle che non contano mai non si
+  // elencano più, 2026-12-03, utente). In doppio c'è un tipo solo: una colonna, con le sole voci del doppio
   const types = typeRule === 'oneType' ? [{ key: 'doubles' as const, short: t('archetype.doubles') }] : ARCHETYPES;
-  const keys = levelKeysFor(typeRule);
-  const counts = keys.filter(key => types.some(a => shownLevel(levelFor(a.key, key, typeRule)) !== 'ignored'));
-  const never = keys.filter(key => !counts.includes(key) && !FAMILIES.attack.includes(key as never));
+  const counts = levelKeysFor(typeRule).filter(key => types.some(a => shownLevel(levelFor(a.key, key, typeRule)) !== 'ignored'));
   return (
     <>
+      <ul className="guide-tiles rl-guide-tiles">
+        {LEVEL_TILES.map(level => (
+          <li key={level} className={level}>
+            <span className="guide-tile-head"><LevelTag level={level} t={t} /><b className="rl-tile-val">{tile[level]}</b></span>
+            <small>{g(`${level}.rule`)}</small>
+          </li>
+        ))}
+      </ul>
       <table className="rl-types">
         <thead>
           <tr>
@@ -96,12 +73,6 @@ export function RolesGuideSection({ section, archetype, typeRule }: { section: R
           );
         })}
       </table>
-      {never.length > 0 && <p className="guide-foot">{g('types.never', { list: never.map(key => keyLabel(key, t)).join(', ') })}{typeRule !== 'oneType' && never.includes('pivot') && ` ${g('types.pivot')}`}</p>}
     </>
   );
-}
-
-/** Le pagine della guida dei Ruoli dopo Come funziona: Ruoli per tipo di team. */
-export function rolesGuidePages(archetype: Archetype, t: ReturnType<typeof useT>, typeRule?: FormatRules['typeRule']): { key: string; label: string; content: ReactNode }[] {
-  return [{ key: 'types', label: t('guide.roles.page.types'), content: <RolesGuideSection section="types" archetype={archetype} typeRule={typeRule} /> }];
 }
