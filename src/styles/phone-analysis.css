@@ -287,29 +287,48 @@
     .coach-set-moves .mvp-tail { display: none; }
   }
 
-  /* Tablet (2026-12-05, utente, mockup A): le sette schede in una fila sola che non scorre, come il telefono ma più grandi.
-     In alto l'icona col voto (o i problemi), sotto il nome corto ("Ruoli" per Ruoli e Bonus); lo stacco dopo Coaching resta */
-  .analysis-tabs { margin: 0 0 var(--sp-6); padding: 0; overflow: visible; scroll-snap-type: none; }
-  .analysis-tabs [role='tablist'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 10px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); width: 100%; min-width: 0; }
+  /* Tablet (2026-12-05, utente, mockup B): le sette schede in una fila sola che non scorre, come sul desktop su una riga
+     ("Difesa 83", "Ruoli" corto per Ruoli e Bonus), larghe quanto il loro testo e insieme tutta la riga; lo stacco col filo
+     dopo Coaching resta. Fila stretta (sotto i 640 px): solo l'icona col voto, come la barra del telefono */
+  .analysis-tabs { container: atabs / inline-size; margin: 0 0 var(--sp-6); padding: 0; overflow: visible; scroll-snap-type: none; }
+  .analysis-tabs [role='tablist'] { display: grid; grid-template-columns: auto auto 10px; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--sp-2); width: 100%; min-width: 0; }
   .analysis-tabs [role='tablist']::before { content: ''; grid-column: 3; grid-row: 1; }
   .analysis-tabs [role='tab'], .analysis-tabs [role='tab'][aria-selected='true'],
   .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-coaching, #analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus),
   .analysis-tabs #analysis-view-strength, .analysis-tabs #analysis-view-strength[aria-selected='true'] {
-    display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; justify-content: center; align-content: center; align-items: center; row-gap: 5px;
-    min-width: 0; min-height: 54px; margin: 0; padding: var(--sp-3) var(--sp-2); font-size: var(--fs-small); white-space: nowrap; }
+    display: flex; align-items: center; justify-content: center; gap: var(--sp-3);
+    min-width: 0; min-height: 44px; margin: 0; padding: 0 var(--sp-4); white-space: nowrap; }
   .analysis-tabs [role='tab'] .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .analysis-tabs [role='tab'] .tab-icon { display: inline-flex; grid-column: 1; grid-row: 1; justify-self: center; color: var(--faint); }
+  .analysis-tabs [role='tab'] .tab-short { display: block; order: 1; }
+  .analysis-tabs [role='tab'] .tab-badge { order: 2; }
+  .analysis-tabs [role='tab'] .tab-score { order: 2; }
   .analysis-tabs [role='tab'] .tab-icon .icon { width: 18px; height: 18px; }
-  .analysis-tabs [role='tab'] :is(.tab-score, .tab-badge) { grid-column: 2; grid-row: 1; margin-left: var(--sp-3); }
-  .analysis-tabs [role='tab'] .tab-score { font-size: var(--fs-section); }
-  .analysis-tabs [role='tab'] .tab-short { display: block; grid-column: 1 / -1; grid-row: 2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: center; }
   .analysis-tabs [role='tab'][aria-selected='true'] .tab-icon { color: var(--accent-2); }
-
-  /* Tablet stretto (600-759): i nomi un po' più piccoli, così anche "Panoramica" sta intera */
-  @media (max-width: 759px) {
-    .analysis-tabs [role='tab'] .tab-short { font-size: var(--fs-label); letter-spacing: -0.02em; }
-    .analysis-tabs [role='tablist'] { grid-template-columns: repeat(2, minmax(0, 1fr)) 6px; gap: 3px; }
+  @container atabs (max-width: 639px) {
+    .analysis-tabs [role='tablist'] { grid-template-columns: repeat(2, minmax(0, 1fr)) 6px; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+    .analysis-tabs [role='tab'] .tab-short { display: none; }
+    .analysis-tabs [role='tab'] .tab-icon { display: inline-flex; order: 0; color: var(--faint); }
+    .analysis-tabs [role='tab'] .tab-score { font-size: var(--fs-section); }
   }
+
+  /* Testata dell'area unita (mockup B): voto, sottoschede e "?" sulla stessa riga, il contenuto sale. Le sottoschede
+     come schede sottolineate (filo azzurro sotto quella aperta), alte quanto un dito; "Nessun problema" è solo il segno
+     verde accanto al voto (la frase resta per i lettori di schermo) */
+  .area-head { flex-wrap: nowrap; gap: var(--sp-4) var(--sp-6); min-height: 56px; padding: 0 var(--sp-2) 0 var(--sp-7); }
+  .area-head .area-subs { order: 0; flex: none; display: flex; align-self: stretch; margin-left: auto; padding: 0; gap: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+  .area-head .area-subs [role='tab'] { display: flex; align-items: center; min-height: 44px; padding: 0 var(--sp-5); border-radius: 0; background: none; color: var(--muted); box-shadow: inset 0 -3px 0 transparent; font: 600 var(--fs-body)/1 var(--display); }
+  .area-head .area-subs [role='tab']:hover { color: var(--text); background: none; }
+  .area-head .area-subs [role='tab'][aria-selected='true'] { color: var(--text); background: none; box-shadow: inset 0 -3px 0 var(--accent); }
+  .area-head:has(.area-subs) .area-help { margin-left: 0; }
+  .area-head .area-help { min-width: 44px; min-height: 44px; }
+  .area-head .area-chip.good { justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 0; }
+  .area-head .area-chip.good > .icon { width: 14px; height: 14px; }
+  /* Con problemi (o voto basso) le pillole e "Sistemalo nel Coaching" vanno nella riga sotto, a tutta larghezza: accanto
+     alle sottoschede resterebbe posto solo per il "+N" */
+  .area-head { flex-wrap: wrap; }
+  .area-head:has(.area-probs .area-chip:not(.good)) { padding-bottom: var(--sp-3); }
+  .area-head .area-probs:not(:has(.area-chip.good)) { order: 3; flex: 1 1 100%; }
+  .area-head .area-probs:has(.area-chip.good) { order: 0; flex: none; }
 
   /* Panoramica: Riassunto e Copertura a tutta larghezza, sotto Ruoli e Velocità affiancati */
   .dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
@@ -501,15 +520,31 @@
   @media (prefers-reduced-motion: reduce) { .analysis-grade-more { transition: none; } }
 }
 
-/* Tablet: il Riassunto su due colonne, a sinistra il tipo di team, Meteo e campi e Trappole, a destra le Sinergie dall'alto
-   (accanto al tipo, così la colonna corta non lascia un vuoto sotto le Trappole); alto quanto il contenuto */
+/* Tablet (2026-12-05, utente, prova B): il Riassunto a fasce. In alto il tipo di team a tutta larghezza (stili, "?" e
+   malus pesanti sulla stessa riga); sotto le Sinergie in fila, ogni core nel suo riquadro; sotto Meteo e campi e Trappole
+   affiancati (uno sotto l'altro sotto i 768 px, dove affiancati taglierebbero i nomi; a tutta larghezza quando le Trappole
+   stanno già dentro Meteo e campi); in fondo i Bonus/Malus come pillole, tutti, anche su due righe */
 @media (min-width: 600px) and (max-width: 1099px) {
-  .dash-summary .sum-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: var(--sp-9);
-    grid-template-areas: "hero syn" "field syn" "haz syn"; }
-  .dash-summary .sum-hero { grid-area: hero; }
+  .dash-summary .sum-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; column-gap: var(--sp-9); row-gap: var(--sp-5);
+    grid-template-areas: "hero hero" "syn syn" "field haz"; }
+  .dash-summary .sum-body:not(:has(.sum-haz)) { grid-template-areas: "hero hero" "syn syn" "field field"; }
+  .dash-summary .sum-hero { grid-area: hero; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-7); }
+  .dash-summary .sum-hero .sum-type { flex: none; }
+  .dash-summary .sum-hero .sum-alerts { margin-top: 0; }
   .dash-summary .sum-field { grid-area: field; }
   .dash-summary .sum-haz { grid-area: haz; }
-  .dash-summary .sum-syn-sec { grid-area: syn; align-self: start; }
+  .dash-summary .sum-syn-sec { grid-area: syn; }
+  .dash-summary .sum-syn-sec .sum-lines { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--sp-6); overflow: visible; }
+  .dash-summary .sum-syn-sec .sum-lines > li { flex: 1 1 260px; min-width: 0; border: 1px solid var(--line-soft); border-radius: 6px;
+    background: color-mix(in srgb, var(--raised) 35%, transparent); }
+  .dash-summary .sum-syn-sec .sum-lines > li, .dash-summary .sum-syn-sec .sum-lines > li:has(.sum-duo), .dash-summary .sum-duo { height: auto; }
+  .dash-summary .sum-bm { height: auto; min-height: 44px; padding-block: var(--sp-3); }
+  .dash-summary .sum-bm-list { height: auto; gap: var(--sp-3); line-height: 1.2; }
+  .dash-summary .sum-bm-item { padding: 3px var(--sp-4); border-radius: 4px; background: var(--raised); }
+  .dash-summary .sum-bm-item + .sum-bm-item::before { content: none; }
+}
+@media (min-width: 600px) and (max-width: 767px) {
+  .dash-summary .sum-body { grid-template-areas: "hero hero" "syn syn" "field field" "haz haz"; }
 }
 
 /* Telefono, team vuoto: solo l'invito (le carte della Panoramica lì non ci sono) */
@@ -528,9 +563,4 @@
    riquadro il fondo si vedeva come una scatola dietro le testate) */
 @media (max-width: 599px) {
   .def-frame .def-grid tbody th[scope='row'], .def-frame .def-grid thead th.def-mon-h { position: static; background: none; }
-}
-/* Tablet da 768 px: i problemi dell'area sulla riga del voto (quanti ne stanno, gli altri nel "+N"), col "?" in fondo; le
-   sottoschede sotto. Una riga in meno sopra il pannello */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .area-head .area-probs { order: 0; flex: 1 1 0; min-width: 0; }
 }

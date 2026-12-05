@@ -468,37 +468,50 @@
 /* Scheda bassa (misurata in ListsPanel, es. 1280×620 col team aperto): carte di 80px con lo sprite di 56px, due righe */
 .lists-panel.low .dex-grid { padding: var(--sp-4) var(--sp-5); grid-auto-rows: 80px; }
 .lists-panel.low .dex-grid[style*="--dex-rows"] { grid-template-rows: repeat(var(--dex-rows), minmax(80px, 1fr)); }
-.lists-panel.low .dex-sprite .sprite { width: min(56px, 70cqh); height: min(56px, 70cqh); }
-.lists-panel.low .dex-name { font-size: var(--fs-caption); }
+.lists-panel.low .dex-card { --stage-top: 16px; --name-h: 22px; }
+.lists-panel.low .dex-label { bottom: 3px; font-size: var(--fs-caption); }
 .lists-panel.low .dex-head { padding-block: var(--sp-2); }
 
-.dex-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; overflow: hidden; padding: var(--sp-3) var(--sp-4);
-  container-type: size; cursor: grab; background: linear-gradient(160deg, color-mix(in srgb, var(--t) 50%, var(--panel)) -10%, var(--panel) 70%);
-  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease); }
-/* La striscia di luce delle carte Masters */
-.dex-card::before { content: ""; position: absolute; inset: -30% auto -30% 45%; width: 40px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, #ffffff12, transparent); transform: rotate(18deg); }
+/* Carta Pedana del Pokédex (2026-12-05, utente, prova C): carta scura col colore del primo tipo dall'alto (pedana-face),
+   il Pokémon in piedi sulla pedana, il numero su una targhetta inclinata, il nome sotto, la riga dei due tipi in fondo;
+   cuore e divieto tondi in alto a destra. La pedana va dalla targhetta al nome (--stage-top, --stage-h) */
+.dex-card { --lit: 0.75; --stage-top: 20px; --name-h: 30px; --stage-h: calc(100% - var(--stage-top) - var(--name-h)); --sprite-w: 72px;
+  position: relative; min-width: 0; overflow: hidden; container-type: size; cursor: grab; border: 1px solid var(--line-soft); border-radius: 4px;
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), border-color 0.15s var(--ease); }
+.dex-card .pedana-disc { width: min(92px, 76%); height: clamp(12px, 15cqh, 18px); }
 .dex-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
+@media (hover: hover) { .dex-card:not(.fav):hover .pedana-beam { opacity: 0.35; transition-delay: var(--wake, 120ms); } }
 .dex-card:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
-.dex-sprite { position: absolute; top: 0; left: 50%; transform: translateX(-50%); pointer-events: none; }
-.dex-sprite .sprite { display: block; width: min(74px, 70cqh); height: min(74px, 70cqh); image-rendering: pixelated; filter: drop-shadow(0 3px 4px #0008); }
-.dex-name { position: relative; z-index: 1; font: italic 700 var(--fs-caption)/1.15 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dex-no { position: absolute; top: 6px; left: 8px; z-index: 1; font: italic 800 var(--fs-label)/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000c; }
-.dex-actions { position: absolute; top: 5px; right: 5px; z-index: 1; display: flex; flex-direction: column; gap: var(--sp-2); }
-.dex-actions button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: #000a; color: var(--muted); }
-.dex-actions .icon { width: 13px; height: 13px; }
-.dex-actions button:hover { color: var(--text); }
-/* Preferito: il cuore pieno in ciano (ereditato dall'Universale o dalla specie base: solo il cuore ciano) */
+.dex-sprite { position: absolute; left: 0; right: 0; top: var(--stage-top); z-index: 1; height: calc(var(--stage-h) - 5px); display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+.dex-sprite .sprite { display: block; width: min(80px, 100%); height: min(80px, 100%); object-fit: contain; object-position: 50% 100%; image-rendering: pixelated; filter: drop-shadow(0 3px 4px #0008); }
+.dex-label { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: 6px; z-index: 2; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis;
+  font: italic 700 var(--fs-section)/1.2 var(--display); color: var(--text); text-shadow: 0 1px 2px #000c; }
+.dex-label .pick-name { display: inline-flex; align-items: baseline; justify-content: center; gap: var(--sp-2); max-width: 100%; }
+.dex-label .pick-name b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: inherit; }
+.dex-label .pick-name .pick-forme { flex-shrink: 100; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-label); letter-spacing: 0.02em; }
+.dex-label .pick-name .mega-mark { font-size: var(--fs-label); }
+.dex-label .pick-name .mega-mark .mega-icon { width: 13px; height: 13px; }
+.dex-no { position: absolute; top: 0; left: 0; z-index: 2; padding: 3px 14px 3px var(--sp-4); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  background: color-mix(in srgb, var(--t1) 30%, var(--field)); font: italic 700 var(--fs-caption)/1.2 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.dex-actions { position: absolute; top: 5px; right: 5px; z-index: 3; display: flex; flex-direction: column; gap: var(--sp-2); }
+.dex-actions button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: rgb(12 14 21 / 0.72); color: var(--muted); }
+.dex-actions .icon { width: 14px; height: 14px; }
+.dex-actions button:hover { color: var(--text); border-color: var(--control-line); }
+/* Preferito: bordo e luce dall'alto in ciano (il colore dei Preferiti), il cuore pieno; ereditato (Universale, specie
+   base): luce e bordo, il cuore solo ciano */
+.dex-card.fav { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.dex-card.fav .pedana-beam { opacity: 1; }
 .dex-card.fav .dex-fav { color: var(--accent-ink); }
-.dex-actions .dex-fav[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.dex-grid .dex-card.fav { box-shadow: inset 0 0 0 2px var(--accent); }
-/* Bannato: carta spenta, tratteggio rosso, divieto pieno in rosso */
-.dex-card.ban { background: linear-gradient(160deg, color-mix(in srgb, var(--t) 16%, var(--panel)) -10%, var(--panel) 70%); }
-.dex-card.ban::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bad) 9%, transparent) 0 6px, transparent 6px 14px); }
+.dex-actions .dex-fav[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Bannato: carta spenta, tratteggio rosso, pedana grigia, nome barrato, divieto pieno in rosso */
+.dex-card.ban { --lit: 0.2; }
+.dex-card.ban::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bad) 9%, transparent) 0 6px, transparent 6px 14px); }
+.dex-card.ban .pedana-disc { filter: grayscale(1); }
 .dex-card.ban .dex-sprite { filter: grayscale(0.85) brightness(0.7); }
-.dex-card.ban .dex-name, .dex-card.ban .dex-no { color: var(--faint); }
+.dex-card.ban .dex-label { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--bad); }
+.dex-card.ban .dex-no { color: var(--faint); }
 .dex-card.ban .dex-ban { color: var(--bad); }
-.dex-actions .dex-ban[aria-pressed="true"] { background: var(--bad); color: var(--bad-bg); }
+.dex-actions .dex-ban[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--bad-bg); }
 .dex-card.target { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .dex-card { transition: none; } .dex-card:hover { transform: none; } }
 
@@ -518,8 +531,9 @@
   grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
 .lists-expgrid.one .lists-big-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .lists-big .dex-card { cursor: default; }
-.lists-big .dex-sprite .sprite { width: min(101px, 72cqh); height: min(101px, 72cqh); }
-.lists-big .dex-name { font-size: var(--fs-section); }
+.lists-big .dex-sprite .sprite { width: min(101px, 100%); height: min(101px, 100%); }
+.lists-big .dex-card { --name-h: 32px; }
+.lists-big .dex-label { font-size: var(--fs-body); }
 .lists-big-empty { position: absolute; inset: 44px 0 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center; color: var(--muted); font-size: var(--fs-section); }
 
 /* Schermi bassi o stretti: caselle e carte un po' più piccole */
@@ -1013,7 +1027,7 @@ html.touch-tips .duel-tip-count[aria-expanded='true'] { color: var(--accent-ink)
   .lists-sheet .lists-big-grid { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 120px; padding: var(--sp-5) var(--sp-7); }
   .lists-sheet .dex-card:hover { transform: none; box-shadow: none; }
   /* Le carte del foglio come quelle del Pokédex: nome alla stessa misura */
-  .lists-sheet .dex-name { font-size: var(--fs-caption); }
+  .lists-sheet .dex-label { font-size: var(--fs-small); }
   .lists-sheet-back { position: fixed; z-index: 56; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: var(--sp-3); height: 52px;
     padding: 0 var(--sp-8); border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: var(--panel); color: var(--accent-ink);
     font: 600 var(--fs-body) var(--ui); text-align: left; animation: sheet-up 0.24s var(--ease); }

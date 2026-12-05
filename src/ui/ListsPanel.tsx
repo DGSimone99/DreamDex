@@ -17,7 +17,9 @@ import { Icon } from './icons';
 import { Pager } from './Pager';
 import { ListsPicker, menuKeys, useFocusFirst, useMenu } from './ListsPicker';
 import { PokemonIcon } from './PokemonName';
-import { Sprite, typeColor } from './Sprite';
+import { Sprite, typeColor, typePair } from './Sprite';
+import { PedanaBack } from './PedanaCard';
+import { FormeName } from './candidateParts';
 import type { ListUndo } from './UndoToast';
 import { DETAIL_SHEET, useBackClose } from './useBackClose';
 import { TOUCH_QUERY } from './TouchTips';
@@ -125,11 +127,15 @@ const DexCard = memo(function DexCard({ name, fav, ban, favHere, banHere, target
   // Schermi touch: niente trascinamento (il dito che scorre prendeva la carta); si usano i pulsanti
   const touch = useMediaQuery(TOUCH_QUERY);
   return (
-    <li className={`dex-card${fav ? ' fav' : ''}${ban ? ' ban' : ''}${target ? ' target' : ''}`} style={{ '--t': typeColor(firstType(name)) } as CSSProperties}
+    // Carta Pedana (2026-12-05, utente, prova C): il Pokémon sulla pedana del suo tipo, il numero su una targhetta, il nome
+    // sotto (forme corte come sulle altre carte: Charizard ◆X), cuore e divieto tondi in alto a destra
+    <li className={`dex-card pedana-face${fav ? ' fav' : ''}${ban ? ' ban' : ''}${target ? ' target' : ''}`} style={{ '--t': typeColor(firstType(name)), ...typePair(getSpecies(name)?.types) } as CSSProperties}
       draggable={!!onDragStart && !touch} onDragStart={onDragStart && (e => onDragStart(e, name))} onDragEnd={onDragEnd} title={name}>
+      <PedanaBack beam />
       <span className="dex-no" aria-hidden="true">{dexNo(name)}</span>
       <span className="dex-sprite" aria-hidden="true"><Sprite species={name} size={96} /></span>
-      <span className="dex-name">{name}</span>
+      <span className="dex-name visually-hidden">{name}</span>
+      <span className="dex-label" aria-hidden="true"><FormeName species={name} /></span>
       <span className="dex-actions">
         <button type="button" className="dex-fav" aria-pressed={favHere} aria-label={tr('lists.toggleFavorite', { species: name })}
           onClick={() => onToggle('favorites', name)}><Icon name="heart" filled={favHere} /></button>

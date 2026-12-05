@@ -2,7 +2,7 @@
    il banner della minaccia, poi una scheda per ogni membro che la chiude. I turni stanno in una finestra (≡). */
 
 .ma-detail:has(.rc-board) { display: flex; flex-direction: column; padding: var(--sp-6) var(--sp-9) var(--sp-5); --pill-h: 22px; }
-.rc-board { --rc-share: calc(1 / 2.15); --rc-lf: 1fr; --rc-rf: 1.15fr; container: rcb / inline-size; position: relative; display: flex; flex-direction: column; gap: var(--sp-5); flex: 1 1 auto; min-height: 0; }
+.rc-board { --rc-play: 56px; --rc-share: calc(1 / 2.15); --rc-lf: 1fr; --rc-rf: 1.15fr; container: rcb / inline-size; position: relative; display: flex; flex-direction: column; gap: var(--sp-5); flex: 1 1 auto; min-height: 0; }
 
 /* ===== Banner: lastra inclinata nei colori dei tipi + VS, nome e tipi, quante strade, punteggio e fascia ===== */
 .rc-banner { flex: none; display: grid; grid-template-columns: 200px minmax(0, 1fr) auto auto; align-items: center; gap: 0 var(--sp-8); height: 76px; padding-right: var(--sp-8);
@@ -33,8 +33,6 @@
   .rc-sum { min-width: 0; max-width: 260px; white-space: normal; }
   .rc-sum b { white-space: nowrap; }
 }
-/* Schermi larghi: banner e carte non oltre 1040px, l'occhio non attraversa tutta la pagina (2026-12-05, critique 3) */
-.rc-board:not(.in-sheet) { max-width: 1040px; }
 
 /* Computer stretto (2026-12-05, utente: "più si avvicina a 1100 più si rompe"): il banner fa posto al nome
    (lastra più corta, poi via la riga "La migliore…", poi via il riquadro delle strade, che le schede mostrano già) */
@@ -60,7 +58,7 @@
   position: relative; height: var(--rc-h); border-radius: var(--alt-r); background: var(--raised); transition: translate .2s var(--ease-out, ease-out), filter .2s var(--ease-out, ease-out); }
 .rc::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; transition: box-shadow .2s ease-out; }
 .rc.best::after, .rc.cur::after { box-shadow: inset 0 0 0 1.5px var(--good); }
-.rc-main { display: grid; grid-template-columns: minmax(0, var(--rc-lf)) minmax(0, var(--rc-rf)) 40px; grid-template-rows: 100%; align-items: stretch; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; overflow: hidden;
+.rc-main { display: grid; grid-template-columns: minmax(0, var(--rc-lf)) minmax(0, var(--rc-rf)) var(--rc-play); grid-template-rows: 100%; align-items: stretch; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; overflow: hidden;
   background: none; font: inherit; color: var(--text); text-align: left; }
 button.rc-main { cursor: pointer; }
 button.rc-main[aria-pressed] { background: none; box-shadow: none; color: var(--text); }
@@ -93,7 +91,7 @@ button.rc-main:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .rc-say { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Il nodo sul taglio: grigio se non ci sono altre vie; azzurro smorzato col +N a sinistra se ci sono */
-.rc-node { position: absolute; top: 50%; left: calc((100% - 40px) * var(--rc-share) - var(--rc-cut) / 2); translate: -50% -50%; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+.rc-node { position: absolute; top: 50%; left: calc((100% - var(--rc-play)) * var(--rc-share) - var(--rc-cut) / 2); translate: -50% -50%; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   /* Senza altre strade il nodo è piatto (niente disco né ombra): non sembra un pulsante (2026-12-05, critique 2) */
   background: none; color: var(--faint); box-shadow: none; transition: background .2s ease-out, color .2s ease-out, box-shadow .2s ease-out; }
 .rc-node .icon { width: 14px; height: 14px; transition: rotate .25s ease-out; }
@@ -138,7 +136,7 @@ button.rc-main[aria-expanded="true"] .rc-node.on .icon { rotate: 90deg; }
 .rc.other .rc-flag { background: var(--line); color: var(--text); }
 
 /* ≡: i turni */
-.rc-turns { position: absolute; top: 0; right: 0; bottom: 0; width: 40px; place-items: center; padding: 0; border: 0; border-left: 1px solid var(--line);
+.rc-turns { position: absolute; top: 0; right: 0; bottom: 0; width: var(--rc-play); place-items: center; padding: 0; border: 0; border-left: 1px solid var(--line);
   border-radius: 0 3px 10px 0; background: none; color: var(--faint); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .rc-turns .icon { width: 16px; height: 16px; }
 .rc-turns-t { font: 600 var(--fs-caption)/1 var(--ui); }
@@ -162,7 +160,7 @@ button.rc-main[aria-expanded="true"] .rc-node.on .icon { rotate: 90deg; }
 .rc-node.open { background: var(--accent-wash); color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 3px 8px rgb(0 0 0 / 45%); }
 .rc-node.open .icon { rotate: 90deg; }
 .rc-fan.up .rc-node.open .icon { rotate: -90deg; }
-.rc-tray { --tray-x: calc((100% - 40px) * var(--rc-share) - 22px / 2); position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-4);
+.rc-tray { --tray-x: calc((100% - var(--rc-play)) * var(--rc-share) - 22px / 2); position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-4);
   border-radius: var(--alt-r); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, var(--line)), 0 18px 40px -12px rgb(0 0 0 / 85%);
   transform-origin: var(--tray-x) top; animation: rc-tray-in .22s cubic-bezier(.2, .8, .2, 1) both; }
 .rc-fan.up .rc-tray { transform-origin: var(--tray-x) bottom; }
