@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { signed } from '../i18n';
 import { useEditing } from './editing';
-import { GRADES, type TeamRating } from '../engine/rating';
+import { GRADES, type CatalogKey, type TeamRating } from '../engine/rating';
 import { teamArchetype, type Archetype } from '../engine/archetype';
 import type { TeamSet } from '../engine/sets';
 import { rolesTally } from '../engine/rolesArea';
@@ -17,7 +17,10 @@ import { EeveeMoment } from './EeveeMoment';
 import { bonusMalusTotals } from './BonusMalusView';
 import { useClickAway } from './useClickAway';
 
-const isDetailArea = (key: string): key is DetailArea => key === 'strength' || key === 'defense' || key === 'speed' || key === 'roles' || key === 'bonusMalus';
+/** Le voci di Bonus/Malus che sono un core (per il "· 2 core" della tendina del voto). */
+const CORE_KEYS = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'coreTrio']);
+
+const isDetailArea = (key: string): key is DetailArea => key === 'strength' || key === 'defense' || key === 'speed' || key === 'meta' || key === 'roles' || key === 'bonusMalus';
 
 
 /** Voto grande accanto alla fila del team: lettera, punteggio, le tre aree, i Ruoli e Bonus/Malus, che portano alle schede di Analisi. */
@@ -91,6 +94,10 @@ export function GradeBadge({ rating: computed, grading = false, ruleIssues = [],
   const typeLabel = teamType ? t(`archetype.${teamType}`) : pending ? t('sum.archBuilding', { n: members }) : t('sum.archMixed');
   const typeNote = t(teamType ? `archetype.${teamType}.note` : pending ? 'sum.archBuildingNote' : 'sum.archMixedNote');
   const who = illegalNames.length ? t('rating.notLegalWho', { list: illegalNames.join(', ') }) : '';
+  // Fuori regola: al posto del giudizio e del tipo di team, "Fuori regola:" e sotto chi (o solo "Fuori regola")
+  const brokenLine = illegalNames.length
+    ? <><span className="grade-rules">{t('rating.brokenHead')}</span><span className="grade-rules who">{illegalNames.join(', ')}</span></>
+    : <span className="grade-rules">{t('rating.brokenLineNone')}</span>;
   // Lettera e punteggio (e il resto del disegno): nella carta così, col team ridotto dentro il pulsante della tendina
   const face = (
     <>
@@ -103,9 +110,10 @@ export function GradeBadge({ rating: computed, grading = false, ruleIssues = [],
     {rating && <span className="letter">{rating.grade}</span>}
     {!rating && !blocked && !grading && <EeveeMoment pose="wave" />}
     <span className="overall">{rating ? `${rating.overall} / 100` : t(grading ? 'rating.calculating' : 'rating.noGrade')}{withPop && deltaChip('in-strip')}</span>
-    <span className="label">{rating ? rating.label : grading ? '' : t(blocked === 'ev' ? 'rating.evBlocked' : blocked === 'species' ? 'rating.speciesBlocked' : 'rating.addPokemon')}
+    {/* Fuori regola: al posto del giudizio (grigio, non vale) chi è fuori regola, in rosso; il motivo nel ⚠ */}
+    <span className="label">{rating && broken ? brokenLine : rating ? rating.label : grading ? '' : t(blocked === 'ev' ? 'rating.evBlocked' : blocked === 'species' ? 'rating.speciesBlocked' : 'rating.addPokemon')}
       {/* Il tipo di team sulla riga del giudizio, come testo semplice (non una targa): la carta non diventa più alta */}
-      {rating && <span className="grade-type" title={typeNote}>{typeLabel}</span>}
+      {rating && !broken && <span className="grade-type" title={typeNote}>{typeLabel}</span>}
     </span>
     </span>
     </>
@@ -142,7 +150,7 @@ export function GradeBadge({ rating: computed, grading = false, ruleIssues = [],
             ...(rating?.notes ?? []).map(text => ({ level: 'warn' as const, text })),
           ]} />}
           {/* Col team ridotto il "?" sta nella tendina delle aree */}
-          {rating && !withPop && <RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}
+          {rating && !withPop && <RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}
           {/* Telefono e tablet: la freccetta che apre e chiude le righe delle aree, ultima della fila (per la tastiera e i
               lettori di schermo; toccare la targa fa lo stesso) */}
           {foldable && (
@@ -157,7 +165,7 @@ export function GradeBadge({ rating: computed, grading = false, ruleIssues = [],
       {rating && !collapsed && (!foldable || areasOpen) && <span id={foldable ? areasId : undefined} className="grade-areas-wrap"><GradeAreaRows rating={rating} onOpen={onOpen} /></span>}
       {withPop && popOpen && (
         <GradePopover id={popId} button={popButton} onClose={closePop}
-          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
+          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
           <GradeAreaRows rating={rating} onOpen={area => { onOpen?.(area); closePop(true); }} />
         </GradePopover>
       )}
@@ -182,9 +190,12 @@ export function TabsGrade({ rating, team = [], broken = false, incomplete = fals
   const t = useT();
   // "Balance · 2 core · Pioggia": il tipo solo col team completo (prima sarebbe provvisorio), i core che il voto conta, gli stili
   const found = team.length ? teamArchetype(team, rating.needs.rules) : null;
+  // I core che danno punti: in singolo il difensivo e l'offensivo (uno ciascuno), in doppio i trii a giro
+  const cores = rating.bonus.items.filter(item => item.catalog && CORE_KEYS.has(item.catalog)).length;
+  // Il tipo di team come nella carta del voto del computer: "Incompleto · 5/6" finché mancano membri, poi il tipo (o "Misto")
   const identity = [
-    ...(found && team.length >= 6 ? [t(`archetype.${found.archetype}`)] : []),
-    ...(rating.cores.length ? [t(rating.cores.length === 1 ? 'rating.popCoresOne' : 'rating.popCoresMany', { n: rating.cores.length })] : []),
+    ...(team.length >= 6 ? [found ? t(`archetype.${found.archetype}`) : t('sum.archMixed')] : team.length ? [t('sum.archBuilding', { n: team.length })] : []),
+    ...(cores ? [t(cores === 1 ? 'rating.popCoresOne' : 'rating.popCoresMany', { n: cores })] : []),
     ...(found?.styles ?? []).map(style => t(`teamStyle.${style}`)),
   ].join(' · ');
   const [open, setOpen] = useState(false);
@@ -198,10 +209,12 @@ export function TabsGrade({ rating, team = [], broken = false, incomplete = fals
         onKeyDown={e => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close(true); } }}>
         <span className="analysis-grade-letter" aria-hidden="true">{rating.grade}</span>
         <span className="analysis-grade-overall" aria-hidden="true">{rating.overall}</span>
+        {/* La freccina dice che si apre (la tendina delle aree), come le altre tendine dell'app */}
+        <span className="analysis-grade-more" aria-hidden="true"><Icon name="down" /></span>
       </button>
       {open && (
         <GradePopover id={id} button={button} onClose={close}
-          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
+          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
           {identity && <p className="grade-pop-id">{identity}</p>}
           <GradeAreaRows rating={rating} onOpen={area => { onOpen(area); close(false); }} />
         </GradePopover>
@@ -210,10 +223,13 @@ export function TabsGrade({ rating, team = [], broken = false, incomplete = fals
   );
 }
 
-/** Le tre aree (Offesa, Difesa, Velocità) come barrette impilate, per il voto del team ridotto. Solo disegno. */
+/** L'ordine delle aree nella carta: quello delle schede dell'Analisi; un'area senza scheda (il Meta) in fondo. */
+const areaOrder = (key: string): number => { const i = ANALYSIS_VIEWS.indexOf(key as TabView); return i < 0 ? ANALYSIS_VIEWS.length : i; };
+
+/** Le aree (Offesa, Difesa, Velocità, Meta) come barrette impilate, per il voto del team ridotto. Solo disegno. */
 function GradeMini({ rating }: { rating: TeamRating }) {
   const t = useT();
-  const areas = [...rating.areas].sort((a, b) => ANALYSIS_VIEWS.indexOf(a.key as TabView) - ANALYSIS_VIEWS.indexOf(b.key as TabView));
+  const areas = [...rating.areas].sort((a, b) => areaOrder(a.key) - areaOrder(b.key));
   return (
     <span className="grade-mini" aria-hidden="true">
       {areas.map(area => (
@@ -235,7 +251,7 @@ export function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?:
   const t = useT();
   return (
     <span className="grade-areas">
-      {[...rating.areas].sort((a, b) => ANALYSIS_VIEWS.indexOf(a.key as TabView) - ANALYSIS_VIEWS.indexOf(b.key as TabView)).map(area => {
+      {[...rating.areas].sort((a, b) => areaOrder(a.key) - areaOrder(b.key)).map(area => {
         const note = area.inactive ? ` · ${t('rating.notCounted')}` : '';
         return (
           // Ogni barra nel colore della lettera che varrebbe da sola: si vede subito l'area debole
@@ -253,17 +269,17 @@ export function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?:
       })}
       {/* Ruoli: una lista, non un'area col peso; senza barra, lo stesso conteggio di Panoramica, Coaching e sottoscheda
           (rolesTally): essenziali e importanti coperte sul totale, nel colore del livello peggiore che manca, poi i punti
-          dei Ruoli sul voto (+N / −N / 0). Un minore scoperto non è un difetto, quindi non entra nel totale */}
+          dei Ruoli sul voto (+N / −N / ±0, come Bonus/Malus). Un minore scoperto non è un difetto, quindi non entra nel totale */}
       {rating.roles.total > 0 && (() => {
         const { covered, total, missing, missingEssential, points } = rolesTally(rating.roles);
         const state = missing > 1 ? t('rating.rolesMissing', { n: missing }) : missing === 1 ? t('rating.rolesMissingOne') : '';
         const tone = missingEssential > 0 ? 'bad' : missing > 0 ? 'warn' : '';
         return (
           <button type="button" className={`grade-area grade-roles${points > 0 ? ' pos' : points < 0 ? ' neg' : ''}`}
-            aria-label={t('rating.openArea', { area: t('area.roles'), value: [`${covered}/${total}`, state, t('rating.rolesPoints', { value: signed(points) })].filter(Boolean).join(', ') })}
+            aria-label={t('rating.openArea', { area: t('area.roles'), value: [`${covered}/${total}`, state, t('rating.rolesPoints', { value: signed(points, '±0') })].filter(Boolean).join(', ') })}
             onClick={() => onOpen?.('roles')}>
             <span>{t('area.roles')}</span>
-            <span className="grade-roles-val"><em className={`grade-roles-count ${tone}`}>{covered}/{total}</em><b>{signed(points)}</b></span>
+            <span className="grade-roles-val"><em className={`grade-roles-count ${tone}`}>{covered}/{total}</em><b>{signed(points, '±0')}</b></span>
             <Icon name="next" />
           </button>
         );

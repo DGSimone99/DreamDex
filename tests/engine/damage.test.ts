@@ -68,14 +68,12 @@ describe('bestHit', () => {
     expect(hit.min).toBeGreaterThanOrEqual(1);
   });
 
-  it('Choice Band e Specs valgono ×1,35 invece di ×1,5: il blocco su una mossa è un costo', () => {
+  it('Choice Band e Specs valgono il loro ×1,5 pieno: il blocco si paga con la mossa sola, non sul danno', () => {
     const chomp = set('Garchomp', 'Leftovers', 'Rough Skin', ['Earthquake'], 'Adamant', { atk: 252 });
     const target = set('Heatran', 'Leftovers', 'Flash Fire', ['Magma Storm'], 'Calm', { hp: 252, spd: 252 });
     const plain = bestHit(chomp, target)!;
     const band = bestHit({ ...chomp, item: 'Choice Band' }, target)!;
-    expect(band.expected / plain.expected).toBeGreaterThan(1.3);
-    expect(band.expected / plain.expected).toBeLessThan(1.4);
-    expect(band.min / plain.min).toBeLessThan(1.4);
+    expect(band.expected / plain.expected).toBeCloseTo(1.5, 1);
   });
 
   it('una specie sconosciuta non rompe il calcolo', () => {
@@ -189,5 +187,23 @@ describe('Loaded Dice e Population Bomb', () => {
     const target = set('Blissey', '', 'Natural Cure', [], 'Bold', { hp: 252, def: 252 });
     const maus = (item: string) => set('Maushold', item, 'Technician', ['Population Bomb'], 'Jolly', { atk: 252, spe: 252 });
     expect(bestHit(maus('Loaded Dice'), target)!.expected).toBeGreaterThanOrEqual(bestHit(maus(''), target)!.expected);
+  });
+});
+
+describe("abilità che alzano una statistica all'ingresso (2026-11-30)", () => {
+  const zamazenta = (ability: string, moves = ['Close Combat']) => set('Zamazenta', 'Leftovers', ability, moves, 'Jolly', { atk: 252, spe: 252 });
+  const charizard = set('Charizard', 'Charizardite X', 'Blaze', ['Flare Blitz', 'Scald'], 'Jolly', { atk: 252, spe: 252 });
+
+  it('Dauntless Shield: Zamazenta prende i colpi fisici con la Difesa su di un livello', () => {
+    const plain = bestHit(charizard, zamazenta('Pressure'), { incoming: true })!.expected;
+    const shield = bestHit(charizard, zamazenta('Dauntless Shield'), { incoming: true })!.expected;
+    expect(shield / plain).toBeGreaterThan(0.62);
+    expect(shield / plain).toBeLessThan(0.72);
+  });
+
+  it('Dauntless Shield non cambia i colpi speciali, e alza Body Press', () => {
+    const special = set('Charizard', 'Charizardite Y', 'Blaze', ['Flamethrower'], 'Timid', { spa: 252, spe: 252 });
+    expect(bestHit(special, zamazenta('Dauntless Shield'), { incoming: true })!.expected).toBeCloseTo(bestHit(special, zamazenta('Pressure'), { incoming: true })!.expected, 5);
+    expect(bestHit(zamazenta('Dauntless Shield', ['Body Press']), toxapex)!.expected).toBeGreaterThan(bestHit(zamazenta('Pressure', ['Body Press']), toxapex)!.expected * 1.3);
   });
 });

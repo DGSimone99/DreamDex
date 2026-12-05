@@ -59,12 +59,12 @@ export function useFloatAnchor<K>(delay = OPEN_DELAY) {
     source.current = el;
     // Di nuovo sulla casella del tooltip aperto, con la stessa chiave: resta com'è
     if (shown.current === el && sameKey(shownKey.current, key)) return;
-    const rect = el.getBoundingClientRect();
+    // Il riquadro si legge quando si apre: la casella può essersi allargata intanto (il nome che si apre al passaggio)
     openTimer.current = window.setTimeout(() => {
       if (!el.isConnected) return;
       shown.current = el;
       shownKey.current = key;
-      setAnchor({ key, rect });
+      setAnchor({ key, rect: el.getBoundingClientRect() });
     }, delay);
   }, [delay]);
   useEffect(() => () => window.clearTimeout(openTimer.current), []);
@@ -99,11 +99,19 @@ export function useFloatAnchor<K>(delay = OPEN_DELAY) {
     onFocus: (e: FocusEvent<Element>) => { if (keyboardFocus(e.currentTarget)) open(key, e.currentTarget); },
     onBlur: () => close(),
   }), [open, close]);
+  // Le caselle che si allargano al passaggio spostano le vicine: l'uscita da una casella può arrivare dopo l'entrata
+  // nella nuova (2026-12-05, utente: passando da un tipo all'altro il tooltip non compariva). Chiude solo l'uscita
+  // dalla casella chiesta o aperta; e se il mouse si muove su una casella senza che sia entrato, la si chiede ora.
+  const leaveFrom = useCallback((el: Element) => {
+    if (source.current && source.current !== el && shown.current !== el) return;
+    close();
+  }, [close]);
   const bind = useCallback((key: K) => ({
     onMouseEnter: (e: { currentTarget: Element }) => open(key, e.currentTarget),
-    onMouseLeave: () => close(),
+    onMouseMove: (e: { currentTarget: Element }) => { if (source.current !== e.currentTarget) open(key, e.currentTarget); },
+    onMouseLeave: (e: { currentTarget: Element }) => leaveFrom(e.currentTarget),
     ...focus(key),
-  }), [open, close, focus]);
+  }), [open, leaveFrom, focus]);
   // `leave` resta per chi la usa già (l'uscita del mouse): ora chiude subito come `close`
   return { anchor, open, close, leave: close, focus, bind };
 }

@@ -82,6 +82,7 @@ export type FillEnd = 'complete' | 'stopped' | 'exhausted';
 /**
  * Voto minimo di una proposta: sotto non si mostra, e il motore cerca un'altra strada. 2026-11-21: da 70 a 68, quanto è
  * sceso in media il voto togliendo i punti dei ruoli minori (le stesse proposte di prima restano sopra la soglia).
+ * 2026-11-29: 70 in National Dex OU finché il voto aveva tre punti fissi nella base; tolti il 2026-11-30, torna 68 per tutti.
  */
 export const MIN_OVERALL = 68;
 /** Candidati per slot, dopo le restrizioni di tipo, stile e Mega. */
@@ -185,7 +186,7 @@ const sameSet = (a: TeamSet, b: TeamSet) => JSON.stringify(a) === JSON.stringify
  * come è finito il giro (`FillEnd`).
  */
 export function* fillProposals(
-  team: TeamSet[], choice: FillChoice, shown: string[][], format: Format, data: EngineData, minOverall = MIN_OVERALL,
+  team: TeamSet[], choice: FillChoice, shown: string[][], format: Format, data: EngineData, minOverall?: number,
 ): Generator<Proposal | null, FillEnd, undefined> {
   if (!data.stats || team.length >= 6) return 'exhausted';
   const rules = formatRules(format.formatId);
@@ -495,7 +496,7 @@ export function* fillProposals(
     const added = final.slice(team.length);
     const rating = rateTeam(final, data, 'en');
     const found = teamArchetype(final, rules);
-    if (!rating || !found || rating.overall < minOverall) {
+    if (!rating || !found || rating.overall < (minOverall ?? MIN_OVERALL)) {
       // Sotto il voto minimo non si mostra: si scarta il membro più debole e si riprova
       deadEnds.add(formeId(weakestOf(added, added)));
       attempts++;

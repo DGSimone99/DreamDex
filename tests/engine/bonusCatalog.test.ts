@@ -32,21 +32,25 @@ describe('catalogo bonus e malus', () => {
     expect(keys(teams.inutilizzato)).toContain('unusedEnabler');
     expect(keys([withMoves('Great Tusk', []), withMoves('Landorus-Therian', []), withMoves('Hippowdon', [])])).toContain('sharedWeak');
     expect(keys([{ ...withMoves('Leafeon', ['Leaf Blade']), ability: 'Chlorophyll' }, withMoves('Garchomp', ['Earthquake'])])).toContain('unmetCondition');
-    expect(rateTeam(teams.bonus, fixtureData)!.bonus.items.map(i => i.catalog)).toEqual(['weatherHelp']);
+    // "Scudo del clima" non c'è più (2026-11-28): il team col solo meteo che protegge non ha bonus
+    expect(rateTeam(teams.bonus, fixtureData)!.bonus.items.map(i => i.catalog)).toEqual([]);
   });
 
-  it('catalogo IT: 19 voci, 13 malus prima, niente Tera né "Vicino a un altro tipo"', () => {
+  it('catalogo IT: 18 voci, 12 malus prima, niente Tera né "Vicino a un altro tipo"', () => {
     const none = bonusMalusCatalog('it');
-    expect(none).toHaveLength(19);
-    expect(none.slice(0, 13).every(e => e.kind === 'malus')).toBe(true);
-    expect(none.slice(13).every(e => e.kind === 'bonus')).toBe(true);
+    expect(none).toHaveLength(18);
+    expect(none.slice(0, 12).every(e => e.kind === 'malus')).toBe(true);
+    expect(none.slice(12).every(e => e.kind === 'bonus')).toBe(true);
     expect(none.map(e => e.key as string)).not.toContain('typeBlend');
-    expect(none.map(e => e.key)).toEqual(expect.arrayContaining(['sameType', 'coreTrio', 'weakCovered', 'typeVariety', 'conditionUsed', 'importantRole', 'pivotLink']));
+    expect(none.map(e => e.key)).toEqual(expect.arrayContaining(['coreDefense', 'coreOffense', 'conditionUsed', 'importantRole', 'pivotLink', 'pivotChain', 'fastMember']));
+    // 2026-11-28: tolti Tipi doppioni, Rete di sicurezza e Arcobaleno di tipi
+    for (const gone of ['sameType', 'weakCovered', 'typeVariety', 'weatherHelp']) expect(none.map(e => e.key as string)).not.toContain(gone);
     // I ruoli minori non danno più punti: la voce "Ruolo extra" non c'è più; il pivot sfruttato c'è solo nel singolo
     expect(none.map(e => e.key as string)).not.toContain('minorRole');
     const doubles = bonusMalusCatalog('it', DOUBLES_RULES).map(e => e.key as string);
     expect(doubles).not.toContain('minorRole');
     expect(doubles).not.toContain('pivotLink');
+    expect(doubles).not.toContain('fastMember');
     expect(none.map(e => e.key as string)).not.toContain('tera');
     expect(none.map(e => e.key as string)).not.toContain('removers');
   });
@@ -62,8 +66,8 @@ describe('catalogo bonus e malus', () => {
     expect(c.find(e => e.key === 'weatherClash')!.points).toBe(`−${WEATHER_CLASH_POINTS}`);
     expect(c.find(e => e.key === 'unusedEnabler')!.points).toBe(`−${UNUSED_ENABLER_POINTS}`);
     expect(c.find(e => e.key === 'trickRoomFast')!.points).toContain(`−${TRICK_ROOM_FAST_POINTS} per membro`);
-    expect(c.find(e => e.key === 'coreTrio')!.points).toContain('2');
-    expect(c.find(e => e.key === 'unanswered')!.points).toBe(`−${UNANSWERED_POINTS} per ogni tipo, −${UNANSWERED_META_POINTS} per ogni Pokémon del meta (−${UNANSWERED_META_POINTS / 2} se lo batti solo a pari velocità)`);
+    expect(bonusMalusCatalog('it', DOUBLES_RULES).find(e => e.key === 'coreTrio')!.points).toContain('2');
+    expect(c.find(e => e.key === 'unanswered')!.points).toBe(`−${UNANSWERED_POINTS} per ogni tipo\n−${UNANSWERED_META_POINTS} per ogni Pokémon del meta`);
   });
 
   it('catalogo EN: stesse chiavi, testi non vuoti', () => {

@@ -121,7 +121,8 @@ describe('memberDefense: quanti colpi di tipo regge (solo informazione)', () => 
     expect(m.metaHold!).toBeGreaterThanOrEqual(0);
     expect(m.metaHold!).toBeLessThanOrEqual(100);
     expect(DEFENSE_SHARES).toEqual({ types: 0.4, meta: 0.4, sustain: 0.2 });
-    expect(m.value).toBe(Math.round(DEFENSE_SHARES.types * m.hold + DEFENSE_SHARES.meta * m.metaHold! + DEFENSE_SHARES.sustain * m.sustain));
+    // In singolo il Meta è un'area a sé: il valore del membro è tipi e Recupero (80/20), come senza meta
+    expect(m.value).toBe(Math.round(DEFENSE_SHARES_NO_META.types * m.hold + DEFENSE_SHARES_NO_META.sustain * m.sustain));
     const plain = memberDefense(blissey, [blissey], { ...fixtureData, ignoreMeta: true })!;
     expect(plain.metaHold).toBeNull();
     expect(DEFENSE_SHARES_NO_META).toEqual({ types: 0.8, sustain: 0.2 });
@@ -147,10 +148,11 @@ describe('teamDefense: Coverage di tipi sui colpi, Coverage meta, Sostenibilità
   const corv = set('Corviknight', 'Leftovers', 'Pressure', ['Brave Bird', 'Defog', 'Roost'], 'Impish', { hp: 248, def: 168, spd: 92 });
   const team = [tusk, toxapex, corv];
 
-  it('col meta: Difesa = 40% Coverage tipi + 30% Coverage meta + 30% Sostenibilità', () => {
+  it('col meta in singolo: il Meta è un’area a sé, la Difesa è 80% Coverage tipi + 20% Recupero', () => {
     const d = teamDefense(team, fixtureData);
     expect(d.coverageMeta).not.toBeNull();
-    expect(d.value).toBe(Math.round(DEFENSE_SHARES.types * d.coverageTypes.value + DEFENSE_SHARES.meta * d.coverageMeta!.value + DEFENSE_SHARES.sustain * d.sustain));
+    expect(d.shares).toEqual({ ...DEFENSE_SHARES_NO_META, meta: 0 });
+    expect(d.value).toBe(Math.round(DEFENSE_SHARES_NO_META.types * d.coverageTypes.value + DEFENSE_SHARES_NO_META.sustain * d.sustain));
   });
 
   it('senza meta: 70% Coverage tipi + 30% Sostenibilità; senza statistiche niente Coverage meta', () => {

@@ -3,7 +3,7 @@ import { battleName, battleSpecies, isMega } from '../engine/dex';
 import type { Format } from '../engine/format';
 import { measuredSubRoles } from '../engine/subRoles';
 import type { TeamSet } from '../engine/sets';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setEditing } from './editing';
 import { bestPreset, bestPresetIndex } from '../engine/bestPreset';
 import { ImproveSetsDialog } from './ImproveSetsDialog';
@@ -116,7 +116,21 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   }, [proposal?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const slotsRef = useRef<HTMLDivElement>(null);
   const typeKey = `${lang}|${collapsed}|${team.map(set => battleSpecies(set)?.types.join('/') ?? '?').join(',')}`;
-  const typeStep = useFitCount(slotsRef, 3, typeKey, undefined, true, typesOverflow);
+  // I tipi scendono a passi uguali per tutte le carte fino a "fit" (larghezza che segue il nome); lì, le sole carte la cui
+  // coppia ancora non entra (Coleottero/Acciaio in una carta stretta) passano alle icone, le altre tengono i nomi
+  const typeStep = useFitCount(slotsRef, 2, typeKey, undefined, true, typesOverflow) + 1;
+  const iconKey = `${typeKey}|${typeStep}`;
+  const [iconFit, setIconFit] = useState<{ key: string; slots: number[] }>({ key: '', slots: [] });
+  const iconSlots = iconFit.key === iconKey ? iconFit.slots : [];
+  useLayoutEffect(() => {
+    if (typeStep !== 1) { if (iconFit.slots.length) setIconFit({ key: '', slots: [] }); return; }
+    const cards = [...(slotsRef.current?.querySelectorAll<HTMLElement>(':scope > .slot.filled') ?? [])];
+    const over = cards.flatMap((card, i) => {
+      const row = card.querySelector<HTMLElement>('.slot-card .types');
+      return !iconSlots.includes(i) && row && row.scrollWidth > row.clientWidth + 1 ? [i] : [];
+    });
+    if (over.length) setIconFit({ key: iconKey, slots: [...iconSlots, ...over] });
+  });
   const focusCard = (i: number) => requestAnimationFrame(() => slotsRef.current?.querySelectorAll<HTMLElement>('.slot > .slot-card > .slot-toggle')[i]?.focus());
   const step = (from: number, delta: number) => {
     const to = (from + delta + team.length) % team.length;
@@ -225,7 +239,10 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   // Completa team: pannello con le proposte e i team da torneo
   const [filling, setFilling] = useState(false);
   // Telefono e tablet: le azioni della testata in un solo menu (TeamMoreMenu)
-  const phoneMenu = useMediaQuery('(max-width: 1099px)');
+  // Telefono, tablet e tablet in orizzontale col dito (1180): il menu "Team ▾" con le voci scritte al posto delle icone
+  const phoneMenu = useMediaQuery('(max-width: 1099px), (pointer: coarse)');
+  // Telefono a team vuoto: Importa in vista accanto a Completa team (altrimenti sta nel menu "…")
+  const phoneImport = useMediaQuery('(max-width: 599px)') && team.length === 0 && !!io;
   const headRef = useRef<HTMLDivElement>(null);
   const fillToggle = useRef<HTMLButtonElement>(null);
   // Chiudendo il pannello il focus torna al pulsante
@@ -314,7 +331,7 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   // Il titolo della targa: la parola Team e quanti sono (i lettori di schermo sentono "Team (n/6)")
   const title = t(lang, 'team.title', { n: team.length });
   return (
-    <section aria-label={t(lang, 'team.region')} className={`team${collapsed ? ' collapsed' : ''}`}>
+    <section aria-label={t(lang, 'team.region')} className={`team${collapsed ? ' collapsed' : ''}${team.length === 0 ? ' is-empty' : ''}`}>
       <div className="team-head" ref={headRef}>
         {/* La targa del team: la parola Team, quanti sono e il nome del team salvato in uso (i team salvati hanno la loro
             linguetta a destra) */}
@@ -374,6 +391,11 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
             setAsk(null);
           }} />
         )}
+        {phoneImport && (
+          <button type="button" className="team-import-quick" onClick={() => headRef.current?.querySelector<HTMLElement>('.team-io .popover > summary')?.click()}>
+            <Icon name="paste" /> {t(lang, 'showdown.import')}
+          </button>
+        )}
         {phoneMenu && <TeamMoreMenu headRef={headRef} saved={!!saved} io={!!io} canClear={team.length > 0} />}
         {/* Scorciatoie, sempre allo stesso posto a destra: Importa, Esporta e il link in un gruppo, poi Svuota a parte */}
         <div className="team-quick">
@@ -390,7 +412,7 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
       <p className="visually-hidden" aria-live="polite">{moveNote}</p>
       {ghost && (
         <SlotGhost at={ghost.at}>
-          <TypeTextContext.Provider value={typeStep > 0}>
+          <TypeTextContext.Provider value={ghost.index < 0 || !iconSlots.includes(ghost.index)}>
             <TeamSlot index={Math.max(ghost.index, 0)} total={team.length} set={ghost.set} subRoles={ghost.index >= 0 ? subRoles[ghost.index] : undefined}
               dragging={false} dropTarget={false} data={data} format={format} warning={null} open={false} actions={actions} collapsed={ghost.at.collapsed} />
           </TypeTextContext.Provider>
@@ -399,8 +421,8 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
       <div className={`slots types-${TYPE_STEPS[typeStep]}${openIndex !== null ? ' editing' : ''}`} ref={slotsRef}
         // Uscendo dalla fila del team lo slot evidenziato si spegne
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(d => (d && d.over !== null ? { ...d, over: null } : d)); }}>
-        <TypeTextContext.Provider value={typeStep > 0}>
         {team.map((set, i) => (
+          <TypeTextContext.Provider key={keys[i]} value={!iconSlots.includes(i)}>
           <TeamSlot
             key={keys[i]}
             index={i}
@@ -421,8 +443,8 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
             actions={actions}
             collapsed={collapsed}
           />
+          </TypeTextContext.Provider>
         ))}
-        </TypeTextContext.Provider>
         {Array.from({ length: 6 - team.length }, (_, i) => (
           <EmptySlot key={`empty-${i}`} quiet={i > 0} onClick={() => { setOpenIndex(null); onAddClick?.(); }}
             dropTarget={drag?.from === -1 && drag.over === team.length + i}

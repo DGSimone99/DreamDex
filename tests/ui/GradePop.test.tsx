@@ -39,9 +39,9 @@ describe('voto del team ridotto: la tendina delle aree', () => {
     const mini = document.querySelector('.grade-pop-toggle .grade-mini')!;
     expect(mini).toHaveAttribute('aria-hidden', 'true');
     const rows = [...mini.querySelectorAll('.grade-mini-row')];
-    expect(rows.map(r => r.querySelector('.grade-mini-label')?.textContent)).toEqual(['Off', 'Dif', 'Vel']);
+    expect(rows.map(r => r.querySelector('.grade-mini-label')?.textContent)).toEqual(['Off', 'Dif', 'Vel', 'Meta']);
     const value = (key: string) => String(rating.areas.find(a => a.key === key)!.value);
-    expect(rows.map(r => r.querySelector('b')?.textContent)).toEqual([value('strength'), value('defense'), value('speed')]);
+    expect(rows.map(r => r.querySelector('b')?.textContent)).toEqual([value('strength'), value('defense'), value('speed'), value('meta')]);
     expect(toggle()).toBeInTheDocument();
   });
 
@@ -60,15 +60,16 @@ describe('voto del team ridotto: la tendina delle aree', () => {
     const button = screen.getByRole('button', { expanded: true, name: /^Voto / });
     expect(button).toHaveAttribute('aria-controls', pop.id);
     const rows = within(pop).getAllByRole('button', { name: /apri il dettaglio|^Apri Bonus/ });
-    expect(rows.map(r => r.querySelector('span')?.textContent)).toEqual(['Offesa', 'Difesa', 'Velocità', 'Ruoli', 'Bonus/Malus']);
+    expect(rows.map(r => r.querySelector('span')?.textContent)).toEqual(['Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli', 'Bonus/Malus']);
     const value = (key: string) => rating.areas.find(a => a.key === key)!.value;
     expect(rows[0].querySelector('b')).toHaveTextContent(String(value('strength')));
     expect(rows[1].querySelector('b')).toHaveTextContent(String(value('defense')));
     expect(rows[2].querySelector('b')).toHaveTextContent(String(value('speed')));
     const { covered, total, points } = rolesTally(rating.roles);
-    expect(rows[3]).toHaveTextContent(`${covered}/${total}${signed(points)}`);
+    expect(rows[3].querySelector('b')).toHaveTextContent(String(value('meta')));
+    expect(rows[4]).toHaveTextContent(`${covered}/${total}${signed(points, '±0')}`);
     const { net } = bonusMalusTotals(rating);
-    expect(rows[4].querySelector('b')).toHaveTextContent(net === 0 ? '±0' : signed(net));
+    expect(rows[5].querySelector('b')).toHaveTextContent(net === 0 ? '±0' : signed(net));
     expect(rows[0]).toHaveFocus();
     // Il "?" del voto sta nella tendina
     expect(within(pop).getByRole('button', { name: 'Come funziona il voto' })).toBeInTheDocument();

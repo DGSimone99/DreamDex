@@ -32,7 +32,12 @@ export function Bar({ label, weights, rank, from, to }: { label: string; weights
  * dettaglio: le medie dei 18 tipi, le minacce del meta); poi le regole comuni (colpo, con sotto cosa conta meno; pesi).
  * Schematica e generica (niente valori del team).
  */
-export function OffenseGuide({ offense, formatId = DEFAULT_FORMAT.formatId }: { offense: TeamOffense; formatId?: FormatId }) {
+export function OffenseGuide({ offense, meta = true, formatId = DEFAULT_FORMAT.formatId }: {
+  offense: TeamOffense;
+  /** La Coverage meta c'è (falso dove il Meta è un'area a sé: la riga dei bersagli del meta non c'è). */
+  meta?: boolean;
+  formatId?: FormatId;
+}) {
   const t = useT();
   const lang = useLang();
   const g = (key: string, params?: Record<string, string | number>) => t(`guide.off.${key}` as Key, params);
@@ -53,13 +58,13 @@ export function OffenseGuide({ offense, formatId = DEFAULT_FORMAT.formatId }: { 
       <h4>{g('test.targets')}</h4>
       <Rows compact rows={[
         [t('detail.coverageTypes'), <>{g('targets.types')} <Ask label={g('targets.typesTitle')} describe={typeStatText(averageCols(formatId, t), lang)}><TypeAverages formatId={formatId} /></Ask></>],
-        ...(offense.coverageMeta ? [[t('detail.coverageMeta'), <>{g('cov.targets.meta', { n: metaSpecies.length })} <Ask label={g('targets.metaTitle', { n: metaSpecies.length })} describe={metaText(g('targets.metaTitle', { n: metaSpecies.length }), metaSpecies)}><MetaTargets species={metaSpecies} /></Ask></>] as [ReactNode, ReactNode]] : []),
+        ...(meta && offense.coverageMeta ? [[t('detail.coverageMeta'), <>{g('cov.targets.meta', { n: metaSpecies.length })} <Ask label={g('targets.metaTitle', { n: metaSpecies.length })} describe={metaText(g('targets.metaTitle', { n: metaSpecies.length }), metaSpecies)}><MetaTargets species={metaSpecies} /></Ask></>] as [ReactNode, ReactNode]] : []),
       ]} />
 
       <h4>{g('test')}</h4>
       <Rows compact rows={[
         // Sotto la regola, a capo e senza titolo: quello che conta meno
-        [g('power.hit'), <>{g('power.hit.rule')}<span className="guide-sub">{g('less.rule', { extra: oneUse })}</span>{doubles && <span className="guide-sub">{g('doubles.spread')}</span>}</>],
+        [g('power.hit'), <>{g('power.hit.rule')}<span className="guide-sub">{g('less.rule', { extra: oneUse })}</span><span className="guide-sub">{g('power.wear.rule')}</span>{doubles && <span className="guide-sub">{g('doubles.spread')}</span>}</>],
       ]} />
 
       <h4>{g('cov.depth')}</h4>

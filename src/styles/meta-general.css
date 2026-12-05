@@ -1,0 +1,68 @@
+/*
+ * La scheda Generale di Meta (2026-12-03, mockup generale-2): le barre a pezzi di Offesa e Difesa (.kob), coi colori dei
+ * ruoli (dal più solido: Counter verde pieno, Muro verde medio, Check verde chiaro, Revenge giallo) e delle fasce del team
+ * (Facili verde pieno, Gestibili verde chiaro, Difficili giallo, Senza risposta rosso; tratteggiato quando è zero).
+ */
+.kob.mg { cursor: help; }
+.kob.mg.pick { cursor: pointer; }
+.kob.mg > em { white-space: nowrap; }
+.kob-row > .kob.mg .kob-num > b { font-size: var(--fs-body); }
+.kob.mg-counter, .kob.mg-easy { color: var(--good); background: color-mix(in srgb, var(--good) 42%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, white 10%, transparent); }
+.kob.mg-counter .kob-num > b, .kob.mg-easy .kob-num > b { color: color-mix(in srgb, var(--good) 20%, white); }
+.kob.mg-wall { color: var(--good); background: color-mix(in srgb, var(--good) 30%, transparent); }
+.kob.mg-check, .kob.mg-ok { --kob-ink: color-mix(in srgb, var(--good) 35%, var(--text)); color: var(--good); background: color-mix(in srgb, var(--good) 18%, transparent); }
+.kob.mg-revenge, .kob.mg-hard { --kob-ink: color-mix(in srgb, var(--warn) 35%, var(--text)); color: var(--warn); background: color-mix(in srgb, var(--warn) 22%, transparent); }
+.kob.mg-none { color: var(--bad); background: color-mix(in srgb, var(--bad) 36%, transparent); }
+.kob.mg-none .kob-num > b { color: color-mix(in srgb, var(--bad) 55%, white); }
+.kob-row > .kob.mg.zero { flex: 0 0 auto; min-width: 0; gap: var(--sp-4); }
+.kob.mg-counter:hover, .kob.mg-easy:hover { background: color-mix(in srgb, var(--good) 54%, transparent); }
+.kob.mg-wall:hover { background: color-mix(in srgb, var(--good) 40%, transparent); }
+.kob.mg-check:hover, .kob.mg-ok:hover { background: color-mix(in srgb, var(--good) 28%, transparent); }
+.kob.mg-revenge:hover, .kob.mg-hard:hover { background: color-mix(in srgb, var(--warn) 32%, transparent); }
+.kob.mg-none:hover { background: color-mix(in srgb, var(--bad) 50%, transparent); }
+.kob.mg.zero:hover { background: none; }
+/* Un pezzo a zero resta spento anche quando è "Senza risposta": niente fondo rosso (col testo grigio sopra si leggeva male) */
+.kob.mg.zero { background: none; box-shadow: none; }
+.kob.mg.zero .kob-num > b { color: var(--faint); }
+/* Col dito i pezzi che si toccano (aprono le minacce) si prendono su 44 px d'altezza senza cambiare a vista: il pezzo
+   lascia uscire la sua zona di tocco (l'etichetta si taglia da sola) */
+@media (pointer: coarse) {
+  .kob.mg.pick { overflow: visible; }
+  .kob.mg.pick > em { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .kob.mg.pick::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
+}
+
+/* La legenda (carte e in alto a destra) */
+.cards-legend.def i.cl-mg-counter, .cards-legend.def i.cl-mg-easy { background: color-mix(in srgb, var(--good) 42%, var(--panel)); }
+.cards-legend.def i.cl-mg-wall { background: color-mix(in srgb, var(--good) 30%, var(--panel)); }
+.cards-legend.def i.cl-mg-check, .cards-legend.def i.cl-mg-ok { background: color-mix(in srgb, var(--good) 18%, var(--panel)); }
+.cards-legend.def i.cl-mg-revenge, .cards-legend.def i.cl-mg-hard { background: color-mix(in srgb, var(--warn) 22%, var(--panel)); }
+.cards-legend.def i.cl-mg-none { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--faint) 60%, transparent); }
+
+/* Quante ne chiude: il numero nella colonna dei punti, in accento; zero in grigio */
+.mg-closes { color: var(--accent); cursor: help; }
+.mg-closes.zero { color: var(--faint); cursor: default; }
+
+/* Il tooltip di un pezzo: le minacce col loro punteggio sotto */
+.mg-tip-list { display: grid; grid-template-columns: repeat(7, 40px); gap: var(--sp-2); }
+.mg-tip-mon { display: flex; flex-direction: column; align-items: center; }
+.mg-tip-mon > b { margin-top: -4px; font: 700 var(--fs-caption)/1 var(--ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Carte e foglio (sotto i 1100 px) */
+.mg-card-tag { font: 800 italic var(--fs-body)/1 var(--display); color: var(--accent-ink); }
+.mg-card-tag.zero { color: var(--muted); }
+.mg-sheet-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mg-sheet-mon { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: 44px; padding: 0 var(--sp-6) 0 var(--sp-2); border: 0; border-radius: var(--alt-r-sm);
+  background: var(--raised); color: var(--text); font: 600 var(--fs-body)/1.2 var(--ui); text-align: left; cursor: pointer; }
+.mg-sheet-mon:hover, .mg-sheet-mon:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+.mg-sheet-mon > b { margin-left: auto; font: 700 italic var(--fs-body)/1 var(--display); color: var(--muted); }
+
+/* Le barre nelle carte e nella Team coverage non hanno etichetta a sinistra (2026-12-04): tutta la riga alla barra */
+.mg-general .og-card-row, .mg-general .og-hero .og-card-row { grid-template-columns: minmax(0, 1fr); }
+/* Nelle carte (telefono, tablet) solo i numeri nei pezzi: i nomi dei ruoli e delle fasce stanno nelle legende (2026-12-04, utente) */
+.mg-general.og-cards-frame .kob em { display: none; }
+@container (max-height: 500px) { .mg-general .mcs, .mg-general .mc-none { display: none; } }
+
+
+/* La guida: i badge dei ruoli come nelle carte */
+.guide-rows .ma-role { margin: 0; }

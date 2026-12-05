@@ -17,7 +17,7 @@ describe('Riquadro Voto', () => {
     for (const name of ['Great Tusk', 'Gholdengo']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
     expect(band()).toHaveTextContent(/Voto [SABCD], \d+ su 100, \w+/);
     const areas = within(band()).getAllByRole('button', { name: /, apri il dettaglio/ }).map(b => b.getAttribute('aria-label')!.replace(/ (punti )?[\d/+−]+, .*apri il dettaglio.*/, ''));
-    expect(areas).toEqual(['Offesa', 'Difesa', 'Velocità', 'Ruoli']);
+    expect(areas).toEqual(['Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli']);
     expect(band()).not.toHaveTextContent('Sinergia');
   });
 
@@ -70,7 +70,7 @@ describe('Riquadro Voto', () => {
     const user = userEvent.setup();
     render(<App initialLang="it" data={fixtureData} />);
     for (const name of ['Great Tusk', 'Gholdengo', 'Magikarp']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
-    await user.click(screen.getByRole('tab', { name: /^Meta/ }));
+    await user.click(screen.getByRole('tab', { name: /^Usage/ }));
     const team = screen.getByRole('group', { name: 'Il tuo team' });
     expect(team).toHaveTextContent('Great Tusk #1 30,0%');
     expect(team).toHaveTextContent('Gholdengo #2 25,0%');
@@ -137,7 +137,7 @@ describe('Riquadro Voto', () => {
       expect(within(panel).queryAllByRole('button')).toHaveLength(0);
     }
     await user.click(within(dialog).getByRole('tab', { name: 'Balance' }));
-    expect(within(within(dialog).getByRole('tabpanel')).getByText('Muro Fisico')).toHaveAttribute('title', 'Regge bene i colpi fisici');
+    expect(within(within(dialog).getByRole('tabpanel')).getByText('Muro Fisico')).toHaveAttribute('data-hint', 'Regge bene i colpi fisici');
     // Come funziona: Bonus/Malus, lettere dalle soglie, nessun testo delle vecchie aree
     await user.click(within(dialog).getByRole('tab', { name: 'Come funziona' }));
     const general = within(dialog).getByRole('tabpanel');
@@ -240,9 +240,9 @@ const catalogRating = () => ({
   penalty: { total: 8, items: [
     { text: 'Due setter di Stealth Rock', points: 1, catalog: 'hazardDuplicate' },
     { text: 'Due setter di Spikes', points: 2, catalog: 'hazardDuplicate' },
-    { text: 'Tre Acciaio', points: 5, catalog: 'sameType' },
+    { text: 'Tre Acciaio', points: 5, catalog: 'weakMember' },
   ] },
-  bonus: { total: 2, items: [{ text: 'Sole aiuta', points: 2, catalog: 'weatherHelp' }] },
+  bonus: { total: 2, items: [{ text: 'Sole aiuta', points: 2, catalog: 'conditionUsed' }] },
 }) as unknown as TeamRating;
 
 /** Un core a tre finto: tre membri col giro dei tipi parati. */
@@ -257,8 +257,33 @@ const coreRating = (cores = [fakeCore(['Pelipper', 'Ferrothorn', 'Great Tusk'], 
   ...fakeRating([], []),
   bonus: { total: 3 * cores.length, items: cores.map(c => ({ text: `Core a tre: ${c.members.join(', ')} si parano le debolezze a giro`, points: 3, catalog: 'coreTrio' })) },
   cores,
+  // Doppio: la carta dei trii a giro (in singolo la carta mostra il core difensivo e quello offensivo del voto)
+  needs: { archetype: 'balance', rules: { typeRule: 'oneType' } },
   defense: { coverageTypes: { rows: [...holdRows({ Pelipper: 4, Heatran: 9 }), ...holdRows({ nobody: 5 })] } },
 }) as unknown as TeamRating;
+
+/** Singolo: i core contati dal voto (difensivo e offensivo), finti, coi bonus che valgono. */
+const defCore = {
+  kind: 'trio', members: ['Heatran', 'Ferrothorn', 'Zapdos'], held: 15, parried: 6 / 7, weak: 7, covered: 6,
+  sides: [{ from: 'Heatran', to: 'Ferrothorn', types: ['Fire'] }, { from: 'Zapdos', to: 'Heatran', types: ['Ground', 'Fighting'] }],
+};
+const defPair = { kind: 'pair', members: ['Toxapex', 'Landorus-Therian'], held: 10, parried: 0.6, weak: 5, covered: 3,
+  sides: [{ from: 'Toxapex', to: 'Landorus-Therian', types: ['Water'] }, { from: 'Landorus-Therian', to: 'Toxapex', types: ['Electric'] }] };
+const offCore = { members: ['Keldeo', 'Metagross-Mega'], cover: 0.6, ways: [
+  { from: 'Keldeo', to: 'Metagross-Mega', stops: ['Fire', 'Ghost', 'Dark', 'Steel', 'Ground'], attacks: ['Fire', 'Dark', 'Steel', 'Ground'] },
+  { from: 'Metagross-Mega', to: 'Keldeo', stops: ['Fairy', 'Psychic', 'Flying', 'Grass', 'Electric'], attacks: ['Fairy', 'Psychic', 'Flying'] },
+] };
+const singlesCores = (def: typeof defCore | typeof defPair | null, off: typeof offCore | null) => {
+  const items = [
+    ...(def ? [{ text: 'Core difensivo', points: def.kind === 'trio' ? 3 : 2, catalog: 'coreDefense' }] : []),
+    ...(off ? [{ text: 'Core offensivo', points: 2, catalog: 'coreOffense' }] : []),
+  ];
+  return {
+    ...fakeRating([], []), cores: [], coreDefense: def, coreOffense: off,
+    bonus: { total: items.reduce((n, i) => n + i.points, 0), items },
+    defense: { coverageTypes: { rows: [...holdRows({ Heatran: 9 }), ...holdRows({ nobody: 9 })] } },
+  } as unknown as TeamRating;
+};
 
 function renderBm(rating: TeamRating) {
   const user = userEvent.setup();
@@ -295,7 +320,7 @@ describe('Bonus/Malus', () => {
     expect(inner().queryByRole('tablist')).toBeNull();
     expect(inner().queryByRole('tab', { name: /^(bonus|malus)/i })).toBeNull();
     expect(inner().getByRole('region', { name: 'Le altre voci · prima i malus' })).toBeInTheDocument();
-    expect(medalNames()).toEqual(['Tipi doppioni', 'Hazard doppio', 'Scudo del clima']);
+    expect(medalNames()).toEqual(['Peso morto', 'Hazard doppio', 'Clima sfruttato']);
     const [same, hazard, sun] = medals();
     expect(same).toHaveClass('malus');
     expect(same.querySelector('.bm-row-pts')).toHaveTextContent('−5');
@@ -327,15 +352,15 @@ describe('Bonus/Malus', () => {
     try {
       const { user } = renderBm(catalogRating());
       // Una medaglia e la casella "+2 altre": due caselle
-      expect(medalNames()).toEqual(['Tipi doppioni']);
+      expect(medalNames()).toEqual(['Peso morto']);
       const more = document.querySelector<HTMLElement>('.bm-more-cell')!;
       expect(more).toHaveTextContent(/^\+2 altre/);
-      expect(more.querySelector('.visually-hidden')).toHaveTextContent('Altre 2 voci: Hazard doppio −3: Due setter di Stealth Rock · Due setter di Spikes; Scudo del clima +2: Sole aiuta');
+      expect(more.querySelector('.visually-hidden')).toHaveTextContent('Altre 2 voci: Hazard doppio −3: Due setter di Stealth Rock · Due setter di Spikes; Clima sfruttato +2: Sole aiuta');
       await tabTo(user, more);
       // La testata dice quante, poi una riga per voce: nome, il caso sotto, i punti a destra nel loro colore
       await waitFor(() => expect(document.querySelector('.ftip.bm-more-tip .tip-title')).toHaveTextContent('Altre 2 voci'));
       const rows = [...document.querySelectorAll('.ftip.bm-more-tip .tip-row')];
-      expect(rows.map(row => row.textContent)).toEqual(['Hazard doppioDue setter di Stealth Rock · Due setter di Spikes−3', 'Scudo del climaSole aiuta+2']);
+      expect(rows.map(row => row.textContent)).toEqual(['Hazard doppioDue setter di Stealth Rock · Due setter di Spikes−3', 'Clima sfruttatoSole aiuta+2']);
       expect(rows[0].querySelector('.tip-row-val')).toHaveClass('bad');
       expect(rows[1].querySelector('.tip-row-val')).toHaveClass('good');
     } finally {
@@ -355,7 +380,7 @@ describe('Bonus/Malus', () => {
     const hole = (type: string) => ({ text: `Nessuno regge ${type}`, points: 2, catalog: 'defenseHole', parts: { type } });
     const rating = {
       ...fakeRating([], []),
-      penalty: { total: 7, items: [hole('Water'), hole('Electric'), hole('Grass'), { text: '3 membri di tipo Steel', points: 1, catalog: 'sameType', parts: { n: '3', type: 'Steel' } }] },
+      penalty: { total: 7, items: [hole('Water'), hole('Electric'), hole('Grass'), { text: '3 membri di tipo Steel', points: 1, catalog: 'weakMember', parts: { n: '3', type: 'Steel' } }] },
     } as unknown as TeamRating;
     try {
       const { user } = renderBm(rating);
@@ -380,7 +405,7 @@ describe('Bonus/Malus', () => {
 
   it('senza bonus solo le medaglie dei malus; i problemi nella testata come nelle altre aree', () => {
     renderBm({ ...catalogRating(), bonus: { total: 0, items: [] } } as unknown as TeamRating);
-    expect(medalNames()).toEqual(['Tipi doppioni', 'Hazard doppio']);
+    expect(medalNames()).toEqual(['Peso morto', 'Hazard doppio']);
     expect(onGrade().querySelector('.bm-parts')).toHaveTextContent('Bonus 0·Malus −8');
     expect(document.querySelector('.area-tools-row')).toBeNull();
     expect(document.querySelector('.area-head .area-chip.good')).toHaveTextContent('Nessun problema');
@@ -407,10 +432,12 @@ describe('Bonus/Malus', () => {
     expect(within(dialog).getByRole('tab', { name: 'Tutti i bonus' })).toHaveAttribute('aria-selected', 'true');
     const panel = within(dialog).getByRole('tabpanel');
     expect(within(panel).getAllByRole('listitem')).toHaveLength(6);
-    expect(within(panel).getByText('Core', { selector: 'b' }).closest('li')).toHaveTextContent('Tre membri che si coprono le debolezze a vicenda');
-    expect(within(panel).getByText('Core', { selector: 'b' }).closest('li')).toHaveTextContent('+3 per ogni core');
+    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')).toHaveTextContent('Tre membri che insieme reggono almeno 12 tipi');
+    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')).toHaveTextContent('+3 con tre membri +2 con due membri');
+    // Due punteggi possibili: uno per riga
+    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')!.querySelector('.bm-cat-pts')!.textContent).toBe('+3 con tre membri\n+2 con due membri');
     await user.click(within(dialog).getByRole('tab', { name: 'Tutti i malus' }));
-    expect(within(within(dialog).getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(13);
+    expect(within(within(dialog).getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(12);
     expect(dialog).not.toHaveTextContent('Tera');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -494,13 +521,101 @@ describe('Bonus/Malus', () => {
     expect(one.querySelector('.bm-core-ghost')).toBeNull();
     expect(within(one).getByText('Reggono 9/18')).toBeInTheDocument();
     unmount();
-    renderBm(catalogRating());
+    renderBm({ ...catalogRating(), needs: { archetype: 'balance', rules: { typeRule: 'oneType' } } } as unknown as TeamRating);
     const none = screen.getByRole('region', { name: 'Core' });
     expect(none).toHaveTextContent('Nessun core a tre');
     // Senza core la medaglia del titolo è spenta
     expect(none.querySelector('.bm-head-medal')).toHaveClass('off');
     expect(none.querySelector('svg.bm-cores-ghost')).not.toBeNull();
     expect(none).toHaveTextContent('tre membri si coprono le debolezze a giro');
+  });
+});
+
+describe('Ruoli e Bonus in singolo: la carta coi core che il voto conta', () => {
+  const slots = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('.bm-core-row > li')];
+
+  it("tutti e due: prima il difensivo, poi l'offensivo, coi punti veri nel titolo", () => {
+    renderBm(singlesCores(defCore, offCore));
+    const card = screen.getByRole('region', { name: '2 Core +5' });
+    const [def, off] = slots(card);
+    expect(def).toHaveTextContent('Difensivo');
+    expect(def).toHaveTextContent('Heatran, Ferrothorn, Zapdos');
+    expect(def).toHaveTextContent('Reggono 15/18 tipi · parano 6/7 debolezze');
+    expect(def).toHaveTextContent('Zapdos para Ground, Fighting');
+    expect(def.querySelector('.bm-core-pts')).toHaveTextContent('+3');
+    expect(off).toHaveClass('off');
+    expect(off).toHaveTextContent('Offensivo');
+    expect(off).toHaveTextContent('Insieme attaccano 17/18 tipi');
+    expect(off).toHaveTextContent('Keldeo attacca Fire, Dark, Steel, Ground');
+    expect(off.querySelector('.bm-core-pts')).toHaveTextContent('+2');
+    expect(card.querySelector('.bm-head-medal')).not.toHaveClass('off');
+  });
+
+  it("solo l'offensivo: va nel primo posto, il secondo è il difensivo che manca", () => {
+    renderBm(singlesCores(null, offCore));
+    const card = screen.getByRole('region', { name: '1 Core +2' });
+    const [first, second] = slots(card);
+    expect(first).toHaveTextContent('Offensivo');
+    expect(second).toHaveClass('bm-core-ghost');
+    expect(second).toHaveTextContent('Nessun core difensivo');
+    expect(second).toHaveTextContent('+3 / +2');
+    expect(second).toHaveTextContent('Tre membri che insieme reggono almeno 12 tipi');
+  });
+
+  it("una coppia difensiva vale +2; manca l'offensivo", () => {
+    renderBm(singlesCores(defPair, null));
+    const card = screen.getByRole('region', { name: '1 Core +2' });
+    const [first, second] = slots(card);
+    expect(first).toHaveTextContent('Toxapex, Landorus-Therian');
+    expect(first.querySelector('.bm-core-pts')).toHaveTextContent('+2');
+    expect(second).toHaveTextContent('Nessun core offensivo');
+    expect(second).toHaveTextContent("Due membri in cui ognuno attacca almeno metà dei tipi che fermano l'altro.");
+  });
+
+  it('chi para più compagni ha una riga sola (i tipi insieme, i compagni in fila)', () => {
+    const many = { ...defCore, sides: [
+      { from: 'Kingambit', to: 'Great Tusk', types: ['Grass', 'Psychic'] }, { from: 'Kingambit', to: 'Toxapex', types: ['Psychic'] },
+      { from: 'Toxapex', to: 'Great Tusk', types: ['Water'] },
+    ] };
+    renderBm(singlesCores(many, null));
+    const lines = [...document.querySelectorAll('.bm-core.def .bm-core-lines li')].map(li => li.textContent);
+    expect(lines).toEqual(['Kingambit para Grass, Psychic', 'Toxapex para Water']);
+  });
+
+  it('i core stanno solo nella carta: niente medaglie "Core difensivo" e "Core offensivo" fra le altre voci', () => {
+    renderBm(singlesCores(defCore, offCore));
+    expect(medalNames()).not.toContain('Core difensivo');
+    expect(medalNames()).not.toContain('Core offensivo');
+  });
+
+  it("a fisarmonica il posto chiuso ha la sua scritta (sul telefono è l'unica che si vede)", () => {
+    renderBm(singlesCores(null, offCore));
+    const [open, shut] = slots(screen.getByRole('region', { name: '1 Core +2' }));
+    expect(open.querySelector('.bm-core-peek')).toHaveTextContent('Offensivo: Keldeo, Metagross-Mega');
+    expect(shut).toHaveClass('shut');
+    expect(shut.querySelector('.bm-core-peek')).toHaveTextContent('Nessun core difensivo');
+  });
+
+  it("sotto i 1100 px (tablet e telefono) i due posti sono uno sotto l'altro, aperti tutti e due", () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 1099px)', media: query, addEventListener() {}, removeEventListener() {} }));
+    try {
+      renderBm(singlesCores(defCore, offCore));
+      const card = screen.getByRole('region', { name: '2 Core +5' });
+      expect(card.querySelector('.bm-core-row')).toHaveClass('stack');
+      expect(slots(card).map(slot => slot.classList.contains('open'))).toEqual([true, true]);
+      expect(within(card).queryByRole('button')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('nessun core: due posti vuoti e la medaglia spenta', () => {
+    renderBm(singlesCores(null, null));
+    const card = screen.getByRole('region', { name: 'Core' });
+    expect(slots(card).map(slot => slot.classList.contains('bm-core-ghost'))).toEqual([true, true]);
+    expect(card).toHaveTextContent('Nessun core difensivo');
+    expect(card).toHaveTextContent('Nessun core offensivo');
+    expect(card.querySelector('.bm-head-medal')).toHaveClass('off');
   });
 });
 

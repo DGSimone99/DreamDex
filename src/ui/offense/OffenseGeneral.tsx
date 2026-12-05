@@ -49,7 +49,8 @@ const teamTargets = (per: KoTarget[][]): KoTarget[] =>
  * Quanto porta un membro all'Offesa del team: solo il numero ("+29", i punti dei membri sommati fanno l'Offesa del team),
  * col suo tooltip DreamDex col mouse e col fuoco: raggiungibile con le frecce (data-nav, nel gruppo della tabella), il
  * testo è anche il nome per lo screen reader. Il tooltip ha la forma di quello della Difesa: la sprite del membro, il
- * totale, sotto i pezzi (Coverage tipi, Coverage meta) uno per riga.
+ * totale, sotto i pezzi (Coverage tipi, Coverage meta) uno per riga. `meta`: la Coverage meta conta nell'Offesa (no dove il
+ * Meta è un'area a sé: lì la riga varrebbe sempre +0).
  */
 function ShareTip({ who, share, meta }: { who: string; share: MemberShare; meta: boolean }) {
   const t = useT();
@@ -161,7 +162,7 @@ export function OffenseGeneral({ offense, meta, ctx, value = null }: { offense: 
                 disabled={!m} openLabel={t('odetail.cards.open', { name })} onOpen={() => setSheet(slot)}
                 tag={(
                   <span className={`og-card-tag${s && s.points === 0 ? ' zero' : ''}`}>
-                    {s ? <ShareTip who={name} share={s} meta={!!offense.coverageMeta} /> : '—'}
+                    {s ? <ShareTip who={name} share={s} meta={offense.metaCounts} /> : '—'}
                     {quiet && <small>· {t('sdetail.wall')}</small>}
                   </span>
                 )}>
@@ -231,7 +232,7 @@ export function OffenseGeneral({ offense, meta, ctx, value = null }: { offense: 
                         {roomy && <MoveChips shares={metaMoves(slot)} of={ofMeta} total={nMeta} />}</td>}
                       <td>
                         {/* Quanto porta al team: i punti dei membri sommati fanno l'Offesa del team */}
-                        <ShareTip who={name} share={s} meta={!!offense.coverageMeta} />
+                        <ShareTip who={name} share={s} meta={offense.metaCounts} />
                       </td>
                     </>
                     : <><td>—</td>{meta && <td>—</td>}<td>—</td></>}

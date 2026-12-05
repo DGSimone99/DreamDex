@@ -22,8 +22,8 @@ const spoken = (names: string[], lang: Lang) =>
  * `null` quando non c'è una forma corta o non è più corta del lungo (`long`: il caso lungo, " · " fra le voci).
  */
 export function shortCase(key: CatalogKey, items: Redundancy[], lang: Lang, long: string): string | null {
-  // Senza i pezzi (voci fatte a mano, vecchi voti) niente forma corta; "Rete di sicurezza" non ne ha bisogno
-  const list = items.map(item => item.parts ?? (key === 'weakCovered' ? {} : undefined));
+  // Senza i pezzi (voci fatte a mano, vecchi voti) niente forma corta
+  const list = items.map(item => item.parts);
   const short = list.every((parts): parts is Parts => !!parts) ? build(key, list, lang) : null;
   return short && short.length < long.length ? short : null;
 }
@@ -38,8 +38,6 @@ function build(key: CatalogKey, list: Parts[], lang: Lang): string | null {
       return t(lang, 'catalogue.short.sharedWeak', {
         list: list.map((parts, i) => t(lang, i === 0 ? 'catalogue.short.sharedWeakFirst' : 'catalogue.short.sharedWeakNext', parts)).join(', '),
       });
-    case 'sameType':
-      return list.map(parts => t(lang, 'catalogue.short.count', { n: parts.n, what: parts.type })).join(', ');
     case 'hazardDuplicate':
       return list.map(parts => t(lang, 'catalogue.short.count', { n: parts.n, what: parts.hazard })).join(', ');
     case 'weatherClash':
@@ -62,14 +60,12 @@ function build(key: CatalogKey, list: Parts[], lang: Lang): string | null {
       return list.map(parts => t(lang, 'catalogue.short.trickRoomFast', parts)).join(' · ');
     case 'conditionUsed':
       return list.map(parts => t(lang, 'catalogue.short.conditionUsed', parts)).join(' · ');
-    case 'weatherHelp':
-      return list.map(parts => t(lang, 'catalogue.short.weatherHelp', parts)).join(' · ');
-    case 'weakCovered':
-      return t(lang, 'catalogue.short.weakCovered');
+    case 'fastMember':
+      return list.map(parts => t(lang, 'catalogue.short.fastMember', parts)).join(' · ');
     case 'pivotLink':
       return list.map(parts => t(lang, parts.kind === 'slow' ? 'catalogue.short.pivotSlow' : parts.count === '1' ? 'catalogue.short.pivotCoverOne' : 'catalogue.short.pivotCover', parts)).join(' · ');
     default:
-      // Tipi vari ("11 tipi diversi nel team") è già corto; core e ruoli non sono medaglie
+      // Core e ruoli non sono medaglie
       return null;
   }
 }

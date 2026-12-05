@@ -1,10 +1,11 @@
 import { bestHit, type FieldCondition, type Hit, type HitOptions } from './damage';
-import { getMove, toID } from './dex';
+import { battleAbility, getMove, toID } from './dex';
 import { AVOID_MOVES } from './generatedSet';
 import { hitsToKO } from './duel';
 import type { TeamSet } from './sets';
 import type { StatID } from '@pkmn/dex';
 import { paradoxSpeedBoost, speedStat } from './speed';
+import { PARADOX_SPEED, WEATHER_SPEED } from './speedArea';
 import { setupBoosts } from './setupBoosts';
 import { ownConditions } from './coverage';
 import { teamFieldCombos, teamFieldSources } from './partner';
@@ -198,8 +199,8 @@ export interface Matchup {
 export function matchup(me: TeamSet, opp: TeamSet): Matchup {
   const mine = bestHit(me, opp, optsFor(me, opp));
   const theirs = bestHit(opp, me, optsFor(opp, me));
-  const a = battleSpeed(me);
-  const b = battleSpeed(opp);
+  const a = battleSpeed(me, opp);
+  const b = battleSpeed(opp, me);
   const outcome = (myDamage: number, theirDamage: number) => {
     const myHits = hitsToKO(myDamage);
     const theirHits = hitsToKO(theirDamage);
@@ -222,11 +223,27 @@ export function rankMatchups(me: TeamSet, threats: TeamSet[]): { set: TeamSet; m
     .sort((x, y) => VERDICT_ORDER[x.matchup.verdict] - VERDICT_ORDER[y.matchup.verdict] || x.matchup.score - y.matchup.score);
 }
 
-/** Velocità in lotta: quella finale (Sciarpa compresa) e ×1,5 se Protosynthesis o Quark Drive la alzano con la Booster Energy. */
-export function battleSpeed(set: TeamSet): number {
+/** Il campo che serve all'abilità di Velocità (Chlorophyll il sole, Surge Surfer l'Electric Terrain), null se non ne ha. */
+const speedField = (ability: string): FieldCondition | null => {
+  const needs = WEATHER_SPEED[ability];
+  return needs?.weather ? needs.weather as FieldCondition : needs?.terrain ? `${needs.terrain}terrain` as FieldCondition : null;
+};
+/** Quanto il campo `conditions` moltiplica la Velocità del set: ×2 per Chlorophyll e simili, ×1,5 per i Paradox (sole, campo elettrico). */
+function fieldFactor(set: TeamSet, conditions: FieldCondition[]): number {
+  const ability = toID(battleAbility(set));
+  const field = speedField(ability);
+  if (field && conditions.includes(field)) return 2;
+  const paradox = (ability === 'protosynthesis' && conditions.includes('sun')) || (ability === 'quarkdrive' && conditions.includes('electricterrain'));
+  return paradox && paradoxSpeedBoost(set) ? PARADOX_SPEED : 1;
+}
+/**
+ * Velocità in lotta: quella finale (Sciarpa compresa), ×1,5 se Protosynthesis o Quark Drive la alzano con la Booster
+ * Energy. Contro `opp` conta anche il campo della Sfida (2026-12-03: Leafeon con Chlorophyll al sole di Charizard Mega Y).
+ */
+export function battleSpeed(set: TeamSet, opp?: TeamSet): number {
   const { value } = speedStat(set);
-  const booster = toID(set.item) === 'boosterenergy' && paradoxSpeedBoost(set);
-  return booster ? Math.floor(value * 1.5) : value;
+  const booster = toID(set.item) === 'boosterenergy' && paradoxSpeedBoost(set) ? PARADOX_SPEED : 1;
+  return Math.floor(value * Math.max(booster, opp ? fieldFactor(set, duelField(set, opp)) : 1));
 }
 
 export interface DuelSpeed {
@@ -240,12 +257,12 @@ export interface DuelSpeed {
 
 /** Il confronto di Velocità della Sfida, col consiglio di EV come per i colpi. */
 export function duelSpeed(me: TeamSet, opp: TeamSet): DuelSpeed {
-  const mine = battleSpeed(me);
-  const theirs = battleSpeed(opp);
+  const mine = battleSpeed(me, opp);
+  const theirs = battleSpeed(opp, me);
   const order = mine > theirs ? 'mine' : mine < theirs ? 'theirs' : 'tie';
   let tip: DuelSpeed['tip'] = null;
   if (order !== 'mine') {
-    const n = smallest(252 - ev(me, 'spe'), add => battleSpeed(withEvs(me, { spe: add })) > theirs);
+    const n = smallest(252 - ev(me, 'spe'), add => battleSpeed(withEvs(me, { spe: add }), opp) > theirs);
     if (n !== null) tip = { evs: n };
   }
   return { mine, theirs, order, tip };
@@ -363,13 +380,25 @@ export const orderOf = (a: number, b: number): 'mine' | 'theirs' | 'tie' => (a >
 
 /** I potenziamenti della Velocità: la tua danza, il Ventoincoda del team, la sua danza. */
 export function speedBuffs(me: TeamSet, opp: TeamSet, team: TeamSet[]): DuelBuff[] {
-  const mine = battleSpeed(me);
-  const theirs = battleSpeed(opp);
+  const mine = battleSpeed(me, opp);
+  const theirs = battleSpeed(opp, me);
   const out: DuelBuff[] = [];
   const own = speedSetup(me);
   if (own) out.push({ id: 'spe:setup', kind: 'setup', source: own.move, apply: { mine: stageMult(own.stages) }, first: orderOf(Math.floor(mine * stageMult(own.stages)), theirs) });
   const tailwind = team.find(member => member.moves.some(m => toID(m) === 'tailwind'));
   if (tailwind) out.push({ id: 'spe:tailwind', kind: 'team', source: getMove('tailwind')?.name ?? 'Tailwind', by: tailwind.species, apply: { mine: 2 }, first: orderOf(mine * 2, theirs) });
+  // Il meteo o il campo di un compagno che serve alla tua abilità di Velocità (o a quella dell'avversario: contro di te),
+  // se non è già in campo
+  for (const [who, other, key] of [[me, opp, 'mine'], [opp, me, 'theirs']] as const) {
+    const field = speedField(toID(battleAbility(who)));
+    if (!field || duelField(who, other).includes(field)) continue;
+    const mate = team.find(member => member !== me && ownConditions(member).includes(field));
+    if (!mate) continue;
+    const factor = 2;
+    const apply = key === 'mine' ? { mine: factor } : { theirs: factor };
+    out.push({ id: `spe:team:${field}${key === 'theirs' ? ':against' : ''}`, kind: 'team', source: battleAbility(mate), by: mate.species, ...(key === 'theirs' ? { against: true } : {}), apply,
+      first: key === 'mine' ? orderOf(mine * factor, theirs) : orderOf(mine, theirs * factor) });
+  }
   const theirSetup = speedSetup(opp);
   if (theirSetup) out.push({ id: 'spe:against', kind: 'setup', source: theirSetup.move, against: true, apply: { theirs: stageMult(theirSetup.stages) }, first: orderOf(mine, Math.floor(theirs * stageMult(theirSetup.stages))) });
   return out;

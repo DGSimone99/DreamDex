@@ -59,7 +59,7 @@ describe('scelta del gioco', () => {
     await pickGame(user, 'sv');
     await backToCompetitive(user);
     expect(formatButton()).toHaveAccessibleName(/^Formato National Dex Ubers/);
-    expect(screen.getByRole('tab', { name: /Meta/ })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tab', { name: /Usage/ })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('senza i dati del gioco la linguetta Giochi è spenta e una sessione col gioco riparte dal formato di base', async () => {
@@ -95,7 +95,7 @@ describe('scelta del gioco', () => {
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Storia' }));
     expect(formatButton()).toHaveAccessibleName(/^Formato Scarlatto e Violetto/);
-    expect(screen.getByRole('tab', { name: /Meta/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tab', { name: /Usage/ })).toHaveAttribute('aria-disabled', 'true');
     await backToCompetitive(user);
     await openFormat(user);
     expect(chosen('format-tier')).toBe('ubers');

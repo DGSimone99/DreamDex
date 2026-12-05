@@ -1,6 +1,8 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react';
+import type { BreakRow } from '../../engine/breakthrough';
 import type { MetaProfile } from '../../engine/metaBoard';
 import type { MetaVersus as Versus } from '../../engine/overviewDashboard';
+import type { TeamSet } from '../../engine/sets';
 import { formatPercent } from '../../i18n';
 import { gameName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
@@ -14,19 +16,26 @@ import { hint, kitTip } from '../MoveTip';
 /**
  * La scheda del Pokémon scelto nella scheda Meta: uso e posizione, strumento e abilità più usati con la loro %, le 4
  * mosse più usate (col colore del tipo), i compagni più frequenti (quelli in classifica si aprono col clic) e, se il
- * Pokémon è fra le righe della Coverage meta, come se la cava contro il tuo team (MetaVersus, coi link alla Coverage meta).
+ * Pokémon è fra le righe della Coverage meta, come se la cava contro il tuo team (MetaVersus, coi link alla Coverage meta);
+ * col Meta a sé (`breakRow`) i conti della prova di sfondamento, come la scheda Meta dell'Analisi.
  * Se la scheda non ci sta in altezza (schermi bassi col team aperto) e c'è `onMore`, le ultime parti (prima Contro il tuo
  * team, poi i compagni, poi le mosse) lasciano il posto al pulsante in fondo della Panoramica (MoreBelow) che riduce il
  * team: niente scorrimento dentro la scheda. Col team ridotto (niente `onMore`) si vede tutto, e se ancora non ci sta scorre.
  */
-export function MetaProfileCard({ profile, inTop, onSelect, versus = null, onCoverage, onMore, sheet = false }: {
+export function MetaProfileCard({ profile, inTop, onSelect, versus = null, breakRow = null, team = [], onCoverage, onMetaThreat, onMore, sheet = false }: {
   profile: MetaProfile;
   inTop: (name: string) => boolean;
   onSelect: (name: string) => void;
   /** Contro il tuo team (null: il Pokémon non è nelle righe della Coverage meta, il blocco non c'è). */
   versus?: Versus | null;
+  /** Col Meta a sé: la riga della prova di sfondamento di questo Pokémon (null: non è fra le minacce, il blocco non c'è). */
+  breakRow?: BreakRow | null;
+  /** Il team (le sprite della giocata col loro strumento). */
+  team?: TeamSet[];
   /** Apre la Coverage meta dell'area con questo Pokémon acceso. */
   onCoverage?: (side: 'defense' | 'offense', species: string) => void;
+  /** Al posto di `onCoverage`, dove il Meta è un'area a sé: apre la scheda Meta dell'Analisi su questo Pokémon. */
+  onMetaThreat?: (species: string) => void;
   /** Riduce il team (c'è solo col team aperto): le parti che non stanno vanno nel pulsante in fondo. */
   onMore?: () => void;
   /** Telefono e tablet: la scheda è una finestra sopra la griglia (prende il fuoco, Esc la chiude). */
@@ -36,19 +45,21 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, onCov
   const lang = useLang();
   const parts = formeParts(profile.name);
   const pct = (value: number) => formatPercent(lang, value, 0);
+  // Contro il tuo team: la prova di sfondamento col Meta a sé, se no la Coverage meta coi suoi link
+  const vsShown = !!breakRow || (!!versus && !!(onCoverage || onMetaThreat));
   // Le parti che si possono togliere, dall'alto in basso (si tolgono dall'ultima)
   const cuttable = [
     ...(profile.moves.length > 0 ? [{ key: 'moves', title: t('meta.moves') }] : []),
     ...(profile.mates.length > 0 ? [{ key: 'mates', title: t('meta.mates') }] : []),
-    ...(versus && onCoverage ? [{ key: 'vs', title: t('meta.vs') }] : []),
+    ...(vsShown ? [{ key: 'vs', title: t('meta.vs') }] : []),
   ];
-  const fit = useCut(`${lang}|${profile.name}|${cuttable.map(c => c.key).join()}|${JSON.stringify(versus)}`, onMore ? cuttable.length : 0);
+  const fit = useCut(`${lang}|${profile.name}|${cuttable.map(c => c.key).join()}|${JSON.stringify(breakRow ?? versus)}`, onMore ? cuttable.length : 0);
   const hidden = cuttable.slice(cuttable.length - fit.cut);
   const shows = (key: string) => !hidden.some(c => c.key === key);
   return (
     <aside ref={fit.ref} className="meta-profile" aria-label={t('meta.profile')}
       {...(sheet ? { role: 'dialog', 'aria-modal': true, tabIndex: -1 } : {})}>
-      <h3 className="meta-plate" aria-hidden="true">{t('meta.profile')}</h3>
+      <h2 className="meta-plate" aria-hidden="true">{t('meta.profile')}</h2>
       <div className="meta-hero" style={{ '--t1': typeColor(profile.types[0] ?? '') } as CSSProperties}>
         <Sprite species={profile.name} size={96} />
         <div className="meta-hero-id">
@@ -65,7 +76,7 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, onCov
       </dl>
       {profile.moves.length > 0 && shows('moves') && (
         <section className="meta-sub">
-          <h4>{t('meta.moves')}</h4>
+          <h3>{t('meta.moves')}</h3>
           <ul className="meta-moves">
             {profile.moves.map(move => (
               <li key={move.name}><MovePill name={move.name} type={move.type} size="sm" value={pct(move.pct)} /></li>
@@ -75,7 +86,7 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, onCov
       )}
       {profile.mates.length > 0 && shows('mates') && (
         <section className="meta-sub">
-          <h4>{t('meta.mates')}</h4>
+          <h3>{t('meta.mates')}</h3>
           <ul className="meta-mates">
             {profile.mates.map(mate => (
               <li key={mate}>
@@ -87,7 +98,8 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, onCov
           </ul>
         </section>
       )}
-      {versus && onCoverage && shows('vs') && <MetaVersus name={profile.name} versus={versus} onCoverage={side => onCoverage(side, profile.name)} />}
+      {vsShown && shows('vs') && <MetaVersus name={profile.name} versus={versus} row={breakRow} team={team}
+        onCoverage={side => onCoverage?.(side, profile.name)} onMeta={onMetaThreat && (() => onMetaThreat(profile.name))} />}
       {onMore && hidden.length > 0 && (
         <MoreBelow label={hidden.map(c => c.title).join(', ')} onClick={onMore}>+ {hidden.map(c => c.title).join(' · ')}</MoreBelow>
       )}

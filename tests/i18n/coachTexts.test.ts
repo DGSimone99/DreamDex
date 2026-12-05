@@ -13,9 +13,11 @@ describe('coaching e valutazione in inglese', () => {
     // Difesa: solo i tipi che nessuno regge (grave); "regge poco" non è più un problema del Coaching (2026-11-24)
     expect(coaching.problems.some(p => p.category === 'defense' && p.severity === 'serious' && /^Uncovered on defense vs \w+: nobody withstands its hits$/.test(p.text))).toBe(true);
     expect(coaching.problems.some(p => p.category === 'defense' && p.severity === 'minor')).toBe(false);
-    // Minacce scoperte dai due lati (nessuno le regge, nessuno le manda KO in due colpi): un problema solo
+    // Col Meta a sé le minacce "Senza risposta" (2026-12-04); la regola vecchia resta in doppio
     const empty = coachTeam([emptySet('Snorlax'), emptySet('Tyranitar')], DEFAULT_FORMAT, fixtureData, 'en');
-    expect(empty.problems.some(p => p.category === 'meta' && /^Unanswered threat: [\w-]+( [\w-]+)?\. Nobody takes its hits well and nobody 2HKOs it$/.test(p.text))).toBe(true);
+    expect(empty.problems.some(p => p.category === 'meta' && /^[\w-]+( [\w-]+)?: no answer$/.test(p.text))).toBe(true);
+    const doubles = coachTeam([emptySet('Snorlax'), emptySet('Tyranitar')], { ...DEFAULT_FORMAT, formatId: 'natdexdoubles' }, { ...fixtureData, formatId: 'natdexdoubles' }, 'en');
+    expect(doubles.problems.some(p => p.category === 'meta' && /^Unanswered threat: [\w-]+( [\w-]+)?\. Nobody takes its hits well and nobody 2HKOs it$/.test(p.text))).toBe(true);
   });
 
   it('meno di due membri', () => {
@@ -25,7 +27,7 @@ describe('coaching e valutazione in inglese', () => {
   it('voto e aree in inglese', () => {
     const rating = rateTeam([tusk, gholdengo], fixtureData, 'en')!;
     expect(['Excellent', 'Great', 'Good', 'Fair', 'Weak']).toContain(rating.label);
-    expect(rating.areas.map(a => a.label)).toEqual(['Defense', 'Offense', 'Speed']);
+    expect(rating.areas.map(a => a.label)).toEqual(['Defense', 'Offense', 'Speed', 'Meta']);
   });
 
   it('errori di import in inglese', () => {

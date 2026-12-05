@@ -106,8 +106,9 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const { initialTeam, team, replaceIndex, setReplaceIndex, moveProposal, setMoveProposal, undo, setUndo, done, setDone } = teamState;
   // Cosa mostra Analisi: la Panoramica o un'area del voto (il riquadro Voto apre le aree)
   const [analysisView, setAnalysisView] = useState<AnalysisView>('overview');
-  // Dalla scheda Meta all'Analisi: la Coverage meta con una minaccia accesa; `nonce` ripete anche la stessa richiesta
-  const [analysisJump, setAnalysisJump] = useState<{ view: AnalysisView; sub: string; focus: KoFocus; nonce: number } | null>(null);
+  // Dalla scheda Meta all'Analisi: la Coverage meta con una minaccia accesa (o, col Meta a sé, la scheda Meta su di lei);
+  // `nonce` ripete anche la stessa richiesta
+  const [analysisJump, setAnalysisJump] = useState<{ view: AnalysisView; sub?: string; focus: KoFocus; nonce: number } | null>(null);
   // Scheda aperta sotto il team: col team vuoto si parte dai Pokémon, poi vale l'ultima scelta
   const [tab, setTabState] = useState<TabId>(() => (initialTeam.length && storage ? loadTab(storage) : null) ?? 'pokemon');
   const setTab = (next: TabId) => {
@@ -268,6 +269,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
           {metaOpened && booted && <MetaTab team={team} data={rated} rating={rating}
             onCoverage={(side, species) => {
               setAnalysisJump(j => ({ view: side === 'defense' ? 'defense' : 'strength', sub: 'coverageMeta', focus: { kind: 'threat', side, species }, nonce: (j?.nonce ?? 0) + 1 }));
+              setTab('analysis');
+            }}
+            onMetaThreat={species => {
+              setAnalysisJump(j => ({ view: 'meta', focus: { kind: 'metaThreat', species, open: true }, nonce: (j?.nonce ?? 0) + 1 }));
               setTab('analysis');
             }}
             onCollapseTeam={collapseTeam} teamCollapsed={sectionsCollapsed} />}

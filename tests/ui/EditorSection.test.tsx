@@ -77,7 +77,7 @@ describe("L'editor del set prende il posto della sezione", () => {
     expect(workspace(container)).toHaveClass('editing');
     await user.click(document.querySelector<HTMLElement>('[data-hint="Incolla un team scritto per Showdown"]')!);
     await user.type(screen.getByLabelText('Testo Showdown'), 'Great Tusk{Enter}Ability: Protosynthesis{Enter}- Earthquake');
-    await user.click(screen.getByRole('button', { name: 'Importa' }));
+    await user.click(screen.getByRole('button', { name: 'Sostituisci il team' }));
     expect(cards(container)).toHaveLength(1);
     expect(workspace(container)).not.toHaveClass('editing');
   });

@@ -4,6 +4,7 @@ import { Statistics } from 'smogon';
 import type { EngineData } from '../src/engine/data';
 import { normalizeTeams, type TournamentTeam } from '../src/engine/tournamentTeams';
 import { buildFallbackSets, mergePresets, normalizeAnalysisPresets, normalizeAnalysisSets, type PresetsData, type SetsData } from '../src/engine/sets';
+import { parseLeads, type LeadsData } from '../src/engine/leads';
 import { buildFallbackStats, reduceChaos, reducePkmnStats, type ChaosFile, type PkmnStatsFile, type StatsMeta } from '../src/engine/stats';
 import { doublesToFetch, FALLBACK_SETS, FALLBACK_STATS, SOURCES } from './sources';
 import { fetchItalianNames } from './pokeapi';
@@ -61,8 +62,24 @@ async function fetchTeams(source: string): Promise<TournamentTeam[] | null> {
   }
 }
 
+/**
+ * I lead del formato, nello stesso mese e con la stessa soglia delle statistiche (Meta unico: il caso "apre lei"). Se
+ * mancano (formati in doppio, mese senza file) niente file: il motore usa 1/6.
+ */
+async function fetchLeads(source: string, meta: StatsMeta): Promise<LeadsData | null> {
+  const url = `${Statistics.URL}${meta.month}/leads/${source}-${meta.cutoff}.txt`;
+  try {
+    const leads = parseLeads(await (await get(url)).text());
+    return Object.keys(leads).length ? leads : null;
+  } catch (error) {
+    console.warn(`[${source}] Lead non disponibili (${(error as Error).message}): continuo senza.`);
+    return null;
+  }
+}
+
 async function fetchSource(source: string, months: string[]): Promise<EngineData> {
   const [{ meta, chaos }, { sets, presets }, teams] = await Promise.all([fetchStats(source, months), fetchSets(source), fetchTeams(source)]);
+  const leads = await fetchLeads(source, meta);
   const pokemon = reduceChaos(chaos);
   const outDir = join('data', source);
   await mkdir(outDir, { recursive: true });
@@ -72,9 +89,11 @@ async function fetchSource(source: string, months: string[]): Promise<EngineData
     writeFile(join(outDir, 'sets.json'), JSON.stringify(sets)),
     writeFile(join(outDir, 'presets.json'), JSON.stringify(presets)),
     ...(teams ? [writeFile(join(outDir, 'teams.json'), JSON.stringify(teams))] : []),
+    ...(leads ? [writeFile(join(outDir, 'leads.json'), JSON.stringify(leads))] : []),
   ]);
   console.log(
     `[${source}] Fatto: ${Object.keys(pokemon).length} Pokémon, ${Object.keys(sets).length} set, ${teams?.length ?? 0} squadre da torneo, ` +
+      `${leads ? Object.keys(leads).length : 0} lead, ` +
       `${meta.battles} battaglie (${meta.month}, rating ${meta.cutoff}+).`,
   );
   return { stats: { meta, pokemon }, sets, presets, tournamentTeams: teams };

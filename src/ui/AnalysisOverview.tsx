@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { TeamAnalysis } from '../engine/analysis';
 import type { Coaching, CoachAdvice } from '../engine/coach';
 import type { EngineData } from '../engine/data';
+import { metaIsSeparate } from '../engine/formatRules';
 import { dashboardData } from '../engine/overviewDashboard';
 import { GRADES, type TeamRating } from '../engine/rating';
 import type { TeamSet } from '../engine/sets';
@@ -12,10 +13,11 @@ import type { KoFocus } from './AreaDetail';
 import { bonusMalusLine } from './BonusMalusView';
 import { OverviewDashboard } from './OverviewDashboard';
 import { FixRow } from './dashboard/FixRow';
+import { lowAreas } from './lowAreas';
 
 /**
- * La Panoramica, il riassunto di tutto: il cruscotto (Riassunto con la riga Bonus/Malus, Copertura, Minacce del meta,
- * Ruoli, Velocità) che riempie lo spazio e in fondo una riga sola per il Coaching (quanti problemi, quante proposte e la
+ * La Panoramica, il riassunto di tutto: il cruscotto (Riassunto con la riga Bonus/Malus, Copertura, con le minacce del
+ * meta solo dove il Meta non è un'area a sé, Ruoli, Velocità) che riempie lo spazio e in fondo una riga sola per il Coaching (quanti problemi, quante proposte e la
  * migliore); il giudizio in cima solo con un membro.
  */
 export function AnalysisOverview({ team, analysis, rating, coaching, advice = null, data, onView, onAdd, onCollapseTeam, teamCollapsed = false }: {
@@ -49,12 +51,14 @@ export function AnalysisOverview({ team, analysis, rating, coaching, advice = nu
     }
     return out;
   }, [rating, team.length]);
+  const lows = useMemo(() => lowAreas(rating, team.length), [rating, team.length]);
   const summary = useMemo(() => (rating && coaching && dash ? teamSummary(team, rating, coaching, dash, data, lang) : null), [team, rating, coaching, dash, data, lang]);
   if (team.length === 0) {
     // Team vuoto: l'invito e, sotto, le quattro carte della Panoramica vuote (tratteggiate) con cosa mostreranno
     const ghosts = [
       ['dash-summary', t('sum.title'), t('analysis.ghost.summary')],
-      ['dash-coverage', t('dash.coverage'), t('analysis.ghost.coverage')],
+      // Col Meta a sé la Copertura mostra solo i tipi: le minacce del meta stanno nella scheda Meta
+      ['dash-coverage', t('dash.coverage'), t(metaIsSeparate(data) ? 'analysis.ghost.coverageTypes' : 'analysis.ghost.coverage')],
       ['dash-roles', t('area.roles'), t('analysis.ghost.roles')],
       ['dash-speed', t('area.speed'), t('analysis.ghost.speed')],
     ] as const;
@@ -79,8 +83,9 @@ export function AnalysisOverview({ team, analysis, rating, coaching, advice = nu
     <div className="overview">
       {/* Prima com'è fatto il team e in fondo cosa sistemare; con un membro solo, in fondo, l'invito ad aggiungerne un altro
           nella stessa striscia neutra del team incompleto */}
-      {dash && summary && <OverviewDashboard data={dash} summary={summary} members={team.length} grade={rating?.grade} weak={weak} bonusMalus={team.length >= 2 ? bonusMalus : undefined} onView={onView} onCollapseTeam={onCollapseTeam} teamCollapsed={teamCollapsed} />}
-      {team.length >= 2 && problems && <FixRow problems={problems} advice={advice ?? null} members={team.length} onView={onView} />}
+      {dash && summary && <OverviewDashboard data={dash} summary={summary} members={team.length} grade={rating?.grade} weak={weak} metaApart={!!rating?.breakthrough} bonusMalus={team.length >= 2 ? bonusMalus : undefined} onView={onView} onCollapseTeam={onCollapseTeam} teamCollapsed={teamCollapsed} />}
+      {team.length >= 2 && problems && <FixRow problems={problems} advice={advice ?? null} members={team.length} weak={lows.map(a => a.label)}
+        lightType={lows.length && lows.every(a => a.light) && rating ? t(`archetype.${rating.teamType}`) : undefined} onView={onView} />}
       {team.length < 2 && coaching && (
         <section className="fix-row building overview-headline" aria-label={t('overview.fix.title')}>
           <span className="fix-label">{t('overview.fix.building', { n: team.length })}</span>

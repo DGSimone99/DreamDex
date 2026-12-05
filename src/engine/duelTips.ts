@@ -89,14 +89,14 @@ export interface DuelTipsResult { overall: number | null; tips: DuelTip[] }
 
 const SPEED_RANK = { theirs: 0, tie: 1, mine: 2 } as const;
 const speedRank = (me: TeamSet, opp: TeamSet) => {
-  const a = battleSpeed(me);
-  const b = battleSpeed(opp);
+  const a = battleSpeed(me, opp);
+  const b = battleSpeed(opp, me);
   return SPEED_RANK[a > b ? 'mine' : a < b ? 'theirs' : 'tie'];
 };
 
 /** La variante fa davvero quello che promette il consiglio (togliere EV ai PS può annullare quelli messi in difesa). */
 function improves(id: TipId, me: TeamSet, next: TeamSet, opp: TeamSet): boolean {
-  if (id === 'spe') return battleSpeed(next) > battleSpeed(opp);
+  if (id === 'spe') return battleSpeed(next, opp) > battleSpeed(opp, next);
   const was = duelHits(me, opp);
   const now = duelHits(next, opp);
   if (id === 'def') return (now.theirs?.hitsMaybe ?? Infinity) > (was.theirs?.hitsMaybe ?? Infinity);

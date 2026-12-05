@@ -51,7 +51,7 @@ describe('avviso seconda Mega', () => {
     await user.click(screen.getByLabelText('Testo Showdown'));
     await user.paste('Lopunny @ Lopunnite\nAbility: Limber\n- Fake Out\n\nMewtwo @ Mewtwonite Y\nAbility: Pressure\n- Psystrike');
     await user.click(screen.getByRole('button', { name: 'Importa' }));
-    const slot = within(team()).getByText('Mewtwo-Mega-Y', { selector: '.name' }).closest('.slot')!;
+    const slot = within(team()).getByText('Mewtwo-Mega-Y', { selector: '.name .visually-hidden' }).closest('.slot')!;
     const danger = slot.querySelector('.slot-alerts .alert-mark.danger') as HTMLElement;
     const warn = slot.querySelector('.slot-alerts .alert-mark.warn') as HTMLElement;
     expect(within(danger).getByRole('tooltip')).toHaveTextContent(/Tier troppo alto per National Dex OU/);

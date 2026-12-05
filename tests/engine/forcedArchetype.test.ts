@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { teamArchetype } from '../../src/engine/archetype';
 import { DEFAULT_RULES } from '../../src/engine/formatRules';
 import { teamNeeds } from '../../src/engine/needs';
-import { ARCHETYPE_WEIGHTS, rateTeam } from '../../src/engine/rating';
+import { ARCHETYPE_WEIGHTS, rateTeam, withMetaWeight } from '../../src/engine/rating';
 import { LEVEL_KEYS, levelOf } from '../../src/engine/roleLevels';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData, gholdengo, tusk } from '../fixtures/data';
@@ -42,8 +42,8 @@ describe('archetipo forzato nel voto', () => {
     expect(rating.teamType).toBe('stall');
     expect(rating.archetype).toBe('stall');
     // Nello stall la Velocità conta (10%): le tre aree sono attive e i pesi sono quelli della tabella su 100
-    const w = ARCHETYPE_WEIGHTS.stall;
-    const total = w.defense + w.strength + w.speed;
+    const w = withMetaWeight(ARCHETYPE_WEIGHTS.stall);
+    const total = w.defense + w.strength + w.speed + w.meta;
     expect(rating.weights.defense).toBeCloseTo(w.defense / total);
     expect(rating.weights.strength).toBeCloseTo(w.strength / total);
     expect(rating.weights.speed).toBeCloseTo(w.speed / total);

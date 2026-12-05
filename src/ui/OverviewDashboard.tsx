@@ -43,7 +43,12 @@ export function densityFor(height: number): Density {
  * coi suoi punti); a destra la Copertura, sotto le Minacce del meta (solo col meta: senza, la Copertura prende il loro
  * posto), sotto Ruoli | Velocità.
  */
-export function OverviewDashboard({ data, summary, members, grade, weak = {}, bonusMalus, onView, onCollapseTeam, teamCollapsed = false, density: forced }: {
+export function OverviewDashboard({ data, summary, members, grade, weak = {}, bonusMalus, onView, onCollapseTeam, teamCollapsed = false, density: forced, metaApart = false }: {
+  /**
+   * Il Meta è un'area a sé (c'è la scheda Meta): la Copertura ha solo i tipi. Le minacce della Copertura usano la regola
+   * vecchia (chi regge, chi manda KO) e potrebbero dire il contrario della scheda Meta.
+   */
+  metaApart?: boolean;
   data: DashboardData;
   summary: TeamSummary;
   /** Quanti Pokémon ha il team: con uno solo la riga Tipo non c'è. */
@@ -86,8 +91,8 @@ export function OverviewDashboard({ data, summary, members, grade, weak = {}, bo
   const density = forced ?? (teamCollapsed || (!stacked && height >= RICH_FROM) ? 'roomy' : measured);
   // Riassunto ricco: ampio e abbastanza alto (densità imposta dai test: basta ampio)
   const rich = density === 'roomy' && (!!forced || height >= RICH_FROM);
-  // Le minacce solo col meta (statistiche presenti e meta acceso)
-  const threats = data.threats.available;
+  // Le minacce solo col meta (statistiche presenti e meta acceso) e solo dove il meta non ha la sua scheda
+  const threats = data.threats.available && !metaApart;
 
   return (
     <div ref={ref} className={`dash ${density}${rich ? ' rich' : ''}${rich && height >= RICH_TALL ? ' tall' : ''}`} data-density={density}>

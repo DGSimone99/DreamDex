@@ -107,5 +107,26 @@ describe('sfida: il meteo delle abilità in campo', () => {
   });
   it('il sole di chi attacca conta anche per chi difende se lui non porta meteo', () => {
     expect(duelField(leafeon, zard)).toContain('sun');
+  });  it('la Velocità usa il meteo in campo: col sole di Charizard Mega Y Chlorophyll raddoppia Leafeon (2026-12-03)', () => {
+    const fast = { ...leafeon, nature: 'Jolly', evs: { ...leafeon.evs, spe: 252 } };
+    expect(duelSpeed(fast, zard).mine).toBe(battleSpeed(fast) * 2);
+    // Chi porta il proprio meteo lo tiene: Pelipper con la pioggia non dà il sole a Leafeon
+    const pelipper = { ...zard, species: 'Pelipper', item: 'Damp Rock', ability: 'Drizzle' };
+    expect(duelSpeed(fast, pelipper).mine).toBe(battleSpeed(fast));
+  });
+  it('il sole di un compagno (Ninetales con Drought) si accende sulla Velocità quando non è già acceso', () => {
+    const fast = { ...leafeon, nature: 'Jolly', evs: { ...leafeon.evs, spe: 252 } };
+    const ninetales = { ...zard, species: 'Ninetales', item: 'Heat Rock', ability: 'Drought' };
+    const pelipper = { ...zard, species: 'Pelipper', item: 'Damp Rock', ability: 'Drizzle' };
+    const sun = speedBuffs(fast, pelipper, [fast, ninetales]).find(b => b.kind === 'team' && b.source === 'Drought');
+    expect(sun).toMatchObject({ by: 'Ninetales', apply: { mine: 2 } });
+    // Contro Charizard Mega Y il sole c'è già: niente da accendere
+    expect(speedBuffs(fast, zard, [fast, ninetales]).some(b => b.source === 'Drought')).toBe(false);
+  });
+  it('il sole del tuo compagno aiuta anche il Chlorophyll di chi hai contro: si accende contro di te', () => {
+    const ninetales = { ...zard, species: 'Ninetales', item: 'Heat Rock', ability: 'Drought' };
+    const pelipper = { ...zard, species: 'Pelipper', item: 'Damp Rock', ability: 'Drizzle' };
+    const against = speedBuffs(pelipper, leafeon, [pelipper, ninetales]).find(b => b.source === 'Drought');
+    expect(against).toMatchObject({ against: true, by: 'Ninetales', apply: { theirs: 2 } });
   });
 });

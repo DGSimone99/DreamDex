@@ -21,7 +21,7 @@
 /* Schede interne a larghezza uguale su tutta la riga; quella aperta come la carta scelta nell'editor: chiara, col filo
    magenta sotto e la punta che scende verso il contenuto */
 .analysis-tabs { position: relative; display: flex; align-items: center; margin: 0 0 var(--sp-6); border-bottom: 0; }
-.analysis-tabs [role='tablist'] { grid-template-columns: repeat(2, minmax(0, 1fr)) 14px repeat(4, minmax(0, 1fr)); }
+.analysis-tabs [role='tablist'] { grid-template-columns: repeat(2, minmax(0, 1fr)) 14px; grid-template-rows: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .analysis-tabs [role='tab'] { border-bottom: 3px solid transparent; border-radius: 0; font: 600 var(--fs-body)/1 var(--display); font-style: italic; color: var(--muted); }
 .analysis-tabs [role='tab']:hover { color: var(--text); background: color-mix(in srgb, var(--raised) 55%, transparent); }
 .analysis-tabs [role='tab'][aria-selected='true'] {
@@ -60,6 +60,8 @@
 .area-chip.serious { --tone: var(--bad); --tone-bg: var(--bad-bg); }
 .area-chip.good { --tone: var(--good); --tone-bg: var(--good-bg); cursor: default; }
 .area-chip.low { cursor: default; }
+/* Bassa ma nel tipo del team pesa poco: rassicura, tono neutro (il giallo è per ciò che chiede di intervenire) */
+.area-chip.calm { --tone: var(--muted); --tone-bg: var(--accent-wash); }
 .area-chip > .icon { flex: none; width: 13px; height: 13px; }
 /* Il testo corto di un problema (ProblemPill): le icone dei tipi davanti, la × di un ruolo mancante, l'icona di una minaccia */
 .coach-prob-text { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -122,7 +124,9 @@
 .area-subs [role='tab'][aria-selected='true'] { color: var(--text); background: var(--raised); box-shadow: inset 0 -2px 0 var(--accent); }
 /* Il selettore taglia quello che sborda: il contorno del fuoco va dentro la scheda */
 .area-subs [role='tab']:focus-visible { outline-offset: -2px; }
-.area-help { flex: none; }
+.area-help { flex: none; position: relative; }
+/* Il "?" della testata dell'area: 20px a vista, 24×24 da cliccare (col dito 44, phone-analysis.css) */
+.area-help::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; translate: -50% -50%; }
 /* La legenda dei colori della sottoscheda, a sinistra nella riga bassa in fondo alla tabella (dentro il pannello, nello
    spazio che la tabella lascia già sotto le righe): quieta e sempre intera */
 .area-legend { display: inline-flex; flex: none; align-items: center; gap: var(--legend-item); white-space: nowrap; font-size: var(--legend-size); color: var(--legend-ink); }
@@ -160,6 +164,9 @@
 /* Team incompleto: neutra, niente rosso né giallo (mancano per forza membri); stessa misura e stesso posto */
 .fix-row.building { --tone: var(--muted); --tone-bg: var(--raised); }
 .fix-row.building .fix-items { color: var(--muted); }
+/* Rassicurazione (le aree basse pesano poco nel tipo del team): neutra come una nota, frase normale senza etichetta */
+.fix-row.calm { --tone: var(--muted); --tone-bg: var(--accent-wash); }
+.fix-row.calm .fix-items { color: var(--muted); }
 /* Mentre il Coaching calcola: la frase che lo dice, tenue, prima delle ossa che pulsano */
 .fix-wait { flex: none; font-size: var(--fs-caption); color: var(--muted); }
 .fix-row.is-link { cursor: pointer; transition: border-color 0.15s ease-out; }
@@ -185,7 +192,8 @@
 /* Icona e nome corto: solo nella barra a icone del telefono (phone-analysis.css) */
 .analysis-tabs :is(.tab-icon, .tab-short) { display: none; }
 /* Panoramica e Coaching (la lettura del team) separate dalle aree del voto da uno stacco con un filo sottile */
-/* Sei schede: due di lettura e quattro aree (Offesa, Difesa, Velocità, Ruoli e Bonus) che riempiono tutta la riga */
+/* Due schede di lettura, lo stacco, poi le aree del voto (Offesa, Difesa, Velocità, Meta dove c'è, Ruoli e Bonus): le
+   aree sono colonne in più della stessa larghezza, quante che siano, e tutte insieme riempiono una riga sola */
 .analysis-tabs [role='tablist'] { display: grid; gap: var(--sp-2); width: 100%; }
 .analysis-tabs [role='tablist']::before { content: ''; grid-column: 3; grid-row: 1; justify-self: center; width: 1px; margin: var(--sp-3) 0; background: var(--line); }
 .analysis-tabs [role='tab'] { display: flex; align-items: baseline; justify-content: center; gap: var(--sp-4); width: 100%; padding: var(--sp-4) var(--sp-7); border: 1px solid var(--line-soft); background: var(--panel); }
@@ -289,6 +297,10 @@
 .dash-note { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-size: var(--fs-small); color: var(--muted); }
 .dash-note.good { color: var(--good); }
 .dash-note .icon { width: 14px; height: 14px; }
+/* Copertura tutta verde: una riga sola, la griglia a richiesta */
+.dash-cov-all { flex-wrap: wrap; padding-block: var(--sp-2); }
+.dash-cov-show { margin-left: auto; }
+.dash-cov-show::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 24px; translate: 0 -50%; }
 
 /* Copertura: testata coi tipi, poi Regge e Colpisce; coperto appena visibile, solo i problemi hanno colore pieno */
 /* Ogni casella è una scatola sua: bordo sottile e 4px di stacco in entrambe le direzioni.
@@ -342,6 +354,7 @@
    alto 16px (Copertura, Sinergie, Ruoli, Meteo e campo, Bonus/Malus con la parola) */
 .more-n { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 16px; padding: 0 var(--sp-3); border-radius: var(--alt-r-sm);
   font: 700 var(--fs-caption)/1 var(--display); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); background: var(--raised); }
+.more-n b { font-weight: inherit; }
 
 /*
  * Ruoli, stretto e normale: tre fasce una sotto l'altra (Essenziali, Importanti, Minori), compatte in alto come una
@@ -435,6 +448,8 @@
 .dash-bar small { position: absolute; z-index: 2; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); padding: 0 2px; line-height: 1.2; font-size: var(--fs-caption); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); background: var(--panel); }
 .dash-avg { position: absolute; left: 0; right: 0; z-index: 1; border-top: 1.5px dashed var(--warn); pointer-events: none; }
 .dash-avg span { position: absolute; left: 0; top: 0; transform: translateY(-50%); padding: 0 3px 0 0; font: 600 var(--fs-caption)/1.2 var(--ui); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--warn); background: var(--panel); }
+/* Il nome della linea: a destra, appena sopra la linea, senza fondo (lì le barre sono le più basse) */
+.dash-avg .dash-avg-name { left: auto; right: 0; top: auto; bottom: 1px; transform: none; padding: 0; font-weight: 500; background: none; text-shadow: 0 0 3px var(--panel), 0 0 3px var(--panel); }
 .dash-sprites { display: flex; gap: var(--sp-3); padding-left: var(--avg-gutter); }
 /* Lo sprite intero (gen 5 ha margine trasparente: un po' più grande della casella nominale), mai ritagliato; parte dalla riga di base delle barre */
 .dash-lane-sprite { flex: 1; min-width: 0; display: flex; justify-content: center; align-items: flex-start; height: calc(var(--sprite) * 1.25); }
@@ -652,6 +667,10 @@
 .dash .sum-syn.sum-duo-core .sum-tri, .dash.tight .sum-syn.sum-duo-core .sum-tri { --tri-w: clamp(52px, calc((100cqh - 54px) * 150 / 128), 118px); }
 /* Normale (1440×900, 1536×864): sotto i core c'è aria, il triangolo può crescere fino a 140px (mai oltre la sua colonna) */
 .dash.normal .sum-syn.sum-duo-core .sum-tri { --tri-w: clamp(52px, calc((100cqh - 54px) * 150 / 128), 140px); max-width: 100%; }
+/* I core del voto affiancati: l'offensivo grande quanto il triangolo; il nome del core al posto dei tipi */
+.dash .sum-syn.sum-duo-core .core-off, .dash.tight .sum-syn.sum-duo-core .core-off { --tri-w: clamp(52px, calc((100cqh - 54px) * 150 / 128), 118px); max-width: 100%; }
+.dash.normal .sum-syn.sum-duo-core .core-off { --tri-w: clamp(52px, calc((100cqh - 54px) * 150 / 128), 140px); }
+.sum-duo-core.counted .sum-syn-tag { margin: 0; }
 .sum-duo-title { max-width: 100%; font: 700 var(--fs-caption)/1.2 var(--display); text-align: center; text-wrap: balance; }
 .dash.rich .sum-duo-title { font-size: var(--fs-small); }
 /* Lista bassa (portatili bassi): il titolo lascia il posto al triangolo, che resta leggibile; il titolo è nel tooltip del core */
@@ -668,6 +687,24 @@
 /* L'icona tonda del tipo riempie tutto il cerchio dentro l'anello verde (niente fondo che si vede attorno) */
 /* Il badge è l icona del tipo (misura --ti-*) più il bordo verde da 1,5px per lato: --tri-badge = icona + 3px */
 .sum-tri-badge img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+/* I core contati dal voto in singolo (CoreDrawings): il lato senza parate tratteggiato e spento */
+.sum-tri-edges line.gone { stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 3 4; opacity: 0.6; }
+/* Il core offensivo: due Pokémon, frecce curve arancio coi numeri "attaccati / che fermano"; misura come il triangolo */
+.core-off { --tri-w: clamp(84px, calc((100cqh - 20px) * 150 / 128), 118px); --off: var(--move-physical); position: relative; flex: none; width: calc(var(--tri-w) * 170 / 150); aspect-ratio: 170 / 118; }
+.sum-tri-row.roomy .core-off { --tri-w: clamp(84px, calc((100cqh - 20px) * 150 / 128), 150px); }
+.core-off-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.core-off-way { fill: none; stroke: var(--off); stroke-width: 2; }
+.core-off-edges marker path { fill: var(--off); }
+.core-off-v::before { background: radial-gradient(ellipse, color-mix(in srgb, var(--off) 45%, transparent), transparent 70%); }
+.core-off-n {
+  position: absolute; transform: translate(-50%, -50%); padding: 0 var(--sp-2); border-radius: 6px;
+  font: 800 var(--fs-caption)/1.35 var(--display); font-variant-numeric: tabular-nums; color: var(--off);
+  background: var(--panel); border: 1px solid color-mix(in srgb, var(--off) 40%, transparent);
+}
+/* I posti vuoti: tratteggio spento, i piedistalli appena accennati */
+.core-ghost { flex: none; width: 128px; height: auto; overflow: visible; }
+.core-ghost path, .core-ghost circle { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.core-ghost ellipse { fill: color-mix(in srgb, var(--line) 45%, transparent); }
 /* Ampia: l'etichetta sopra il nome dei tipi, come nel mockup; normale: sulla stessa riga, per stare più bassa */
 .sum-tri-row.roomy .sum-syn-head { display: flex; flex-direction: column; gap: var(--sp-1); }
 /* Le sinergie che non stanno col team aperto: tutta la parte bassa del Riassunto è il pulsante, da bordo a bordo (sotto e
@@ -721,6 +758,8 @@
 .coach-clean { flex: none; display: flex; align-items: center; gap: var(--sp-4); margin: 0; padding: var(--sp-3) var(--sp-7); font-size: var(--fs-section); color: var(--good); background: var(--panel); }
 .coach-clean .icon { width: 14px; height: 14px; }
 .coach-clean b { color: var(--text); font-weight: 600; }
+.coach-clean-low { color: var(--warn); }
+.coach-clean-low.is-light, .coach-empty-low.is-light, .coach-empty-text p.coach-empty-low.is-light { color: var(--muted); }
 .coach-list-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); min-height: 28px; }
 /* "Proposte, dalla più utile" come la fascia di Pokémon Champions a sinistra (titolo di un gruppo dentro il pannello) */
 .coach-list-head .coach-sec { position: relative; flex: 1; min-width: 0; padding: 4px 24px 4px 9px; font: 600 var(--fs-small)/1.2 var(--display); font-style: normal; text-transform: none; letter-spacing: 0.01em; color: var(--text);
@@ -848,6 +887,9 @@
   font: 500 var(--fs-caption)/1.35 var(--ui); color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .coach-rank-stuck > .icon:last-child { transition: none; } }
 .coach-diag-clean .coach-clean { padding: var(--sp-3) var(--sp-4); font-size: var(--fs-small); background: color-mix(in srgb, var(--good) 8%, transparent); border-radius: var(--alt-r-sm); flex-wrap: wrap; }
+/* Nella colonna stretta la riga dell'area bassa va a capo, allineata al testo (dopo la spunta), senza il punto */
+.coach-diag-clean .coach-clean-low { flex-basis: 100%; padding-left: calc(14px + var(--sp-4)); }
+.coach-diag-clean .coach-clean-sep { display: none; }
 /* Esporta per Showdown coi problemi che restano: secondario, un collegamento leggero con l'icona */
 .coach-export { display: inline-flex; align-items: center; font-size: var(--fs-small); }
 .coach-export .icon { width: 13px; height: 13px; }
@@ -945,9 +987,8 @@
 /* Costa accanto al voto: corto, centrato (cosa scende "da → a", i ruoli d'aiuto persi; "Niente" in tenue) */
 .coach-vs-cost { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px var(--sp-3); max-width: 240px; margin-top: var(--sp-1); text-align: center; }
 .coach-vs-cost.is-bad > .coach-head { color: color-mix(in srgb, var(--bad) 75%, var(--text)); }
-.coach-vs-cost .coach-fact-none { font-size: var(--fs-caption); }
 .coach-vs-cost .coach-moves { justify-content: center; gap: 2px var(--sp-5); }
-.coach-vs-cost .coach-lost { flex-basis: 100%; font-size: var(--fs-caption); }
+.coach-vs-cost .coach-lost { flex-basis: 100%; }
 .coach-grade-tag { --grade: var(--accent); font: italic 800 var(--fs-title-l)/1 var(--display); color: var(--grade); }
 .coach-grade-tag.grade-S { --grade: var(--accent-2-ink); }
 .coach-grade-tag.grade-A { --grade: var(--good); }
@@ -1104,6 +1145,9 @@
 .coach-empty-areas { display: flex; align-items: center; gap: var(--sp-4); }
 .coach-empty-areas .icon { flex: none; width: 14px; height: 14px; color: var(--good); }
 .coach-empty-areas b { color: var(--text); font-weight: 600; }
+/* Un'area bassa che non è un problema: il perché, in giallo come la pillola delle aree */
+.coach-empty-low, .coach-empty-text p.coach-empty-low { display: flex; align-items: center; gap: var(--sp-4); color: var(--warn); }
+.coach-empty-low .icon { flex: none; width: 14px; height: 14px; }
 .coach-empty-text p.coach-empty-hint { font-size: var(--fs-section); }
 .coach-empty-chips { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: 0; padding: var(--sp-1); list-style: none; }
 .coach-empty-chips > li { display: flex; margin: 0; }
@@ -1485,3 +1529,30 @@
 .thr-tip-why li.ok { border-left-color: var(--good); }
 /* Cruscotto basso: la riga Bonus/Malus un poco più bassa, attaccata alle Sinergie */
 .dash.tight .sum-bm { height: 24px; margin-top: 0; }
+
+/*
+ * Il Coaching su una minaccia del Meta ("Chi la ferma?", 2026-12-04, mockup schermo 2): sopra la classifica "Torna al
+ * Matchup", la minaccia (fascia e punteggio, "Tutte") e quante proposte; ogni riga dice la minaccia prima → dopo.
+ */
+.coach-threat-back { align-self: flex-start; }
+.coach-threat-box { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--alt-r-sm);
+  background: color-mix(in srgb, var(--warn) 10%, var(--ground)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.coach-threat-box .mon-icon { margin: -8px -4px; }
+.coach-threat-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.coach-threat-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 700 var(--fs-section)/1.15 var(--display); }
+.coach-threat-name small { font-size: var(--fs-caption); color: var(--warn); font-variant-numeric: tabular-nums; }
+.coach-threat-clear { flex: none; }
+.coach-threat-count { margin: 0; }
+.coach-threat-score { font: 700 var(--fs-caption)/1 var(--ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.coach-threat-score b { color: var(--warn); }
+.coach-threat-score b.is-up { color: var(--good); }
+.coach-solved.is-threat .coach-prob-text { font-weight: 700; }
+.coach-threat-empty { display: flex; flex-direction: column; gap: var(--sp-4); }
+.coach-threat-empty .coach-threat-box { max-width: 420px; }
+.coach-threat .coach-diag-head { flex: none; }
+.coach-threat .coach-diag-box { overflow-y: auto; scrollbar-width: thin; }
+/* Col dito sul computer (tablet in orizzontale): Torna al Matchup e Tutte le proposte si toccano su 44 px */
+@media (pointer: coarse) and (min-width: 1100px) {
+  .coach-threat :is(.coach-threat-back, .coach-threat-clear) { position: relative; }
+  .coach-threat :is(.coach-threat-back, .coach-threat-clear)::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
+}

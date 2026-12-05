@@ -214,3 +214,14 @@ describe('effetti su suggerimenti e coaching', () => {
       .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Venusaur ha Chlorophyll ma il team non porta il sole', fixes: ['Torkoal'], key: 'conditions:unmet:Venusaur:Chlorophyll' });
   });
 });
+
+describe('Misty Explosion senza campo', () => {
+  const hatterene = set('Hatterene', 'Magic Bounce', ['Misty Explosion', 'Trick Room', 'Psychic Noise', 'Healing Wish']);
+  it('senza il Campo Nebbioso non manca nulla: funziona anche senza', () => {
+    expect(unmetBeneficiaries([hatterene, set('Cresselia', 'Levitate', ['Moonlight'])])).toEqual([]);
+  });
+  it('col Campo Nebbioso resta una sinergia', () => {
+    const lines = teamSynergies([hatterene, set('Tapu Fini', 'Misty Surge', ['Moonblast'])]);
+    expect(lines.some(l => l.includes('Hatterene'))).toBe(true);
+  });
+});

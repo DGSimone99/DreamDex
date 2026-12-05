@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CoachProblem } from '../../engine/coach';
 import { proposalSeat, type Proposal, type ProposalGroup } from '../../engine/coachProposals';
-import { needLabel, type Need } from '../../engine/needs';
+import { needBrief, needLabel, type Need } from '../../engine/needs';
 import { gradeFor, type TeamRating } from '../../engine/rating';
 import type { AreaSnapshot } from '../../engine/teamGain';
 import { exportShowdown } from '../../engine/sets';
@@ -40,7 +40,7 @@ function Solved({ entry }: { entry: ProblemEntry }) {
     <li className={`coach-solved${isRule(entry) ? ' is-rule' : ''}`}>
       <Icon name="check" />
       {/* Un ruolo: solo il nome (la spunta verde dice già che ora è coperto, niente ×) */}
-      {entry.role ? <span className="coach-prob-text">{needLabel(entry.role as Need, lang)}</span> : <ProblemPill problem={entry.problem} role={entry.role} />}
+      {entry.role ? <span className="coach-prob-text" {...hint(needBrief(entry.role as Need, lang))}>{needLabel(entry.role as Need, lang)}</span> : <ProblemPill problem={entry.problem} role={entry.role} />}
     </li>
   );
 }
@@ -275,12 +275,16 @@ const ALTS_SHOWN = 3;
  * fondo Applica (magenta: è l'azione migliore sullo schermo), il link alla scheda Pokémon o al set, Copia e, se il posto
  * ha altre proposte, "Oppure" con le piccole carte delle alternative (le prime tre col nome, le altre dietro "altre N").
  */
-export function Hero({ group, choice, onChoose, problems, before, rating, actions, flash, titleRef }: {
+export function Hero({ group, choice, onChoose, problems, before, rating, actions, flash, titleRef, threatLines, hideSolved }: {
   group: ProposalGroup;
   choice: number; onChoose: (index: number) => void; problems: CoachProblem[];
   before: AreaSnapshot | null; rating: TeamRating | null; actions: RowActions; flash: boolean;
   /** Il titolo visibile della carta: riceve il fuoco quando il pulsante usato sparisce (un'alternativa scelta). */
   titleRef: RefObject<HTMLDivElement | null>;
+  /** "Chi la ferma?" (2026-12-04): le righe delle minacce del Meta che il cambio sistema, prime in Risolve. */
+  threatLines?: string[];
+  /** I problemi da non ripetere in Risolve (la minaccia "Senza risposta" detta già nelle righe sopra). */
+  hideSolved?: string[];
 }) {
   const tr = useT();
   const lang = useLang();
@@ -289,7 +293,8 @@ export function Hero({ group, choice, onChoose, problems, before, rating, action
   const altsId = useId();
   const at = Math.min(choice, group.options.length - 1);
   const p = group.options[at];
-  const fx = effectsOf(p, problems, before);
+  const fx0 = effectsOf(p, problems, before);
+  const fx = hideSolved?.length ? { ...fx0, solved: fx0.solved.filter(e => !hideSolved.includes(e.problem.key)) } : fx0;
   const name = proposalName(p, tr, lang);
   const apply = () => (p.kind === 'fix' ? actions.onApplyFix(p.fix) : actions.onApplyMove(p.fix));
   const see = () => (p.kind === 'fix' ? actions.onFix(p.fix) : actions.onMoveFix(p.fix));
@@ -335,8 +340,13 @@ export function Hero({ group, choice, onChoose, problems, before, rating, action
           <div className="coach-hero-facts">
             <section className="coach-fact is-good" aria-label={tr('coach.hero.solves')}>
               <h5 className="coach-head">{tr('coach.hero.solves')}</h5>
-              {fx.solved.length > 0
-                ? <ul className="coach-solved-list">{fx.solved.map(entry => <Solved key={`${entry.problem.key}|${entry.role ?? ''}`} entry={entry} />)}</ul>
+              {fx.solved.length > 0 || threatLines?.length
+                ? (
+                  <ul className="coach-solved-list">
+                    {threatLines?.map(line => <li key={line} className="coach-solved is-threat"><Icon name="check" /><span className="coach-prob-text">{line}</span></li>)}
+                    {fx.solved.map(entry => <Solved key={`${entry.problem.key}|${entry.role ?? ''}`} entry={entry} />)}
+                  </ul>
+                )
                 : <p className="coach-fact-none">{tr('coach.hero.raisesOnly')}</p>}
               {fx.ups.length > 0 && <p className="coach-moves">{fx.ups.map(m => <Change key={m.area} move={m} />)}</p>}
             </section>

@@ -16,7 +16,8 @@ const team = [
   { ...emptySet('Gholdengo'), ability: 'Good as Gold', moves: ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover'], evs: { spa: 252, spe: 252 } },
 ];
 const analysis = analyzeTeam(team, fixtureData);
-const rating = () => rateTeam(team, fixtureData, 'it')!;
+// Il meta dentro Offesa e Difesa (Coverage meta) resta solo dove il Meta non è un'area a sé, cioè in doppio
+const rating = () => rateTeam(team, { ...fixtureData, formatId: 'natdexdoubles' }, 'it')!;
 const heads = () => [...within(screen.getByRole('tabpanel')).getByRole('table').querySelectorAll('thead th[aria-label]')].map(th => th.getAttribute('aria-label'));
 const byUsage = <R extends { species: string; weight: number }>(rows: R[]) => [...rows].sort((a, b) => b.weight - a.weight || a.species.localeCompare(b.species));
 

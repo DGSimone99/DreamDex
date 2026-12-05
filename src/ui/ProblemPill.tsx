@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { CoachProblem } from '../engine/coach';
-import { needLabel, type Need } from '../engine/needs';
+import { needBrief, needLabel, type Need } from '../engine/needs';
 import { typeName } from '../i18n/game';
 import { useLang, useT } from '../i18n/react';
 import { FloatTip, HiddenText, TipGo, useFloatAnchor } from './FloatTip';
@@ -162,7 +162,7 @@ export function ProblemChip({ entry, onOpen, go, as: Tag = 'li' }: { entry: Prob
         <FloatTip rect={tip.anchor.rect} tone={problem.severity === 'serious' ? 'var(--bad)' : 'var(--warn)'} className="tip-w-m area-chip-tip">
           <TipHead lead={subject.lead} title={subject.title}
             sub={subject.plain ? undefined : t(problem.severity === 'serious' ? 'tip.problem.serious' : 'tip.problem.minor')} />
-          <TipSec><p><Typed text={full} tip /></p></TipSec>
+          <TipSec><p><Typed text={full} tip /></p>{role && <p>{needBrief(role as Need, lang)}</p>}</TipSec>
           {onOpen && <TipGo place={go ?? t('analysis.view.coaching')} />}
         </FloatTip>
       )}

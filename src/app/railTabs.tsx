@@ -48,7 +48,8 @@ export function railTabs({ lang, team, replaceIndex, problems, rating, grading, 
         : teamText },
     { id: 'analysis', label: t(lang, 'tabs.analysis'), icon: 'roles',
       // Col team incompleto il numero resta neutro: giallo o rosso solo a team completo (un team a metà non è «rotto»)
-      count: problems.length ? { text: String(problems.length), level: team.length < 6 ? 'info' : serious ? 'serious' : 'warn' } : null,
+      // Il triangolo davanti al numero dice che conta i problemi (il resto nel fumetto e nella descrizione della scheda)
+      count: problems.length ? { text: String(problems.length), level: team.length < 6 ? 'info' : serious ? 'serious' : 'warn', icon: 'warning' } : null,
       hint: rating ? [`${rating.grade} ${rating.overall}`, ...(problemsText ? [problemsText] : [])].join(' · ') : noGrade,
       status: rating ? <>
         {/* Team non legale nel formato: il voto in grigio, come nella carta del voto */}

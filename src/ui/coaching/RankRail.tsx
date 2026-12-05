@@ -18,6 +18,7 @@ import { gainText } from './gainText';
 import { type Effects, effectsOf, AREA_SHORT, biggestLoss, lossText, isRule, solvedText, proposalName, firstType, subjectOf } from './effects';
 import { CoachingGuide, ExportLink } from './CoachingGuide';
 import { Pager } from '../Pager';
+import { EeveeMoment } from '../EeveeMoment';
 
 /** Righe per pagina al più (e senza misura: jsdom, telefono). */
 const ROWS_PER_PAGE = 4;
@@ -160,11 +161,13 @@ export function RankRail({ groups, problems, before, entries, stuck, filter, onF
         </p>
       )}
       <div className="coach-diag-box" ref={box}>
-        {busy ? (
+        {busy ? (<>
+          {/* Telefono e tablet: sopra le sagome, una riga con Eevee che cerca (come Completa team); sul computer non c'è; ai lettori di schermo lo dice già lo stato del calcolo */}
+          <div className="fill-think coach-think" aria-hidden="true"><EeveeMoment pose="thinking" /><span>{tr('coach.thinking')}</span></div>
           <ol className="coach-diag-list" aria-busy="true">
             {Array.from({ length: rows ? perPage : 4 }, (_, i) => <li key={i} className="coach-rank-skeleton" aria-hidden="true" />)}
           </ol>
-        ) : (
+        </>) : (
           <ol className="coach-diag-list" ref={listRef}>
             {items.map(({ group, pick, fx }, row) => {
               const name = proposalName(pick, tr, lang);

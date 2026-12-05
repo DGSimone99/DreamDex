@@ -1,0 +1,230 @@
+/* Scheda Meta › Matchup sul computer (2026-12-05, utente, mockup strade-lista 3/6/12 in Materiale DreamDex/meta-schermo-lotta):
+   il banner della minaccia, poi una scheda per ogni membro che la chiude. I turni stanno in una finestra (≡). */
+
+.ma-detail:has(.rc-board) { display: flex; flex-direction: column; padding: var(--sp-6) var(--sp-9) var(--sp-5); --pill-h: 22px; }
+.rc-board { --rc-share: calc(1 / 2.15); --rc-lf: 1fr; --rc-rf: 1.15fr; container: rcb / inline-size; position: relative; display: flex; flex-direction: column; gap: var(--sp-5); flex: 1 1 auto; min-height: 0; }
+
+/* ===== Banner: lastra inclinata nei colori dei tipi + VS, nome e tipi, quante strade, punteggio e fascia ===== */
+.rc-banner { flex: none; display: grid; grid-template-columns: 200px minmax(0, 1fr) auto auto; align-items: center; gap: 0 var(--sp-8); height: 76px; padding-right: var(--sp-8);
+  border-radius: var(--alt-r); overflow: hidden; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
+.rc-banner:has(.ma-stop) { grid-template-columns: 200px minmax(0, 1fr) auto auto auto; }
+.rc-plate { position: relative; align-self: stretch; display: flex; align-items: center; padding-left: var(--sp-7);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--t1) 55%, var(--field)), color-mix(in srgb, var(--t2) 60%, var(--field)));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
+.rc-plate::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(100deg, rgb(255 255 255 / 5%) 0 2px, transparent 2px 9px); }
+.rc-plate .ma-top { position: relative; z-index: 1; display: flex; }
+.rc-plate .ma-top-mon { padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 45%)); }
+.rc-vs { position: absolute; right: 40px; top: 50%; translate: 0 -50%; z-index: 1; font: 800 italic var(--fs-display)/1 var(--display); color: rgb(255 255 255 / 90%); text-shadow: 0 2px 6px rgb(0 0 0 / 50%); }
+.rc-id { min-width: 0; }
+.rc-name { margin: 0; font: 800 italic var(--fs-headline)/1.05 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-types { display: flex; gap: var(--sp-3); margin-top: var(--sp-3); }
+.rc-sum { padding-left: var(--sp-8); border-left: 1px solid var(--line); font-size: var(--fs-small); line-height: 1.35; color: var(--muted); white-space: nowrap; }
+.rc-sum b { display: block; font: 700 var(--fs-body)/1.25 var(--ui); color: var(--text); }
+.rc-grade { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); }
+.rc-grade .ma-top-line { display: flex; align-items: baseline; gap: var(--sp-3); }
+.rc-grade .ma-top-score { font: 800 italic var(--fs-stat)/1 var(--display); }
+.rc-level { font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--muted); }
+.rc-level.tone-good { color: var(--good); } .rc-level.tone-warn { color: var(--warn); } .rc-level.tone-bad { color: var(--bad); }
+.rc-banner .ma-stop { grid-column: auto; grid-row: auto; }
+/* Il nome della minaccia è il protagonista: intero; è la riga "La migliore…" che va a capo (2026-12-05, critique 3) */
+@container rcb (min-width: 841px) {
+  .rc-banner { grid-template-columns: 200px minmax(min-content, 1fr) minmax(0, auto) auto; }
+  .rc-banner:has(.ma-stop) { grid-template-columns: 200px minmax(min-content, 1fr) minmax(0, auto) auto auto; }
+  .rc-sum { min-width: 0; max-width: 260px; white-space: normal; }
+  .rc-sum b { white-space: nowrap; }
+}
+/* Schermi larghi: banner e carte non oltre 1040px, l'occhio non attraversa tutta la pagina (2026-12-05, critique 3) */
+.rc-board:not(.in-sheet) { max-width: 1040px; }
+
+/* Computer stretto (2026-12-05, utente: "più si avvicina a 1100 più si rompe"): il banner fa posto al nome
+   (lastra più corta, poi via la riga "La migliore…", poi via il riquadro delle strade, che le schede mostrano già) */
+@container rcb (max-width: 840px) {
+  .rc-banner, .rc-banner:has(.ma-stop) { grid-template-columns: 150px minmax(0, 1fr) auto auto auto; column-gap: var(--sp-7); padding-right: var(--sp-7); }
+  .rc-banner:not(:has(.ma-stop)) { grid-template-columns: 150px minmax(0, 1fr) auto auto; }
+  .rc-vs { right: 32px; font-size: var(--fs-headline); }
+  .rc-sum { max-width: 112px; padding-left: var(--sp-7); white-space: normal; }
+  .rc-sum span { display: none; }
+}
+@container rcb (max-width: 740px) {
+  .rc-banner, .rc-banner:has(.ma-stop) { grid-template-columns: 150px minmax(0, 1fr) auto auto; }
+  .rc-banner:not(:has(.ma-stop)) { grid-template-columns: 150px minmax(0, 1fr) auto; }
+  .rc-sum { display: none; }
+  .rc-name { font-size: var(--fs-heading); }
+}
+
+/* ===== Le schede: due metà con un taglio obliquo; il nodo al centro dice se ci sono altre vie ===== */
+.rc-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
+.rc-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rc-list > li { margin: 0; padding: 0; }
+.rc { --rc-h: 74px; --rc-cut: 22px; --rc-first: color-mix(in srgb, var(--field) 55%, var(--raised));
+  position: relative; height: var(--rc-h); border-radius: var(--alt-r); background: var(--raised); transition: translate .2s var(--ease-out, ease-out), filter .2s var(--ease-out, ease-out); }
+.rc::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; transition: box-shadow .2s ease-out; }
+.rc.best::after, .rc.cur::after { box-shadow: inset 0 0 0 1.5px var(--good); }
+.rc-main { display: grid; grid-template-columns: minmax(0, var(--rc-lf)) minmax(0, var(--rc-rf)) 40px; grid-template-rows: 100%; align-items: stretch; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; overflow: hidden;
+  background: none; font: inherit; color: var(--text); text-align: left; }
+button.rc-main { cursor: pointer; }
+button.rc-main[aria-pressed] { background: none; box-shadow: none; color: var(--text); }
+button.rc-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .rc:has(button.rc-main:hover) { translate: 0 -1px; filter: drop-shadow(0 8px 10px rgb(0 0 0 / 45%)); }
+  .rc:has(button.rc-main:hover)::after { box-shadow: inset 0 0 0 1px var(--accent); }
+  .rc.best:has(button.rc-main:hover)::after, .rc.cur:has(button.rc-main:hover)::after { box-shadow: inset 0 0 0 1.5px var(--good); }
+}
+
+/* Metà sinistra: chi entra prima, più scura (è il prezzo); sprite grigio, X rossa se cade, cambio azzurro se esce */
+.rc-first { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; padding: 0 calc(var(--rc-cut) + var(--sp-8)) 0 var(--sp-6); background: var(--rc-first);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--rc-cut)) 100%, 0 100%); }
+.rc-mons { display: flex; flex: none; }
+.rc-mon { position: relative; display: grid; place-items: center; }
+.rc-mons .rc-mon + .rc-mon { margin-left: -14px; }
+.rc-first .rc-mon img { filter: grayscale(1) brightness(.7); }
+.rc-first .bt-anon { width: 44px; height: 44px; }
+.rc-ghost { display: grid; place-items: center; width: 48px; height: 48px; color: var(--faint); }
+.rc-ghost .icon { width: 30px; height: 30px; stroke-width: 1.6; }
+.rc-mark { position: absolute; right: -3px; bottom: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--rc-first); }
+.rc-mark .icon { width: 12px; height: 12px; stroke-width: 3; }
+.rc-mark.ko { background: var(--bad); color: var(--ground); }
+.rc-mark.out { background: var(--accent); color: var(--ground); }
+.rc-who { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.rc-top { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.rc-top .ma-role { flex: none; margin: 0; }
+.rc-nm { min-width: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-first .rc-nm { color: var(--muted); }
+.rc-say { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Il nodo sul taglio: grigio se non ci sono altre vie; azzurro smorzato col +N a sinistra se ci sono */
+.rc-node { position: absolute; top: 50%; left: calc((100% - 40px) * var(--rc-share) - var(--rc-cut) / 2); translate: -50% -50%; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  /* Senza altre strade il nodo è piatto (niente disco né ombra): non sembra un pulsante (2026-12-05, critique 2) */
+  background: none; color: var(--faint); box-shadow: none; transition: background .2s ease-out, color .2s ease-out, box-shadow .2s ease-out; }
+.rc-node .icon { width: 14px; height: 14px; transition: rotate .25s ease-out; }
+.rc-node.on { background: var(--raised); color: color-mix(in srgb, var(--accent) 70%, var(--muted)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 40%, var(--line)), 0 3px 8px rgb(0 0 0 / 45%); }
+.rc-bub { position: absolute; top: -7px; left: -12px; min-width: 18px; height: 16px; padding: 0 var(--sp-3); border-radius: var(--alt-r-sm); font: 700 var(--fs-caption)/16px var(--display); font-style: normal; text-align: center; font-variant-numeric: tabular-nums;
+  /* Come il +N del resto del sito (.more-n): grigio su Raised (2026-12-05, critique) */
+  background: var(--raised); color: var(--muted);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--line)), 0 0 0 3px var(--rc-first); }
+@media (hover: hover) {
+  button.rc-main:hover .rc-node.on { background: var(--accent-wash); color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 3px 8px rgb(0 0 0 / 45%); }
+  button.rc-main:hover .rc-node.on .icon { rotate: 90deg; }
+  button.rc-main:hover .rc-bub { color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 3px var(--rc-first); }
+}
+button.rc-main[aria-expanded="true"] .rc-node.on .icon { rotate: 90deg; }
+
+/* Metà destra: chi la chiude, "La manda KO" e la vita che gli resta */
+.rc-closer { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; margin-left: calc(-1 * var(--rc-cut)); padding: 0 var(--sp-4) 0 calc(var(--rc-cut) + var(--sp-8)); }
+.rc-closer .rc-who { flex: 1; }
+.rc-end { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; }
+.rc-res { flex: none; font: 800 italic var(--fs-section)/1 var(--display); color: var(--good); white-space: nowrap; }
+.rc-res.r-stops { color: var(--accent-ink); }
+.rc-hp { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; flex: 1; max-width: 230px; }
+.rc-bar { flex: 1; min-width: 40px; height: 6px; border-radius: 3px; background: var(--field); overflow: hidden; }
+.rc-bar i { display: block; height: 100%; border-radius: 3px; }
+.rc-left { font: 600 var(--fs-small)/1 var(--ui); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-hp.hi .rc-bar i { background: var(--good); } .rc-hp.mid .rc-bar i { background: var(--warn); } .rc-hp.lo .rc-bar i { background: var(--bad); }
+
+/* Schede strette: metà uguali, la barra lascia il posto alla scritta "Resta al N%" (col colore della barra) */
+@container rcb (max-width: 760px) {
+  .rc-wrap, .rc-fan { --rc-share: .5; --rc-lf: 1fr; --rc-rf: 1fr; }
+  .rc { --rc-cut: 18px; }
+  .rc-first { gap: var(--sp-4); padding: 0 calc(var(--rc-cut) + var(--sp-8)) 0 var(--sp-5); }
+  .rc-closer { gap: var(--sp-4); padding-left: calc(var(--rc-cut) + var(--sp-7)); }
+  .rc-bar { display: none; }
+  .rc-hp { flex: none; }
+  .rc-hp.hi .rc-left { color: var(--good); } .rc-hp.mid .rc-left { color: var(--warn); } .rc-hp.lo .rc-left { color: var(--bad); }
+}
+
+/* MIGLIORE (o "In uso", "Altra via" nella tendina): la linguetta che pende in alto a destra */
+.rc-flag { position: absolute; top: 0; right: 44px; z-index: 1; padding: 3px var(--sp-4) 4px; border-radius: 0 0 3px 3px; background: var(--good); color: var(--ground);
+  font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; pointer-events: none; }
+.rc.other .rc-flag { background: var(--line); color: var(--text); }
+
+/* ≡: i turni */
+.rc-turns { position: absolute; top: 0; right: 0; bottom: 0; width: 40px; place-items: center; padding: 0; border: 0; border-left: 1px solid var(--line);
+  border-radius: 0 3px 10px 0; background: none; color: var(--faint); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.rc-turns .icon { width: 16px; height: 16px; }
+.rc-turns-t { font: 600 var(--fs-caption)/1 var(--ui); }
+.rc-turns:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .rc-turns:hover { background: var(--accent-wash); color: var(--accent); } }
+
+/* "+N strade" e le pagine */
+.rc-wrap .sum-more-below { flex-direction: row; align-items: center; justify-content: center; gap: var(--sp-3); height: 40px; padding: 0; }
+.rc-wrap .sum-more-below > span { display: inline-flex; align-items: center; gap: var(--sp-3); }
+.rc-more-faces { display: inline-flex; } .rc-more-faces .sprite + .sprite { margin-left: -10px; }
+.rc-pager { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: var(--sp-4); height: 32px; }
+
+/* ===== La tendina (2026-12-05 utente: "sembra solo che si spostino"): la scheda cliccata resta ferma al suo posto,
+   sopra il resto scurito; le si apre attaccato un vassoio azzurrino con la freccia che parte dal nodo ===== */
+.rc-dim { position: absolute; inset: calc(-1 * var(--sp-6)) calc(-1 * var(--sp-9)) calc(-1 * var(--sp-5)); z-index: 5; background: rgb(6 7 12 / 78%); animation: rc-dim-in .18s ease-out both; }
+/* Il banner resta acceso sopra il velo: si legge sempre contro chi si sta scegliendo la strada (2026-12-05, critique) */
+.rc-board:has(.rc-dim) .rc-banner { position: relative; z-index: 6; }
+.rc-fan { position: absolute; left: 0; right: 0; z-index: 6; display: flex; flex-direction: column; gap: 10px; }
+.rc-fan.up { flex-direction: column-reverse; }
+.rc-fan-now .rc { filter: drop-shadow(0 10px 18px rgb(0 0 0 / 60%)); }
+.rc-node.open { background: var(--accent-wash); color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 3px 8px rgb(0 0 0 / 45%); }
+.rc-node.open .icon { rotate: 90deg; }
+.rc-fan.up .rc-node.open .icon { rotate: -90deg; }
+.rc-tray { --tray-x: calc((100% - 40px) * var(--rc-share) - 22px / 2); position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--alt-r); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, var(--line)), 0 18px 40px -12px rgb(0 0 0 / 85%);
+  transform-origin: var(--tray-x) top; animation: rc-tray-in .22s cubic-bezier(.2, .8, .2, 1) both; }
+.rc-fan.up .rc-tray { transform-origin: var(--tray-x) bottom; }
+/* La freccia: parte dal nodo della scheda e indica il vassoio */
+.rc-tray::before { content: ''; position: absolute; left: var(--tray-x); top: -7px; width: 12px; height: 12px; translate: -50% 0; rotate: 45deg; border-radius: 2px 0 0 0;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel)); box-shadow: -1.5px -1.5px 0 0 color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.rc-fan.up .rc-tray::before { top: auto; bottom: -7px; border-radius: 0 0 2px 0; box-shadow: 1.5px 1.5px 0 0 color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.rc-fan-t { display: flex; align-items: center; gap: var(--sp-3); height: 18px; margin: 0; padding: 0 var(--sp-2); font: 700 var(--fs-caption)/1 var(--ui); letter-spacing: .04em; color: color-mix(in srgb, var(--accent) 75%, var(--text)); }
+.rc-tray .rc { background: color-mix(in srgb, var(--raised) 92%, var(--accent)); }
+@keyframes rc-dim-in { from { opacity: 0; } }
+@keyframes rc-tray-in { from { opacity: 0; transform: scaleY(.85); } }
+@media (prefers-reduced-motion: reduce) { .rc-dim, .rc-tray { animation: none; } }
+
+/* ===== La finestra dei turni: la prova di prima (carte del piano e turni) ===== */
+.ma-turns-dialog { width: min(720px, 100%); height: min(780px, calc(100vh - 48px)); max-height: min(780px, calc(100vh - 48px)); }
+.ma-turns { --pill-h: 22px; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: var(--sp-6) var(--sp-9) var(--sp-8); }
+
+/* ===== Nel foglio della minaccia, telefono e tablet (2026-12-05, utente, mockup strade-telefono "B alta") =====
+   Il titolo del foglio lo dice già il banner; sotto il banner la riga "N strade" + "Chi la ferma?". */
+.ma-sheet:has(.rc-board) .an-sheet-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.rc-board.in-sheet { container-name: rcb rcz; gap: var(--sp-4); }
+.rc-zone { container: rcz / inline-size; }
+.rc-pline { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: 44px; }
+.rc-psum { min-width: 0; font-size: var(--fs-small); line-height: 1.3; color: var(--muted); }
+.rc-psum b { display: block; font: 700 var(--fs-body)/1.25 var(--ui); color: var(--text); }
+.rc-pline .ma-stop { flex: none; height: 44px; margin: 0; padding: 0 var(--sp-7); }
+.rc-board.in-sheet .rc-list { gap: var(--sp-4); }
+.rc-sheet .rc-list { gap: var(--sp-4); }
+
+/* Telefono: banner corto (lastra 104, nome su due righe se serve) e schede alte: chi entra prima in una striscia di 52 px
+   con il +N a destra, chi la chiude sotto su tre righe (nome, "La manda KO" e la vita, la barra), ≡ nel suo quadrato */
+@container rcz (max-width: 599px) {
+  .rc-banner, .rc-banner:has(.ma-stop), .rc-banner:not(:has(.ma-stop)) { grid-template-columns: 104px minmax(0, 1fr) auto; column-gap: var(--sp-5); height: 72px; padding-right: var(--sp-6); }
+  .rc-plate { padding-left: var(--sp-2); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+  .rc-vs { right: 24px; font-size: var(--fs-title-l); }
+  .rc-name { font-size: var(--fs-title); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .rc-types { gap: var(--sp-2); margin-top: var(--sp-3); }
+  .rc-types .type-chip > span { width: auto; padding: 0 var(--sp-3) 0 var(--sp-2); }
+  .rc-grade .ma-top-score { font-size: var(--fs-stat-s); }
+
+  .rc { --rc-h: auto; height: auto; }
+  .rc .rc-main, .rc button.rc-main[aria-pressed] { grid-template-columns: minmax(0, 1fr) 52px; grid-template-rows: 52px 96px;
+    background: linear-gradient(to bottom, var(--rc-first) 52px, transparent 52px); }
+  .rc-first { grid-column: 1; grid-row: 1; gap: var(--sp-5); padding: 0 var(--sp-5) 0 var(--sp-4); clip-path: none; background: none; }
+  .rc-first .rc-nm { font-size: var(--fs-small); }
+  .rc-node { position: relative; top: auto; left: auto; translate: none; grid-column: 2; grid-row: 1; place-self: center; border-left: 0; opacity: .7; background: none; box-shadow: 0 0 0 1.5px var(--line); }
+  .rc-node.on { opacity: 1; display: inline-flex; gap: 2px; width: auto; height: 28px; padding: 0 var(--sp-3) 0 var(--sp-4); border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--field)); color: color-mix(in srgb, var(--accent) 85%, var(--text)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .rc-node.on .icon { width: 12px; height: 12px; rotate: 90deg; }
+  .rc-node .rc-bub { position: static; order: -1; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--fs-caption); line-height: 1; }
+  .rc-zone .rc-node { display: none; }
+  .rc-zone .rc-first { grid-column: 1 / -1; }
+  .rc-closer { grid-column: 1; grid-row: 2; gap: var(--sp-6); margin-left: 0; padding: 0 var(--sp-5) 0 var(--sp-4); border-top: 1px solid var(--line-soft); }
+  .rc-closer .rc-who { gap: 5px; }
+  .rc-closer .rc-nm { font-size: var(--fs-body); }
+  .rc-end { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px var(--sp-5); }
+  .rc-hp { display: contents; }
+  .rc-left { grid-column: 2; grid-row: 1; justify-self: end; }
+  .rc-bar { display: block; grid-column: 1 / -1; grid-row: 2; height: 6px; }
+  .rc-turns { top: 52px; width: 52px; border-top: 1px solid var(--line-soft); border-radius: 0 0 3px 0; }
+  .rc-zone .rc-turns { display: none; }
+  .rc-zone .rc-closer { grid-column: 1 / -1; }
+  .rc-hp.hi .rc-left { color: var(--good); } .rc-hp.mid .rc-left { color: var(--warn); } .rc-hp.lo .rc-left { color: var(--bad); }
+  .rc-flag { top: 52px; right: 62px; }
+}

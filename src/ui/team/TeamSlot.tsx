@@ -14,6 +14,7 @@ import { type ImportReview } from '../importReview';
 import { SetEditor } from '../SetEditor';
 import { EditorDuel } from '../EditorDuel';
 import { PokemonIcon } from '../PokemonName';
+import { FormeName, formeParts, megaOf } from '../candidateParts';
 import { hint as bubble, kitTip } from '../MoveTip';
 import { commonChoices, type CommonChoices } from '../../engine/common';
 import { speedTier, type SpeedTier } from '../../engine/speed';
@@ -135,20 +136,23 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   const typeText = useContext(TypeTextContext);
   // Nome: va a capo solo agli spazi e ai trattini; la larghezza vera della parte più lunga (in em) decide se e quanto si
   // rimpicciolisce (CSS --name-em)
-  // Il nome prima si rimpicciolisce (CSS); se intero verrebbe tagliato anche così, la carta mostra il nome senza forma
-  // ("Urshifu" per Urshifu-Rapid-Strike, "Charizard" per Charizard-Mega-X; un soprannome non si accorcia), e se nemmeno
-  // quello entra, una riga sola coi puntini. Il nome intero resta nel tooltip. Nel team aperto il nome sta sempre su una
-  // riga sul computer (carte alte uguali): andare a capo conta come non entrare, e conta la misura del nome intero
-  // (--name-em-whole; --name-em, la parte più lunga, serve dove il nome può andare a capo)
-  // Si misura sulla carta (watch): la sua misura non dipende dal nome mostrato
+  // Il nome si rimpicciolisce (CSS) e, se nemmeno così entra, una riga sola coi puntini; il nome intero resta nel tooltip
+  // e per i lettori di schermo. Dove il nome può andare a capo (team ridotto, telefono, tablet) una forma si scrive come
+  // sulle carte dei candidati e del Meta (FormeName): la specie base e sotto la forma piccola, intera ("Landorus" /
+  // "THERIAN"); per Mega e Primal il simbolo della pietra. Sul computer, nel team aperto (una riga, carte alte uguali),
+  // solo la specie base ("Landorus"), col simbolo per Mega e Primal: la forma non si taglia mai a metà (CSS). Un
+  // soprannome resta com'è. Andare a capo conta come non entrare, e conta la misura del nome intero sulla riga
+  // (--name-em-base sul computer, --name-em-whole sul tablet; --name-em, la parte più lunga, serve dove il nome può andare
+  // a capo). Si misura sulla carta (watch): non dipende dal nome mostrato
   const nameRef = useRef<HTMLElement>(null);
-  const shortName = !set.name && species && species.baseSpecies !== name ? species.baseSpecies : null;
-  const nameSteps = shortName ? 2 : 1;
-  const nameStep = useFitCount(nameRef, nameSteps, `${set.name ?? ''}|${name}|${collapsed}`, card, false, nameCut);
-  const shownName = set.name || (shortName && nameStep < nameSteps ? shortName : name);
+  const parts = set.name ? null : formeParts(name);
+  const mega = parts ? megaOf(parts.forme) : null;
+  const fitName = set.name || (parts ? `${parts.base} ${mega ? `M${mega.letter}` : parts.forme}` : name);
+  const nameStep = useFitCount(nameRef, 1, `${set.name ?? ''}|${name}|${collapsed}`, card, false, nameCut);
   const nameDots = nameStep === 0;
-  const nameEm = useNameEm(shownName);
-  const nameEmWhole = useNameEm(shownName, true);
+  const nameEm = useNameEm(fitName);
+  const nameEmWhole = useNameEm(fitName, true);
+  const nameEmBase = useNameEm(set.name || (parts ? (mega ? `${parts.base} M${mega.letter}` : parts.base) : name), true);
   const ability = battleAbility(set);
   const [copied, setCopied] = useFlash(1500);
   // Incolla set: il riquadro col testo del set (Set › Incolla testo)
@@ -340,7 +344,7 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
           </small>
           {/* Il soprannome, se c'è (la specie nel tooltip) */}
         {/* Il nome intero nel tooltip: nella barra compressa si taglia con i puntini */}
-        <strong className={`name${nameDots ? ' dots' : ''}`} ref={nameRef} aria-hidden="true" {...bubble(set.name ? `${set.name} (${name})` : name)} style={{ '--name-em': nameEm.toFixed(3), '--name-em-whole': nameEmWhole.toFixed(3) } as CSSProperties}>{shownName}</strong>
+        <strong className={`name${nameDots ? ' dots' : ''}`} ref={nameRef} aria-hidden="true" {...bubble(set.name ? `${set.name} (${name})` : name)} style={{ '--name-em': nameEm.toFixed(3), '--name-em-whole': nameEmWhole.toFixed(3), '--name-em-base': nameEmBase.toFixed(3) } as CSSProperties}>{parts ? <><FormeName species={name} /><span className="visually-hidden">{name}</span></> : set.name || name}</strong>
         {/* Avvisi in fondo alla riga del nome, sotto lo sprite: non lo coprono */}
         {(dangers.length > 0 || warns.length > 0) && (
           <span className="slot-alerts">

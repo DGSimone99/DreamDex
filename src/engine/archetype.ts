@@ -98,65 +98,15 @@ function pickRecoverySpeed({ score, wallScore }: { score: number; wallScore: num
   return 'semiStall';
 }
 
-/** National Dex OU: il tipo dal recupero e dalla velocità base media; lo stall resta tutti e 6 passivi. */
+/**
+ * National Dex OU: il tipo dal recupero e dalla velocità base media. Lo Stall è l'ultimo gradino della stessa scala
+ * (2026-11-29, utente): tutti e 6 passivi E il punteggio dice Semi-stall. Prima bastavano i sei passivi, decisi prima
+ * del punteggio: un team letto Bulky Offense o Balance (Kyurem, Ogerpon-Wellspring, Heatran, Zamazenta, Gholdengo con
+ * due attacchi e un recupero) saltava a Stall e prendeva fino a 11 punti in più. Sui team da torneo non cambia niente.
+ */
 function recoverySpeedArchetype(team: TeamSet[], rules: FormatRules): Archetype {
-  if (isStall(team, rules)) return 'stall';
-  return pickRecoverySpeed(recoverySpeedScores(team, rules));
-}
-
-/**
- * Mezza larghezza della zona di passaggio fra due tipi vicini, in unità del punteggio (1 = una mossa di recupero).
- * Provate il 2026-11-07 sui 541 team National Dex OU del banco: 0,5 / 1 / 1,5 tolgono un quarto, metà e due terzi dei
- * salti di 4 o più punti quando cambia il tipo (587 → 452 / 301 / 211); partite vere 54,6% uguale, distacco torneo −
- * ladder uguale. Anche i pesi delle aree a passi uguali sono stati provati: 587 → 494 da soli, e il Magikarp come
- * sesto alzava il voto più spesso; scartati.
- */
-export const TYPE_BLEND_ZONE = 1.5;
-
-/** Un tipo vicino e la sua quota nel voto (da 0 a 0,5: metà proprio sulla soglia). */
-export interface TypeBlend { near: Archetype; share: number }
-
-/**
- * I tipi vicini con la loro quota (`blends`, dal più vicino). `near` e `share` sono il più vicino; `shown` i tipi da
- * mostrare nella riga "Vicino a…": il più vicino, tutti e due se sono alla stessa distanza.
- */
-export interface TypeMix { archetype: Archetype; near: Archetype; share: number; blends: TypeBlend[]; shown: Archetype[] }
-
-/**
- * Vicino a una soglia della regola di National Dex OU il team è anche un po' dei tipi accanto: un po' di velocità o una mossa di
- * recupero in più non fanno più saltare il voto di colpo. Lo Stall (6 passivi) resta un tipo a parte: una quota di Stall
- * con 5 passivi faceva salire il voto aggiungendo un sesto membro inutile (Magikarp con Splash è passivo).
- */
-export function typeMix(team: TeamSet[], rules: FormatRules): TypeMix | null {
-  if (rules.typeRule !== 'recoverySpeed' || team.length < 6 || team.some(set => !battleSpecies(set))) return null;
-  if (isStall(team, rules)) return null;
-  const scores = recoverySpeedScores(team, rules);
-  const { score, wallScore } = scores;
-  const archetype = pickRecoverySpeed(scores);
-  const C = RECOVERY_SPEED_CUTS;
-  // Le soglie vicine: tipo dall'altra parte e distanza
-  const sides: { near: Archetype; distance: number }[] =
-    archetype === 'hyperOffense' ? [{ near: 'bulkyOffense', distance: C.hyperOffense - score }]
-      : archetype === 'bulkyOffense' ? [
-        { near: 'hyperOffense', distance: score - C.hyperOffense },
-        { near: pickRecoverySpeed({ score: C.bulkyOffense, wallScore }), distance: C.bulkyOffense - score },
-      ]
-        : [
-          { near: archetype === 'balance' ? 'semiStall' : 'balance', distance: Math.abs(wallScore - C.balance) },
-          { near: 'bulkyOffense', distance: score - C.bulkyOffense },
-        ];
-  // Tutti i vicini a portata, non solo il più vicino (2026-11-09, controllo 2 punto 3.3): la fascia Bulky Offense è larga
-  // 1,42, meno di due zone, e col solo vicino più vicino a metà fascia il voto saltava da "quasi Balance" a "quasi HO"
-  // togliendo un Roost (Charizard-Mega-Y: 75 → 79 con aree identiche)
-  const blends = sides
-    .filter(side => side.near !== archetype)
-    .map(side => ({ near: side.near, share: 0.5 * (1 - side.distance / TYPE_BLEND_ZONE) }))
-    .filter(blend => blend.share > 0)
-    .sort((a, b) => b.share - a.share);
-  if (!blends.length) return null;
-  const [closest] = blends;
-  const shown = blends.filter(blend => Math.round(100 * blend.share) === Math.round(100 * closest.share)).map(blend => blend.near);
-  return { archetype, near: closest.near, share: closest.share, blends, shown };
+  const pick = pickRecoverySpeed(recoverySpeedScores(team, rules));
+  return pick === 'semiStall' && isStall(team, rules) ? 'stall' : pick;
 }
 
 /** Archetipo dal numero di muri passivi (e dal recupero e dalla robustezza per distinguere i team offensivi). */

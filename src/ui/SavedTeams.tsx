@@ -114,11 +114,21 @@ export function SavedTeams({ team, choice, onLoad }: {
     if (current?.name === entry.name) setCurrent(null);
     if (update(saved.filter(s => s.name !== entry.name))) setUndo({ id: Date.now(), kind: 'savedDelete', from: entry.name, entry, index });
   };
+  // Il menu aperto (per il titolo del foglio) e la ✕ che lo chiude: il fuoco torna al pulsante che lo ha aperto
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    menu.open = false;
+    const more = document.querySelector<HTMLElement>('.team-more-button');
+    (more?.getClientRects().length ? more : menu.querySelector<HTMLElement>(':scope > summary'))?.focus();
+  };
   const closeOverwrite = () => { setOverwrite(null); nameRef.current?.focus(); };
 
   return (
     <>
-      <details className="popover saved-menu">
+      <details className="popover saved-menu" ref={menuRef} onToggle={e => setMenuOpen(e.currentTarget.open)}>
         {/* Il nome per i lettori di schermo dice anche quanti sono ("Team salvati (2)"); a vista la parola e il numero a parte */}
         <summary {...hint(t('saved.title', { n: saved.length }))}>
           <span className="visually-hidden">{t('saved.title', { n: saved.length })}</span>
@@ -126,6 +136,13 @@ export function SavedTeams({ team, choice, onLoad }: {
           {saved.length > 0 && <span className="saved-count" aria-hidden="true">{saved.length}</span>}
         </summary>
         <div className="saved-panel">
+          {/* Telefono e tablet: il foglio dal basso col suo titolo e la ✕ (sul computer la tendina non li mostra) */}
+          {menuOpen && (
+            <div className="combo-sheet-head saved-sheet-head">
+              <strong>{t('saved.label')}</strong>
+              <button type="button" className="combo-sheet-close" aria-label={t('combobox.close')} onClick={closeMenu}><Icon name="close" /></button>
+            </div>
+          )}
           {/* Il team caricato è cambiato: una riga lo dice (caricarne un altro si può comunque annullare), e si salvano le
               modifiche sotto lo stesso nome, senza riscriverlo */}
           {changed && shown && <p className="saved-unsaved"><Icon name="warning" />{t('saved.unsaved')}</p>}

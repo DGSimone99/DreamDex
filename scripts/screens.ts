@@ -219,6 +219,64 @@ async function editorHead(page: Page): Promise<boolean> {
   return true;
 }
 const tab = (page: Page, id: string) => page.evaluate(i => { document.getElementById(`tab-${i}`)?.click(); }, id);
+/** Il foglio della prima minaccia della scheda Meta (schermi stretti); `end`: scorso fin sotto la fila dei passi. */
+async function metaSheet(p: Page, end: boolean): Promise<boolean | string> {
+  await tab(p, 'analysis');
+  await wait(300);
+  if (!await gradeRow(p, /^Meta/)) return 'no meta row';
+  await wait(800);
+  await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(b => b.textContent?.trim() === 'Matchup')?.click());
+  await wait(600);
+  // SCREEN_THREAT: la minaccia da aprire (per nome) al posto della prima; SCREEN_ROUTES: poi "Altre strade" della scheda N con altre vie
+  const want = process.env.SCREEN_THREAT;
+  const item = want ? await p.evaluateHandle((name: string) => [...document.querySelectorAll('.ma-list-narrow .ma-item')].find(o => o.textContent?.includes(name)) ?? null, want).then(h => h.asElement() as import('puppeteer-core').ElementHandle<Element> | null)
+    : await p.$('.ma-list-narrow .ma-item');
+  if (!item) return 'no item';
+  await item.click();
+  await wait(700);
+  if (process.env.SCREEN_ROUTES) { await p.evaluate((n: string) => document.querySelectorAll<HTMLElement>('.ma-sheet .rc.has-alt button.rc-main')[Number(n) - 1]?.click(), process.env.SCREEN_ROUTES); await wait(600); return true; }
+  if (process.env.SCREEN_TURNS) { await p.evaluate(() => document.querySelector<HTMLElement>('.ma-sheet .rc-turns')?.click()); await wait(900); return true; }
+  await p.evaluate(e => { const bt = document.querySelector(e ? '.ma-sheet .bt' : '.ma-sheet .ma-verdict'); bt?.scrollIntoView({ block: e ? 'end' : 'center' }); }, end);
+  await wait(300);
+  return true;
+}
+/** La scheda Meta dell'Analisi col dettaglio della prima minaccia: `next` clic su Colpo successivo, `all` la cronaca intera. */
+async function metaBattle(p: Page, next: number, all: boolean): Promise<boolean | string> {
+  await tab(p, 'analysis');
+  await wait(300);
+  if (!await gradeRow(p, /^Meta/)) return 'no meta row';
+  await wait(800);
+  // Meta si apre sulla Generale (2026-12-03): la lista e il piano stanno nella sottoscheda Matchup
+  await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#panel-analysis [role="tab"]')].find(b => b.textContent?.trim() === 'Matchup')?.click());
+  await wait(800);
+  // SCREEN_THREAT: la minaccia da aprire (per nome) al posto della prima
+  const want = process.env.SCREEN_THREAT;
+  if (want) {
+    const ok = await p.evaluate((name: string) => { const el = [...document.querySelectorAll<HTMLElement>('.ma-list [role="option"]')].find(o => o.textContent?.includes(name)); el?.click(); el?.scrollIntoView({ block: 'center' }); return !!el; }, want);
+    if (!ok) return 'no threat ' + want;
+    await wait(800);
+  }
+  // SCREEN_DETAIL_W: stringe il dettaglio a N px (il dettaglio "stretto" del computer, sotto i 640 px)
+  if (process.env.SCREEN_DETAIL_W) { await p.evaluate((w: string) => { const d = document.querySelector<HTMLElement>('.ma-detail'); if (d) d.style.width = `${w}px`; }, process.env.SCREEN_DETAIL_W); await wait(800); }
+  // SCREEN_TILE: la tessera del membro da toccare (la sua strada)
+  const tile = process.env.SCREEN_TILE;
+  if (tile) {
+    const ok = await p.evaluate((name: string) => { const el = [...document.querySelectorAll<HTMLElement>('.ma-detail button.ma-other-btn')].find(b => b.querySelector('.ma-tile-name')?.textContent === name); el?.click(); return !!el; }, tile);
+    if (!ok) return 'no tile ' + tile;
+    await wait(800);
+  }
+  // SCREEN_ROUTES: apre la tendina della prima scheda con altre vie; SCREEN_TURNS: i turni della prima scheda (2026-12-05)
+  if (process.env.SCREEN_ROUTES) { await p.evaluate((n: string) => document.querySelectorAll<HTMLElement>('.rc.has-alt button.rc-main')[Number(n) - 1]?.click(), process.env.SCREEN_ROUTES); await wait(500); }
+  if (process.env.SCREEN_TURNS) { await p.evaluate(() => document.querySelector<HTMLElement>('.rc-turns')?.click()); await wait(800); }
+  // SCREEN_PICK: apre la tendina "Prima di X"
+  if (process.env.SCREEN_PICK) { await p.evaluate(() => document.querySelector<HTMLElement>('.ma-detail .ma-pick')?.click()); await wait(400); }
+  // `next`: la carta del piano da toccare (dal passo 1 = 0); `all`: apre i turni chiusi in "+N turni"
+  if (next > 0) { const cards = await p.$$('.ma-detail .bt-step-btn'); const b = cards[Math.min(next, cards.length - 1)]; if (!b) return 'no step'; await b.click(); await wait(500); }
+  if (all) { const b = await p.$('.ma-detail .bt-page:not([disabled]):last-child'); if (b) { await b.click(); await wait(300); } }
+  await p.evaluate(() => document.querySelector('.ma-detail .bt')?.scrollIntoView({ block: 'center' }));
+  await wait(300);
+  return true;
+}
 /** Telefono: la scheda dell'editor (Set, Statistiche, Sfida) dove sta il controllo; sul computer non c'è e non serve. */
 async function editorTab(page: Page, text: RegExp): Promise<void> {
   if (await clickText(page, '.slot.open .editor-tabs [role="tab"]', text)) await wait(400);
@@ -471,6 +529,28 @@ const DEFENSE_STATES: Record<string, State> = {
     if (!piece) return 'no piece';
     await piece.hover();
     await wait(500);
+    return true;
+  } } as State,
+  // Dalla prima pastiglia dei colpi peggiori alla vicina, col mouse che scorre: il tooltip deve seguire (2026-12-05)
+  'analysis-defense-general-worst-move': { hash: hash(SIX), only: 'desktop', run: async (p: Page) => {
+    const ok = await defenseState(null, { collapsed: true }).run!(p);
+    if (ok !== true) return ok;
+    const box = async (k: number) => p.evaluate((i: number) => { const r = document.querySelectorAll('.def-general tbody tr:first-child .mcs.wh .mc')[i]?.getBoundingClientRect(); return r ? [r.x, r.y + r.height / 2, r.width] : null; }, k);
+    const a = await box(0); if (!a) return 'no pill';
+    await p.mouse.move(a[0] + 8, a[1]); await wait(500);
+    const log: string[] = [];
+    if (process.env.SCREEN_TRACE) await p.evaluate(() => { const w = window as unknown as { tr: string[] }; w.tr = []; const t0 = performance.now(); for (const ev of ['mouseenter', 'mouseleave']) document.querySelectorAll('.mcs.wh .mc').forEach(el => el.addEventListener(ev, () => w.tr.push(`${(performance.now() - t0).toFixed(0)} ${ev} ${el.getAttribute('aria-label')}`))); });
+    const tipText = () => p.evaluate(() => [...document.querySelectorAll('.ftip')].map(e => (e.textContent ?? '').slice(0, 30)).join(' | '));
+    log.push('on0: ' + await tipText());
+    for (const k of [1, 2]) {
+      const b = await box(k); if (!b) break;
+      const from = (await box(k - 1))!;
+      await p.mouse.move(b[0] + 8, b[1], { steps: 12 });
+      await wait(600);
+      log.push(`on${k} (prev x=${from[0].toFixed(0)} w=${from[2].toFixed(0)}, now x=${b[0].toFixed(0)}): ` + await tipText() + ' hovered=' + await p.evaluate(() => [...document.querySelectorAll('.mcs.wh .mc:hover')].map(e => e.getAttribute('aria-label')).join(',')));
+    }
+    console.log(log.join(' // '));
+    if (process.env.SCREEN_TRACE) console.log(await p.evaluate(() => (window as unknown as { tr: string[] }).tr.join(' ; ')));
     return true;
   } } as State,
   // Generale a squadra chiusa col puntatore su una pastiglia dei colpi peggiori: Tipi (0) e Meta (1)
@@ -848,6 +928,38 @@ const STATES: Record<string, State> = {
   'analysis-bonus-stress-more': bonusState(STRESS, async p => { const el = await p.$('.bm-more-cell'); if (!el) return true; await el.hover(); await wait(500); return true; }),
   'analysis-bonus-guide': bonusState(SIX, async p => { const ok = await clickText(p, '.bm-more', /./); await wait(400); return ok; }),
   'analysis-overview-three': { hash: hash(TEAM.slice(0, 3)), run: async p => { await tab(p, 'analysis'); return true; } },
+  // Scheda Meta: lo schermo di lotta (2026-12-01): aperto, due colpi avanti, la cronaca intera
+  'analysis-meta-general': { hash: hash(SIX), run: async p => { await tab(p, 'analysis'); await wait(300); if (!await gradeRow(p, /^Meta/)) return 'no meta row'; await wait(1200); return true; } },
+  'analysis-meta-general-collapsed': { hash: hash(SIX), only: 'desktop', run: async p => { await tab(p, 'analysis'); await wait(300); if (!await gradeRow(p, /^Meta/)) return 'no meta row'; await wait(800); if (!await clickText(p, 'button.band-toggle', /./)) return 'no band toggle'; await wait(1200); return true; } },
+  'analysis-meta': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 0, false) },
+  // Tablet (2026-12-04): il Matchup fra 760 e 1099 px
+  'analysis-meta-tablet': { hash: hash(SIX), only: 'small', run: async p => metaBattle(p, 0, false) },
+  'analysis-meta-next': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 2, false) },
+  'analysis-meta-all': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 0, true) },
+  // Telefono e tablet: lo stesso dal foglio della prima minaccia; SCREEN_APPLY: anche Applica
+  'coaching-threat-phone': { hash: hash(SIX), only: 'small', run: async p => {
+    const r = await metaSheet(p, false);
+    if (r !== true) return r;
+    if (!await p.evaluate(() => { const b = document.querySelector<HTMLElement>('.ma-sheet .ma-stop'); b?.click(); return !!b; })) return 'no stop button';
+    await p.waitForSelector('.coach-threat .coach-hero, .coach-threat-empty', { timeout: 60000 }).catch(() => null);
+    await wait(800);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    if (process.env.SCREEN_APPLY) { await p.evaluate(() => document.querySelector<HTMLElement>('.coach-threat .coach-apply')?.click()); await wait(2500); }
+    return true;
+  } },
+  // "Chi la ferma?" (2026-12-04): dal verdetto della minaccia (SCREEN_THREAT) al Coaching su di lei; SCREEN_APPLY: anche Applica
+  'coaching-threat': { hash: hash(SIX), only: 'desktop', run: async p => {
+    const r = await metaBattle(p, 0, false);
+    if (r !== true) return r;
+    if (!await p.evaluate(() => { const b = document.querySelector<HTMLElement>('.ma-stop'); b?.click(); return !!b; })) return 'no stop button';
+    await p.waitForSelector('.coach-threat .coach-hero, .coach-threat-empty', { timeout: 60000 }).catch(() => null);
+    await wait(800);
+    if (process.env.SCREEN_APPLY) { await p.evaluate(() => document.querySelector<HTMLElement>('.coach-threat .coach-apply')?.click()); await wait(2500); }
+    return true;
+  } },
+  // Telefono e tablet: il foglio della prima minaccia con lo schermo di lotta, poi portato in fondo (i comandi fissi)
+  'analysis-meta-sheet': { hash: hash(SIX), only: 'small', run: async p => metaSheet(p, false) },
+  'analysis-meta-sheet-end': { hash: hash(SIX), only: 'small', run: async p => metaSheet(p, true) },
   'analysis-meta-off': { hash: hashWith(TEAM, { meta: false }), run: async p => { await tab(p, 'analysis'); return true; } },
   'analysis-one': { hash: hash(TEAM.slice(0, 2)), run: async p => { await tab(p, 'analysis'); return true; } },
   // Cruscotto con un membro solo: "Cosa fare" invita ad aggiungere, niente "nessun problema"
@@ -1295,6 +1407,7 @@ const STATES: Record<string, State> = {
   'team-1': { hash: hash(TEAM.slice(0, 1)) },
   'team-3': { hash: hash(TEAM.slice(0, 3)) },
   'team-5': { hash: hash(TEAM) },
+  'team-long': { hash: hash(LONG) },
   'en-compact': { lang: 'en' },
   'long-names': { hash: hash(LONG) },
   nodata: { run: async () => 'every bundled format has data; the no-data banner is covered by the App test' },
@@ -2052,7 +2165,8 @@ for (const [w, h] of sizes) {
       localStorage.setItem('dreamdex.lang', JSON.stringify(l));
       for (const [key, value] of Object.entries(extra)) localStorage.setItem(key, value);
     }, lang, state.storage ?? {});
-    await page.goto(URL + (state.hash ?? hash(TEAM)), { waitUntil: 'networkidle0', timeout: 90000 });
+    // SCREEN_HASH: un team qualsiasi al posto di quello dello stato (es. un link dell'utente)
+    await page.goto(URL + (process.env.SCREEN_HASH ?? state.hash ?? hash(TEAM)), { waitUntil: 'networkidle0', timeout: 90000 });
     await wait(1500);
     // Un clic che fallisce (es. elemento fuori schermo col dito) salta lo stato invece di fermare tutto
     const result = state.run ? await state.run(page).catch((e: Error) => e.message) : true;

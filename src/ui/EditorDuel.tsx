@@ -347,7 +347,23 @@ export function EditorDuel({ set, team, data, format, onApply, onOpenMember }: {
     </div>
   );
   const hitLine = (kind: 'mine' | 'theirs', base: DuelHit | null) => {
-    const title = <><Icon name={kind === 'mine' ? 'sword' : 'shield'} /><span className="duel-title-text">{t(kind === 'mine' ? 'editor.duelMineTitle' : 'editor.duelTheirsTitle')}</span></>;
+    // Chi colpisce chi: "Great Tusk → Charizard-Mega-Y" (il tuo colpo) o il contrario (il suo); ai lettori di schermo
+    // "Il tuo colpo migliore: Great Tusk su Charizard-Mega-Y"
+    const heading = t(kind === 'mine' ? 'editor.duelMineTitle' : 'editor.duelTheirsTitle');
+    const [from, to] = kind === 'mine' ? [me.species, species] : [species, me.species];
+    const title = (
+      <>
+        <Icon name={kind === 'mine' ? 'sword' : 'shield'} />
+        {/* Sfida bassa: i nomi cedono e resta la mini icona di chi colpisce al posto del simbolo */}
+        {from && <span className="duel-who-icon"><PokemonIcon name={from} /></span>}
+        {from && to ? (
+          <span className="duel-title-text duel-who">
+            <span className="visually-hidden">{heading}: </span>
+            <b>{from}</b><span aria-hidden="true"> → </span><span className="visually-hidden"> {t('editor.duelOn')} </span><span>{to}</span>
+          </span>
+        ) : <span className="duel-title-text">{heading}</span>}
+      </>
+    );
     // Due righe di consigli indipendenti: sotto il tuo colpo attacco, mossa e Velocità; sotto il suo la difesa
     const tips = opp ? <DuelTips side={kind} me={me} opp={opp} quick={quick} result={full} onApply={onApply} empty={noTips(kind)} /> : null;
     const chip = speedChip(kind);

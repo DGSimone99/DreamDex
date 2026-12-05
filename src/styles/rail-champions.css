@@ -34,6 +34,9 @@
   /* Lo stato intero non si vede (c'è il numero a destra) ma resta la descrizione della scheda */
   .rail .tabs.vertical .tab-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .rail .tabs.vertical .tab-count { margin: 0; padding: 0; border-radius: 0; background: none; color: var(--muted); font: 700 var(--fs-small)/1 var(--display); font-style: italic; }
+  /* I problemi: il triangolo d'avviso davanti al numero dice cosa conta */
+  .rail .tabs.vertical .tab-count:has(.icon) { display: inline-flex; align-items: center; gap: 3px; }
+  .rail .tabs.vertical .tab-count .icon { width: 13px; height: 13px; }
   .rail .tabs.vertical .tab-count.warn { color: var(--warn); background: none; }
   .rail .tabs.vertical .tab-count.serious { color: var(--bad); background: none; }
   .rail .tabs.vertical [role='tab']:hover:not([aria-selected='true'], [aria-disabled='true']) { background: color-mix(in srgb, var(--raised) 60%, transparent); }
@@ -62,10 +65,10 @@
   .rail-foot { padding-top: var(--sp-6); border-top: 1px solid var(--soft); }
   .rail-foot .lang-switch { gap: 2px; padding: 0; border: 0; background: none; overflow: visible; }
   .rail-foot .lang-switch button { min-width: 34px; height: 28px; padding: 0 var(--sp-3); border: 0; border-radius: 14px; background: none; color: var(--muted); font: 700 var(--fs-caption)/1 var(--display); font-style: italic; }
-  .rail-foot .lang-switch button[aria-pressed='true'] { background: linear-gradient(180deg, #e6e9f7, var(--muted)); color: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+  .rail-foot .lang-switch button[aria-pressed='true'] { background: linear-gradient(180deg, var(--text), var(--muted)); color: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
   .rail-foot .lang-switch button:hover:not([aria-pressed='true']) { color: var(--text); }
-  .rail-settings { display: inline-flex; align-items: center; width: auto; height: 30px; margin-left: var(--sp-2); padding: 0 var(--sp-4) 0 2px; border: 0; border-radius: 13px; background: none; color: var(--muted); font: 600 var(--fs-small)/1 var(--display); font-style: italic; gap: var(--sp-2); padding-right: 0; font-size: var(--fs-caption); }
-  .rail-settings .icon { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: linear-gradient(180deg, #e6e9f7, var(--muted)); color: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+  .rail-settings { display: inline-flex; align-items: center; width: auto; height: 30px; margin-left: var(--sp-2); padding: 0 var(--sp-4) 0 2px; border: 0; border-radius: 14px; background: none; color: var(--muted); font: 600 var(--fs-small)/1 var(--display); font-style: italic; gap: var(--sp-2); padding-right: 0; font-size: var(--fs-caption); }
+  .rail-settings .icon { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: linear-gradient(180deg, var(--text), var(--muted)); color: var(--panel); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
   .rail-settings:hover { color: var(--text); }
   .rail-foot .rail-credits { min-height: 28px; display: inline-flex; align-items: center; }
 }

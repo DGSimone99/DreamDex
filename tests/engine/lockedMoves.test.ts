@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lockedStatusMoves, withUsableMoves } from '../../src/engine/lockedMoves';
-import { bestHit, CHOICE_LOCK } from '../../src/engine/damage';
+import { bestHit } from '../../src/engine/damage';
 import { sustainParts } from '../../src/engine/defense';
 import { measuredSubRoles } from '../../src/engine/subRoles';
 import { LOCKED_STATUS_POINTS, rateTeam } from '../../src/engine/rating';
@@ -51,12 +51,12 @@ describe('mosse di stato con Choice e Assault Vest', () => {
   });
 });
 
-describe('sconto della Choice solo per chi attacca dal team', () => {
-  it('il colpo che il team riceve è pieno', () => {
+describe('niente sconto sul danno per la Choice: il blocco si paga con la mossa sola (offense.ts, breakthrough.ts)', () => {
+  it('il colpo di chi attacca dal team è uguale a quello che il team riceve', () => {
     const bolt = set('Raging Bolt', 'Choice Specs', 'Protosynthesis', ['Draco Meteor'], 'Modest', { hp: 252, spa: 252 });
     const zapdos = set('Zapdos', 'Heavy-Duty Boots', 'Static', ['Roost'], 'Bold', { hp: 252, def: 252 });
     const ours = bestHit(bolt, zapdos)!.expected;
     const incoming = bestHit(bolt, zapdos, { incoming: true })!.expected;
-    expect(ours / incoming).toBeCloseTo(CHOICE_LOCK, 5);
+    expect(ours / incoming).toBeCloseTo(1, 5);
   });
 });

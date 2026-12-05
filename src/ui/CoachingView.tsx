@@ -12,18 +12,18 @@ import { rolesValue } from './AreaDetail';
 import { EeveeMoment } from './EeveeMoment';
 import { Icon } from './icons';
 import { MoreProblems, problemEntries, ProblemChip } from './ProblemPill';
-import { PHONE_QUERY, useMediaQuery, reducedMotion } from './useMediaQuery';
+import { PHONE_QUERY, TABLET_QUERY, useMediaQuery, reducedMotion } from './useMediaQuery';
 import { type RowActions, shown, proposalName } from './coaching/effects';
 import { GradeTag, shownName, focusTitle, Hero } from './coaching/HeroCard';
 import { RankRail } from './coaching/RankRail';
 import { PlanStrip } from './coaching/PlanStrip';
+import { ThreatFocus, type CoachThreat } from './coaching/ThreatFocus';
 import { useFlash } from './useFlash';
+import { lowAreas, lowAreasLine } from './lowAreas';
 
 /** Quanto resta accesa la riga aperta dalla testata di un'area. */
 export const FLASH_MS = 2000;
 
-/** Il tablet (la carta in alto, la classifica sotto; la pagina scorre): fra il telefono e il desktop. */
-const TABLET_QUERY = '(min-width: 600px) and (max-width: 1099px)';
 
 /**
  * La scheda Coaching, "Diagnosi → Cura": a sinistra la classifica delle proposte (dalla più utile, ognuna coi problemi
@@ -34,7 +34,7 @@ const TABLET_QUERY = '(min-width: 600px) and (max-width: 1099px)';
  * problemi e Migliora i set. `advice` null: i consigli si stanno calcolando (lo scheletro). `focus`: un problema scelto
  * nella testata di un'area (`nonce` cambia a ogni clic): la lista si filtra su quel problema e la carta grande si accende.
  */
-export function CoachingView({ coaching, advice, members, rating, team, data, onFix, onMoveFix, onApplyFix, onApplyMove, onApplyPlan, onExport, onImproveSets, onOverview, focus = null }: {
+export function CoachingView({ coaching, advice, members, rating, team, data, onFix, onMoveFix, onApplyFix, onApplyMove, onApplyPlan, onExport, onImproveSets, onOverview, focus = null, threat = null, onBack, onClearThreat }: {
   coaching: Coaching; advice: CoachAdvice | null; members: number; rating: TeamRating | null;
   /** Il team e i dati del voto: servono al Piano (il voto vero coi cambi fatti insieme); senza, niente Piano. */
   team?: TeamSet[]; data?: EngineData;
@@ -45,6 +45,15 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
   onImproveSets?: () => void;
   /** Nessun problema: apre la Panoramica. */
   onOverview?: () => void;
+  /**
+   * "Chi la ferma?" del Matchup (2026-12-04): solo i cambi che sistemano questa minaccia del Meta (ThreatFocus), anche
+   * senza problemi. Se i consigli non hanno più la minaccia (non è più difficile) torna il Coaching di sempre.
+   */
+  threat?: CoachThreat | null;
+  /** "Torna al Matchup" (la minaccia scelta). */
+  onBack?: () => void;
+  /** "Tutte": il Coaching di sempre. */
+  onClearThreat?: () => void;
 } & RowActions) {
   const tr = useT();
   const id = useId();
@@ -85,6 +94,8 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
     // Una volta per clic, e solo coi consigli pronti (mentre si calcolano si aspetta)
     if (!focus || !groups || handled.current === focus.nonce) return;
     handled.current = focus.nonce;
+    // Aperto da "Chi la ferma?": la lista è quella della minaccia; "Tutte" poi mostra tutto, senza filtro
+    if (threat) return;
     const solves = (p: Proposal) => p.fix.solves.includes(focus.key);
     const hit = groups.find(g => g.options.some(solves));
     if (!hit) return;
@@ -120,6 +131,13 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
   // Sotto i 2 membri il coach non cerca problemi: l'invito ad aggiungere, non "nessun problema"
   if (members < 2) return <div className="coaching"><p className="coach-note coach-top">{tr('coach.addTwo')}</p></div>;
 
+  if (threat && (!advice || advice.threats?.[threat.species])) {
+    return (
+      <ThreatFocus threat={threat} advice={advice} problems={problems} before={rating ? areaSnapshot(rating) : null} rating={rating} onBack={onBack} onClear={onClearThreat}
+        actions={{ onFix, onMoveFix, onApplyFix: fix => { markApply(); onApplyFix(fix); }, onApplyMove: fix => { markApply(); onApplyMove(fix); } }} />
+    );
+  }
+
   const mapped = problems.filter(shown);
   // Le aree come nella riga verde: Offesa, Difesa, Ruoli (coi Bonus/Malus del Coaching). Niente Velocità: il Coaching
   // non ne dà mai problemi, quindi "nessun problema" lì non direbbe niente (anche con la Velocità bassa)
@@ -129,10 +147,16 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
     { key: 'roles', name: tr('area.roles'), text: rating ? rolesValue(rating) : '' },
   ].map(c => ({ ...c, text: 'text' in c ? c.text : c.value == null ? '' : String(Math.round(c.value)) }));
   const clean = columns.filter(c => !mapped.some(p => columnOf(p.category) === c.key));
+  // Le aree basse (C, D) senza problemi qui (la Velocità sempre): una riga dice il perché, "Velocità bassa: in un Balance
+  // pesa poco", così "a posto" non contraddice il voto rosso
+  const cleanKeys = new Set(clean.map(c => c.key));
+  const lows = lowAreas(rating ?? null, members).filter(a => a.key === 'speed' || cleanKeys.has(a.key === 'strength' ? 'offense' : a.key));
+  const lowLine = rating ? lowAreasLine(rating, lows, lang) : null;
   const banned = bannedCount > 0 && <p className="coach-note">{tr(bannedCount === 1 ? 'lists.bannedExcludedOne' : 'lists.bannedExcluded', { n: bannedCount })}</p>;
   const cleanLine = clean.length > 0 && (
     <p className="coach-clean"><Icon name="check" />{tr('coach.clean.in')}{' '}
       <b>{clean.map(c => [c.name, c.text].filter(Boolean).join(' ')).join(' · ')}</b>
+      {lowLine && <span className={`coach-clean-low${lowLine.light ? ' is-light' : ''}`}><span className="coach-clean-sep" aria-hidden="true">· </span>{lowLine.text}</span>}
     </p>
   );
 
@@ -160,6 +184,8 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
                 <span>{columns.map((c, i) => <span key={c.key}>{i > 0 && ' · '}{c.name} <b>{c.text}</b></span>)}</span>
               </p>
             )}
+            {/* Pesa poco: rassicura, tono neutro senza il segnale di avviso; bassa in media: gialla, c'è da alzarla */}
+            {lowLine && <p className={`coach-empty-low${lowLine.light ? ' is-light' : ''}`}>{!lowLine.light && <Icon name="warning" />}<span>{lowLine.text}</span></p>}
             <div className="coach-empty-actions">
               {onExport && (
                 <button type="button" className="coach-btn" onClick={async () => setCopied(await onExport())}>

@@ -6,6 +6,7 @@ import { isGroupKey, LEVEL_KEYS, levelFor, type Level, type LevelKey } from '../
 import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
 import { Icon } from './icons';
+import { hint } from './MoveTip';
 import { useMediaQuery } from './useMediaQuery';
 import { SHEET_QUERY } from './useAnchoredPop';
 import { ModalShell } from './ModalShell';
@@ -31,8 +32,9 @@ const keyLabel = (key: LevelKey): MessageKey => (isGroupKey(key) ? `need.${key}`
  * di team) e la spiegazione a destra. Le spiegazioni di ogni area stanno nel suo modale, di bonus e malus nel catalogo.
  */
 /** `weights`: la tabella dei pesi del formato del team (rating.weightTable); senza, quella di sempre. */
+/** `metaApart`: il Meta è un'area a sé (rating.breakthrough), la quarta del voto. */
 /** `incomplete`: meno di sei membri, il tipo non è ancora deciso ("in analisi"): nessuna scheda è segnata come il tuo team. */
-export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYPE_WEIGHTS, typeRule, incomplete = false }: { teamType: Archetype; trickRoom?: boolean; incomplete?: boolean; meta?: boolean; weights?: AreaWeightTable; typeRule?: FormatRules['typeRule'] }) {
+export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYPE_WEIGHTS, typeRule, incomplete = false, metaApart = false }: { teamType: Archetype; trickRoom?: boolean; incomplete?: boolean; meta?: boolean; metaApart?: boolean; weights?: AreaWeightTable; typeRule?: FormatRules['typeRule'] }) {
   const t = useT();
   // Col team incompleto il tipo è ancora "in analisi": nessuna scheda è "il tuo team"
   const doubles = typeRule === 'oneType';
@@ -90,14 +92,14 @@ export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYP
                       <h4 id={`${titleId}-page`}>{t(topicLabel(page))}</h4>
                       <button type="button" className="help-back" onClick={() => setPage(null)}><Icon name="prev" />{t('help.back')}</button>
                     </div>
-                    {page === 'general' ? <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} /> : <TypeTopic type={page} weights={weights} typeRule={typeRule} />}
+                    {page === 'general' ? <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} metaApart={metaApart} /> : <TypeTopic type={page} weights={weights} typeRule={typeRule} />}
                   </section>
                 ) : (
                   <>
                     {/* Si apre su come funziona il voto (senza la tabella dei pesi: ogni tipo ha i suoi nella sua pagina) */}
                     <section className="help-panel help-general" aria-labelledby={`${titleId}-general`}>
                       <h4 id={`${titleId}-general`}>{t('help.general')}</h4>
-                      <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} table={false} />
+                      <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} metaApart={metaApart} table={false} />
                     </section>
                     {/* Sotto, i tipi di team: il tuo per primo, contornato d'azzurro; ognuno apre la sua pagina */}
                     <h5 className="help-list-title">{t('help.general.type')}</h5>
@@ -131,7 +133,7 @@ export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYP
               </nav>
               <section className={`help-panel${topic === 'general' ? ' help-general' : ''}`} id="help-panel" role="tabpanel" aria-labelledby={`help-tab-${topic}`}>
                 <h4>{t(topicLabel(topic))}</h4>
-                {topic === 'general' ? <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} /> : <TypeTopic type={topic} weights={weights} typeRule={typeRule} />}
+                {topic === 'general' ? <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} metaApart={metaApart} /> : <TypeTopic type={topic} weights={weights} typeRule={typeRule} />}
               </section>
             </div>
             )}
@@ -142,7 +144,7 @@ export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYP
 }
 
 /** Come funziona in generale: la formula del voto, le lettere dalle soglie e i pesi di tutti i tipi. */
-function GeneralTopic({ teamType, weights, doubles, table = true }: { teamType: Archetype | null; weights: AreaWeightTable; doubles: boolean; table?: boolean }) {
+function GeneralTopic({ teamType, weights, doubles, metaApart = false, table = true }: { teamType: Archetype | null; weights: AreaWeightTable; doubles: boolean; metaApart?: boolean; table?: boolean }) {
   const t = useT();
   // In doppio la tabella ha la sola riga del tipo unico
   const types: Archetype[] = doubles ? ['doubles'] : ARCHETYPES;
@@ -158,7 +160,8 @@ function GeneralTopic({ teamType, weights, doubles, table = true }: { teamType: 
           </li>
         ))}
       </ul>
-      <p>{t('help.general.1')}</p>
+      {/* Col Meta a sé (rating.breakthrough) le aree sono quattro: il Meta ha la sua scheda */}
+      <p>{t(metaApart ? 'help.general.1.meta' : 'help.general.1')}</p>
       <p>{t(doubles ? 'help.general.2.doubles' : 'help.general.2')}</p>
       {/* Trick Room solo qui, in Come funziona, non nelle schede dei tipi (scelta dell'utente, confermata 2026-11-13) */}
       <p>{t('help.type.trickRoom')}</p>
@@ -250,7 +253,7 @@ function TypeTopic({ type, weights, typeRule }: { type: Archetype; weights: Area
         return (
           <div key={level} className="help-levels">
             <h6>{t(`rdetail.group.${level}`)}</h6>
-            <ul className={`help-points ${level}`}>{keys.map(key => <li key={key} title={t(`roleBrief.${key}`)}>{t(keyLabel(key))}</li>)}</ul>
+            <ul className={`help-points ${level}`}>{keys.map(key => <li key={key} {...hint(t(`roleBrief.${key}`))}>{t(keyLabel(key))}</li>)}</ul>
           </div>
         );
       })}

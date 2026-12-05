@@ -1,0 +1,85 @@
+/* Area Meta dell'Analisi (bozza B): a sinistra la lista delle minacce della prova di sfondamento, a destra la minaccia
+   scelta (testata, la giocata migliore, i membri contro di lei). Le due colonne scorrono ognuna per conto suo dentro il
+   pannello: la pagina non scorre. Quadrato come i pannelli; chip e ruoli con gli angoli piccoli di Champions */
+.area-panel:has(> .ma-frame) { padding: 0; overflow: hidden; }
+.ma-frame { display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); height: 100%; min-height: 0; }
+.ma-empty { padding: var(--sp-8) var(--sp-10); }
+
+/* La lista: una riga per minaccia (sprite, nome, malus, punteggio col colore della soglia del voto); la scelta in ciano */
+/* La colonna della lista: in cima cosa vuol dire il numero, sotto la lista che scorre */
+.ma-side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--band); border-right: 1px solid var(--line-soft); }
+.ma-list-head { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6) var(--sp-4) var(--sp-4); border-bottom: 1px solid var(--line-soft);
+  font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); color: var(--col-head-ink); }
+/* In fondo un'ombra finché la lista continua (sparisce alla fine) */
+.ma-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: linear-gradient(transparent, var(--band) 70%) 0 100% / 100% 36px no-repeat local, linear-gradient(transparent, rgb(0 0 0 / 0.45)) 0 100% / 100% 18px no-repeat scroll, var(--band); }
+.ma-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; align-items: center; gap: var(--sp-4); min-height: 44px; padding: 0 var(--sp-6) 0 var(--sp-4);
+  border-bottom: 1px solid var(--line-soft); cursor: pointer; transition: background 0.15s; }
+.ma-item .sprite { margin: -4px 0; }
+.ma-item-name { overflow: hidden; font-size: var(--fs-body); font-weight: 600; font-style: normal; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .ma-item:hover { background: var(--raised); } }
+.ma-item.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.ma-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Il punteggio della minaccia */
+/* Rosso solo senza risposta, verde se non perdi nessuno, se no il colore del testo (2026-12-03, utente) */
+.ma-score.tone-bad { --grade: var(--bad); }
+.ma-score.tone-good { --grade: var(--good); }
+.ma-score.tone-plain { --grade: var(--text); }
+.ma-score.tone-warn { --grade: var(--warn); }
+.ma-score { --grade: var(--accent-ink); font: 700 var(--fs-section)/1 var(--display); font-style: italic; font-variant-numeric: tabular-nums; color: var(--grade); text-align: right; min-width: 3ch; }
+/* Il segno del malus "Senza risposta": i punti persi sul voto */
+.ma-malus { display: inline-block; padding: 1px var(--sp-3); border-radius: var(--alt-r-sm); background: var(--bad-bg); color: var(--bad); font: 700 var(--fs-caption)/1.3 var(--ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Il dettaglio */
+.ma-detail { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4) var(--sp-10) var(--sp-6); }
+.ma-top { display: flex; align-items: center; gap: var(--sp-6); }
+.ad-panel .ma-top-name { margin: 0; font: 800 var(--fs-title-l)/1.1 var(--display); font-style: italic; color: var(--text); }
+.ad-panel .ma-top-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-5); margin: 0; font-size: var(--fs-section); color: var(--muted); line-height: 1.3; }
+.ma-top-score { font-size: var(--fs-title-l); text-align: left; min-width: 0; white-space: nowrap; }
+.ma-top-score .ma-of { font-size: var(--fs-small); color: var(--muted); }
+
+/* I titoli delle due parti (h6): piccoli, maiuscoli e spenti come le testate delle colonne */
+.ad-panel .ma-sec { margin: var(--sp-6) 0 var(--sp-3); font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); color: var(--col-head-ink); }
+.ad-panel .ma-none { margin: 0; font-size: var(--fs-small); }
+
+.ma-tile-name { max-width: 100%; overflow: hidden; font-size: var(--fs-small); color: var(--text); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.ma-role { display: inline-flex; align-items: center; height: var(--pill-h, 22px); margin-top: var(--sp-3); padding: 0 var(--sp-4); border-radius: var(--alt-r-sm); font: 700 var(--fs-caption)/1 var(--ui); white-space: nowrap;
+  background: var(--field); color: var(--muted); }
+/* Come le barre della Generale e la guida di stile (2026-12-05, critique): Counter, Muro e Check verdi, Revenge giallo;
+   tutti gli altri (Logoramento, In coppia, Sacrificio, Pivot...) neutri: l'azzurro è dei pulsanti (2026-12-05, critique 2) */
+.ma-role.role-counter, .ma-role.role-wall, .ma-role.role-check, .ma-role.role-checkRevenge { background: var(--good-bg); color: var(--good); }
+.ma-role.role-revenge { background: var(--warn-bg); color: var(--warn); }
+.ma-role.role-avoid { background: var(--field); color: var(--muted); }
+
+/* Telefono e tablet (sotto i 1100 px): solo la lista, alta quanto il contenuto (scorre la pagina); ogni riga è un
+   pulsante che apre il foglio dal basso col dettaglio */
+.ma-list-narrow { margin: 0; padding: 0; list-style: none; overflow: visible; border-right: 0; background: none; }
+.ma-narrow .ma-list-head { background: none; }
+.ma-list-narrow > li { min-width: 0; }
+.ma-list-narrow .ma-item { width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; font: inherit; text-align: left; color: inherit; }
+.ma-list-narrow > li:last-child .ma-item { border-bottom: 0; }
+@media (hover: none) { .ma-list-narrow .ma-item:active { background: var(--raised); } }
+
+/* Il foglio: la riga sotto il titolo, il set, poi la giocata; i titolini come negli altri fogli dell'Analisi */
+.ma-sheet .an-sheet-sub .ma-top-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-small); }
+.ma-sheet .ma-top-score { font-size: var(--fs-title-l); }
+.ma-sheet .an-sheet-body { gap: var(--sp-6); }
+.ma-sheet .ma-sec { margin: 0 0 var(--sp-3); font: 700 var(--fs-label)/1 var(--display); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.ma-sheet .ma-none { margin: 0; font-size: var(--fs-small); }
+
+.ma-play-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); margin: var(--sp-6) 0 var(--sp-3); }
+.ad-panel .ma-play-head .ma-sec, .ma-sheet .ma-play-head .ma-sec { margin: 0; }
+.ma-sheet .ma-play-head { margin-top: 0; }
+
+/* Computer piccolo (sotto i 1280 px) e tablet in orizzontale: la lista più stretta, al dettaglio lo spazio */
+@media (max-width: 1279px) {
+  .ma-frame { grid-template-columns: 220px minmax(0, 1fr); }
+  /* Nomi lunghi su due righe, non tagliati (2026-12-03, critique: "Urshifu-Rapid-St…") */
+  .ma-list:not(.ma-list-narrow) .ma-item-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; padding-block: var(--sp-2); }
+}
+/* Tablet in orizzontale (team in colonna, la pagina scorre): lista e dettaglio alti quanto lo schermo, ognuno scorre per conto suo */
+@media (max-width: 1099px) {
+  .area-panel:has(> .ma-frame) { overflow: hidden; }
+  .ma-frame { height: calc(100dvh - 72px); min-height: 420px; }
+}

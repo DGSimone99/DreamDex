@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CREDIT_FLOOR, HOLE_HIT, memberOffense, offenseCredit, OFFENSE_DEPTH, OFFENSE_SHARES, ONE_USE_SHARE, ROLES_SETUP_SHARE, rolesMemberOffense,
-  SETUP_SHARE, stepValue, teamOffense, type MemberOffense,
-} from '../../src/engine/offense';
+  SETUP_SHARE, stepValue, teamOffense, type MemberOffense, offenseSharesOf, wearCredit, WEAR_TURNS } from '../../src/engine/offense';
 import { bestHit } from '../../src/engine/damage';
 import { coverageTargets, teamCoverage } from '../../src/engine/coverage';
 import type { TeamSet } from '../../src/engine/sets';
@@ -167,10 +166,11 @@ describe('memberOffense', () => {
     expect(memberOffense(snorlax, [snorlax], fixtureData)!.setupMove).toBe('Curse');
   });
 
-  it('col meta il totale del membro è il suo valore e la sua Coverage meta con le quote di Offesa (50/50); senza meta è il valore', () => {
+  it('in singolo il Meta è un’area a sé: il totale del membro è il suo valore sui tipi, col meta o senza', () => {
     const m = memberOffense(chomp, [chomp], fixtureData)!;
     expect(m.coverMeta).toBe(teamCoverage([chomp], fixtureData, 'meta').perMember[0]);
-    expect(m.total).toBe(Math.round(OFFENSE_SHARES.types * m.value + OFFENSE_SHARES.meta * m.coverMeta!));
+    expect(offenseSharesOf(fixtureData)).toEqual({ types: 1, meta: 0 });
+    expect(m.total).toBe(m.value);
     const plain = memberOffense(chomp, [chomp], { ...fixtureData, ignoreMeta: true })!;
     expect(plain.coverMeta).toBeNull();
     expect(plain.total).toBe(plain.value);
@@ -325,5 +325,87 @@ describe('quanto porta ogni membro (la Generale)', () => {
     const rows = team.coverageMeta!.rows;
     team.members.forEach((m, i) => expect(team.shares[i].meta).toEqual({ covered: rows.filter(r => r.coveredBy.some(c => c.species === m.species)).length, total: rows.length }));
     expect(teamOffense([chomp], noStats).shares[0].meta).toBeNull();
+  });
+});
+
+describe('strumento Scelta nell\'Offesa: la mossa principale piena, le altre un turno in più (2026-11-28)', () => {
+  const band = set('Garchomp', 'Choice Band', 'Rough Skin', ['Earthquake', 'Stone Edge'], 'Adamant', { atk: 252, spe: 252 });
+  const targets = coverageTargets(noStats, 'types');
+  const late = (x: number) => Math.min(1, x) / (1 + Math.min(1, x));
+  it('la mossa principale (la migliore in media) vale come sempre', () => {
+    const m = memberOffense(band, [band], noStats)!;
+    expect(m.bestMove).toBe('Earthquake');
+    const quake = m.hits.filter(h => h.move === 'Earthquake');
+    expect(quake.length).toBeGreaterThan(8);
+    for (const h of quake) {
+      const x = bestHit({ ...band, moves: ['Earthquake'] }, targets.find(t => t.label === h.label)!.set)!.expected;
+      expect(h.plainPct).toBe(Math.floor(100 * Math.min(1, x)));
+    }
+  });
+  it('un\'altra mossa costa un turno (uscire e rientrare): il danno x vale x / (1 + x), mai più di metà', () => {
+    const m = memberOffense(band, [band], noStats)!;
+    const edge = m.hits.filter(h => h.move === 'Stone Edge');
+    // Sul Volante Earthquake non fa niente: resta Stone Edge, scontata
+    expect(edge.map(h => h.label)).toContain('Flying');
+    for (const h of edge) {
+      const x = bestHit({ ...band, moves: ['Stone Edge'] }, targets.find(t => t.label === h.label)!.set)!.expected;
+      expect(h.plainPct).toBe(Math.floor(100 * late(x)));
+      expect(h.plainPct).toBeLessThanOrEqual(50);
+      expect(h.plainRange).toBeNull();
+    }
+  });
+  it('Gorilla Tactics blocca come uno strumento Scelta: le mosse non principali valgono al massimo metà', () => {
+    const darm = (ability: string) => set('Darmanitan-Galar', 'Heavy-Duty Boots', ability, ['Icicle Crash', 'Earthquake'], 'Jolly', { atk: 252, spe: 252 });
+    const locked = memberOffense(darm('Gorilla Tactics'), [darm('Gorilla Tactics')], noStats)!;
+    const other = locked.hits.filter(h => h.move !== locked.bestMove && h.plainPct > 0);
+    expect(other.length).toBeGreaterThan(0);
+    for (const h of other) expect(h.plainPct).toBeLessThanOrEqual(50);
+  });
+  it('senza Scelta ogni mossa vale piena', () => {
+    const m = memberOffense(chomp, [chomp], noStats)!;
+    const flying = m.hits.find(h => h.label === 'Flying')!;
+    const x = bestHit({ ...chomp, moves: ['Stone Edge'] }, targets.find(t => t.label === 'Flying')!.set)!.expected;
+    expect(flying.move).toBe('Stone Edge');
+    expect(flying.plainPct).toBe(Math.floor(100 * Math.min(1, x)));
+  });
+});
+
+describe('il logoramento (2026-12-03)', () => {
+  const target = (type: string) => coverageTargets(noStats, 'types').find(t => t.label === type)!.set;
+  it('6 turni; vale 0,5 chi la manda KO in 6 turni, come un 2HKO', () => {
+    expect(WEAR_TURNS).toBe(6);
+  });
+  it('Blissey con Toxic e Seismic Toss logora: credito dal 50% in su', () => {
+    expect(wearCredit(blissey, target('Water'))).toBeGreaterThanOrEqual(CREDIT_FLOOR);
+  });
+  it('Toxic non tocca Acciaio e Veleno: resta solo il danno fisso, meno', () => {
+    const toxicOnly = { ...blissey, moves: ['Soft-Boiled', 'Toxic'] };
+    expect(wearCredit(toxicOnly, target('Steel'))).toBe(0);
+    expect(wearCredit(toxicOnly, target('Poison'))).toBe(0);
+    expect(wearCredit(blissey, target('Steel'))).toBeLessThan(wearCredit(blissey, target('Water')));
+  });
+  it('Corrosion avvelena anche Acciaio e Veleno', () => {
+    const glimmora = set('Glimmora', 'Focus Sash', 'Corrosion', ['Toxic', 'Seismic Toss'], 'Timid', { hp: 252, spe: 252 });
+    const plain = { ...glimmora, ability: 'Toxic Debris' };
+    expect(wearCredit(glimmora, target('Steel'))).toBeGreaterThan(wearCredit(plain, target('Steel')));
+  });
+  it('Will-O-Wisp non brucia il Fuoco; Leech Seed non attecchisce sull\'Erba', () => {
+    // Leech Seed, scottatura e Night Shade insieme arrivano al 50%; senza l'uno o l'altro no
+    const wear = set('Sableye', 'Leftovers', 'Prankster', ['Leech Seed', 'Will-O-Wisp', 'Night Shade'], 'Bold', { hp: 252, def: 252 });
+    expect(wearCredit(wear, target('Water'))).toBeGreaterThanOrEqual(CREDIT_FLOOR);
+    expect(wearCredit(wear, target('Fire'))).toBeLessThan(wearCredit(wear, target('Water')));
+    expect(wearCredit(wear, target('Grass'))).toBeLessThan(wearCredit(wear, target('Water')));
+  });
+  it('un attaccante senza logoramento non cambia', () => {
+    expect(wearCredit(chomp, target('Water'))).toBe(0);
+  });
+  it('memberOffense: il credito del bersaglio è il migliore fra colpo e logoramento; il setup non ne prende i punti', () => {
+    const m = memberOffense(blissey, [blissey], noStats)!;
+    const water = m.hits.find(h => h.label === 'Water')!;
+    expect(water.pct).toBeLessThan(50);
+    expect(water.credit).toBe(wearCredit(blissey, target('Water')));
+    expect(m.setupGain).toBe(0);
+    expect(m.oneUseGain).toBe(0);
+    expect(teamOffense([blissey], noStats).setupGain).toBe(0);
   });
 });

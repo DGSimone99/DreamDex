@@ -218,7 +218,8 @@ describe('scheda Coaching', () => {
     // Ogni passo è fatto: chi entra c'è, chi esce non c'è più
     for (const label of steps) {
       const [, species, member] = /^Passo \d+: (.+) al posto di (.+), voto /.exec(label) ?? [];
-      if (!species) continue;
+      // Un passo può cambiare una mossa ("Haze al posto di Surf su Toxapex"): le carte del team restano quelle
+      if (!species || / su /.test(member)) continue;
       expect(cards().some(text => text.includes(species))).toBe(true);
       expect(cards().some(text => text.includes(member))).toBe(false);
     }
@@ -1066,6 +1067,21 @@ describe('CoachingView', () => {
     expect(screen.queryByRole('complementary', { name: /^Proposte/ })).toBeNull();
   });
 
+  it('nessun problema con la Velocità bassa: una riga dice perché non è un problema (pesa poco nel tipo del team)', () => {
+    const slow = { ...rating, teamType: 'balance' as const, weights: { ...rating.weights, speed: 0.2 },
+      areas: rating.areas.map(a => ({ ...a, value: a.key === 'speed' ? 51 : 85 })) };
+    renderIt(<CoachingView coaching={coachingOf([])} advice={advice([])} members={6} rating={slow} {...noop} />);
+    expect(screen.getByRole('heading', { name: 'Il team è a posto' })).toBeInTheDocument();
+    expect(document.querySelector('.coach-empty-low')).toHaveTextContent('Velocità bassa: in un Balance pesa poco');
+    expect(document.querySelector('.coach-empty-low')).toHaveClass('is-light');
+    expect(document.querySelector('.coach-empty-low .icon')).toBeNull();
+    cleanup();
+    // Un'area che invece pesa tanto (un terzo o più): "bassa in media"
+    renderIt(<CoachingView coaching={coachingOf([])} advice={advice([])} members={6} rating={{ ...slow, weights: { ...slow.weights, speed: 0.4 } }} {...noop} />);
+    expect(document.querySelector('.coach-empty-low')).toHaveTextContent('Velocità bassa in media');
+    expect(document.querySelector('.coach-empty-low')).not.toHaveClass('is-light');
+  });
+
   it('nessun problema ma manca un membro: non "il team è a posto", le aggiunte nella classifica', () => {
     const add: CoachFix = { kind: 'add', species: 'Zapdos', set: mostCommonSet(fixtureStats, 'Zapdos') ?? emptySet('Zapdos'), index: null, member: null, gain: 12, solves: [], reduces: [], after: before };
     view(advice([add]), { members: 5, coaching: coachingOf([]) });
@@ -1118,7 +1134,7 @@ describe('CoachingView', () => {
     expect(ranks()).toHaveLength(groups.length);
     expect(ranks().map(c => c.querySelector('.coach-rank-gain')!.textContent)).toEqual(groups.map(g => gainText(g.options[0].fix.gain)));
     // Ogni riga dice allo screen reader cosa risolve (o che alza solo il voto)
-    for (const row of ranks()) expect(row).toHaveAccessibleDescription(/^(Risolve: .+|Non risolve problemi: alza il voto)$/);
+    for (const row of ranks()) expect(row).toHaveAccessibleDescription(/^(Risolve: .+|Non risolve problemi: alza il voto(\. Costa: .+)?)$/);
     // Il filtro: ogni problema risolto da una proposta una volta sola
     const values = [...filter().options].map(o => o.value).slice(1);
     expect(new Set(values).size).toBe(values.length);

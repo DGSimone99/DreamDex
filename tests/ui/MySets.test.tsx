@@ -123,7 +123,7 @@ describe('azioni del membro', () => {
     await user.click(within(menu).getByRole('button', { name: 'Incolla testo' }));
     const text = within(slot).getByLabelText('Set in testo Showdown');
     expect((text as HTMLTextAreaElement).value).toMatch(/^Great Tusk @ /);
-    expect(within(slot).getByRole('button', { name: 'Copia il set' })).toBeInTheDocument();
+    expect(within(slot).getByRole('button', { name: 'Copia set' })).toBeInTheDocument();
     expect(within(slot).queryByRole('button', { name: 'Incolla set' })).toBeNull();
   });
 

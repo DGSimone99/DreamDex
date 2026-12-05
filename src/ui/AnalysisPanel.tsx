@@ -7,11 +7,12 @@ import type { MoveFix } from '../engine/moveFixes';
 import type { Proposal } from '../engine/coachProposals';
 import type { TeamRating } from '../engine/rating';
 import type { TeamSet } from '../engine/sets';
-import { useT } from '../i18n/react';
+import { useLang, useT } from '../i18n/react';
+import { gameName } from '../i18n/game';
 import { AnalysisOverview } from './AnalysisOverview';
 import { AnalysisTabs } from './AnalysisTabs';
 import { resolveView, type AnalysisView, type TabView } from './analysisView';
-import type { AreaKey, KoFocus } from './AreaDetail';
+import type { AreaKey, KoFocus, ThreatReturn } from './AreaDetail';
 import { AreaView } from './AreaView';
 import { CoachingView } from './CoachingView';
 import { TabsGrade } from './RatingPanel';
@@ -22,15 +23,22 @@ import { PHONE_QUERY, useMediaQuery } from './useMediaQuery';
  * (columnOf), così i conti tornano. La Difesa prende anche le minacce del meta che nessuno regge, l'Offesa quelle che
  * nessuno manda KO; Ruoli e Bonus i ruoli che mancano, le condizioni del tipo di team e i malus del Coaching (le ripetizioni), senza le
  * debolezze in comune (le dice già la Difesa, come nel Coaching). Le regole restano nella Panoramica e nel Coaching.
+ * `metaApart`: il Meta è un'area a sé (la scheda Meta): le minacce del meta non stanno nelle strisce di Offesa e Difesa
+ * (sono problemi del Coaching con la regola vecchia, fuori dal voto; restano nel Coaching).
  */
-const AREA_PROBLEMS: Record<AreaKey, ProblemCategory[]> = { defense: ['defense', 'meta'], strength: ['coverage', 'metaHit', 'meta'], speed: [], bonusMalus: ['roles', 'conditions', 'redundancy'] };
-export const problemsOf = (problems: CoachProblem[] | undefined, area: AreaKey) => (problems ?? [])
-  .filter(p => AREA_PROBLEMS[area].includes(p.category) && !p.key.startsWith('redundancy:sharedWeak:'));
+const AREA_PROBLEMS: Record<AreaKey, ProblemCategory[]> = { defense: ['defense', 'meta'], strength: ['coverage', 'metaHit', 'meta'], speed: [], meta: [], bonusMalus: ['roles', 'conditions', 'redundancy'] };
+const META_CATEGORIES: ProblemCategory[] = ['meta', 'metaHit'];
+export const problemsOf = (problems: CoachProblem[] | undefined, area: AreaKey, metaApart = false) => (problems ?? [])
+  .filter(p => AREA_PROBLEMS[area].includes(p.category) && !(metaApart && META_CATEGORIES.includes(p.category)) && !p.key.startsWith('redundancy:sharedWeak:'));
+
+/** Il problema su cui si apre il Coaching; con `threat` solo i cambi che sistemano quella minaccia del Meta. */
+export interface CoachFocus { key: string; nonce: number; threat?: { species: string; from: number; vote: number } }
 
 /**
  * La scheda Analisi: le schede interne (Panoramica e le aree del voto) e il loro contenuto. La Panoramica dice cosa fare;
  * al posto della Panoramica può esserci il profilo di un membro; le aree mostrano sulla pagina sottostatistiche e tabelle complete.
  */
+
 export function AnalysisPanel({ team, analysis, rating, coaching, advice = null, data, view, onView, jump = null, onAdd, onFix, onMoveFix, onApplyFix, onApplyMove, onApplyPlan, onExport, onImproveSets, onCollapseTeam, teamCollapsed = false }: {
   /** Team ridotto: la Panoramica usa la densità ampia. */
   teamCollapsed?: boolean;
@@ -72,7 +80,31 @@ export function AnalysisPanel({ team, analysis, rating, coaching, advice = null,
   // La sottoscheda scelta in ogni area, solo in memoria: tornando su un'area si ritrova (Generale se non c'è più)
   const [subTabs, setSubTabs] = useState<Partial<Record<AreaKey, string>>>({});
   // Il problema scelto nella testata di un'area: il Coaching si apre su di lui (`nonce`: anche lo stesso problema di nuovo)
-  const [coachFocus, setCoachFocus] = useState<{ key: string; nonce: number } | null>(null);
+  // `threat` ("Chi la ferma?" del Matchup, 2026-12-04): il Coaching mostra solo i cambi che sistemano quella minaccia;
+  // `from` il suo punteggio e `vote` il voto del team quando si è partiti (per la riga verde al ritorno)
+  const [coachFocus, setCoachFocus] = useState<CoachFocus | null>(null);
+  const lang = useLang();
+  // Applica dal Coaching sulla minaccia (2026-12-04, utente: "se ci sei passato da qui, torni al Matchup"): si torna sulla
+  // minaccia con la riga verde. `before`: il team di quando si è applicato; `after`: il team uscito da quell'Applica. Vale
+  // finché il team resta quello: un altro cambio (o Annulla) la toglie
+  const [returned, setReturned] = useState<(ThreatReturn & { before: TeamSet[]; after?: TeamSet[] }) | null>(null);
+  useEffect(() => {
+    setReturned(r => {
+      if (!r) return r;
+      if (r.after === undefined) return r.before === team ? r : { ...r, after: team };
+      return r.after === team ? r : null;
+    });
+  }, [team]);
+  /** Dopo Applica nel Coaching su una minaccia: si torna al Matchup su di lei. */
+  const backAfter = (fix: CoachFix | MoveFix, move: boolean) => {
+    const threat = coachFocus?.threat;
+    if (!threat || !advice?.threats?.[threat.species]) return;
+    const change = move
+      ? tr('coach.threat.moveName', { to: gameName('move', (fix as MoveFix).to, lang), member: fix.member ?? '' })
+      : (fix as CoachFix).kind === 'swap' ? `${(fix as CoachFix).species} ${tr('coach.row.instead', { member: fix.member ?? '' })}` : `${(fix as CoachFix).species} ${tr('coach.row.free')}`;
+    setReturned({ ...threat, change, before: team });
+    openView('meta', 'meta', { kind: 'metaThreat', species: threat.species, open: true });
+  };
   // Aprire un'area anche su una sua sotto-scheda (Copertura → Coverage tipi; i Ruoli → Bonus/Malus, sottoscheda Ruoli)
   // Il dettaglio da accendere nell'area che si apre (una minaccia della Panoramica): vale solo per quell'area, e si
   // dimentica appena si passa a un'altra scheda (tornandoci non si riaccende)
@@ -85,7 +117,10 @@ export function AnalysisPanel({ team, analysis, rating, coaching, advice = null,
     onView(target.tab);
   };
   // Una vista che non è una scheda (i Ruoli, da un link del voto o da uno stato vecchio): si apre la sua scheda con la sottoscheda
-  const target = resolveView(view);
+  // La scheda Meta c'è solo con la prova di sfondamento: senza (doppio, niente statistiche) si torna alla Panoramica
+  const noMeta = !rating?.breakthrough;
+  const resolved = resolveView(view);
+  const target = resolved.tab === 'meta' && noMeta ? { tab: 'overview' as const } : resolved;
   useLayoutEffect(() => { if (target.sub) openView(view); }, [view]);
   useLayoutEffect(() => { if (jump) openView(jump.view, jump.sub, jump.focus); }, [jump?.nonce]);
   const area = target.tab !== 'overview' && target.tab !== 'coaching' && rating ? target.tab : null;
@@ -104,18 +139,29 @@ export function AnalysisPanel({ team, analysis, rating, coaching, advice = null,
   let body;
   if (area && rating) {
     body = (
-      <AreaView key={area} rating={rating} area={area} team={team} analysis={analysis} problems={problemsOf(coaching?.problems, area)} roomy={teamCollapsed} formatId={data.formatId}
+      <AreaView key={area} rating={rating} area={area} team={team} analysis={analysis} problems={problemsOf(coaching?.problems, area, !!rating.breakthrough)} roomy={teamCollapsed} formatId={data.formatId} data={data} onCollapseTeam={teamCollapsed ? undefined : onCollapseTeam}
         picked={(area === target.tab ? target.sub : undefined) ?? subTabs[area] ?? null} onPick={key => setSubTabs(tabs => ({ ...tabs, [area]: key }))}
         onCoaching={key => {
           if (key) setCoachFocus(f => ({ key, nonce: (f?.nonce ?? 0) + 1 }));
           openView('coaching');
-        }} advice={advice} initialFocus={areaFocus?.area === area ? areaFocus.focus : null} />
+        }} advice={advice} initialFocus={areaFocus?.area === area ? areaFocus.focus : null}
+        onArea={(next, focus) => openView(next, undefined, focus)}
+        returned={returned && (returned.after === undefined ? returned.before !== team : returned.after === team) ? returned : null}
+        onStopThreat={species => {
+          const row = rating.breakthrough?.rows.find(r => r.species === species);
+          if (!row) return;
+          setCoachFocus(f => ({ key: `meta:${species}`, nonce: (f?.nonce ?? 0) + 1, threat: { species, from: row.score, vote: rating.overall } }));
+          openView('coaching');
+        }} />
     );
   } else if (showCoaching && coaching) {
     // Il Coaching vince sul profilo di un membro, come le aree
     body = <CoachingView coaching={coaching} advice={advice} members={team.length} rating={rating} team={team} data={data}
       onFix={fix => onFix?.(fix)} onMoveFix={fix => onMoveFix?.(fix)}
-      onApplyFix={fix => onApplyFix?.(fix)} onApplyMove={fix => onApplyMove?.(fix)} onApplyPlan={onApplyPlan} focus={coachFocus}
+      onApplyFix={fix => { onApplyFix?.(fix); backAfter(fix, false); }} onApplyMove={fix => { onApplyMove?.(fix); backAfter(fix, true); }} onApplyPlan={onApplyPlan} focus={coachFocus}
+      threat={coachFocus?.threat ?? null}
+      onBack={coachFocus?.threat ? () => openView('meta', 'meta', { kind: 'metaThreat', species: coachFocus.threat!.species, open: true }) : undefined}
+      onClearThreat={() => setCoachFocus(f => (f ? { key: f.key, nonce: f.nonce } : f))}
       onExport={onExport} onImproveSets={onImproveSets} onOverview={phone ? undefined : () => openView('overview')} />;
   } else {
     body = <AnalysisOverview team={team} analysis={analysis} rating={rating} coaching={coaching} advice={advice} data={data}
@@ -125,7 +171,7 @@ export function AnalysisPanel({ team, analysis, rating, coaching, advice = null,
     <section aria-label={tr('analysis.region')} className="analysis">
       <h2>{tr('analysis.region')}</h2>
       {!(phone && !rating) && <AnalysisTabs view={tabView} onView={openView} panelId="analysis-view" areasDisabled={!rating}
-        noOverview={phone} aside={phone && rating ? <TabsGrade rating={rating} team={team} broken={problems.some(p => p.category === 'rules')} incomplete={team.length < 6} onOpen={area => openView(area)} /> : null} badges={problems.length ? { coaching: { n: problems.length, serious, minor: problems.length - serious, neutral: team.length < 6 } } : {}}
+        noOverview={phone} noMeta={noMeta} aside={phone && rating ? <TabsGrade rating={rating} team={team} broken={problems.some(p => p.category === 'rules')} incomplete={team.length < 6} onOpen={area => openView(area)} /> : null} badges={problems.length ? { coaching: { n: problems.length, serious, minor: problems.length - serious, neutral: team.length < 6 } } : {}}
         scores={Object.fromEntries((rating?.areas ?? []).map(a => [a.key, a.value]))} />}
       <div id="analysis-view" role="tabpanel" aria-labelledby={`analysis-view-${tabView}`} className="analysis-view">{body}</div>
     </section>

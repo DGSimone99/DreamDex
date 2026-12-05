@@ -61,6 +61,8 @@ export function SpeedSection({ speed, density, weak, onView }: { speed: Dashboar
             <span className="dash-avg" style={{ bottom: pct(median) }}>
               {/* A vista solo il numero, fuori dalle barre; per intero ai lettori di schermo */}
               <span aria-hidden="true">{median}</span>
+              {/* Cos'è la linea, piccolo a destra sopra la linea (dove le barre sono le più basse) */}
+              <span className="dash-avg-name" aria-hidden="true">{t(vsMeta ? 'dash.avgNameMeta' : 'dash.avgNameTier')}</span>
               <span className="visually-hidden">{t(vsMeta ? 'dash.avgMeta' : 'dash.avgTier', { n: median })}</span>
             </span>
           )}

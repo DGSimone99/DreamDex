@@ -23,17 +23,20 @@ const SHEET_OUT_MS = 220;
  * Scheda Meta, solo informativa (il voto non la usa): in alto il tuo team con la posizione e l'uso di ogni membro (sei
  * caselle uguali, in colonna con le carte sotto; fuori dai più usati "#–"), sotto i più usati del meta come carte della
  * lista, in ordine di uso; a destra la scheda del Pokémon scelto (il #1 all'inizio), con in fondo "Contro il tuo team"
- * (dai dati della Coverage meta del voto) e i link alla Coverage meta (`onCoverage`).
+ * (dai dati della Coverage meta del voto; col Meta a sé da quelli della prova di sfondamento) e i link alla Coverage meta
+ * (`onCoverage`) o alla scheda Meta dell'Analisi (`onMetaThreat`).
  * Telefono e tablet: la scheda si apre toccando una carta o un membro, come il dettaglio della lista Pokémon (sale dal
  * basso a tutto schermo sul telefono, entra da destra sul tablet); "Torna al meta", Esc, il gesto indietro o un tocco
  * sul velo la chiudono.
  * `onCollapseTeam`: riduce il team, dal pulsante in fondo alla scheda quando non ci sta (solo col team aperto, sul PC).
  */
-export function MetaTab({ team, data, rating = null, onCoverage, onCollapseTeam, teamCollapsed = false }: {
+export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, onCollapseTeam, teamCollapsed = false }: {
   team: TeamSet[];
   data?: EngineData;
   rating?: TeamRating | null;
   onCoverage?: (side: 'defense' | 'offense', species: string) => void;
+  /** Dove il Meta è un'area a sé (`rating.breakthrough`): "Contro il tuo team" porta alla scheda Meta dell'Analisi su questo Pokémon, al posto della Coverage meta. */
+  onMetaThreat?: (species: string) => void;
   onCollapseTeam?: () => void;
   teamCollapsed?: boolean;
 }) {
@@ -73,7 +76,10 @@ export function MetaTab({ team, data, rating = null, onCoverage, onCollapseTeam,
   const max = board.top[0]?.usage ?? 1;
   const inTop = (name: string) => board.top.some(e => toID(e.name) === toID(name));
   const profile = selected ? metaProfile(data?.stats ?? null, selected) : null;
-  const versus = profile && !data?.ignoreMeta ? metaVersus(rating, profile.name, team) : null;
+  // Col Meta a sé (rating.breakthrough) i conti della prova di sfondamento, come il voto; se no quelli della Coverage meta
+  const breakRow = profile && !data?.ignoreMeta && rating?.breakthrough
+    ? rating.breakthrough.rows.find(row => toID(row.species) === toID(profile.name)) ?? null : null;
+  const versus = profile && !data?.ignoreMeta && !rating?.breakthrough ? metaVersus(rating, profile.name, team) : null;
   const sheetModal = small && sheetOpen && !!profile;
   useSheet(sheetModal, section, '.sheet-scrim, .meta-back, .meta-profile', closeSheet);
   // Dalla scheda alla Coverage meta: la finestra si chiude subito (la sezione cambia)
@@ -81,6 +87,11 @@ export function MetaTab({ team, data, rating = null, onCoverage, onCollapseTeam,
     if (sheetModal) { window.clearTimeout(closeTimer.current); setSheetClosing(false); setSheetOpen(false); }
     onCoverage(side, species);
   });
+  // Col Meta a sé la Coverage meta non c'è più in Offesa e Difesa: il link va alla scheda Meta dell'Analisi
+  const toMeta = rating?.breakthrough && onMetaThreat ? ((species: string) => {
+    if (sheetModal) { window.clearTimeout(closeTimer.current); setSheetClosing(false); setSheetOpen(false); }
+    onMetaThreat(species);
+  }) : undefined;
 
   // Meta spento (la sezione è disattivata nella barra): niente da mostrare
   if (data?.ignoreMeta) return <section aria-label={t('tabs.meta')} className="meta-tab"><p className="note">{t('meta.off')}</p></section>;
@@ -93,7 +104,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onCollapseTeam,
         {board.team.length > 0 && (
           <div className="meta-team" role="group" aria-label={t('meta.team')}>
             <div className="meta-head">
-              <h3 className="meta-plate" aria-hidden="true">{t('meta.team')}</h3>
+              <h2 className="meta-plate" aria-hidden="true">{t('meta.team')}</h2>
               {/* "#–" si spiega anche senza fumetto (al tocco non c'è): una nota accanto all'uso medio */}
               <span className="meta-note">
                 {board.average !== null && t('meta.average', { pct: formatPercent(lang, board.average) })}
@@ -125,7 +136,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onCollapseTeam,
           </div>
         )}
         <div className="meta-head">
-          <h3 className="meta-plate">{t('meta.board')}</h3>
+          <h2 className="meta-plate">{t('meta.board')}</h2>
           <span className="meta-note">{t('meta.boardNote', { n: board.top.length })}</span>
         </div>
         <ul className="meta-grid" aria-label={t('meta.board')}>
@@ -143,7 +154,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onCollapseTeam,
           <Icon name="prev" /> {t('meta.back')}
         </button>
       )}
-      {profile && <MetaProfileCard profile={profile} inTop={inTop} onSelect={choose} versus={versus} onCoverage={toCoverage}
+      {profile && <MetaProfileCard profile={profile} inTop={inTop} onSelect={choose} versus={versus} breakRow={breakRow} team={team} onCoverage={toMeta ? undefined : toCoverage} onMetaThreat={toMeta}
         onMore={teamCollapsed || small ? undefined : onCollapseTeam} sheet={sheetModal} />}
     </section>
   );

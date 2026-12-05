@@ -20,14 +20,16 @@ async function importText(user: ReturnType<typeof userEvent.setup>, text: string
   await user.clear(screen.getByLabelText('Testo Showdown'));
   await user.click(screen.getByLabelText('Testo Showdown'));
   await user.paste(text);
-  await user.click(screen.getByRole('button', { name: 'Importa' }));
+  await user.click(screen.getByRole('button', { name: /^(Importa|Sostituisci il team)$/ }));
 }
 
 describe('Annulla dopo Importa e dopo un team salvato', () => {
-  it('import sopra un team: "Team importato" e Annulla riporta il team di prima', async () => {
+  it('import sopra un team: il pulsante dice "Sostituisci il team", poi "Team importato" e Annulla riporta il team di prima', async () => {
     const user = userEvent.setup();
     render(<App data={fixtureData} initialLang="it" />);
     for (const name of ['Great Tusk', 'Gholdengo']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
+    // Col team già fatto il pulsante dice che lo sostituisce
+    expect(screen.getByRole('button', { name: 'Sostituisci il team' })).toBeInTheDocument();
     await importText(user, 'Garchomp @ Rocky Helmet\nAbility: Rough Skin\n- Earthquake');
     expect(names()).toEqual(['Garchomp']);
     expect(screen.getByRole('status')).toHaveTextContent('Team importato');

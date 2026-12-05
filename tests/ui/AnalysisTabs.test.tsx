@@ -26,7 +26,7 @@ async function setup(names = ['Great Tusk', 'Gholdengo']) {
 describe('schede interne di Analisi', () => {
   it('schede interne con Panoramica di default', async () => {
     await setup();
-    expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Panoramica', 'Coaching', 'Offesa', 'Difesa', 'Velocità', 'Ruoli e Bonus']);
+    expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Panoramica', 'Coaching', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
     // I Ruoli non hanno più una scheda loro: stanno in Bonus/Malus, sottoscheda Ruoli
     expect(within(views()).queryByRole('tab', { name: 'Ruoli' })).toBeNull();
     // Il voto di ogni area nella sua scheda, non nella Panoramica
@@ -102,7 +102,8 @@ describe('schede interne di Analisi', () => {
   });
 
   it('Coaching: badge coi problemi del Coaching (lo stesso numero della barra laterale), grigio col team incompleto anche coi gravi; il nome resta "Coaching"', async () => {
-    // Scoperti in difesa contro Fire, Water e Ground (nella Coverage tipi della Difesa): tre problemi gravi (in attacco nessun tipo scoperto)
+    // Scoperti in difesa contro Fire, Water e Ground (nella Coverage tipi della Difesa): tre problemi gravi (in attacco nessun tipo scoperto),
+    // più una minaccia del Meta "Senza risposta" (grave anche lei dal 2026-12-04)
     await setup(['Great Tusk', 'Gholdengo', 'Kingambit']);
     const tab = within(views()).getByRole('tab', { name: 'Coaching' });
     const badge = tab.querySelector('.tab-badge')!;
@@ -111,7 +112,7 @@ describe('schede interne di Analisi', () => {
     expect(badge).toHaveClass('minor');
     const total = Number(badge.textContent);
     expect(screen.getByRole('tab', { name: 'Analisi' })).toHaveAccessibleDescription(new RegExp(`${total} problemi`));
-    expect(tab.getAttribute('title')).toMatch(/^3 gravi( · \d+ minor[ei])?$/);
+    expect(tab.getAttribute('title')).toMatch(/^4 gravi( · \d+ minor[ei])?$/);
   });
 
   it('Coaching: badge e barra laterale non contano le debolezze in comune (non sono nella lista del Coaching)', async () => {
@@ -181,11 +182,11 @@ describe('schede interne di Analisi', () => {
 });
 
 describe('telefono: Analisi senza Panoramica', () => {
-  it('si apre sul Coaching, cinque schede e il voto del team a destra (non è una scheda) che apre le aree', async () => {
+  it('si apre sul Coaching, sei schede e il voto del team a destra (non è una scheda) che apre le aree', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 599px)' || query === '(max-width: 1099px)', media: query, addEventListener() {}, removeEventListener() {} }));
     try {
       await setup();
-      expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Coaching', 'Offesa', 'Difesa', 'Velocità', 'Ruoli e Bonus']);
+      expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Coaching', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
       expect(within(views()).getByRole('tab', { name: 'Coaching' })).toHaveAttribute('aria-selected', 'true');
       const grade = within(panel()).getByRole('button', { name: /^Voto [SABCD], \d+ su 100/ });
       expect(grade.closest('.analysis-grade')).not.toBeNull();

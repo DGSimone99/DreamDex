@@ -11,6 +11,10 @@ import { emptySet, importShowdown, mostCommonSet, type TeamSet } from '../../src
 import { rateTeam, ratingThreats } from '../../src/engine/rating';
 import { fixtureData, fixtureStats, gholdengo, tusk } from '../fixtures/data';
 import { megaData } from '../fixtures/megaData';
+
+/** Il doppio: il Meta non è un'area a sé, il Coaching usa ancora la regola delle Coverage meta. */
+const doublesData = { ...fixtureData, formatId: 'natdexdoubles' as const };
+const DOUBLES = { ...DEFAULT_FORMAT, formatId: 'natdexdoubles' as const };
 import { adviceOf } from '../helpers/coach';
 
 const junk = (species: string): TeamSet => ({ ...emptySet(species), moves: ['Splash'] });
@@ -23,7 +27,8 @@ describe('coachTeam', () => {
     // Gravi solo i tipi che nessuno regge sul lato peggiore (weak della Coverage tipi della Difesa)
     const { weak } = rateTeam([tusk, gholdengo], fixtureData, 'it')!.defense.coverageTypes;
     expect(weak).toEqual(['Fire', 'Water', 'Ground', 'Ghost']);
-    expect(coaching.problems.filter(p => p.severity === 'serious').map(p => p.key)).toEqual(weak.map(type => `defense:${type}`));
+    // Le minacce "Senza risposta" del Meta sono gravi anche loro (2026-12-04): qui contano solo i tipi
+    expect(coaching.problems.filter(p => p.severity === 'serious' && p.category !== 'meta').map(p => p.key)).toEqual(weak.map(type => `defense:${type}`));
     // 4 gravi in difesa e una riga di ruoli: "coperto poco" in difesa e in attacco non è più un problema del Coaching (2026-11-24);
     // Pivot e Rimozione Strumenti sono voci minori: nessun problema "Ruoli importanti mancanti"
     expect(coaching.problems.filter(p => p.category !== 'meta')).toHaveLength(5);
@@ -223,10 +228,10 @@ describe('chiavi dei problemi e minacce del meta', () => {
     expect(problems.filter(p => p.category !== 'defense').every(p => p.counts === undefined)).toBe(true);
   });
 
-  it('col meta, una minaccia scoperta da un lato solo non è un problema', () => {
-    const coaching = coachTeam(team, DEFAULT_FORMAT, fixtureData);
-    const rating = rateTeam(team, fixtureData, 'it');
-    const open = ratingThreats(rating, fixtureData).filter(t => !t.handledBy.length);
+  it('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta da un lato solo non è un problema', () => {
+    const coaching = coachTeam(team, DOUBLES, doublesData);
+    const rating = rateTeam(team, doublesData, 'it');
+    const open = ratingThreats(rating, doublesData).filter(t => !t.handledBy.length);
     // Nessuno regge Great Tusk e Gholdengo (Coverage meta della Difesa), ma qualcuno li manda KO in due colpi
     expect(open.map(t => t.name)).toEqual(['Great Tusk', 'Gholdengo']);
     expect(rating!.offense.coverageMeta!.holes).toEqual([]);
@@ -235,17 +240,17 @@ describe('chiavi dei problemi e minacce del meta', () => {
     expect(Object.keys(coaching.threatFixes)).toEqual(open.map(t => t.name));
   });
 
-  it('col meta, una minaccia scoperta dai due lati (nessuno la regge, nessuno la manda KO in due colpi) è un problema minore, uno solo', () => {
+  it('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta dai due lati (nessuno la regge, nessuno la manda KO in due colpi) è un problema minore, uno solo', () => {
     // Set vuoti: nessuna mossa, nessuno manda KO nessuno; Snorlax e Tyranitar reggono qualcuno
     const weak = [emptySet('Snorlax'), emptySet('Tyranitar')];
-    const coaching = coachTeam(weak, DEFAULT_FORMAT, fixtureData);
-    const rating = rateTeam(weak, fixtureData, 'it');
-    const open = ratingThreats(rating, fixtureData).filter(t => !t.handledBy.length).map(t => t.name);
+    const coaching = coachTeam(weak, DOUBLES, doublesData);
+    const rating = rateTeam(weak, doublesData, 'it');
+    const open = ratingThreats(rating, doublesData).filter(t => !t.handledBy.length).map(t => t.name);
     // I buchi sono combinazioni di tipi: si nomina il Pokémon che le rappresenta (come la Coverage meta dell'Offesa)
     const meta = rating!.offense.coverageMeta!;
     const unhit = meta.holes.map(label => meta.rows.find(r => r.label === label)!.species);
     const both = open.filter(name => unhit.includes(name));
-    expect(both).toEqual(['Great Tusk', 'Kingambit', 'Garchomp']);
+    expect(both).toEqual(['Great Tusk', 'Kingambit']);
     // Scoperte da un lato solo (qualcuno le regge, nessuno le manda KO): nessun problema
     expect(unhit.filter(name => !open.includes(name)).length).toBeGreaterThan(0);
     expect(coaching.problems.filter(p => p.category === 'meta').map(p => p.key)).toEqual(both.map(s => `meta:${s}`));
@@ -257,7 +262,7 @@ describe('chiavi dei problemi e minacce del meta', () => {
     }
     // Niente più problemi "Scoperto in attacco" a parte
     expect(coaching.problems.some(p => p.category === 'metaHit')).toBe(false);
-    expect(coachTeam(weak, DEFAULT_FORMAT, fixtureData, 'en').problems.find(p => p.key === 'meta:Great Tusk')!.text)
+    expect(coachTeam(weak, DOUBLES, doublesData, 'en').problems.find(p => p.key === 'meta:Great Tusk')!.text)
       .toBe('Unanswered threat: Great Tusk. Nobody takes its hits well and nobody 2HKOs it');
   });
 

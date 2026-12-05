@@ -132,6 +132,12 @@
 .fill-skeleton .fill-mon.is-mine .fill-mon-sprite > .sprite { opacity: 0.5; }
 .fill-mon-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); line-height: 1.2; color: var(--muted); }
 .fill-mon.is-new .fill-mon-name { color: var(--text); font-weight: 600; }
+/* Il nome come sulle carte (FormeName): la forma piccola va sotto la specie quando accanto non entra, mai coi puntini */
+.fill-mon-name .pick-name { flex-wrap: wrap; justify-content: center; gap: 0 var(--sp-1); }
+.fill-mon-name .pick-name b { font: inherit; }
+.fill-mon-name .pick-name .pick-forme { font-size: var(--fs-label); line-height: 1.2; letter-spacing: 0.02em; white-space: normal; text-align: center; }
+.fill-mon-name .pick-name .mega-mark .mega-icon { width: 13px; height: 13px; }
+.fill-keep-name .pick-name b { font: inherit; }
 /* Segni sullo sprite, in alto a destra: la matita (set cambiato) e il cuore (nei tuoi preferiti, come nelle Liste) */
 .fill-mon-mark { position: absolute; top: 2px; right: 0; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--ground); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
 .fill-mon-mark .icon { width: 10px; height: 10px; color: var(--accent); }

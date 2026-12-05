@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
 import { findProblems } from '../../src/engine/coach';
@@ -10,6 +9,7 @@ import { dashboardData } from '../../src/engine/overviewDashboard';
 import { rateTeam } from '../../src/engine/rating';
 import { mostCommonSet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData, fixtureStats } from '../fixtures/data';
+import { SAMPLE_TEAMS } from '../fixtures/sampleTeams';
 
 /**
  * Regola dei tooltip (2026-11-23): una riga mostra la forbice dei tiri solo se è il minimo e il massimo veri del colpo che
@@ -19,11 +19,10 @@ import { fixtureData, fixtureStats } from '../fixtures/data';
 type Pair = { where: string; range: PctRange | null | undefined; pct: number | null | undefined };
 const inside = ({ range, pct }: Pair) => !range || pct == null || (range[0] <= pct && pct <= range[1]) || (pct === 100 && range[1] >= 100);
 
-const reference = JSON.parse(readFileSync('tests/fixtures/referenceTeams.json', 'utf8')) as { name: string; team: TeamSet[] }[];
 // Squadre col meteo del compagno (sole, pioggia, sabbia), danze d'attacco e di difesa, schermi, Tera/Z
 const picked = ['Team di Simone', 'A2 Stall Garganacl', 'A5 Hyper Offense', 'A6 Rain', 'A7 Sand', 'A8 Sun', 'A10 Webs HO', 'S11 torn z chomp'];
 const teams: { name: string; team: TeamSet[] }[] = [
-  ...picked.map(name => reference.find(t => t.name === name)!).filter(Boolean),
+  ...picked.map(name => SAMPLE_TEAMS.find(t => t.name === name)!),
   { name: 'fixture', team: ['Great Tusk', 'Gholdengo', 'Kingambit', 'Corviknight', 'Toxapex', 'Rotom-Wash'].map(n => mostCommonSet(fixtureStats, n)!) },
 ];
 

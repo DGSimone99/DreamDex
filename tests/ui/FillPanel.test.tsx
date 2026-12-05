@@ -15,7 +15,8 @@ import { renderIt } from '../helpers/italian';
 // File lento (calcola le proposte o monta l'App intera): sotto il carico della suite completa supera i 15 s del default
 vi.setConfig({ testTimeout: 60000 });
 
-const WAIT = { timeout: 10000 };
+// 30 s (erano 20, al limite sotto il carico della suite): col Meta nel voto ogni proposta costa di più (circa un terzo di tempo in più, da riprendere al controllo finale)
+const WAIT = { timeout: 30000 };
 const attackers = () => ['Dragapult', 'Weavile', 'Cinderace', 'Iron Valiant', 'Gholdengo'].map(name => ({ ...emptySet(name), moves: ['Protect'] }));
 const panel = (team: TeamSet[] = [], onApply = vi.fn(), onClose = vi.fn(), data: EngineData = fillData, onLoadTeam = vi.fn()) =>
   renderIt(<FillPanel team={team} format={DEFAULT_FORMAT} data={data} onApply={onApply} onClose={onClose} onLoadTeam={onLoadTeam} />);

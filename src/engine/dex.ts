@@ -25,10 +25,17 @@ const BANNED_TIERS = new Set(['Uber', 'AG', 'Illegal', 'Unreleased']);
 const excluded = (nonstandard: string | null | undefined) =>
   !!nonstandard && EXCLUDED_NONSTANDARD.has(nonstandard);
 
+// La libreria rifà la ricerca del nome a ogni richiesta, e il voto la chiede centinaia di migliaia di volte
+const speciesCache = new Map<string, Species | null>();
 export function getSpecies(name: string): Species | null {
   if (!name) return null;
-  const species = dex.species.get(name);
-  return species?.exists ? species : null;
+  let found = speciesCache.get(name);
+  if (found === undefined) {
+    const species = dex.species.get(name);
+    found = species?.exists ? species : null;
+    speciesCache.set(name, found);
+  }
+  return found;
 }
 
 const PRIMAL_ORBS: Record<string, [base: string, forme: string]> = {
@@ -137,14 +144,34 @@ export const STAT_ABILITIES: Record<string, Partial<Record<'atk' | 'def' | 'spa'
   furcoat: { def: 2 }, icescales: { spd: 2 }, parentalbond: { atk: 1.25, spa: 1.25 },
 };
 
-/** Statistiche base della forma in battaglia, con l'effetto delle abilità che le cambiano sempre. */
+type StatMult = Partial<Record<'atk' | 'def' | 'spa' | 'spd', number>>;
+
+/**
+ * Strumenti che cambiano una statistica solo a certi Pokémon (senza, il Pokémon non è lui): Thick Club, Light Ball,
+ * Eviolite, gli strumenti di Clamperl. Gli strumenti di set (Choice, Assault Vest, Life Orb) restano fuori: sono una
+ * scelta del set e contano già nei danni, nella Velocità e nelle regole delle Choice.
+ */
+const STAT_ITEMS: Record<string, { holds: (species: Species) => boolean; mult: StatMult }> = {
+  thickclub: { holds: s => s.baseSpecies === 'Cubone' || s.baseSpecies === 'Marowak', mult: { atk: 2 } },
+  lightball: { holds: s => s.baseSpecies === 'Pikachu', mult: { atk: 2, spa: 2 } },
+  eviolite: { holds: s => !!s.nfe, mult: { def: 1.5, spd: 1.5 } },
+  deepseatooth: { holds: s => s.name === 'Clamperl', mult: { spa: 2 } },
+  deepseascale: { holds: s => s.name === 'Clamperl', mult: { spd: 2 } },
+};
+
+/** Statistiche base della forma in battaglia, con l'effetto delle abilità e degli strumenti di specie che le cambiano sempre. */
 export function effectiveStats(set: { species: string; item: string; ability: string }): Species['baseStats'] {
   const species = battleSpecies(set);
   const base = species?.baseStats ?? { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
-  const mult = STAT_ABILITIES[toID(battleAbility(set))];
-  if (!mult) return base;
+  const byAbility = STAT_ABILITIES[toID(battleAbility(set))];
+  const byItem = STAT_ITEMS[toID(set.item)];
+  const itemMult = byItem && species && byItem.holds(species) ? byItem.mult : undefined;
+  if (!byAbility && !itemMult) return base;
   const stats = { ...base };
-  for (const [stat, m] of Object.entries(mult) as ['atk' | 'def' | 'spa' | 'spd', number][]) stats[stat] = Math.round(base[stat] * m);
+  for (const stat of ['atk', 'def', 'spa', 'spd'] as const) {
+    const m = (byAbility?.[stat] ?? 1) * (itemMult?.[stat] ?? 1);
+    if (m !== 1) stats[stat] = Math.round(base[stat] * m);
+  }
   return stats;
 }
 

@@ -12,11 +12,17 @@ export type TypeName = (typeof TYPES)[number];
 /** Codici di damageTaken di Showdown: 0 neutro, 1 debole, 2 resiste, 3 immune. */
 const CODE_TO_MULTIPLIER = [1, 2, 0.5, 0];
 
+// Per tipo che si difende, la tabella di quanto subisce: letta dalla libreria una volta sola
+const takenBy = new Map<string, Record<string, number> | undefined>();
+function damageTaken(defType: string): Record<string, number> | undefined {
+  if (!takenBy.has(defType)) takenBy.set(defType, dex.types.get(defType).damageTaken as Record<string, number> | undefined);
+  return takenBy.get(defType);
+}
+
 export function effectiveness(attack: TypeName, defTypes: readonly string[]): number {
-  return defTypes.reduce((mult, defType) => {
-    const code = dex.types.get(defType).damageTaken?.[attack] ?? 0;
-    return mult * (CODE_TO_MULTIPLIER[code] ?? 1);
-  }, 1);
+  let mult = 1;
+  for (const defType of defTypes) mult *= CODE_TO_MULTIPLIER[damageTaken(defType)?.[attack] ?? 0] ?? 1;
+  return mult;
 }
 
 const ABILITY_MODIFIERS: Record<string, Partial<Record<TypeName, number>>> = {

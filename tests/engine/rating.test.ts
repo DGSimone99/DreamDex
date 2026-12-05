@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { teamNeeds } from '../../src/engine/needs';
-import { ARCHETYPE_WEIGHTS, gradeFor, memberIssues, rateTeam, typeSafety } from '../../src/engine/rating';
+import { ARCHETYPE_WEIGHTS, gradeFor, memberIssues, rateTeam, typeSafety, withMetaWeight } from '../../src/engine/rating';
 import { teamOffense } from '../../src/engine/offense';
 import { teamDefense } from '../../src/engine/defense';
 import type { EngineData } from '../../src/engine/data';
@@ -81,7 +81,9 @@ describe('rateTeam', () => {
     expect(value(rating, 'defense')).toBe(teamDefense([tusk, gholdengo], fixtureData).value);
     expect(rating.defense.members.map(m => m.species)).toEqual(['Great Tusk', 'Gholdengo']);
     // Un team incompleto si giudica come balance
-    expect(rating.weights.defense!).toBeCloseTo(ARCHETYPE_WEIGHTS.balance.defense / 100);
+    // Col Meta a sé la sua quota esce da Difesa e Offesa (withMetaWeight)
+    expect(rating.weights.defense!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.balance).defense / 100);
+    expect(rating.weights.meta!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.balance).meta / 100);
     // La Coverage offensiva non è più un'area: è dentro l'Offesa
     expect(rating.areas.some(a => a.key === 'coverage')).toBe(false);
     // Offesa: il danno vero dei set contro i difensori del meta
@@ -89,16 +91,16 @@ describe('rateTeam', () => {
   });
 
   it('voto complessivo pesato, provvisorio con meno di 6 membri', () => {
-    // Pesi effettivi delle aree (somma 1); il Meta non pesa, è una penalità
+    // Pesi effettivi delle aree (somma 1), Meta compreso
     expect(Object.values(rating.weights).reduce((a, b) => a + b!, 0)).toBeCloseTo(1);
-    const base = rating.areas.filter(a => a.key !== 'meta').reduce((acc, a) => acc + rating.weights[a.key]! * a.value!, 0);
+    const base = rating.areas.reduce((acc, a) => acc + rating.weights[a.key]! * a.value!, 0);
     expect(Math.abs(rating.base - Math.round(base))).toBeLessThanOrEqual(1);
-    expect(rating).toMatchObject({ overall: rating.base, provisional: true });
+    expect(rating).toMatchObject({ overall: rating.base - rating.penalty.total + rating.bonus.total, provisional: true });
   });
 
   it('ordine e nomi delle aree', () => {
-    // Il Meta non è più un'area: le minacce sono nella Coverage meta della Difesa
-    expect(rating.areas.map(a => a.label)).toEqual(['Difesa', 'Offesa', 'Velocità']);
+    // Il Meta è un'area a sé (la prova di sfondamento)
+    expect(rating.areas.map(a => a.label)).toEqual(['Difesa', 'Offesa', 'Velocità', 'Meta']);
   });
 
   it('team completo: non provvisorio', () => {
@@ -134,7 +136,7 @@ describe('pesi secondo il tipo di team', () => {
 });
 
 describe('il meta conta solo nella sua area', () => {
-  it("Offesa, Difesa, Velocità e Ruoli si misurano contro il meta; niente area Meta", () => {
+  it("col meta c'è l'area Meta (la prova di sfondamento); senza meta non c'è", () => {
     const team = ['Great Tusk', 'Gholdengo', 'Kingambit', 'Corviknight', 'Toxapex', 'Rotom-Wash'].map(n => mostCommonSet(fixtureStats, n)!);
     const on = rateTeam(team, fixtureData)!;
     const off = rateTeam(team, { ...fixtureData, ignoreMeta: true })!;
@@ -144,7 +146,10 @@ describe('il meta conta solo nella sua area', () => {
     // Ruoli coperti: al più una voce di differenza
     expect(Math.abs(on.roles.covered - off.roles.covered)).toBeLessThanOrEqual(1);
     expect(on.roles.total).toBe(off.roles.total);
-    expect(on.areas.some(a => a.key === 'meta')).toBe(false);
+    expect(on.areas.some(a => a.key === 'meta')).toBe(true);
+    expect(on.breakthrough).not.toBeNull();
+    expect(off.areas.some(a => a.key === 'meta')).toBe(false);
+    expect(off.breakthrough).toBeNull();
     expect(on.meta).not.toBeNull();
   });
 });

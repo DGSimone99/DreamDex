@@ -22,8 +22,7 @@ describe('caso corto delle medaglie Bonus/Malus', () => {
     expect(short('sharedWeak', items, 'en')).toBe('Nobody resists: Acqua (3 weak), Elettro (2)');
   });
 
-  it('Tipi doppioni e Hazard doppio: il numero e il nome', () => {
-    expect(short('sameType', [item('', { n: '3', type: 'Acqua' }), item('', { n: '3', type: 'Volante' })])).toBe('3 Acqua, 3 Volante');
+  it('Hazard doppio: il numero e il nome', () => {
     expect(short('hazardDuplicate', [item('', { n: '2', hazard: 'Stealth Rock' }), item('', { n: '2', hazard: 'Spikes' })], 'en')).toBe('2 Stealth Rock, 2 Spikes');
   });
 
@@ -52,16 +51,13 @@ describe('caso corto delle medaglie Bonus/Malus', () => {
     expect(short('trickRoomFast', [item('', { list: 'Dragapult, Weavile' })])).toBe('Rallenta Dragapult, Weavile');
   });
 
-  it('Scontro di climi, Clima sfruttato, Scudo del clima, Rete di sicurezza', () => {
+  it('Scontro di climi, Clima sfruttato', () => {
     expect(short('weatherClash', [item('', { kind: 'Meteo', list: 'Pelipper (Piovischio), Hippowdon (Sabbiafiume)' })])).toBe('Meteo: Pelipper, Hippowdon');
     expect(short('conditionUsed', [item('', { condition: 'La pioggia', setter: 'Pelipper', list: 'Barraskewda, Kingdra' })])).toBe('La pioggia per Barraskewda, Kingdra');
-    expect(short('weatherHelp', [item('', { condition: 'Sun', setter: 'Ninetales', list: 'Great Tusk' })], 'en')).toBe('Sun helps Great Tusk');
-    expect(short('weakCovered', [item('Ogni debolezza condivisa ha chi la resiste')])).toBe('Ogni debolezza ha chi la resiste');
   });
 
-  it('niente corto senza i pezzi, per i tipi vari, o se non è più corto del lungo', () => {
+  it('niente corto senza i pezzi, o se non è più corto del lungo', () => {
     expect(short('defenseHole', [item('Nessuno regge Acqua')])).toBeNull();
-    expect(short('typeVariety', [item('11 tipi diversi', { n: '11' })])).toBeNull();
     expect(shortCase('defenseHole', [item('Nessuno regge Acqua', { type: 'Acqua' })], 'it', 'Nessuno regge Acqua')).toBeNull();
   });
 
