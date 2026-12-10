@@ -293,7 +293,6 @@ Bold Nature
   it('in singolo: al massimo un core difensivo e uno offensivo, e niente punti nascosti nella base', () => {
     const r = rateTeam(team, { ...fixtureData, formatId: 'ou' })!;
     const count = (key: string) => r.bonus.items.filter(i => i.catalog === key).length;
-    expect(count('coreTrio')).toBe(0);
     expect(count('coreDefense')).toBeLessThanOrEqual(1);
     expect(count('coreOffense')).toBeLessThanOrEqual(1);
     expect(count('pivotChain')).toBeLessThanOrEqual(1);
@@ -305,24 +304,31 @@ Bold Nature
     expect(r.overall).toBe(Math.min(100, Math.max(0, r.base - r.penalty.total + r.bonus.total)));
   });
 
-  it('il voto porta i core contati, per disegnarli; in doppio niente', () => {
+  it('il voto porta i core contati, per disegnarli; in doppio i due core del doppio (2026-12-08)', () => {
     const data = { ...fixtureData, formatId: 'ou' as const };
     const r = rateTeam(team, data)!;
     const def = defensiveCore(team, heldByOf(r.defense.coverageTypes.rows));
     expect(r.coreDefense?.members ?? null).toEqual(def?.members ?? null);
     expect(r.coreOffense?.members ?? null).toEqual(offensiveCore(team, teamOffense(team, data))?.members ?? null);
-    const d = rateTeam(team, { ...fixtureData, formatId: 'natdexdoubles' })!;
+    const doubles = { ...fixtureData, formatId: 'natdexdoubles' as const };
+    const d = rateTeam(team, doubles)!;
     expect(d.coreDefense).toBeNull();
     expect(d.coreOffense).toBeNull();
+    expect(r.coreSynergy).toBeNull();
+    expect(r.coreControl).toBeNull();
   });
 
-  it('il catalogo del singolo ha le voci nuove al posto del vecchio core a tre; in doppio resta il core a tre', () => {
+  it('il catalogo ha le voci nuove al posto del vecchio core a tre; in doppio i core del doppio (2026-12-08)', () => {
     const singles = bonusMalusCatalog('it').map(e => e.key);
     expect(singles).toEqual(expect.arrayContaining(['coreDefense', 'coreOffense', 'pivotChain', 'pivotLink']));
     expect(singles).not.toContain('coreTrio');
     const doubles = bonusMalusCatalog('it', DOUBLES_RULES).map(e => e.key);
-    expect(doubles).toContain('coreTrio');
-    for (const key of ['coreDefense', 'coreOffense', 'pivotChain']) expect(doubles).not.toContain(key);
+    expect(doubles).not.toContain('coreTrio');
+    expect(doubles).toEqual(expect.arrayContaining(['coreSynergy', 'coreControl', 'pivotChain', 'pivotLink']));
+    expect(doubles).not.toContain('coreDefense');
+    expect(doubles).not.toContain('coreOffense');
+    expect(singles).not.toContain('coreSynergy');
+    expect(singles).not.toContain('coreControl');
   });
 
   it('i testi del catalogo riportano i punti', () => {

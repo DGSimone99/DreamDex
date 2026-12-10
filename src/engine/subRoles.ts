@@ -1,3 +1,4 @@
+import { PROTECT_MOVES, REDIRECT_MOVES } from './clashRules';
 import { battleAbility, battleSpecies, dex, getMove, getSpecies, hasPriorityAttack, isDefined, STAT_ABILITIES, toID } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
 import { mostCommonSet, type TeamSet } from './sets';
@@ -48,8 +49,6 @@ export const ATTACKER_ROLES: SubRole[] = ['physicalAttacker', 'specialAttacker']
  * mostrati di un membro (carte, filtri, somiglianza, "Porta / Toglie"): la lista è DOUBLES_LIST, vedi rolesListFor.
  */
 export const DOUBLES_ROLES: SubRole[] = ['protect', 'fakeOut', 'spread', 'redirector', 'firstStrike'];
-const PROTECT = new Set(['protect', 'detect', 'spikyshield', 'kingsshield', 'banefulbunker', 'silktrap', 'burningbulwark', 'obstruct']);
-const REDIRECT = new Set(['followme', 'ragepowder']);
 /** La mossa è un attacco che in doppio colpisce più bersagli (Earthquake, Heat Wave). */
 export const isSpreadMove = (move: { category: string; target: string } | undefined | null): boolean =>
   !!move && move.category !== 'Status' && SPREAD_TARGETS.has(move.target);
@@ -58,9 +57,9 @@ export const isSpreadMove = (move: { category: string; target: string } | undefi
 function doublesSource(set: TeamSet, role: SubRole, priority: string[]): string | null {
   const moves = set.moves.map(getMove).filter(isDefined);
   const has = (list: Set<string>) => moves.find(m => list.has(m.id))?.name ?? null;
-  if (role === 'protect') return has(PROTECT);
+  if (role === 'protect') return has(PROTECT_MOVES);
   if (role === 'fakeOut') return has(new Set(['fakeout']));
-  if (role === 'redirector') return has(REDIRECT);
+  if (role === 'redirector') return has(REDIRECT_MOVES);
   if (role === 'spread') return moves.find(isSpreadMove)?.name ?? null;
   if (role === 'firstStrike') return has(new Set(['fakeout'])) ?? priority[0] ?? null;
   return null;

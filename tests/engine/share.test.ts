@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_CHOICE, type FormatChoice } from '../../src/engine/formatChoice';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_CHOICE, type FormatChoice, showAllFormats } from '../../src/engine/formatChoice';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { decodeShare, encodeShare } from '../../src/share';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 const team = [
   { ...emptySet('Garchomp'), item: 'Rocky Helmet', ability: 'Rough Skin', moves: ['Earthquake', 'Stealth Rock'], nature: 'Jolly', evs: { atk: 252, spe: 252, hp: 4 } },

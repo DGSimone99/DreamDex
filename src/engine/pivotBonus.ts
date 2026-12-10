@@ -3,6 +3,7 @@ import { battleName, battleSpecies, toID } from './dex';
 import type { TeamDefense } from './defense';
 import type { TeamOffense } from './offense';
 import type { TeamRoles } from './rolesArea';
+import { PIVOT_MOVES } from './roles';
 import type { TeamSet } from './sets';
 import type { TeamSpeed } from './speedArea';
 import { defensiveMultiplier, TYPES } from './types';
@@ -25,7 +26,7 @@ export const PIVOT_STURDY = { meta: 33, types: 43 };
 export const FRAGILE_OFFENSE = 48;
 export const FRAGILE_HOLD = { meta: 17, types: 19 };
 
-const PIVOT_MOVES = new Set(['uturn', 'voltswitch', 'flipturn', 'partingshot', 'teleport', 'shedtail', 'chillyreception']);
+
 
 export interface PivotLink {
   /** 'slow': lento e difensivo, fa entrare un fragile; 'cover': non lento, i compagni parano ogni sua debolezza (ingresso sicuro). */

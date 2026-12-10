@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_FORMAT, type Format } from '../../src/engine/format';
 import {
-  DEFAULT_CHOICE, DEFAULT_MEMORY, normalizeCompetitive, remember, rulesOf, sanitizeChoice, sanitizeMemory, withMultipleMegas,
+  DEFAULT_CHOICE, DEFAULT_MEMORY, normalizeCompetitive, remember, rulesOf, sanitizeChoice, sanitizeMemory, showAllFormats, withMultipleMegas,
   type CompetitiveChoice, type FormatChoice,
 } from '../../src/engine/formatChoice';
 import { initGames } from '../../src/engine/games';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 const comp = (patch: Partial<CompetitiveChoice> = {}): CompetitiveChoice => ({ ...DEFAULT_CHOICE, ...patch });
 
@@ -37,8 +41,9 @@ describe('rulesOf dà le regole di oggi', () => {
 });
 
 describe('normalizeCompetitive', () => {
-  it('Gen 9 col Doppio torna Singolo e primo tier', () => {
-    expect(normalizeCompetitive(comp({ gen: 9, battle: 'doubles', tier: 'OU' }))).toMatchObject({ battle: 'singles', tier: 'OU' });
+  it('Gen 9 col Doppio resta Doppio (Gen 9 Doubles OU, 2026-12-08); un tier del doppio che non esiste diventa OU', () => {
+    expect(normalizeCompetitive(comp({ gen: 9, battle: 'doubles', tier: 'OU' }))).toMatchObject({ battle: 'doubles', tier: 'OU' });
+    expect(normalizeCompetitive(comp({ gen: 9, battle: 'doubles', tier: 'Ubers' }))).toMatchObject({ battle: 'doubles', tier: 'OU' });
   });
   it('un tier che non esiste nella generazione diventa il primo', () => {
     expect(normalizeCompetitive(comp({ gen: 'natdex', tier: 'Anything Goes' })).tier).toBe('OU');
@@ -91,5 +96,20 @@ describe('withMultipleMegas', () => {
     expect(withMultipleMegas({ family: 'free', genLimit: 9, multipleMegas: false })).toMatchObject({ multipleMegas: true });
     const game: FormatChoice = { family: 'game', game: 'sv', allPokedex: false, legendaries: false };
     expect(withMultipleMegas(game)).toBe(game);
+  });
+});
+
+describe('sul sito solo OU e Giochi in arrivo', () => {
+  beforeAll(() => showAllFormats(false));
+  afterAll(() => showAllFormats(true));
+
+  it('una scelta salvata di un tier nascosto diventa OU della stessa generazione', () => {
+    expect(sanitizeChoice({ ...DEFAULT_CHOICE, tier: 'Ubers' })).toEqual(DEFAULT_CHOICE);
+    expect(rulesOf({ ...DEFAULT_CHOICE, gen: 9, tier: 'Anything Goes' }).formatId).toBe('gen9ou');
+  });
+
+  it('una scelta salvata di un gioco torna al formato di base, anche coi dati del gioco', () => {
+    initGames({ sv: { dex: ['sprigatito'] } });
+    expect(sanitizeChoice(DEFAULT_MEMORY.game)).toEqual(DEFAULT_CHOICE);
   });
 });

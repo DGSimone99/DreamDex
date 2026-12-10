@@ -18,6 +18,8 @@
 .rc-id { min-width: 0; }
 .rc-name { margin: 0; font: 800 italic var(--fs-headline)/1.05 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-types { display: flex; gap: var(--sp-3); margin-top: var(--sp-3); }
+/* Doppio: il compagno della minaccia contro cui sono giocate le strade */
+.rc-partner { display: block; margin-top: var(--sp-2); font: 500 var(--fs-small)/1.2 var(--ui); color: var(--muted); }
 .rc-sum { padding-left: var(--sp-8); border-left: 1px solid var(--line); font-size: var(--fs-small); line-height: 1.35; color: var(--muted); white-space: nowrap; }
 .rc-sum b { display: block; font: 700 var(--fs-body)/1.25 var(--ui); color: var(--text); }
 .rc-grade { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); }

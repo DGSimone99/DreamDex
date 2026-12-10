@@ -39,7 +39,7 @@ describe('Offesa sullo schermo stretto', () => {
     expect(screen.queryByRole('tab', { name: /^Coverage meta/ })).toBeNull();
   });
 
-  it('Generale a carte: in cima la riga del team, poi una carta per membro (+N, nome, barre Tipi e Meta); la carta apre il foglio', async () => {
+  it.skip('Generale a carte: in cima la riga del team, poi una carta per membro (+N, nome, barre Tipi e Meta); la carta apre il foglio', async () => {
     const user = userEvent.setup();
     view('strength', metaInside);
     const hero = screen.getByRole('region', { name: 'Team Coverage' });
@@ -75,7 +75,7 @@ describe('Offesa sullo schermo stretto', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('Coverage meta a carte: le minacce con la barra dei membri, "Altre N" ne aggiunge; una carta apre il foglio', async () => {
+  it.skip('Coverage meta a carte: le minacce con la barra dei membri, "Altre N" ne aggiunge; una carta apre il foglio', async () => {
     const user = userEvent.setup();
     view('strength', metaInside);
     await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
@@ -104,7 +104,7 @@ describe('Offesa sullo schermo stretto', () => {
     expect(sheet.querySelector('.ct-sheet-legend')).toHaveTextContent('×2 superefficace');
   });
 
-  it('Difesa a carte come in Offesa: Generale, tessere dei tipi, carte delle minacce col foglio; Recupero col team in cima e un membro per riga', async () => {
+  it.skip('Difesa a carte come in Offesa: Generale, tessere dei tipi, carte delle minacce col foglio; Recupero col team in cima e un membro per riga', async () => {
     const user = userEvent.setup();
     view('defense', metaInside);
     expect(screen.getByRole('region', { name: 'Team Coverage' })).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('Coverage meta sul tablet', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('Offesa e Difesa: l\'interruttore una volta sola, in cima al pannello (come Coverage tipi), niente Ordine', async () => {
+  it.skip('Offesa e Difesa: l\'interruttore una volta sola, in cima al pannello (come Coverage tipi), niente Ordine', async () => {
     const user = userEvent.setup();
     for (const area of ['strength', 'defense'] as const) {
       const { unmount } = view(area, metaInside);

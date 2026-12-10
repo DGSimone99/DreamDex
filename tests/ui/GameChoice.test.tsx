@@ -1,10 +1,15 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { initGames } from '../../src/engine/games';
 import { chooseGame, chooseTier, chosen, confirmFormat, openFormat } from '../helpers/format';
 import { fixtureData } from '../fixtures/data';
+import { showAllFormats } from '../../src/engine/formatChoice';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 // File lento (calcola le proposte o monta l'App intera): sotto il carico della suite completa supera i 15 s del default
 vi.setConfig({ testTimeout: 60000 });

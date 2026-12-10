@@ -1,9 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import type { EngineData } from '../../src/engine/data';
 import { chooseBattle, chooseDex, chooseTier, chosen, confirmFormat, openFormat, tierNames } from '../helpers/format';
+import { showAllFormats } from '../../src/engine/formatChoice';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 const formatButton = () => screen.getByRole('button', { name: /^Formato / });
 import { fixtureData } from '../fixtures/data';
@@ -94,15 +99,15 @@ describe('dati per formato', () => {
     expect(chosen('format-tier')).toBe('ou');
   });
 
-  it('Lotta: Doppio grigio in Gen 9; da Doppio a Gen 9 si va a Gen 9 OU in Singolo', async () => {
+  it('Lotta: da Doppio a Gen 9 si va a Gen 9 Doubles OU (2026-12-08)', async () => {
     const user = userEvent.setup();
     render(<App initialLang="it" data={fixtureData} loadSource={async () => fixtureData} />);
     await chooseBattle(user, 'doubles');
     await chooseDex(user, 'gen9');
     await openFormat(user);
-    expect(chosen('format-tier')).toBe('gen9ou');
-    expect(chosen('format-battle')).toBe('singles');
-    expect(document.querySelector<HTMLInputElement>('input[name="format-battle"][value="doubles"]')!.disabled).toBe(true);
+    expect(chosen('format-tier')).toBe('gen9doublesou');
+    expect(chosen('format-battle')).toBe('doubles');
+    expect(document.querySelector<HTMLInputElement>('input[name="format-battle"][value="doubles"]')!.disabled).toBe(false);
   });
 
   it('Doppio senza dati: il banner col nome del formato', async () => {

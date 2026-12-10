@@ -396,7 +396,14 @@ export const DEFENSE_SHARES = { types: 0.4, meta: 0.4, sustain: 0.2 };
 export const DEFENSE_SHARES_NO_META = { types: 0.8, sustain: 0.2 };
 /** Le quote della Difesa nel formato: senza meta, o col Meta a sé (formatRules.ts metaIsSeparate), tipi e Recupero. */
 export const defenseSharesOf = (data: EngineData): { types: number; meta: number; sustain: number } =>
-  (metaThreats(data).length && !metaIsSeparate(data) ? DEFENSE_SHARES : { ...DEFENSE_SHARES_NO_META, meta: 0 });
+  (hitRules(data).doubles ? DEFENSE_SHARES_DOUBLES
+    : metaThreats(data).length && !metaIsSeparate(data) ? DEFENSE_SHARES : { ...DEFENSE_SHARES_NO_META, meta: 0 });
+/**
+ * Doppio (2026-12-08, utente): la Difesa è solo la Coverage tipi, niente Recupero. Il Recupero ragiona come il singolo
+ * (partite lunghe, tanti cambi, Stealth Rock a ogni entrata) e in doppio toglieva ~23 punti a tutti: sui banchi da torneo
+ * non distingueva i team veri (0 / +0,3), ma teneva bassi i voti (Gen 9 Doubles OU: A da 23 a 52 su 126 senza).
+ */
+export const DEFENSE_SHARES_DOUBLES = { types: 1, meta: 0, sustain: 0 };
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 /** Quota (0–1) dei colpi che il membro regge: pieno 1, a metà 0,5. `side` 0 i fisici, 1 gli speciali, assente tutti. */

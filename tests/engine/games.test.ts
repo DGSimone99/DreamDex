@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { getSpecies } from '../../src/engine/dex';
 import { DEFAULT_FORMAT, type Format } from '../../src/engine/format';
 import { exclusiveOf, gameOf, gameReady, initGames, isLegendary, obtainableIn, withGame } from '../../src/engine/games';
@@ -8,7 +8,7 @@ import { EMPTY_FILTERS, searchPool } from '../../src/engine/filters';
 import { fixtureData, gholdengo, tusk } from '../fixtures/data';
 import { rateTeam } from '../../src/engine/rating';
 import { moveFixes } from '../../src/engine/moveFixes';
-import { DEFAULT_CHOICE, rulesOf, sanitizeChoice } from '../../src/engine/formatChoice';
+import { DEFAULT_CHOICE, rulesOf, sanitizeChoice, showAllFormats } from '../../src/engine/formatChoice';
 
 describe('gioco nel formato', () => {
   it('il gioco blocca il formato su Gen 9 senza meta', () => {
@@ -19,7 +19,9 @@ describe('gioco nel formato', () => {
     expect(withGame({ ...f, allPokedex: true, legendaries: true }, null)).toMatchObject({ game: null, allPokedex: false, legendaries: false });
   });
 
-  it('un gioco salvato rimette il suo blocco', () => {
+  it('un gioco salvato rimette il suo blocco (Giochi aperti)', () => {
+    showAllFormats(true);
+    onTestFinished(() => showAllFormats(false));
     initGames({ sv: { dex: ['sprigatito'] } });
     expect(rulesOf(sanitizeChoice({ family: 'game', game: 'sv', allPokedex: true, legendaries: 'x' })))
       .toMatchObject({ game: 'sv', formatId: 'gen9ag', meta: false, allPokedex: true, legendaries: false });

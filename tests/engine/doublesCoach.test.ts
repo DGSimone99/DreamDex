@@ -8,6 +8,8 @@ import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
 import { fixtureData, fixtureStats } from '../fixtures/data';
+import { DOUBLES_HELPER_ROLES, HELPER_PENALTY, lostHelpers } from '../../src/engine/swapGuard';
+import { rankByTeamGain } from '../../src/engine/teamGain';
 
 const mk = (species: string, ability: string, moves: string[], item = ''): TeamSet =>
   ({ ...emptySet(species), item, ability, moves, nature: 'Adamant', evs: { atk: 252, spe: 252, hp: 4 } });
@@ -87,5 +89,33 @@ describe('doppio: il meteo contro nel coach', () => {
     // Un altro al posto di Incineroar, o via la pioggia
     expect(changes([pelipper, kingdra, garchomp]).solves).toContain(KEY);
     expect(changes([garchomp, kingdra, incineroar]).solves).toContain(KEY);
+  });
+});
+
+describe('doppio: i ruoli d\'aiuto protetti nei cambi (2026-12-05)', () => {
+  const dd: EngineData = { ...fixtureData, formatId: 'natdexdoubles' };
+  const m = (species: string, ability: string, moves: string[]): TeamSet =>
+    ({ ...emptySet(species), ability, moves, nature: 'Adamant', evs: { atk: 252, spe: 252, hp: 4 } });
+  const base = [
+    m('Torkoal', 'Drought', ['Eruption', 'Earth Power', 'Protect']),
+    m('Venusaur', 'Chlorophyll', ['Sludge Bomb', 'Energy Ball', 'Protect']),
+    m('Garchomp', 'Rough Skin', ['Earthquake', 'Dragon Claw', 'Protect']),
+    m('Incineroar', 'Intimidate', ['Fake Out', 'Flare Blitz', 'Knock Off', 'Protect']),
+    m('Rillaboom', 'Grassy Surge', ['Fake Out', 'Grassy Glide', 'Wood Hammer', 'Protect']),
+    m('Amoonguss', 'Regenerator', ['Rage Powder', 'Spore', 'Pollen Puff', 'Protect']),
+  ];
+  const noRedirect = base.map((s, i) => (i === 5 ? { ...s, moves: ['Sludge Bomb', 'Spore', 'Pollen Puff', 'Protect'] } : s));
+
+  it('togliere l\'unico Redirector: il team perde un ruolo d\'aiuto; mai quelli del solo singolo', () => {
+    const before = rateTeam(base, dd)!;
+    expect(before.roles.rows.find(r => r.key === 'redirector')).toMatchObject({ level: 'minor' });
+    expect(lostHelpers(before, rateTeam(noRedirect, dd)!)).toEqual(['redirector']);
+    for (const key of DOUBLES_HELPER_ROLES) expect(['redirector', 'pivot', 'hazards']).toContain(key);
+  });
+
+  it('il cambio di mossa che lo toglie scende di un punto in classifica', () => {
+    const [ranked] = rankByTeamGain([{ set: noRedirect[5], score: 0 }], base, 5, dd, 'it');
+    expect(ranked.teamGain!.lostHelpers).toEqual(['redirector']);
+    expect(ranked.teamGain!.penalty).toBe(HELPER_PENALTY);
   });
 });

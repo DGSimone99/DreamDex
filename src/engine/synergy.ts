@@ -264,7 +264,7 @@ export function usesCondition(set: TeamSet, condition: Condition): boolean {
 }
 
 /** A terra per i campi: niente tipo Volante, Levitate o Air Balloon. */
-function grounded(set: TeamSet): boolean {
+export function grounded(set: TeamSet): boolean {
   const types = (battleSpecies(set)?.types ?? []) as readonly string[];
   return !types.includes('Flying') && toID(battleAbility(set)) !== 'levitate' && toID(set.item) !== 'airballoon';
 }

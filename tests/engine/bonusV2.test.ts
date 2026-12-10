@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
 import {
-  CORE_TRIO_POINTS, CONDITION_USED_POINTS, FAST_MEMBER_POINTS,
-  coreTrioBonus, conditionUsedBonus, fastMemberBonus, rateTeam, redundancies,
+  CONDITION_USED_POINTS, FAST_MEMBER_POINTS,
+  conditionUsedBonus, fastMemberBonus, rateTeam, redundancies,
 } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -11,25 +11,6 @@ const mk = (species: string, moves: string[] = [], ability?: string): TeamSet =>
 const garchomp = mk('Garchomp', ['Earthquake'], 'Rough Skin');
 const scizor = mk('Scizor', ['Bullet Punch'], 'Technician');
 const valiant = mk('Iron Valiant', ['Moonblast'], 'Quark Drive');
-const toxapex = mk('Toxapex', ['Scald'], 'Regenerator');
-
-describe('bonus core a tre', () => {
-  it('un trio dell\'Analisi vale +2, con i tre nomi nel testo', () => {
-    const items = coreTrioBonus([garchomp, scizor, valiant, toxapex]);
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ points: CORE_TRIO_POINTS, catalog: 'coreTrio' });
-    for (const name of ['Garchomp', 'Scizor', 'Iron Valiant']) expect(items[0].text).toContain(name);
-  });
-
-  it('una coppia non dà punti', () => {
-    // Garchomp e Scizor si coprono a vicenda ma sono solo due
-    expect(coreTrioBonus([garchomp, scizor])).toEqual([]);
-  });
-
-  it('senza core niente bonus', () => {
-    expect(coreTrioBonus([mk('Great Tusk'), mk('Landorus-Therian')])).toEqual([]);
-  });
-});
 
 describe('bonus condizione sfruttata', () => {
   const pelipper = mk('Pelipper', ['Hurricane', 'U-turn'], 'Drizzle');

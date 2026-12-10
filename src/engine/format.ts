@@ -6,7 +6,7 @@ import type { GameId } from './games';
  */
 export const LATEST_GEN = 9;
 
-export type FormatId = 'ou' | 'ubers' | 'uu' | 'all' | 'gen9ou' | 'gen9ubers' | 'gen9uu' | 'gen9ag' | 'natdexdoubles';
+export type FormatId = 'ou' | 'ubers' | 'uu' | 'all' | 'gen9ou' | 'gen9ubers' | 'gen9uu' | 'gen9ag' | 'natdexdoubles' | 'gen9doublesou';
 
 export interface Format {
   formatId: FormatId;

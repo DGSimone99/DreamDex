@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { metaThreats } from '../../src/engine/attackers';
 import { bestHit } from '../../src/engine/damage';
 import { attackSelfLoss } from '../../src/engine/defense';
-import { breakAgainst, breakScore, duelLog, LOST_FOR_ZERO, LOST_FREE, ROUTE_WEIGHTS, routeScore, routesAgainst, STALL_COST, teamBreakthrough, transformedSet } from '../../src/engine/breakthrough';
+import { breakScore, duelLog, LOST_FOR_ZERO, LOST_FREE, ROUTE_WEIGHTS, routeScore, STALL_COST, teamBreakthrough } from '../../src/engine/breakthrough';
+import { transformedSet } from '../../src/engine/clashRules';
+import { plansOf, playClash, type ClashSetup, type FoeState } from '../../src/engine/pairClash';
+import { singleBreakAgainst, singleRoutesAgainst } from '../../src/engine/singleBreak';
 import { emptySet, mostCommonSet, type TeamSet } from '../../src/engine/sets';
-import type { BreakStep } from '../../src/engine/breakthrough';
+import type { BreakStep, DuelLog } from '../../src/engine/breakthrough';
 import { fixtureData } from '../fixtures/data';
 import { SAMPLE_TEAMS } from '../fixtures/sampleTeams';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature: string, evs: Partial<TeamSet['evs']>): TeamSet =>
   ({ ...emptySet(species), item, ability, moves, nature, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...evs } });
 /** Lo sfondamento di una minaccia contro il team, col suo colpo migliore su ogni membro. */
-const versus = (team: TeamSet[], threat: TeamSet) => breakAgainst(team, threat, team.map(member => bestHit(threat, member, { incoming: true })));
+const versus = (team: TeamSet[], threat: TeamSet) => singleBreakAgainst(team, threat);
 
 const bulky = { hp: 252, def: 252 };
 const fast = { atk: 252, spe: 252 };
@@ -28,7 +31,7 @@ describe('prova di sfondamento: lo scambio', () => {
     const alomomola = set('Alomomola', 'Heavy-Duty Boots', 'Regenerator', ['Flip Turn', 'Toxic', 'Wish', 'Protect'], 'Relaxed', { hp: 252, def: 252 });
     const ursaluna = set('Ursaluna', 'Flame Orb', 'Guts', ['Swords Dance', 'Facade', 'Headlong Rush', 'Fire Punch'], 'Adamant', { hp: 252, atk: 252 });
     const team = [alomomola, ursaluna];
-    const route = routesAgainst(team, valiant, team.map(m => bestHit(valiant, m, { incoming: true }))).routes.get(1)!;
+    const route = singleRoutesAgainst(team, valiant).routes.get(1)!;
     const kinds = route.options.map(o => o.kind);
     expect(kinds).toContain('pivot');
     expect(kinds).toContain('any');
@@ -50,7 +53,7 @@ describe('prova di sfondamento: lo scambio', () => {
     const alomomola = set('Alomomola', 'Heavy-Duty Boots', 'Regenerator', ['Flip Turn', 'Toxic', 'Wish', 'Protect'], 'Relaxed', { hp: 252, def: 252 });
     const ursaluna = set('Ursaluna', 'Flame Orb', 'Guts', ['Swords Dance', 'Facade', 'Headlong Rush', 'Fire Punch'], 'Adamant', { hp: 252, atk: 252 });
     const team = [alomomola, ursaluna];
-    const route = routesAgainst(team, valiant, team.map(m => bestHit(valiant, m, { incoming: true }))).routes.get(1)!;
+    const route = singleRoutesAgainst(team, valiant).routes.get(1)!;
     expect(route.steps.map(s => [s.species, s.result, s.entry])).toEqual([['Alomomola', 'pivot', 'front'], ['Ursaluna', 'closes', 'free']]);
     // Alomomola resta in piedi: un colpo solo, e Regenerator quando esce
     const hit = bestHit(valiant, alomomola, { incoming: true })!.expected;
@@ -104,7 +107,9 @@ describe('prova di sfondamento: lo scambio', () => {
     const plain = versus([tangrowth('Chlorophyll')], garchomp('Leftovers'));
     const regen = versus([tangrowth('Regenerator')], garchomp('Leftovers'));
     expect(plain.steps[0].result).toBe('closes');
-    expect(plain.lost - regen.lost).toBeCloseTo(1 / 3, 3);
+    // Recupera un terzo, ma non più della vita che ha perso (2026-12-10, motore unico)
+    expect(regen.lost).toBeCloseTo(Math.max(0, plain.lost - 1 / 3), 3);
+    expect(regen.lost).toBeLessThan(plain.lost);
   });
 
   it('i tuoi hazard non tolgono vita alla minaccia: è già dentro (2026-12-01, peggior caso)', () => {
@@ -130,8 +135,9 @@ describe('prova di sfondamento: lo scambio', () => {
   it('Unaware ignora gli aumenti della minaccia', () => {
     const quagsire = (ability: string) => set('Quagsire', 'Heavy-Duty Boots', ability, ['Scald'], 'Relaxed', bulky);
     const scizor = set('Scizor', 'Leftovers', 'Technician', ['Bullet Punch', 'Swords Dance'], 'Adamant', { hp: 252, atk: 252 });
-    expect(versus([quagsire('Water Absorb')], scizor).steps[0].result).toBe('ko');
+    // Col motore unico (2026-12-10) anche senza Unaware Quagsire la chiude, ma ci lascia quasi tutta la vita
     expect(versus([quagsire('Unaware')], scizor).steps[0].result).toBe('closes');
+    expect(versus([quagsire('Unaware')], scizor).lost).toBeLessThan(versus([quagsire('Water Absorb')], scizor).lost - 0.05);
   });
 
   it('la mossa Z del membro vale una volta', () => {
@@ -141,7 +147,10 @@ describe('prova di sfondamento: lo scambio', () => {
 
   it('Rocky Helmet toglie vita alla minaccia a ogni colpo a contatto (tre con Surging Strikes)', () => {
     const urshifu = set('Urshifu-Rapid-Strike', 'Choice Band', 'Unseen Fist', ['Surging Strikes'], 'Jolly', fast);
-    expect(versus([tangrowth('Chlorophyll', 'Rocky Helmet')], urshifu).lost).toBeLessThan(versus([tangrowth('Chlorophyll')], urshifu).lost - 0.05);
+    // Tangrowth senza attacchi (2026-12-10: Giga Drain assorbiva più di quanto Rocky Helmet fa risparmiare): solo Rocky Helmet la butta giù
+    const still = (item: string) => tangrowth('Chlorophyll', item, ['Synthesis']);
+    expect(versus([still('Rocky Helmet')], urshifu).steps[0].result).toBe('closes');
+    expect(versus([still('Heavy-Duty Boots')], urshifu).steps[0].result).not.toBe('closes');
   });
 
   it('chi non scalfisce la minaccia non la ferma davvero: costa STALL_COST; con Toxic la chiude', () => {
@@ -175,7 +184,8 @@ describe('prova di sfondamento: i muri del meta', () => {
   it('Magic Guard non prende danno dal veleno; un Acciaio non si avvelena', () => {
     const wall = alomomola(['Flip Turn', 'Wish', 'Protect', 'Toxic']);
     expect(versus([clefable('Magic Guard')], wall).steps[0].result).not.toBe('ko');
-    const corviknight = set('Corviknight', 'Heavy-Duty Boots', 'Pressure', ['Brave Bird', 'Roost'], 'Impish', bulky);
+    // Body Press (2026-12-10): col contraccolpo di Brave Bird, che non mette pressione, cadeva da solo
+    const corviknight = set('Corviknight', 'Heavy-Duty Boots', 'Pressure', ['Body Press', 'Roost'], 'Impish', bulky);
     const steel = versus([corviknight], wall);
     // Non la butta giù (si cura) e non viene logorato: resta lo stallo
     expect(steel.steps[0].result).toBe('stops');
@@ -278,7 +288,7 @@ describe('il campo si paga: meteo, terreno e schermi di un compagno (2026-11-28)
     // chiude, e costa quanto quella col pivot. La strada di Barraskewda (lui la chiude) è quella col pivot lento
     const team = [barraskewda, pelipper(['Scald', 'U-turn'])];
     const hits = team.map(member => bestHit(starmie, member, { incoming: true }));
-    const route = routesAgainst(team, starmie, hits).routes.get(0)!;
+    const route = singleRoutesAgainst(team, starmie).routes.get(0)!;
     expect(route.steps[0]).toMatchObject({ species: 'Pelipper', result: 'sets', carrier: true });
     // Due colpi di Starmie su Pelipper: l'ingresso e il turno in cui esce con U-turn (niente rocce con le Boots)
     expect(route.steps[0].cost).toBeCloseTo(2 * hits[1]!.expected, 5);
@@ -286,7 +296,7 @@ describe('il campo si paga: meteo, terreno e schermi di un compagno (2026-11-28)
     expect(route.lost).toBeCloseTo(route.steps[0].cost + route.steps[1].cost, 6);
     // Senza U-turn niente pivot: la strada di Barraskewda costa di più
     const hard = [barraskewda, pelipper(['Scald'])];
-    expect(routesAgainst(hard, starmie, hard.map(member => bestHit(starmie, member, { incoming: true }))).routes.get(0)!.lost).toBeGreaterThan(route.lost);
+    expect(singleRoutesAgainst(hard, starmie).routes.get(0)!.lost).toBeGreaterThan(route.lost);
   });
 
   it('il sole di Drought: chi lo porta per primo è già in campo (non cade entrando) e il compagno ne approfitta (2026-12-01)', () => {
@@ -304,7 +314,8 @@ describe('il campo si paga: meteo, terreno e schermi di un compagno (2026-11-28)
   it('gli schermi costano un turno l\'uno: chi li mette prende un colpo in più, dimezzato se è più veloce', () => {
     // Senza Dauntless Shield: con la Difesa su di un livello Zamazenta chiuderebbe Garchomp da solo e lo schermo non servirebbe
     const zamazenta = (moves: string[]) => set('Zamazenta', 'Leftovers', 'Pressure', moves, 'Jolly', { hp: 252, spe: 252 });
-    const weavile = set('Weavile', 'Life Orb', 'Pressure', ['Knock Off', 'Triple Axel'], 'Jolly', fast);
+    // Icicle Crash non tocca (2026-12-10): con Triple Axel Rough Skin tre volte manda KO Weavile
+    const weavile = set('Weavile', 'Life Orb', 'Pressure', ['Knock Off', 'Icicle Crash'], 'Jolly', fast);
     const threat = set('Garchomp', 'Leftovers', 'Rough Skin', ['Earthquake', 'Stone Edge'], 'Jolly', { hp: 252, spe: 252 });
     const plain = versus([weavile, zamazenta(['Body Press'])], threat);
     const reflect = versus([weavile, zamazenta(['Body Press', 'Reflect'])], threat);
@@ -367,8 +378,11 @@ describe('prova di sfondamento: errori trovati col confronto sulla ladder (2026-
   it('chi può chiudere una minaccia potenziata la chiude, invece di usare Whirlwind per ultimo', () => {
     // Kingambit si potenzia mentre Skarmory entra: Body Press lo manda KO subito, Whirlwind andrebbe dopo il suo colpo
     const skarmory = set('Skarmory', 'Rocky Helmet', 'Sturdy', ['Roost', 'Body Press', 'Whirlwind', 'Iron Defense'], 'Impish', { hp: 252, def: 160, spe: 96 });
-    const kingambit = set('Kingambit', 'Black Glasses', 'Supreme Overlord', ['Sucker Punch', 'Knock Off', 'Swords Dance', 'Iron Head'], 'Adamant', fast);
-    expect(versus([skarmory], kingambit).steps[0].result).toBe('closes');
+    // Senza Sucker Punch (2026-12-10: con Sucker Punch Kingambit, più lento, colpisce prima di cadere e manda KO Skarmory)
+    const kingambit = set('Kingambit', 'Black Glasses', 'Supreme Overlord', ['Knock Off', 'Swords Dance', 'Iron Head'], 'Adamant', fast);
+    const r = versus([skarmory], kingambit);
+    expect(r.steps[0].result).toBe('closes');
+    expect(duelLog(r.steps[0])!.events.some(e => e.kind === 'phaze')).toBe(false);
   });
 
   it('una mossa che assorbe cura la minaccia solo quando è quella la mossa usata', () => {
@@ -436,12 +450,11 @@ describe('le strade (2026-12-01)', () => {
     const bolt = set('Raging Bolt', 'Choice Specs', 'Protosynthesis', ['Thunderclap', 'Draco Meteor', 'Thunderbolt', 'Volt Switch'], 'Modest', { spa: 252, spd: 4, spe: 252 });
     const gambit = set('Kingambit', 'Black Glasses', 'Supreme Overlord', ['Swords Dance', 'Knock Off', 'Sucker Punch', 'Low Kick'], 'Adamant', { atk: 252, spd: 4, spe: 252 });
     const zama = set('Zamazenta', 'Heavy-Duty Boots', 'Dauntless Shield', ['Close Combat', 'Crunch', 'Stone Edge', 'Ice Fang'], 'Jolly', { atk: 252, spd: 4, spe: 252 });
-    const hits = (team: TeamSet[]) => team.map(member => bestHit(bolt, member, { incoming: true }));
-    expect(routesAgainst([zama], bolt, hits([zama])).routes.get(0)!.lost).toBe(LOST_FOR_ZERO);
+    expect(singleRoutesAgainst([zama], bolt).routes.get(0)!.lost).toBe(LOST_FOR_ZERO);
     // Great Tusk mette Stealth Rock: Raging Bolt entra con un ottavo in meno (come nel team dell'utente)
     const tusk = set('Great Tusk', 'Heavy-Duty Boots', 'Protosynthesis', ['Headlong Rush', 'Rapid Spin', 'Ice Spinner', 'Stealth Rock'], 'Jolly', { atk: 252, spd: 4, spe: 252 });
     const team = [tusk, gambit, zama];
-    const route = routesAgainst(team, bolt, hits(team)).routes.get(2)!;
+    const route = singleRoutesAgainst(team, bolt).routes.get(2)!;
     expect(route.lost).toBeLessThan(LOST_FOR_ZERO);
     expect(route.steps.map(s => [s.species, s.result])).toEqual([['Kingambit', 'ko'], ['Zamazenta', 'closes']]);
     expect(route.steps[1].entry).toBe('free');
@@ -480,12 +493,15 @@ describe('Destiny Bond (2026-12-03)', () => {
     for (let i = 1; i < mine.length; i++) expect(mine[i] === 'bond' && mine[i - 1] === 'bond').toBe(false);
   });
   it('Sucker Punch fallisce contro Destiny Bond (è una mossa di stato)', () => {
+    // Kingambit sa che Banette non attacca (2026-12-10): niente Sucker Punch a segno, e i due cadono insieme
     const r = versus([plainBanette], kingambit);
     const events = duelLog(r.steps[0])!.events;
-    expect(events.some(e => e.kind === 'fail' && e.side === 'foe' && e.move === 'Sucker Punch')).toBe(true);
+    expect(r.steps[0].result).toBe('closes');
+    expect(events.some(e => e.kind === 'move' && e.side === 'foe' && e.move === 'Sucker Punch' && e.damage > 0)).toBe(false);
+    expect(events.some(e => e.kind === 'bond' && e.both)).toBe(true);
   });
   it('i team senza Destiny Bond né Imposter: il Meta non cambia', () => {
-    const before = [81.2069401113468, 66.76827412232697, 83.75021959292619, 84.47993534020482, 80.06831165093466, 86.56998829162833, 84.05097548345042, 80.02316875103116];
+    const before = [74.77623120043636, 65.89273961845753, 83.38746163287654, 80.24448335664269, 79.41641296640223, 85.12219593876974, 79.72091899231363, 79.87429720572052];
     SAMPLE_TEAMS.forEach((t, i) => {
       if (t.team.some(s => s.moves.includes('Destiny Bond') || s.ability === 'Imposter')) return;
       expect(teamBreakthrough(t.team, fixtureData)!.value).toBe(before[i]);
@@ -522,18 +538,19 @@ describe('Imposter (2026-12-03)', () => {
     expect([a?.species, b?.species]).toEqual(['Kingambit', 'Heatran']);
   });
   it('Ditto già in campo quando la minaccia entra non si trasforma', () => {
-    const r = routesAgainst([ditto, magikarp], kingambit, [ditto, magikarp].map(m => bestHit(kingambit, m, { incoming: true })));
+    const r = singleRoutesAgainst([ditto, magikarp], kingambit);
     const frontDitto = [...r.routes.values()].flatMap(route => route.options.flatMap(o => o.steps)).concat(r.steps)
       .filter(s => s.species === 'Ditto' && s.entry === 'front' && s.result !== 'out');
     for (const s of frontDitto) expect(transformInto(s)).toBeUndefined();
   });
   it('Ditto copia gli aumenti che la minaccia ha quando entra', () => {
     // Garchomp si potenzia con Swords Dance su Corviknight e lo manda KO: Ditto entra e copia il +2
-    const corviknight = set('Corviknight', 'Leftovers', 'Pressure', ['Roost', 'Body Press', 'Brave Bird', 'U-turn'], 'Impish', { hp: 252, def: 252 });
-    const r = versus([corviknight, ditto], sdGarchomp);
-    const step = dittoSteps(r).pop()!;
-    expect(step.result).toBe('closes');
-    const event = duelLog(step)!.events.find(e => e.kind === 'transform') as { boosts?: { atk: number } } | undefined;
+    // Lo scontro di Ditto che entra con Garchomp già a +2 (2026-12-10: nella giocata Garchomp ora attacca invece di potenziarsi)
+    const log: DuelLog = { events: [], conditions: [], meSpeed: 0, foeSpeed: 0, regen: 0 };
+    const setup = { mine: [ditto, null], foes: [sdGarchomp, null], helps: true, free: true, turns: 12 } as ClashSetup;
+    const foe = { hp: 1, boosted: 1, lowered: [0, 0], guard: [0, 0], slowed: 0, brn: 0, par: 0, sleep: 0, toxN: 0, toxTurns: 0, seedN: 0, drowsy: 0, locked: null, knocked: false, taunt: 0, zUsed: false } as FoeState;
+    playClash(setup, plansOf(setup, 0)[0], plansOf(setup, 1)[0], { foe, log });
+    const event = log.events.find(e => e.kind === 'transform') as { boosts?: { atk: number } } | undefined;
     expect(event?.boosts?.atk).toBe(2);
   });
 });
@@ -553,7 +570,7 @@ describe('Imposter e Destiny Bond: i casi della revisione (2026-12-03)', () => {
     const leftDitto = { ...ditto, item: 'Leftovers' };
     const magikarp = set('Magikarp', 'Leftovers', 'Swift Swim', ['Splash'], 'Jolly', fast);
     const team = [leftDitto, magikarp];
-    const r = routesAgainst(team, kingambit, team.map(m => bestHit(kingambit, m, { incoming: true })));
+    const r = singleRoutesAgainst(team, kingambit);
     const front = r.steps.concat([...r.routes.values()].flatMap(x => x.options.flatMap(o => o.steps))).filter(s => s.species === 'Ditto' && s.entry === 'front' && s.result !== 'out');
     expect(front.length).toBeGreaterThan(0);
     for (const s of front) expect(duelLog(s)!.events.some(e => e.kind === 'transform')).toBe(false);

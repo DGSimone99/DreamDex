@@ -345,3 +345,6 @@
   .help-panel.help-general { display: block; }
   .help-panel.help-general > h4 { margin: 0 0 var(--sp-5); }
 }
+/* Core di controllo del doppio: il colore delle mosse speciali, diverso dal verde della sinergia e dall'arancio dell'offensivo */
+.bm-cores.slots .bm-core.ctl { background: linear-gradient(115deg, color-mix(in srgb, var(--move-special) 12%, transparent), transparent 70%); }
+.bm-cores.slots .bm-core.ctl .bm-core-pts, .bm-cores.slots .bm-core.ctl .bm-core-mini, .bm-cores.slots .bm-core.ctl .bm-core-kind { color: var(--move-special); }

@@ -1,4 +1,5 @@
 import { cardRoles, type Archetype, type TeamStyle } from './archetype';
+import type { ControlCore, SynergyCore } from './doublesCores';
 import type { Coaching } from './coach';
 import { heldByOf, teamCores, type Core, type DefensiveCore, type OffensiveCore } from './cores';
 import type { EngineData } from './data';
@@ -45,6 +46,9 @@ export interface TeamSummary {
   /** In singolo i core che il voto conta (dal voto); null in doppio o se mancano. */
   coreDefense: DefensiveCore | null;
   coreOffense: OffensiveCore | null;
+  /** In doppio i core che il voto conta (Core di sinergia e Core di controllo); null in singolo o se mancano. */
+  coreSynergy: SynergyCore | null;
+  coreControl: ControlCore | null;
   /** Per membro e tipo, il danno subito (0–100, il colpo peggiore fra fisico e speciale) come nella Coverage tipi della Difesa: il tooltip del core dice quanto regge chi para. */
   typedTaken: Record<string, Record<string, number>>;
   links: TeamLink[];
@@ -96,6 +100,8 @@ export function teamSummary(team: TeamSet[], rating: TeamRating, coaching: Coach
     cores: teamCores(team, 2, heldByOf(rating.defense.coverageTypes.rows)),
     coreDefense: rating.coreDefense,
     coreOffense: rating.coreOffense,
+    coreSynergy: rating.coreSynergy,
+    coreControl: rating.coreControl,
     typedTaken: Object.fromEntries(rating.defense.typed.map(m => [m.species,
       Object.fromEntries(rating.defense.coverageTypes.rows.map((row, i) => [row.type, m.cells[i]?.pct ?? 0]))])),
     // Doppio: solo il legame dei pivot (Wish, Baton Pass e hazard + phazer sono cose da singolo)

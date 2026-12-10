@@ -1,11 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
-import { DEFAULT_CHOICE, type FormatChoice } from '../../src/engine/formatChoice';
+import { DEFAULT_CHOICE, type FormatChoice, showAllFormats } from '../../src/engine/formatChoice';
 import { loadSession, saveSession } from '../../src/storage';
 import { chooseTier, chosen, openFormat } from '../helpers/format';
 import { fixtureData } from '../fixtures/data';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 const memory = (initial: Record<string, string> = {}) => {
   const values = { ...initial };

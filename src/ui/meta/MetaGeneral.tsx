@@ -19,7 +19,7 @@ import { TipHead, TipSec } from '../TipHead';
 import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
 import { useRoving } from '../useRoving';
 import { MetaBars, type MetaPiece } from './MetaBars';
-import { bandsOf, BANDS, memberSummaries, ROLE_KEYS, type MemberRoleKey, type MemberSummary, type ThreatBand } from './metaBands';
+import { bandsOf, BANDS, memberSummaries, ROLE_KEYS, bestPairThreats, type MemberRoleKey, type MemberSummary, type ThreatBand } from './metaBands';
 import { useMemberRoles } from './MetaView';
 import { roleName } from './roleText';
 
@@ -56,13 +56,20 @@ export function MetaGeneral({ rating, ctx }: { rating: TeamRating; ctx: AreaCont
   const detail = t('meta.tab.detail');
   const openThreat = (species: string) => ctx.openFocus?.('meta', { kind: 'metaThreat', species, open: true });
   const onPick = ctx.openFocus ? (p: MetaPiece) => { if (p.threats[0]) openThreat(p.threats[0].species); } : undefined;
-  const rolePieces = (m: MemberSummary): MetaPiece[] => ROLE_KEYS.map(k => ({ key: k, cls: `mg-${k}`, tag: roleName(k, t), threats: worstFirst(m.roles[k]), tone: ROLE_TONE[k] }));
+  // Doppio (2026-12-06): niente ruoli; la barra del membro conta le minacce contro cui è nella coppia migliore
+  const pairMode = rows.some(r => !!r.pairs);
+  const knownSlots = ctx.team.flatMap((set, slot) => (battleSpecies(set) ? [slot] : []));
+  const pairStops = (m: MemberSummary) => (knownSlots.indexOf(m.slot) < 0 ? [] : bestPairThreats(rows, knownSlots.indexOf(m.slot)));
+  const rolePieces = (m: MemberSummary): MetaPiece[] => pairMode
+    ? [{ key: 'pair', cls: 'mg-check', tag: t('meta.gen.inPair'), threats: worstFirst(pairStops(m)), tone: 'var(--good)' }]
+    : ROLE_KEYS.map(k => ({ key: k, cls: `mg-${k}`, tag: roleName(k, t), threats: worstFirst(m.roles[k]), tone: ROLE_TONE[k] }));
   const bandPieces: MetaPiece[] = BANDS.map(b => ({ key: b, cls: `mg-${b}`, tag: t(`meta.band.${b}`), threats: bands[b], tone: BAND_TONE[b], keep: b === 'none' }));
   const answered = total - bands.none.length;
-  const roleLegend: [string, string][] = ROLE_KEYS.map(k => [`mg-${k}`, roleName(k, t)]);
+  const roleLegend: [string, string][] = pairMode ? [['mg-check', t('meta.gen.inPair')]] : ROLE_KEYS.map(k => [`mg-${k}`, roleName(k, t)]);
+  const coveredOf = (m: MemberSummary) => (pairMode ? pairStops(m).length : m.covered);
   const bandLegend: [string, string][] = BANDS.map(b => [`mg-${b}`, t(`meta.band.${b}`)]);
   const memberBar = (m: MemberSummary, pick = onPick) => (
-    <MetaBars pieces={rolePieces(m)} rest={total - m.covered} n={m.covered} total={total} who={m.species} mon={m.species} of={of} onPick={pick} pickPlace={detail} />
+    <MetaBars pieces={rolePieces(m)} rest={total - coveredOf(m)} n={coveredOf(m)} total={total} who={m.species} mon={m.species} of={of} onPick={pick} pickPlace={detail} />
   );
   const teamBar = (pick = onPick) => <MetaBars pieces={bandPieces} n={answered} total={total} who={teamName} of={of} alarm onPick={pick} pickPlace={detail} />;
 

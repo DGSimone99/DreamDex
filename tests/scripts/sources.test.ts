@@ -9,11 +9,12 @@ describe('fonti dati', () => {
 
   it('il doppio non entra fra le fonti del singolo (set, preset e statistiche di riserva)', () => {
     expect(SOURCES).not.toContain('gen9nationaldexdoubles');
-    expect(DOUBLES_SOURCES).toEqual(['gen9nationaldexdoubles']);
+    expect(SOURCES).not.toContain('gen9doublesou');
+    expect(DOUBLES_SOURCES).toEqual(['gen9nationaldexdoubles', 'gen9doublesou']);
   });
 
   it('la pubblicazione (--strict) non scarica il doppio; lo scaricamento a mano sì', () => {
-    expect(doublesToFetch()).toEqual(['gen9nationaldexdoubles']);
+    expect(doublesToFetch()).toEqual(['gen9nationaldexdoubles', 'gen9doublesou']);
   });
 
   it('una fonte assente dà statistiche nulle', async () => {

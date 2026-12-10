@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { duelLog, LOST_FREE, memberRoles, openingOf, type BreakRoute, type BreakRow, type BreakStep, type ThreatRoles } from '../../engine/breakthrough';
 import type { EngineData } from '../../engine/data';
-import { battleAbility, getMove, toID } from '../../engine/dex';
+import { battleAbility, battleSpecies, getMove, toID } from '../../engine/dex';
 import type { TeamRating } from '../../engine/rating';
 import type { TeamSet } from '../../engine/sets';
 import { signed, type Lang } from '../../i18n';
@@ -203,7 +203,7 @@ function ThreatLine({ rating, row, noCost = false, anon = false, line }: { ratin
   const malus = malusOf(rating, row.species);
   const malusText = malus === null ? '' : t('meta.malus', { name: t('catalog.unanswered.name'), points: signed(-malus) });
   // Coi nomi, come la riga del piano sul desktop (2026-12-03, utente): "Perdi Kingambit · Iron Valiant la chiude al 97%"
-  const plan: PlanLine = line ?? { cost: lostWho(row.steps, row.lost, anon, t, lang), left: elide(closerWho(row.steps[row.steps.length - 1], t)), costChange: null, leftChange: null };
+  const plan: PlanLine = line ?? { cost: lostWho(row.steps, row.pairs && row.routes[0] ? row.routes[0].lost : row.lost, anon, t, lang), left: elide(closerWho(row.steps[row.steps.length - 1], t)), costChange: null, leftChange: null };
   const chg = (c: Change | null) => (c ? `chg ${c}` : undefined);
   const score = Math.round(row.score);
   const tone = scoreTone(malus !== null, threatLevel(row, t, lang).tone);
@@ -332,13 +332,17 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
   // La carta del set di chi non mandare (2026-12-02, utente: a tutti i Pokémon presenti)
   // La strada di ogni membro, per posto nel team (`route.member` è il posto fra i membri conosciuti, come `roles.roles`)
   const routeOf = new Map<number, BreakRoute>();
+  // Doppio (2026-12-06): due contro due, senza ruoli; `route.member` è il posto fra i membri conosciuti
+  const pairMode = !!row.pairs;
+  const knownSlots = pairMode ? team.flatMap((set, slot) => (battleSpecies(set) ? [slot] : [])) : [];
   for (const route of row.routes) {
-    const slot = roles?.roles[route.member]?.slot;
+    const slot = pairMode ? knownSlots[route.member] : roles?.roles[route.member]?.slot;
     if (slot !== undefined) routeOf.set(slot, route);
   }
   /** Il piano di una scelta: i passi, quanti membri perdi, chi entra prima (le alternative di chi la chiude). */
   const planOf = (c: Choice) => {
-    const route = c.pick === null ? undefined : routeOf.get(c.pick);
+    // Doppio: il voto della riga mescola i tre compagni, la scheda ne mostra uno: il costo è quello della coppia mostrata
+    const route = c.pick === null ? (pairMode ? row.routes[0] : undefined) : routeOf.get(c.pick);
     const baseSteps = route?.steps ?? row.steps;
     const closerName = baseSteps[baseSteps.length - 1]?.species;
     const closerRoute = route ?? row.routes.find(r => r.species === closerName && Math.abs(r.lost - row.lost) < 1e-6);
@@ -355,9 +359,10 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
   const { steps, anon, lost } = look;
   // Dove sta ogni membro nel team (la sprite col suo strumento: le mega)
   const setOf = useCallback((species: string) => {
+    if (pairMode) return team.find(set => (battleSpecies(set)?.name ?? set.species) === species);
     const slot = roles?.roles.find(r => r.species === species)?.slot;
     return slot === undefined ? undefined : team[slot];
-  }, [roles, team]);
+  }, [roles, team, pairMode]);
   const title = look.route ? t('meta.route', { name: look.route.species }) : t('meta.play');
   const roleRow = (species: string) => roles?.roles.find(r => r.species === species);
   // Il ruolo e la frase d'uso di ogni passo di un piano, sulla sua carta
@@ -559,9 +564,10 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
   // Sul computer (2026-12-05, utente, mockup strade-lista): il banner della minaccia e una scheda per ogni membro che la
   // chiude; i turni in una finestra. Dal 2026-12-05 anche nel foglio di telefono e tablet (`sheet`); solo il dettaglio
   // stretto del computer resta col piano a carte e i turni sotto
-  if (!stacked || sheet) {
+  if (!stacked || sheet || pairMode) {
     const closesEnd = (list: BreakStep[]) => !!closerOf(list);
-    const entries: RouteEntry[] = !bestCloser || !closesEnd(row.steps) ? [] : [
+    const entries: RouteEntry[] = !bestCloser || !closesEnd(row.steps) ? [] : pairMode ? row.routes.map((r, k) => (
+      { key: k === 0 ? 'best' : `s${knownSlots[r.member]}`, pick: k === 0 ? null : knownSlots[r.member], species: r.species, best: k === 0 })) : [
       { key: 'best', pick: null, species: bestCloser, best: true },
       ...bySlot.filter(m => routeOf.has(m.slot) && m.species !== bestCloser)
         .sort((a, b) => routeOf.get(a.slot)!.lost - routeOf.get(b.slot)!.lost)
@@ -583,11 +589,14 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
     const bestCost = !entries.length ? '' : bestNames.length
       ? t('meta.banner.best', { cost: t('meta.loseWho', { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(bestNames) }).replace(/^./, c => c.toLocaleLowerCase()) })
       : t('meta.banner.bestFree');
-    const sub = [back ? t('meta.back.was', { from: back.was }) : '', bestCost].filter(Boolean).join(' · ');
+    // Doppio: la coppia migliore per nome (lì si perde vita in due: "non ti fa perdere nessuno" direbbe il falso)
+    const pairCost = pairMode && row.steps.length === 2 ? t('meta.banner.bestPair', { a: row.steps[0].species, b: row.steps[1].species }) : '';
+    const sub = [back ? t('meta.back.was', { from: back.was }) : '', pairMode ? pairCost : bestCost].filter(Boolean).join(' · ');
     return (
       <RouteBoard row={row} entries={entries} planOf={planAt} variantsOf={variantsOf} chapterOf={chapterOf} setOf={setOf}
         lead={lead} score={score} level={t(`meta.level.${band === 'easy' ? 'free' : band}`)} levelTone={levelTone} sub={sub}
-        stop={stop ? () => onStop(row.species) : undefined} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam} sheet={sheet} />
+        stop={stop ? () => onStop(row.species) : undefined} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam} sheet={sheet}
+        pairs={pairMode} partner={row.partner} />
     );
   }
   return (

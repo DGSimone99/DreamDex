@@ -1,16 +1,17 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react';
-import { t as translate, type Lang, signed } from '../i18n';
+import { type Lang, signed } from '../i18n';
 import { typeName } from '../i18n/game';
-import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, type Core, type DefensiveCore, type OffensiveCore } from '../engine/cores';
-import { isOneType } from '../engine/formatRules';
+import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, type DefensiveCore, type OffensiveCore } from '../engine/cores';
 import { TYPES } from '../engine/types';
 import type { FormatRules } from '../engine/formatRules';
 import { bonusMalusCatalog, CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, type CatalogEntry, type CatalogKey, type Redundancy, type TeamRating } from '../engine/rating';
 import { useLang, useT } from '../i18n/react';
-import { CoreArt } from './dashboard/CoreTriangle';
-import { attackedTogether, DefenseCoreArt, GhostCore, OffenseCoreArt, parryLines } from './dashboard/CoreDrawings';
+import { attackedTogether, ControlCoreArt, DefenseCoreArt, GhostCore, GhostPair, OffenseCoreArt, parryLines, SynergyCoreArt, synergyAsDefense } from './dashboard/CoreDrawings';
+import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACKED, type ControlCore, type SynergyCore } from '../engine/doublesCores';
+import { isOneType } from '../engine/formatRules';
+import { conditionLabel } from '../engine/synergy';
 import { DashCard } from './dashboard/DashCard';
-import { FloatTip, HiddenText, useFloatAnchor } from './FloatTip';
+import { FloatTip, useFloatAnchor } from './FloatTip';
 import { shortCase } from './bonusMalusShort';
 import { TipGlyph, TipHead, TipRow, TipRows, TipSec } from './TipHead';
 import { Typed } from './TypeText';
@@ -29,7 +30,7 @@ const FAMILY: Record<CatalogKey, Family> = {
   hazardDuplicate: 'hazards',
   weatherClash: 'conditions', weatherSabotage: 'conditions', unmetCondition: 'conditions', unusedEnabler: 'conditions', conditionUsed: 'conditions', trickRoomFast: 'conditions',
   weakMember: 'members', lockedStatus: 'members', fastMember: 'members',
-  coreTrio: 'core', coreDefense: 'core', coreOffense: 'core',
+  coreDefense: 'core', coreOffense: 'core', coreSynergy: 'core', coreControl: 'core',
 };
 
 /** Le icone delle famiglie, a tratto, nello spazio 64×72 della medaglia. */
@@ -116,7 +117,7 @@ function detailOf(item: Redundancy, name: string): string {
 function activeRows(catalog: CatalogEntry[], kind: CatalogEntry['kind'], items: Redundancy[], lang: Lang): ActiveRow[] {
   // I core a tre stanno nella carta in alto col loro +3: non si ripetono fra le voci (contano nel netto e in "Bonus +N");
   // le voci dei ruoli non ci sono (stanno nella sottoscheda Ruoli)
-  return catalog.filter(e => e.kind === kind && e.key !== 'coreTrio' && !ROLE_KEYS.has(e.key)).flatMap(entry => {
+  return catalog.filter(e => e.kind === kind && !ROLE_KEYS.has(e.key)).flatMap(entry => {
     const own = items.filter(i => i.catalog === entry.key && i.points > 0);
     if (!own.length) return [];
     const details = own.map(i => detailOf(i, entry.name));
@@ -141,26 +142,13 @@ export interface BonusMalusPiece { key: string; name: string; points: number; ki
 export function bonusMalusLine(rating: TeamRating, lang: Lang): { net: number; pieces: BonusMalusPiece[] } {
   const catalog = bonusMalusCatalog(lang, rating.needs.rules);
   const rows = orderedRows(catalog, rating, lang);
-  const cores = rating.bonus.items.filter(i => i.catalog === 'coreTrio').reduce((n, i) => n + i.points, 0);
-  const coreCount = Math.round(cores / CORE_TRIO_POINTS);
   const pieces: BonusMalusPiece[] = [
-    ...(cores > 0 ? [{ key: 'coreTrio', name: translate(lang, coreCount === 1 ? 'sum.bmCoresOne' : 'sum.bmCoresMany', { n: coreCount }), points: cores, kind: 'bonus' as const }] : []),
     ...rows.map(row => ({ key: row.key, name: row.entry.name, points: row.entry.kind === 'malus' ? -row.points : row.points, kind: row.entry.kind })),
   ];
   // sort è stabile: a parità di peso resta l'ordine della scheda (prima i malus, ognuno dal più pesante)
   const ordered = [...pieces].sort((a, b) => Math.abs(b.points) - Math.abs(a.points) || Number(a.kind === 'bonus') - Number(b.kind === 'bonus'));
   return { net: bonusMalusTotals(rating).net, pieces: ordered };
 }
-
-/** Il nome di un core per la scheda: i tre tipi parati, nell'ordine del giro ("Acqua / Lotta / Psico"). */
-const coreTypes = (core: Core, lang: Lang) => core.sides.map(side => typeName(side.type, lang)).join(' / ');
-
-/** Quanti tipi d'attacco almeno uno dei tre regge (la stessa regola di "regge" della Coverage tipi della Difesa). */
-function heldCount(core: Core, rows: { heldBy: string[] }[]): number {
-  return rows.filter(row => row.heldBy.some(name => core.members.includes(name))).length;
-}
-
-type HoldRow = { type: string; heldBy: string[] };
 
 /** Dei tipi in un tooltip come gruppo: la tessera e il nome di ognuno, uno accanto all'altro (Reggono/Passano, Nessuno regge). */
 function TypeList({ types, lang }: { types: string[]; lang: Lang }) {
@@ -178,50 +166,6 @@ function TypeList({ types, lang }: { types: string[]; lang: Lang }) {
 /** Il tipo di una voce "Buco in Difesa" (la chiave "defenseHole:Fire"). */
 const holeType = (item: Redundancy) => (item.key?.startsWith('defenseHole:') ? item.key.slice('defenseHole:'.length) : null);
 
-/**
- * "Reggono N/18" nella testata del core: col mouse e col fuoco il tooltip DreamDex coi 18 tipi d'attacco come icone
- * (accese quelle che almeno uno dei tre regge, spente quelle che passano). Per i lettori di schermo la descrizione dice
- * quanti, quali reggono e quali passano.
- */
-function HeldTypes({ core, rows, lang, t }: { core: Core; rows: HoldRow[]; lang: Lang; t: T }) {
-  const tip = useFloatAnchor<true>();
-  const descId = useId();
-  const held = rows.filter(row => row.heldBy.some(name => core.members.includes(name)));
-  const open = rows.filter(row => !held.includes(row));
-  const names = (list: HoldRow[]) => list.map(row => typeName(row.type, lang)).join(', ');
-  const count = t('catalogue.cores.held', { n: held.length, total: rows.length });
-  const description = [
-    held.length ? t('catalogue.cores.heldList', { types: names(held) }) : '',
-    open.length ? t('catalogue.cores.through', { types: names(open) }) : '',
-  ].filter(Boolean).join('. ');
-  return (
-    <>
-      <span className="bm-core-held" tabIndex={0} aria-describedby={descId} {...tip.bind(true)}>
-        {t('catalogue.cores.heldShort', { n: held.length, total: rows.length })}
-      </span>
-      <HiddenText id={descId}>{`${count}. ${description}`}</HiddenText>
-      {tip.anchor && (
-        <FloatTip rect={tip.anchor.rect} tone="var(--good)" className="tip-w-m bm-held-tip">
-          <TipHead lead={<TipGlyph icon="shield" />} title={coreTypes(core, lang)} sub={t('tip.cores.heldSub')}
-            num={<>{held.length}<small>/{rows.length}</small></>} qualifier={t('tip.cores.heldQual')} />
-          {/* I tipi con il loro nome, in due gruppi: quelli che almeno uno dei tre regge (verdi) e quelli che passano (rossi) */}
-          {([['held', held, 'good'], ['through', open, 'bad']] as const).map(([key, list, tone]) => list.length > 0 && (
-            <TipSec key={key} className={tone} label={t(key === 'held' ? 'tip.cores.held' : 'tip.cores.through')}>
-              <TypeList types={list.map(row => row.type)} lang={lang} />
-            </TipSec>
-          ))}
-        </FloatTip>
-      )}
-    </>
-  );
-}
-
-/** I core del voto dal primo (quello che regge più tipi) all'ultimo, coi tipi che reggono; a parità l'ordine del voto. */
-function rankedCores(rating: TeamRating): { core: Core; held: number }[] {
-  const rows = rating.defense?.coverageTypes?.rows ?? [];
-  return (rating.cores ?? []).map(core => ({ core, held: heldCount(core, rows) })).sort((a, b) => b.held - a.held);
-}
-
 /** Il contenuto della guida: tutte le voci di un tipo (bonus o malus) con quando scattano e quanto valgono. */
 export function CatalogueList({ lang, kind, rules }: { lang: Lang; kind: CatalogEntry['kind']; rules?: FormatRules }) {
   return (
@@ -234,52 +178,6 @@ export function CatalogueList({ lang, kind, rules }: { lang: Lang; kind: Catalog
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Il posto di un core che manca: un triangolo tratteggiato con tre piedistalli vuoti. Decorativo. */
-function GhostTriangle() {
-  return (
-    <svg className="bm-cores-ghost" viewBox="0 0 150 128" aria-hidden="true" focusable="false">
-      <path d="M75 30 30 96h90z" />
-      {[[75, 26], [24, 98], [126, 98]].map(([x, y]) => (
-        <g key={`${x}-${y}`}><ellipse cx={x} cy={y + 12} rx="17" ry="5" /><circle cx={x} cy={y - 4} r="12" /></g>
-      ))}
-    </svg>
-  );
-}
-
-/**
- * Un core della carta: aperto ha tutto, chiuso solo il triangolo, il suo nome e i suoi punti. Con due core affiancati
- * sono aperti tutti e due; solo se la carta è troppo stretta per due vanno a fisarmonica (allora ognuno è un pulsante).
- * I tipi che regge non sono nella carta: "Reggono N/18" nella testata apre il loro tooltip.
- */
-function CoreCard({ core, open, rows, toggle, onOpen, lang, t }: {
-  core: Core; open: boolean; rows: HoldRow[]; toggle: boolean; onOpen: () => void; lang: Lang; t: T;
-}) {
-  const title = coreTypes(core, lang);
-  const art = <><CoreArt core={core} sprite={48} /><span className="bm-core-peek" aria-hidden="true">{title}</span><span className="bm-core-mini" aria-hidden="true">+{CORE_TRIO_POINTS}</span></>;
-  return (
-    <li className={`bm-core${open ? ' open' : ' shut'}`}>
-      {toggle ? (
-        <button type="button" className="bm-core-art" aria-expanded={open} aria-label={t('catalogue.cores.name', { title })}
-          tabIndex={open ? -1 : 0} onClick={onOpen}>{art}</button>
-      ) : <span className="bm-core-art">{art}</span>}
-      <div className="bm-core-body" inert={!open}>
-        <h5>{title}{rows.length > 0 && <HeldTypes core={core} rows={rows} lang={lang} t={t} />}<span className="bm-core-pts">+{CORE_TRIO_POINTS}</span></h5>
-        <ul className="bm-core-lines">
-          {core.sides.map(side => {
-            const line = t('catalogue.cores.parry', { name: side.from, to: side.to, type: typeName(side.type, lang) });
-            return (
-              <li key={side.from}>
-                <TypeTile type={side.type} />
-                <span>{line.startsWith(side.from) ? <><b>{side.from}</b>{line.slice(side.from.length)}</> : line}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </li>
   );
 }
 
@@ -328,30 +226,42 @@ function usePairFits(row: RefObject<HTMLUListElement | null>, on: boolean, key: 
 type Slot =
   | { kind: 'defense'; core: DefensiveCore; points: number }
   | { kind: 'offense'; core: OffensiveCore; points: number }
-  | { kind: 'defense' | 'offense'; core: null; points: number };
+  | { kind: 'synergy'; core: SynergyCore; points: number }
+  | { kind: 'control'; core: ControlCore; points: number }
+  | { kind: SlotKind; core: null; points: number };
+type SlotKind = 'defense' | 'offense' | 'synergy' | 'control';
+/** Le chiavi dei testi di un posto: nome corto, e cosa dire se manca. */
+const SLOT_TEXT = {
+  defense: { name: 'catalogue.cores.def', none: 'catalogue.cores.noDef' }, offense: { name: 'catalogue.cores.off', none: 'catalogue.cores.noOff' },
+  synergy: { name: 'catalogue.cores.syn', none: 'catalogue.cores.noSyn' }, control: { name: 'catalogue.cores.ctl', none: 'catalogue.cores.noCtl' },
+} as const satisfies Record<SlotKind, { name: string; none: string }>;
+/** Verde il core che regge (difensivo, sinergia), l'altro col suo colore. */
+const slotSide = (kind: SlotKind) => (kind === 'defense' || kind === 'synergy' ? 'def' : kind === 'control' ? 'ctl' : 'off');
 
 /** I tipi nella lingua scelta, separati da virgole ("Terra, Lotta"). */
 const typeList = (types: string[], lang: Lang) => types.map(type => typeName(type, lang)).join(', ');
 
 /** Il nome del posto, per il pulsante a fisarmonica: "Difensivo: Heatran, Ferrothorn, Zapdos" o "Nessun core offensivo". */
 const slotName = (slot: Slot, t: T) => (slot.core
-  ? t('catalogue.cores.slot', { kind: t(slot.kind === 'defense' ? 'catalogue.cores.def' : 'catalogue.cores.off'), members: slot.core.members.join(', ') })
-  : t(slot.kind === 'defense' ? 'catalogue.cores.noDef' : 'catalogue.cores.noOff'));
+  ? t('catalogue.cores.slot', { kind: t(SLOT_TEXT[slot.kind].name), members: slot.core.members.join(', ') })
+  : t(SLOT_TEXT[slot.kind].none));
 
 /** Il disegno di un posto: il core (verde il difensivo, arancio l'offensivo) o il suo posto tratteggiato. */
 function SlotArt({ slot }: { slot: Slot }) {
-  if (!slot.core) return <GhostCore kind={slot.kind} />;
+  if (!slot.core) return slot.kind === 'defense' || slot.kind === 'offense' ? <GhostCore kind={slot.kind} /> : <GhostPair kind={slot.kind} />;
+  if (slot.kind === 'synergy') return <SynergyCoreArt core={slot.core as SynergyCore} sprite={48} />;
+  if (slot.kind === 'control') return <ControlCoreArt core={slot.core as ControlCore} sprite={48} />;
   return slot.kind === 'defense' ? <DefenseCoreArt core={slot.core as DefensiveCore} sprite={48} /> : <OffenseCoreArt core={slot.core as OffensiveCore} sprite={48} />;
 }
 
 /** Testo di un posto: chi è, cosa fa (o, se manca, cosa serve per averlo) e quanto vale. */
 function SlotBody({ slot, open, lang, t }: { slot: Slot; open: boolean; lang: Lang; t: T }) {
   const pts = slot.core ? `+${slot.points}`
-    : slot.kind === 'defense' ? `+${CORE_TRIO_POINTS} / +${CORE_PAIR_POINTS}` : `+${OFFENSIVE_CORE_POINTS}`;
+    : slot.kind === 'defense' ? `+${CORE_TRIO_POINTS} / +${CORE_PAIR_POINTS}` : slot.kind === 'synergy' ? `+${SYNERGY_CORE_POINTS}` : slot.kind === 'control' ? `+${CONTROL_CORE_POINTS}` : `+${OFFENSIVE_CORE_POINTS}`;
   const head = (
     <h5>
-      {slot.core && <span className="bm-core-kind">{t(slot.kind === 'defense' ? 'catalogue.cores.def' : 'catalogue.cores.off')}</span>}
-      <span className="bm-core-who">{slot.core ? slot.core.members.join(', ') : t(slot.kind === 'defense' ? 'catalogue.cores.noDef' : 'catalogue.cores.noOff')}</span>
+      {slot.core && <span className="bm-core-kind">{t(SLOT_TEXT[slot.kind].name)}</span>}
+      <span className="bm-core-who">{slot.core ? slot.core.members.join(', ') : t(SLOT_TEXT[slot.kind].none)}</span>
       <span className="bm-core-pts">{pts}</span>
     </h5>
   );
@@ -361,7 +271,28 @@ function SlotBody({ slot, open, lang, t }: { slot: Slot; open: boolean; lang: La
   if (!slot.core) {
     body = <p className="bm-core-how">{slot.kind === 'defense'
       ? t('catalogue.cores.noDefHow', { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD })
+      : slot.kind === 'synergy' ? t('catalogue.cores.noSynHow', { n: SYNERGY_MIN_ATTACKED })
+      : slot.kind === 'control' ? t('catalogue.cores.noCtlHow')
       : t('catalogue.cores.noOffHow')}</p>;
+  } else if (slot.kind === 'synergy') {
+    const core = slot.core as SynergyCore;
+    body = (
+      <>
+        <p className="bm-core-facts">{t(core.shared.length ? 'catalogue.cores.synFactsShared' : 'catalogue.cores.synFacts', { n: core.attacked, total: TYPES.length, type: core.shared.map(ty => typeName(ty, lang)).join('') })}</p>
+        <ul className="bm-core-lines">
+          {parryLines(synergyAsDefense(core)).map(row => (
+            <li key={row.from}>
+              <TypeTile type={row.types[0]} />
+              <span>{line(t('catalogue.cores.defLine', { name: row.from, types: typeList(row.types, lang) }), row.from)}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  } else if (slot.kind === 'control') {
+    const core = slot.core as ControlCore;
+    const [opener, user] = core.members;
+    body = <p className="bm-core-facts">{line(t(`catalogue.cores.ctl.${core.kind}`, { opener, user, via: core.via, uses: core.uses, condition: core.condition ? conditionLabel(core.condition, lang) : '' }), opener)}</p>;
   } else if (slot.kind === 'defense') {
     const core = slot.core as DefensiveCore;
     body = (
@@ -404,8 +335,14 @@ function SlotBody({ slot, open, lang, t }: { slot: Slot; open: boolean; lang: La
  */
 function CoreSlots({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }) {
   const pointsOf = (key: CatalogKey) => rating.bonus.items.filter(item => item.catalog === key).reduce((n, item) => n + item.points, 0);
-  const def: Slot = rating.coreDefense ? { kind: 'defense', core: rating.coreDefense, points: pointsOf('coreDefense') } : { kind: 'defense', core: null, points: 0 };
-  const off: Slot = rating.coreOffense ? { kind: 'offense', core: rating.coreOffense, points: pointsOf('coreOffense') } : { kind: 'offense', core: null, points: 0 };
+  // In doppio i due posti sono il Core di sinergia e il Core di controllo
+  const doubles = isOneType(rating.needs.rules);
+  const def: Slot = doubles
+    ? (rating.coreSynergy ? { kind: 'synergy', core: rating.coreSynergy, points: pointsOf('coreSynergy') } : { kind: 'synergy', core: null, points: 0 })
+    : rating.coreDefense ? { kind: 'defense', core: rating.coreDefense, points: pointsOf('coreDefense') } : { kind: 'defense', core: null, points: 0 };
+  const off: Slot = doubles
+    ? (rating.coreControl ? { kind: 'control', core: rating.coreControl, points: pointsOf('coreControl') } : { kind: 'control', core: null, points: 0 })
+    : rating.coreOffense ? { kind: 'offense', core: rating.coreOffense, points: pointsOf('coreOffense') } : { kind: 'offense', core: null, points: 0 };
   const slots = !def.core && off.core ? [off, def] : [def, off];
   const count = slots.filter(slot => slot.core).length;
   const total = slots.reduce((n, slot) => n + slot.points, 0);
@@ -430,7 +367,7 @@ function CoreSlots({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }
           // Il nome del posto per il posto chiuso (sul telefono è l'unica scritta che si vede, come nei trii a giro)
           const art = <><SlotArt slot={slot} /><span className="bm-core-peek" aria-hidden="true">{slotName(slot, t)}</span><span className="bm-core-mini" aria-hidden="true">{mini}</span></>;
           return (
-            <li key={keyOf(slot)} className={`bm-core ${slot.kind === 'offense' ? 'off' : 'def'}${slot.core ? '' : ' bm-core-ghost'}${open ? ' open' : ' shut'}`}>
+            <li key={keyOf(slot)} className={`bm-core ${slotSide(slot.kind)}${slot.core ? '' : ' bm-core-ghost'}${open ? ' open' : ' shut'}`}>
               {!pair && !stacked ? (
                 <button type="button" className="bm-core-art" aria-expanded={open} aria-label={slotName(slot, t)}
                   tabIndex={open ? -1 : 0} onClick={() => setPicked(keyOf(slot))}>{art}</button>
@@ -440,56 +377,6 @@ function CoreSlots({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }
           );
         })}
       </ul>
-    </DashCard>
-  );
-}
-
-/**
- * I core a tre in una carta come quelle della Panoramica, sempre della stessa misura (0, 1 o 2 core: la pagina non salta
- * cambiando team). Nella barra del titolo la medaglia del core (accesa con almeno un core, spenta senza) e a destra
- * quanti sono e quanto valgono. Due core affiancati, aperti tutti e due (prima quello che regge più tipi; a fisarmonica
- * solo se la carta è troppo stretta per due); un core solo e accanto, dove starebbe il secondo, il triangolo tratteggiato
- * con quanto varrebbe un altro core; nessuno: il triangolo tratteggiato e come averne uno, al centro.
- */
-function CoreColumn({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }) {
-  const rows = rating.defense?.coverageTypes?.rows ?? [];
-  // Per primo (e aperto all'inizio) il core che regge più tipi; l'ordine poi resta quello
-  const cores = rankedCores(rating).map(r => r.core);
-  // L'aperto si ricorda per membri: cambiando team torna quello che regge più tipi
-  const [picked, setPicked] = useState<string | null>(null);
-  const keyOf = (core: Core) => core.members.join('/');
-  const found = cores.findIndex(core => keyOf(core) === picked);
-  const openIndex = found >= 0 ? found : 0;
-  const two = cores.length > 1;
-  const row = useRef<HTMLUListElement>(null);
-  const pair = usePairFits(row, cores.length > 0, cores.map(keyOf).join('|'));
-  // La medaglia grande del core, appuntata sulla barra del titolo: accesa con almeno un core, spenta senza
-  const icon = <Medal entry={{ key: 'coreTrio', kind: 'bonus' }} className={`bm-head-medal${cores.length ? '' : ' off'}`} />;
-  // Il conto nel titolo ("2 Core") e i punti dentro la stessa targhetta, attaccata alla medaglia
-  const title = cores.length === 0 ? t('catalogue.cores.title') : t(cores.length === 1 ? 'catalogue.cores.titleOne' : 'catalogue.cores.titleMany', { n: cores.length });
-  const extra = cores.length ? <>{' '}<b className="bm-plate-pts">+{cores.length * CORE_TRIO_POINTS}</b></> : undefined;
-  return (
-    <DashCard title={title} titleExtra={extra} icon={icon} level="h4" className={`bm-cores${cores.length ? '' : ' none'}`}>
-      {cores.length === 0 ? (
-        <div className="bm-cores-none">
-          <GhostTriangle />
-          <p><b>{t('catalogue.cores.none')}</b>{t('catalogue.cores.how')}</p>
-        </div>
-      ) : (
-        <ul ref={row} className={`bm-core-row${two ? ' two' : ''}${pair ? ' pair' : ''}`}>
-          {cores.map((core, i) => (
-            <CoreCard key={keyOf(core)} core={core} open={pair || i === openIndex} rows={rows} toggle={two && !pair}
-              onOpen={() => setPicked(keyOf(core))} lang={lang} t={t} />
-          ))}
-          {/* Un core solo: dove con due starebbe il secondo, il suo posto vuoto e quanto varrebbe (solo se c'è posto) */}
-          {!two && pair && (
-            <li className="bm-core-ghost">
-              <GhostTriangle />
-              <p><b>{t('catalogue.cores.second', { n: CORE_TRIO_POINTS })}</b>{t('catalogue.cores.secondHow')}</p>
-            </li>
-          )}
-        </ul>
-      )}
     </DashCard>
   );
 }
@@ -613,14 +500,14 @@ function MoreEntries({ hidden, t }: { hidden: ActiveRow[]; t: T }) {
  */
 export function BonusMalusView({ rating, lang, t, onCatalogue }: { rating: TeamRating; lang: Lang; t: T; onCatalogue?: () => void }) {
   // I core del singolo stanno nella carta in alto: non si ripetono fra le medaglie (contano nel netto e in "Bonus +N")
-  const rows = orderedRows(bonusMalusCatalog(lang, rating.needs.rules), rating, lang).filter(row => row.key !== 'coreDefense' && row.key !== 'coreOffense');
+  const rows = orderedRows(bonusMalusCatalog(lang, rating.needs.rules), rating, lang).filter(row => !['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl'].includes(row.key));
   const totals = bonusMalusTotals(rating);
   const net = totals.net;
   const nothing = totals.bonus === 0 && totals.malus === 0;
   const head = useId();
   const othersHead = useId();
   const list = useRef<HTMLUListElement>(null);
-  const key = `${lang}|${rows.map(r => `${r.key}:${r.points}:${r.details.join('|')}`).join(',')}|${rating.cores?.length ?? 0}|${rating.coreDefense?.members.join('/') ?? ''}|${rating.coreOffense?.members.join('/') ?? ''}`;
+  const key = `${lang}|${rows.map(r => `${r.key}:${r.points}:${r.details.join('|')}`).join(',')}|${rating.cores?.length ?? 0}|${rating.coreDefense?.members.join('/') ?? ''}|${rating.coreOffense?.members.join('/') ?? ''}|${rating.coreSynergy?.members.join('/') ?? ''}|${rating.coreControl?.members.join('/') ?? ''}`;
   // Quante medaglie stanno: se non tutte, una casella va a "+N altre" (la conta useFitCount, togliendone una alla volta)
   const fit = useFitCount(list, rows.length, key);
   const shown = fit < rows.length ? rows.slice(0, Math.max(0, fit)) : rows;
@@ -641,7 +528,7 @@ export function BonusMalusView({ rating, lang, t, onCatalogue }: { rating: TeamR
         {onCatalogue && <button type="button" className="bm-more" onClick={onCatalogue}>{t('catalogue.all')} <span aria-hidden="true">›</span></button>}
       </section>
       {/* Singolo: il core difensivo e quello offensivo del voto; doppio: i trii a giro */}
-      {isOneType(rating.needs.rules) ? <CoreColumn rating={rating} lang={lang} t={t} /> : <CoreSlots rating={rating} lang={lang} t={t} />}
+      <CoreSlots rating={rating} lang={lang} t={t} />
       {rows.length > 0 && (
         <section className="bm-others" aria-labelledby={othersHead}>
           <h4 id={othersHead} className="bm-label">{t('catalogue.others')}</h4>

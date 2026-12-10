@@ -23,6 +23,8 @@ const stallTeam: TeamSet[] = [
 ];
 
 const doublesData = { ...fixtureData, formatId: 'natdexdoubles' as const };
+/** Senza statistiche il Meta non c'è: restano le tre aree (e i pesi di prova di setDoublesWeights). */
+const noMeta = { ...doublesData, stats: null };
 const ouData = { ...fixtureData, formatId: 'ou' as const };
 const sampleTeam = SAMPLE_TEAMS[0].team;
 
@@ -45,7 +47,10 @@ describe('doppio: un tipo di team solo', () => {
   it('in doppio le tre aree pesano un terzo e non c\'è "vicino a"', () => {
     const r = rateTeam(stallTeam, doublesData)!;
     expect(r.teamType).toBe('doubles');
-    expect(r.weights).toEqual({ strength: 1 / 3, defense: 1 / 3, speed: 1 / 3 });
+    // Col Meta a sé (2026-12-05): 35 al Meta, il resto in parti uguali; senza meta un terzo l'una
+    expect(r.weights.meta).toBeCloseTo(0.35, 6);
+    for (const key of ['strength', 'defense', 'speed'] as const) expect(r.weights[key]).toBeCloseTo(0.65 / 3, 6);
+    expect(rateTeam(stallTeam, noMeta)!.weights).toEqual({ strength: 1 / 3, defense: 1 / 3, speed: 1 / 3 });
     // Anche incompleto: "doubles", non "balance"
     expect(rateTeam(stallTeam.slice(0, 2), doublesData)!.teamType).toBe('doubles');
   });
@@ -53,12 +58,12 @@ describe('doppio: un tipo di team solo', () => {
   it('setDoublesWeights cambia solo i pesi del doppio', () => {
     const before = rateTeam(sampleTeam, ouData)!;
     setDoublesWeights({ strength: 0.5, defense: 0.3, speed: 0.2 });
-    expect(rateTeam(stallTeam, doublesData)!.weights).toEqual({ strength: 0.5, defense: 0.3, speed: 0.2 });
+    expect(rateTeam(stallTeam, noMeta)!.weights).toEqual({ strength: 0.5, defense: 0.3, speed: 0.2 });
     const during = rateTeam(sampleTeam, ouData)!;
     expect(during.overall).toBe(before.overall);
     expect(during.weights).toEqual(before.weights);
     setDoublesWeights(null);
-    expect(rateTeam(stallTeam, doublesData)!.weights).toEqual({ strength: 1 / 3, defense: 1 / 3, speed: 1 / 3 });
+    expect(rateTeam(stallTeam, noMeta)!.weights).toEqual({ strength: 1 / 3, defense: 1 / 3, speed: 1 / 3 });
   });
 
 

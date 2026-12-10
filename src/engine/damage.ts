@@ -58,7 +58,7 @@ export const SPREAD_SHARE = 0.75;
  */
 export const FIRST_HIT_SHARE = 0.25;
 export const FIRST_HIT_SHARE_RECOVERY = 0.5;
-const FIRST_HIT_ABILITIES = new Set(['multiscale', 'shadowshield', 'terashell']);
+export const FIRST_HIT_ABILITIES = new Set(['multiscale', 'shadowshield', 'terashell']);
 
 export interface Hit {
   move: string;
@@ -434,7 +434,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
       // una volta a partita, un quarto come Tera e mosse Z
       // La mossa Z non carica, non ricarica e non manda KO chi la usa (Bloom Doom da Solar Beam, Breakneck Blitz da Explosion)
       const charge = useZ ? 1 : twoTurn * (data.flags.recharge ? RECHARGE_SHARE : 1) * (data.selfdestruct ? SELF_KO_SHARE : 1);
-      const firstTurn = !options.priorityOnly ? 1 : FIRST_TURN.has(data.id) ? 0.5 : IF_ATTACKED.has(data.id) ? 0.75 : 1;
+      const firstTurn = !options.priorityOnly ? 1 : FIRST_TURN.has(data.id) ? 0.5 : IF_ATTACKED.has(data.id) ? IF_ATTACKED_SHARE : 1;
       // Eruption, Water Spout, Dragon Energy: piene solo a PS pieni (la libreria le calcola così); il massimo resta pieno
       const hpScaled = !useZ && HP_SCALED.has(data.id) ? HP_SCALED_SHARE : 1;
       // Supreme Overlord a metà partita, Protean/Libero con lo STAB in più a metà (vedi OVERLORD_SHARE, PROTEAN_STAB)
@@ -492,7 +492,8 @@ const IF_TARGET_PRIORITY = new Set(['upperhand']);
 /** Mosse prioritarie che funzionano solo al primo turno in campo: metà. */
 const FIRST_TURN = new Set(['fakeout', 'firstimpression']);
 /** Mosse prioritarie che falliscono se l'avversario non attacca (setup, mosse di stato): tre quarti. */
-const IF_ATTACKED = new Set(['suckerpunch', 'thunderclap']);
+export const IF_ATTACKED = new Set(['suckerpunch', 'thunderclap']);
+export const IF_ATTACKED_SHARE = 0.75;
 
 /** Loaded Dice o Skill Link: le mosse che tirano la precisione a ogni colpo la tirano una volta sola. */
 const diceOrLink = (set: TeamSet) => toID(set.item) === 'loadeddice' || toID(battleAbility(set)) === 'skilllink';

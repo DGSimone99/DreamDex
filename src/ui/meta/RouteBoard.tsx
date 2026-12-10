@@ -51,7 +51,7 @@ const low = (text: string) => (text ? text[0].toLocaleLowerCase() + text.slice(1
  * scorre, quindi tutte le schede; "N strade" e "Chi la ferma?" in una riga sotto il banner; sul telefono le schede alte
  * (chi entra prima in una striscia sopra, chi la chiude sotto) e "Altre strade" in un foglio dal basso.
  */
-export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf, lead, score, level, levelTone, sub, stop, back, roomy, onCollapseTeam, sheet = false }: {
+export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf, lead, score, level, levelTone, sub, stop, back, roomy, onCollapseTeam, sheet = false, pairs = false, partner }: {
   row: BreakRow;
   entries: RouteEntry[];
   planOf: (pick: number | null, kind: ShownKind | null) => RoutePlan;
@@ -71,6 +71,10 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
   roomy: boolean;
   onCollapseTeam?: () => void;
   sheet?: boolean;
+  /** Doppio (2026-12-06): le schede sono coppie (a sinistra il compagno, a destra chi la manda KO), senza finestra dei turni. */
+  pairs?: boolean;
+  /** Doppio: il compagno più frequente della minaccia, quello contro cui sono giocate le strade mostrate. */
+  partner?: string;
 }) {
   const t = useT();
   const name = row.species;
@@ -127,6 +131,7 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
           {/* Nel foglio il nome è già il titolo (nascosto) del foglio: qui solo per gli occhi, niente titolo saltato */}
           {sheet ? <p className="rc-name" aria-hidden="true">{name}</p> : <h5 className="rc-name">{name}</h5>}
           <span className="rc-types">{typeList.map(type => <TypeChip key={type} type={type} />)}</span>
+          {partner && <span className="rc-partner">{t('meta.withPartner', { name: partner })}</span>}
         </div>
         {!sheet && sumBox('rc-sum')}
         <div className="rc-grade">{score}<span className={`rc-level tone-${levelTone}`}>{level}</span></div>
@@ -140,7 +145,7 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
               <li key={entry.key}>
                 <RouteCard plan={plan} chapter={chapterOf(plan.steps, plan.anon)} setOf={setOf} best={entry.best} alts={alts}
                   closer={entry.species} expanded={open === entry.key} onOpen={() => setOpen(entry.key)}
-                  onTurns={() => setTurns({ species: entry.species, plan })} />
+                  onTurns={pairs ? undefined : () => setTurns({ species: entry.species, plan })} pairs={pairs} />
               </li>
             ))}
           </ul>
@@ -196,10 +201,10 @@ function foeAfter(steps: BreakStep[]): number[] {
  * la scheda intera apre la tendina; senza, il nodo resta grigio e la scheda non si apre. `tag` sostituisce MIGLIORE
  * (nella tendina: "In uso", "Altra via").
  */
-function RouteCard({ plan, chapter, setOf, best, alts, closer, expanded = false, onOpen, onTurns, tag, current = false, onChoose, nodeOpen = false }: {
+function RouteCard({ plan, chapter, setOf, best, alts, closer, expanded = false, onOpen, onTurns, tag, current = false, onChoose, nodeOpen = false, pairs = false }: {
   plan: RoutePlan; chapter: Chapter; setOf: (species: string) => TeamSet | undefined; best: boolean; alts: number; closer: string;
   expanded?: boolean; onOpen?: () => void; onTurns?: () => void;
-  tag?: string; current?: boolean; onChoose?: () => void; nodeOpen?: boolean;
+  tag?: string; current?: boolean; onChoose?: () => void; nodeOpen?: boolean; pairs?: boolean;
 }) {
   const t = useT();
   const { steps, anon } = plan;
@@ -214,6 +219,8 @@ function RouteCard({ plan, chapter, setOf, best, alts, closer, expanded = false,
     const st = steps[k];
     if (nameless(k)) return t('meta.card.anyUse');
     const d = dealt(k), lost = 100 - pct(st.hp);
+    // Doppio: il compagno di coppia, in campo insieme a chi la manda KO
+    if (pairs) return st.result === 'ko' ? cap(t('meta.result.ko')) : t('meta.route.ally', { hp: pct(st.hp) });
     if (st.result === 'ko') return d > 0 ? t('meta.card.koDealt', { dealt: d }) : t('meta.use.avoid');
     if (st.result === 'out' || st.result === 'pivot') {
       const head = d > 0 ? t('meta.card.outDealt', { dealt: d }) : t('meta.card.out');

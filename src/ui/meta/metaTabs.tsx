@@ -1,3 +1,4 @@
+import { isOneType } from '../../engine/formatRules';
 import type { TeamRating } from '../../engine/rating';
 import type { AreaContext, DetailTab, T } from '../AreaDetail';
 import { MetaGeneral } from './MetaGeneral';
@@ -11,7 +12,7 @@ import { MetaView } from './MetaView';
  */
 export function metaTabs(rating: TeamRating, t: T, ctx: AreaContext): DetailTab[] {
   const area = rating.areas.find(a => a.key === 'meta');
-  const help = <MetaGuide />;
+  const help = <MetaGuide doubles={isOneType(rating.needs.rules)} />;
   return [
     { key: 'general', label: t('detail.tab.general'), value: area?.value ?? null, panel: <MetaGeneral rating={rating} ctx={ctx} />, help, guideLabel: t('area.guide.general') },
     // Una guida sola per le due sottoschede: "Matchup" apre quella della Generale

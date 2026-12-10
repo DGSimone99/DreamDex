@@ -49,6 +49,18 @@ export interface MemberSummary {
  * quello della carta di un piano. Chi la chiude: l'ultimo passo del piano migliore se la chiude o la ferma; con lo stesso
  * Pokémon due volte conta il primo posto. `roles` null (ancora da calcolare): solo le chiusure.
  */
+/**
+ * Doppio (2026-12-06): le minacce contro cui il membro (posto fra i membri conosciuti) fa parte della coppia migliore del
+ * team, quella che la ferma perdendo meno, contro il suo compagno più frequente. ("La ferma in almeno una coppia" non
+ * diceva niente: su un team vero ogni membro arrivava a tutte le minacce.)
+ */
+export function bestPairThreats(rows: BreakRow[], member: number): string[] {
+  return rows.filter(row => {
+    const best = row.pairs?.[0]?.pairs[0];
+    return !!best && best.lost < LOST_FOR_ZERO && (best.a === member || best.b === member);
+  }).map(row => row.species);
+}
+
 export function memberSummaries(team: TeamSet[], rows: BreakRow[], roles: ThreatRoles[] | null): MemberSummary[] {
   const out: MemberSummary[] = team.map((set, slot) => ({ slot, species: set.species, roles: { counter: [], wall: [], check: [], revenge: [] }, covered: 0, closes: [] }));
   for (const row of rows) {
