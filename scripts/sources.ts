@@ -5,7 +5,7 @@ export const SOURCES = ['gen9nationaldex', 'gen9nationaldexubers', 'gen9national
  * Fonti del doppio: a parte, perché i loro set (Fake Out, Follow Me, Protect…) non devono mai diventare
  * set, preset o statistiche di riserva del singolo.
  */
-export const DOUBLES_SOURCES = ['gen9nationaldexdoubles'];
+export const DOUBLES_SOURCES = ['gen9nationaldexdoubles', 'gen9doublesou'];
 
 /** Le fonti del doppio da scaricare: tutte, anche per la pubblicazione (il doppio è acceso per tutti dal 2026-11-20). */
 export const doublesToFetch = (): string[] => DOUBLES_SOURCES;

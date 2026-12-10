@@ -56,7 +56,7 @@ export const isOneType = (rules: FormatRules): boolean => rules.typeRule === 'on
 const RULES: Partial<Record<FormatId, FormatRules>> = {
   ou: NATDEX_OU_RULES, ubers: UBERS_RULES, uu: UU_RULES,
   gen9ou: GEN9_RULES, gen9ubers: GEN9_UBERS_RULES, gen9uu: GEN9_UU_RULES, gen9ag: GEN9_AG_RULES,
-  natdexdoubles: DOUBLES_RULES,
+  natdexdoubles: DOUBLES_RULES, gen9doublesou: DOUBLES_RULES,
 };
 
 export function formatRules(formatId: FormatId | undefined): FormatRules {
@@ -71,10 +71,11 @@ export const rulesOf = (data: EngineData): FormatRules => formatRules(data.forma
  * mosse a più bersagli fanno meno danno (damage.ts SPREAD_SHARE). La Sfida non le usa.
  */
 /**
- * Il Meta è un'area a sé (Meta unico, 2026-11-27): in singolo, col meta. Allora Offesa e Difesa si giudicano solo sui tipi
- * (la Difesa anche sul Recupero) e il confronto coi Pokémon del meta lo fa la prova di sfondamento (breakthrough.ts).
- * In doppio resta la regola di prima: lo scambio uno contro uno non descrive una lotta in doppio.
+ * Il Meta è un'area a sé (Meta unico, 2026-11-27): in ogni formato col meta. Allora Offesa e Difesa si giudicano solo sui
+ * tipi (la Difesa anche sul Recupero) e il confronto coi Pokémon del meta lo fa la prova di sfondamento (breakthrough.ts).
+ * Dal 2026-12-05 (utente) anche in doppio, con la stessa prova del singolo (uno contro uno, le mosse a due bersagli al
+ * 75%): la prova pensata per il due contro due è ancora da fare.
  */
-export const metaIsSeparate = (data: EngineData): boolean => !!data.stats && !data.ignoreMeta && !isOneType(rulesOf(data));
+export const metaIsSeparate = (data: EngineData): boolean => !!data.stats && !data.ignoreMeta;
 
 export const hitRules = (data: EngineData): { doubles?: boolean } => (isOneType(rulesOf(data)) ? { doubles: true } : {});

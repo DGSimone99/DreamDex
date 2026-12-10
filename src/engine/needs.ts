@@ -1,7 +1,7 @@
 import { teamArchetype, type Archetype } from './archetype';
 import { battleAbility, battleName, toID } from './dex';
 import { roleLabel } from './roles';
-import { rulesOf, type FormatRules } from './formatRules';
+import { isOneType, rulesOf, type FormatRules } from './formatRules';
 import type { EngineData } from './data';
 import type { TeamSet } from './sets';
 import { combineChances, creditedValues, measuredSubRoles, primaryFamily, type PrimaryFamily, type SubRole, type SubRoleValues } from './subRoles';
@@ -49,6 +49,8 @@ export interface TeamNeeds {
    * un membro le toglie già o se la regola non vale.
    */
   hazardProof: { species: string; source: string }[];
+  /** Doppio: chi porta il Campo Psichico quando è lui a coprire Fake Out (psychicTerrainSetters); vuoto altrimenti. */
+  psychicTerrain: { species: string; source: string }[];
 }
 
 /**
@@ -62,6 +64,17 @@ export const HAZARD_PROOF_MEMBERS = 2;
 export const hazardProofSource = (set: TeamSet): string | null =>
   (toID(set.item) === 'heavydutyboots' ? 'Heavy-Duty Boots' : toID(battleAbility(set)) === 'magicguard' ? 'Magic Guard' : null);
 /** I membri che coprono il Controllo Hazard al posto di chi toglie le trappole: solo team di 6 con almeno HAZARD_PROOF_MEMBERS. */
+/**
+ * Doppio (2026-12-08, utente): il Campo Psichico blocca le mosse con priorità sui Pokémon a terra, Fake Out compreso.
+ * Chi lo porta (Psychic Surge o la mossa Psychic Terrain) copre la voce Fake Out: sul banco Gen 9 Doubles OU +0,2,
+ * su National Dex Doubles +0,5 (Indeedee-F, Tapu Lele, Hatterene in Trick Room non usano Fake Out).
+ */
+export function psychicTerrainSetters(team: TeamSet[]): TeamNeeds['psychicTerrain'] {
+  return team.flatMap(set => {
+    const source = toID(battleAbility(set)) === 'psychicsurge' ? 'Psychic Surge' : set.moves.some(m => toID(m) === 'psychicterrain') ? 'Psychic Terrain' : null;
+    return source ? [{ species: battleName(set), source }] : [];
+  });
+}
 function hazardProofCover(team: TeamSet[]): TeamNeeds['hazardProof'] {
   if (team.length !== 6) return [];
   const proof = team.flatMap(set => { const source = hazardProofSource(set); return source ? [{ species: battleName(set), source }] : []; });
@@ -86,7 +99,7 @@ export const isSummedKey = (key: LevelKey): boolean => key === 'dot';
  * Chi copre una voce: i membri col valore misurato (col credito del secondario) almeno MISSING_BELOW, come i bisogni.
  * Per il DoT, se nessuno basta da solo ma la somma copre la voce, tutti quelli che ci contribuiscono (insieme).
  */
-export const ownersOf = (team: TeamSet[], needs: Pick<TeamNeeds, 'credited' | 'members'> & Partial<Pick<TeamNeeds, 'hazardProof'>>, need: Need): string[] => {
+export const ownersOf = (team: TeamSet[], needs: Pick<TeamNeeds, 'credited' | 'members'> & Partial<Pick<TeamNeeds, 'hazardProof' | 'psychicTerrain'>>, need: Need): string[] => {
   const value = (i: number) => keyValue(needs.credited[i] ?? needs.members[i] ?? {}, need);
   let owners = team.filter((_, i) => value(i) >= MISSING_BELOW).map(set => battleName(set));
   if (!owners.length && isSummedKey(need) && combineChances(team.map((_, i) => value(i))) >= MISSING_BELOW) {
@@ -94,6 +107,8 @@ export const ownersOf = (team: TeamSet[], needs: Pick<TeamNeeds, 'credited' | 'm
   }
   // Controllo Hazard coperto da chi non soffre le trappole (hazardProofCover)
   if (!owners.length && need === 'removal' && needs.hazardProof?.length) owners = needs.hazardProof.map(p => p.species);
+  // Fake Out coperto dal Campo Psichico (doppio)
+  if (!owners.length && need === 'fakeOut' && needs.psychicTerrain?.length) owners = needs.psychicTerrain.map(p => p.species);
   // Il secondo attaccante (e in doppio i due con Protect o con la priorità) c'è solo con almeno due membri
   return SECOND_KEYS.has(need) && owners.length < 2 ? [] : owners;
 };
@@ -124,6 +139,9 @@ export function teamNeeds(team: TeamSet[], data: EngineData, members?: SubRoleVa
   // Senza chi toglie le trappole, il Controllo Hazard lo coprono i membri che non le soffrono
   const hazardProof = values.removal < MISSING_BELOW ? hazardProofCover(team) : [];
   if (hazardProof.length) values.removal = 1;
+  // Doppio: senza Fake Out, chi porta il Campo Psichico copre la voce (psychicTerrainSetters)
+  const psychicTerrain = isOneType(rules) && values.fakeOut < MISSING_BELOW ? psychicTerrainSetters(team) : [];
+  if (psychicTerrain.length) values.fakeOut = 1;
   const missing = (level: Level) => LEVEL_KEYS.filter(k => levels[k] === level && values[k] < MISSING_BELOW);
   const essentialMissing = missing('essential');
   const importantMissing = missing('important');
@@ -133,7 +151,7 @@ export function teamNeeds(team: TeamSet[], data: EngineData, members?: SubRoleVa
     archetype, levels, values, essentialMissing, importantMissing,
     missingRoles: [...new Set([...essentialMissing, ...importantMissing].flatMap(keyRoles))],
     members: measured, primary, credited,
-    rules, hazardProof,
+    rules, hazardProof, psychicTerrain,
   };
 }
 

@@ -69,8 +69,8 @@ describe('duelLog: lo scontro di un passo, rigiocato', () => {
     expect(speed).toBeGreaterThan(0);
   });
 
-  it('il voto non cambia col diario (valori registrati; aggiornati il 2026-12-01 col sacrificio già in campo e senza i tuoi hazard sulla minaccia e col pivot lento qualsiasi; il 2026-12-02 col primo ingresso al buio)', () => {
-    const before = [81.2069401113468, 66.76827412232697, 83.75021959292619];
+  it('il voto non cambia col diario (valori registrati; aggiornati il 2026-12-01 col sacrificio già in campo e senza i tuoi hazard sulla minaccia e col pivot lento qualsiasi; il 2026-12-02 col primo ingresso al buio; il 2026-12-09 con Unburden, i cali di statistiche e Sucker Punch; il 2026-12-10 col motore unico)', () => {
+    const before = [74.77623120043636, 65.89273961845753, 83.38746163287654];
     before.forEach((value, k) => expect(teamBreakthrough(SAMPLE_TEAMS[k].team, fixtureData)!.value).toBe(value));
   });
 });
@@ -230,7 +230,8 @@ describe('duelLog: col Taunt', () => {
       if (!risk) continue;
       if (risk.unlucky === 'dies') expect(step.result).not.toBe('ko');
       if (risk.unlucky === 'noKill') expect(step.result).toBe('closes');
-      if (risk.lucky === 'survives') expect(step.result).toBe('ko');
+      // Cade (anche chiudendola: Destiny Bond, Rough Skin sul colpo del KO, 2026-12-10)
+      if (risk.lucky === 'survives') expect(step.hp).toBe(0);
       if (risk.lucky === 'kills') expect(step.result).not.toBe('closes');
     }
   });

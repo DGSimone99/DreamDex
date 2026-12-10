@@ -137,3 +137,22 @@ describe('doppio: condizione usata e membro debole', () => {
     expect(weak([{ ...raticate, moves: ['Fake Out', 'Tackle'] }, garchomp], ouData)).toEqual([['Raticate', 4]]);
   });
 });
+
+describe('doppio: core e bonus come in singolo (2026-12-05)', () => {
+  const keys = bonusMalusCatalog('it', DOUBLES_RULES).map(e => e.key);
+  it('il catalogo ha Core di sinergia e di controllo, pivot, catena di pivot e membro veloce; non il trio né i core del singolo', () => {
+    for (const key of ['coreSynergy', 'coreControl', 'pivotLink', 'pivotChain', 'fastMember', 'weatherSabotage']) expect(keys).toContain(key);
+    expect(keys).not.toContain('coreTrio');
+    expect(keys).not.toContain('conditionUsed');
+    expect(keys).not.toContain('coreDefense');
+    expect(keys).not.toContain('coreOffense');
+  });
+  it('il voto non dà i core del singolo né il bonus del trio', () => {
+    const six = [torkoal, venusaur, lilligant, basculegion, garchomp, mk('Corviknight', 'Pressure', ['Brave Bird', 'Roost', 'U-turn', 'Protect'])];
+    const rating = rateTeam(six, doublesData)!;
+    expect(rateTeam(six, ouData)!.coreSynergy).toBeNull();
+    expect(rating.coreDefense).toBeNull();
+    expect(rating.coreOffense).toBeNull();
+    expect(rating.bonus.items.some(i => (i.catalog as string) === 'coreTrio')).toBe(false);
+  });
+});

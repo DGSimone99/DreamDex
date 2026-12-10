@@ -18,7 +18,7 @@ const uu = { ...DEFAULT_FORMAT, formatId: 'uu' as const };
 describe('tier National Dex di Showdown', () => {
   afterEach(() => initTiers(null));
 
-  it('legge natDexTier, o tier quando natDexTier manca (come Showdown); per Gen 9 il tier', () => {
+  it('legge natDexTier, o tier quando natDexTier manca (come Showdown); per Gen 9 il tier; per il doppio doublesTier', () => {
     const source = [
       'export const FormatsData = {',
       '\tslowbro: {',
@@ -34,7 +34,7 @@ describe('tier National Dex di Showdown', () => {
       '\t},',
       '};',
     ].join('\n');
-    expect(parseTiers(source)).toEqual({ natdex: { slowbro: 'UU', chansey: 'RU' }, gen9: { slowbro: 'RU', chansey: 'RU' } });
+    expect(parseTiers(source)).toEqual({ natdex: { slowbro: 'UU', chansey: 'RU' }, gen9: { slowbro: 'RU', chansey: 'RU' }, doubles: { slowbro: '(DUU)' } });
   });
 
   it('aggiornano quelli della libreria: Ferrothorn passa da OU a UU ed è legale in UU', () => {

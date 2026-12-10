@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
-  FAMILIES, normalizeCompetitive, rulesOf, tiersFor,
+  FAMILIES, gamesLocked, normalizeCompetitive, rulesOf, tiersFor,
   type CompetitiveChoice, type CompetitiveGen, type Family, type FormatChoice, type FormatMemory, type FreeChoice, type GameChoice,
 } from '../engine/formatChoice';
 import { BATTLE_IDS } from '../engine/formats';
@@ -28,8 +28,6 @@ const SOURCES: { id: SourceId; file: string; ready: boolean }[] = [
   { id: 'vgc', file: 'formats/vgc.png', ready: false },
   { id: 'champions', file: 'formats/champions.webp', ready: false },
 ];
-/** Le generazioni Smogon passate, dalla più recente, con la sigla che si usa su Smogon. */
-const PAST_GENS = [[8, 'SS'], [7, 'SM'], [6, 'ORAS'], [5, 'BW'], [4, 'DPP'], [3, 'ADV'], [2, 'GSC'], [1, 'RBY']] as const;
 const GEN_LIMITS = Array.from({ length: LATEST_GEN }, (_, i) => i + 1);
 
 /** Un'immagine; se il file non c'è, il nome scritto al suo posto. */
@@ -78,8 +76,9 @@ export function FormatDialog({ choice, memory, family, team = [], onPick, onClos
 }) {
   const t = useT();
   const titleId = useId();
-  // Giochi senza dati non si mostra: si parte da Competitivo
-  const [shown, setShown] = useState<Family>(family === 'game' && !GAME_IDS.some(gameReady) ? 'competitive' : family);
+  // Giochi in arrivo o senza dati non si mostra: si parte da Competitivo
+  const gamesReady = !gamesLocked() && GAME_IDS.some(gameReady);
+  const [shown, setShown] = useState<Family>(family === 'game' && !gamesReady ? 'competitive' : family);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Si parte dalla scelta che si cambia più spesso: il tier (in Competitivo), altrimenti la linguetta della famiglia
@@ -100,7 +99,6 @@ export function FormatDialog({ choice, memory, family, team = [], onPick, onClos
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
-  const gamesReady = GAME_IDS.some(gameReady);
   // La bozza di ogni famiglia: quella attiva parte dal formato di adesso, le altre dall'ultima scelta fatta lì
   const [drafts, setDrafts] = useState<FormatMemory>(() => ({ ...memory, [choice.family]: choice }));
   // Com'era ogni famiglia all'apertura: una scheda diversa da così ha modifiche non confermate
@@ -130,6 +128,7 @@ export function FormatDialog({ choice, memory, family, team = [], onPick, onClos
                 <input type="radio" className="visually-hidden" name="format-family" value={f} checked={shown === f} disabled={off}
                   onChange={() => setShown(f)} />
                 {t(`family.${f}`)}
+                {off && gamesLocked() && <span className="fmt-soon">{t('top.soon')}</span>}
                 {changed(f) && <span className="fmt-dirty"><span className="visually-hidden">{t('formatDialog.unsaved')}</span></span>}
               </label>
             );
@@ -185,21 +184,10 @@ export function FormatDialog({ choice, memory, family, team = [], onPick, onClos
                     {x.tier}
                   </label>
                 ))}
+                {/* Gli altri tier, nascosti per ora: una voce spenta al loro posto */}
+                <span className="soon">{t('formatDialog.moreFormats')}</span>
               </div>
             </Sec>
-            {/* Le generazioni Smogon passate, non ancora pronte: dopo le scelte che si usano davvero */}
-            <section className="fmt-sec">
-              <p className="fmt-past-label first">{t('formatDialog.pastGens')} <span className="fmt-soon">{t('top.soon')}</span></p>
-              <div className="fmt-scale">
-                {PAST_GENS.map(([n, abbr]) => (
-                  <label key={n} className="off">
-                    <input type="radio" className="visually-hidden" name="format-gen" value={String(n)} disabled
-                      aria-label={t('formatDialog.pastGenAria', { n, abbr })} />
-                    <b>{n}</b><small>{abbr}</small>
-                  </label>
-                ))}
-              </div>
-            </section>
             <Sec label={t('top.advanced')}>
               <Toggle label={t('top.ignoreBans')} note={t('top.ignoreBansNote')} checked={competitive.ignoreBans} onChange={on => pickCompetitive({ ignoreBans: on })} />
               <Toggle label={t('top.multipleMegas')} note={t('top.multipleMegasNote')} checked={competitive.multipleMegas} onChange={on => pickCompetitive({ multipleMegas: on })} />

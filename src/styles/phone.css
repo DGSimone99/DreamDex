@@ -247,7 +247,7 @@
   .role-flow button, .segmented button { min-height: 40px; }
   .filters-foot { padding-bottom: calc(var(--sp-6) + var(--safe-b)); }
   .filters-foot .primary { flex: 1; min-height: 48px; }
-  .format-gens label, .format-chips label { padding-block: var(--sp-5); }
+  .format-gens label, .format-chips label, .format-chips span.soon { padding-block: var(--sp-5); }
 
   /* ── Finestre: quasi a tutto schermo ──────────────────────────── */
   .help-backdrop { padding: var(--sp-6); place-items: end center; }
@@ -1547,12 +1547,7 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
   .fmt-gens .fmt-tile { min-height: 56px; }
   /* Lotta e Tier: le scelte larghe quanto lo schermo, alte 44 */
   .format-dialog .format-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-3); }
-  .format-dialog .format-chips label { display: grid; place-items: center; min-height: 44px; padding: 0 var(--sp-3); }
-  /* Generazioni passate (in arrivo) in due righe da quattro */
-  .fmt-scale { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .fmt-scale label { padding: var(--sp-4) 0; border-top: 1px solid var(--line-soft); }
-  .fmt-scale label:nth-child(-n + 4) { border-top: 0; }
-  .fmt-scale label:nth-child(4n + 1) { border-left: 0; }
+  .format-dialog .format-chips label, .format-dialog .format-chips span.soon { display: grid; place-items: center; min-height: 44px; padding: 0 var(--sp-3); }
   /* Limite di generazione (No Format): tasti da 44 che vanno a capo */
   .format-dialog .format-gens { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-3); }
   .format-dialog .format-gens label { display: grid; place-items: center; min-height: 44px; padding: 0; }
@@ -1595,9 +1590,8 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
   .fill-panel .fill-tab, .fill-panel .fill-settings-button, .fill-panel .fill-more, .fill-panel .fill-add { min-height: 44px; }
   /* Scegli il formato (centrata sul tablet, a tutto schermo sul telefono): famiglie, Lotta, Tier e i pulsanti in fondo da 44 */
   .fmt-families label { display: grid; place-items: center; min-height: 44px; }
-  .format-dialog .format-chips label { display: grid; place-items: center; min-height: 44px; min-width: 44px; }
+  .format-dialog .format-chips label, .format-dialog .format-chips span.soon { display: grid; place-items: center; min-height: 44px; min-width: 44px; }
   .fmt-actions button { min-height: 44px; }
-  .fmt-scale label { min-height: 44px; align-content: center; }
 }
 /* Coerenza (controllo 2026-11-21): sul telefono i margini laterali sono 14 ovunque (pagina, fogli, Completa team), anche
    nella finestra del formato; le voci del menu Team alte 52 quando è un foglio (come sul telefono), 44 a tendina */

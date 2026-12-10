@@ -14,7 +14,8 @@ import type { AreaContext, DetailTab, T } from '../AreaDetail';
 export function defenseTabs(defense: TeamDefense, meta: boolean, t: T, ctx: AreaContext): DetailTab[] {
   const coverageMeta = meta ? defense.coverageMeta : null;
   type Key = 'sustain' | 'coverageTypes' | 'coverageMeta';
-  const subs: Key[] = coverageMeta ? ['coverageTypes', 'coverageMeta', 'sustain'] : ['coverageTypes', 'sustain'];
+  // Il Recupero solo dove conta nella Difesa (in doppio no)
+  const subs: Key[] = [...(coverageMeta ? ['coverageTypes', 'coverageMeta'] as Key[] : ['coverageTypes'] as Key[]), ...(defense.shares.sustain > 0 ? ['sustain'] as Key[] : [])];
   const values: Record<Key, number | null> = {
     sustain: defense.sustain, coverageTypes: defense.coverageTypes.value, coverageMeta: coverageMeta?.value ?? null,
   };

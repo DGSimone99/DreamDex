@@ -96,7 +96,7 @@ export const sustainNet = (words: SustainWord[]): number | null =>
  * quando i punti sono 0 perché è poco, "meno di un punto"); poi una riga per fonte, quanto recupera e quanto perde (PS su
  * 100), e con più di una fonte il netto in fondo, così i numeri tornano a vista.
  */
-function ShareTip({ who, share, words, meta }: { who: string; share: DefenseShare; words: SustainWord[]; meta: boolean }) {
+function ShareTip({ who, share, words, meta, sustain = true }: { who: string; share: DefenseShare; words: SustainWord[]; meta: boolean; sustain?: boolean }) {
   const t = useT();
   const net = sustainNet(words);
   const netSub = net === null ? undefined
@@ -109,16 +109,16 @@ function ShareTip({ who, share, words, meta }: { who: string; share: DefenseShar
         <TipRows className="dsh-rows">
           <TipRow className="dsh-row" lead={<i className="dsh-sw cover" />} title={t('detail.coverageTypes')} value={signed(share.types)} tone={signTone(share.types)} />
           {meta && <TipRow className="dsh-row" lead={<i className="dsh-sw cover" />} title={t('detail.coverageMeta')} value={signed(share.meta)} tone={signTone(share.meta)} />}
-          <TipRow className="dsh-row" lead={<i className={`dsh-sw ${share.sustain < 0 ? 'loss' : 'gain'}`} />} title={t('ddetail.sustain')} sub={netSub} value={signed(share.sustain)} tone={signTone(share.sustain)} />
+          {sustain && <TipRow className="dsh-row" lead={<i className={`dsh-sw ${share.sustain < 0 ? 'loss' : 'gain'}`} />} title={t('ddetail.sustain')} sub={netSub} value={signed(share.sustain)} tone={signTone(share.sustain)} />}
         </TipRows>
       </TipSec>
       {/* Quanto recupera e quanto perde, una fonte per riga, i PS su 100 a destra (verdi se recupera, rossi se perde) */}
-      <TipSec label={t('ddetail.share.hp')}>
+      {sustain && <TipSec label={t('ddetail.share.hp')}>
         <TipRows className="dsh-lines">
           {words.map((w, k) => <TipRow key={k} title={w.label} sub={w.note} value={w.value} tone={w.tone === 'gain' ? 'good' : w.tone === 'loss' ? 'bad' : undefined} />)}
           {sourced > 1 && net !== null && <TipRow className="dsh-net" title={t('ddetail.share.netLabel')} value={signed(net)} tone={signTone(net)} />}
         </TipRows>
-      </TipSec>
+      </TipSec>}
     </>
   );
 }
@@ -152,12 +152,14 @@ export function DefenseGeneral({ defense, meta, ctx }: { defense: TeamDefense; m
   const sustainWords = useSustainWords();
   // La riga Coverage meta nel tooltip solo dove conta nella Difesa (dove il Meta è un'area a sé varrebbe sempre +0)
   const hasMeta = !!defense.coverageMeta && defense.shares.meta > 0;
+  // Il Recupero solo dove conta nella Difesa (in doppio no: la Difesa è solo la Coverage tipi)
+  const hasSustain = defense.shares.sustain > 0;
   // Per lo screen reader le stesse cose del tooltip, in una frase
   const describe = (share: DefenseShare, words: SustainWord[]) => [
     `${t('detail.coverageTypes')} ${signed(share.types)}`,
     hasMeta ? `${t('detail.coverageMeta')} ${signed(share.meta)}` : '',
-    `${t('ddetail.sustain')} ${signed(share.sustain)}`,
-  ].filter(Boolean).join(', ') + '. ' + words.map(w => w.text).join('. ');
+    hasSustain ? `${t('ddetail.sustain')} ${signed(share.sustain)}` : '',
+  ].filter(Boolean).join(', ') + (hasSustain ? '. ' + words.map(w => w.text).join('. ') : '');
 
   // Le barre a pezzi di Tipi e Meta: le fasce di ogni membro, e del team (il membro che regge meglio ogni bersaglio)
   const metaRows = defense.coverageMeta?.rows ?? [];
@@ -196,7 +198,7 @@ export function DefenseGeneral({ defense, meta, ctx }: { defense: TeamDefense; m
   const share = (m: (typeof members)[number], i: number) => {
     const words = sustainWords(m.sustainParts);
     return <DefShare share={shares[i]} label={t('ddetail.shareTitle', { n: signed(shares[i].points) })} describe={describe(shares[i], words)}
-      tip={<ShareTip who={m.species} share={shares[i]} words={words} meta={hasMeta} />} />;
+      tip={<ShareTip who={m.species} share={shares[i]} words={words} meta={hasMeta} sustain={hasSustain} />} />;
   };
 
   if (cards) {
@@ -251,7 +253,7 @@ export function DefenseGeneral({ defense, meta, ctx }: { defense: TeamDefense; m
                   <WorstHits hits={worstMeta(sheet)} />
                 </section>
               )}
-              {sustainWords(open.sustainParts).length > 0 && (
+              {hasSustain && sustainWords(open.sustainParts).length > 0 && (
                 <section className="og-sheet-sec">
                   <h4>{t('ddetail.sustain')}</h4>
                   <p className="og-sheet-text">{sustainWords(open.sustainParts).map(w => w.text).join(' · ')}</p>
@@ -293,7 +295,7 @@ export function DefenseGeneral({ defense, meta, ctx }: { defense: TeamDefense; m
                   {(() => {
                     const words = sustainWords(m.sustainParts);
                     return <DefShare share={shares[i]} label={t('ddetail.shareTitle', { n: signed(shares[i].points) })} describe={describe(shares[i], words)}
-                      tip={<ShareTip who={m.species} share={shares[i]} words={words} meta={hasMeta} />} />;
+                      tip={<ShareTip who={m.species} share={shares[i]} words={words} meta={hasMeta} sustain={hasSustain} />} />;
                   })()}
                 </td>
               </tr>

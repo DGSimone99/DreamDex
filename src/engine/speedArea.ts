@@ -161,6 +161,9 @@ export const SPEED_DROP = new Set(['icywind', 'electroweb', 'bulldoze', 'rocktom
 /** Cali di due stadi: Velocità a metà. */
 const SPEED_DROP_TWO = new Set(['scaryface', 'cottonspore']);
 
+/** I semi che si consumano entrando, col campo che li fa scattare. */
+const SEED_TERRAIN: Record<string, string> = { electricseed: 'electric', grassyseed: 'grassy', mistyseed: 'misty', psychicseed: 'psychic' };
+
 /** Strumenti che si consumano e attivano Unburden (oltre a bacche, gemme e semi). */
 const CONSUMED = new Set([
   'whiteherb', 'powerherb', 'mentalherb', 'airballoon', 'focussash', 'weaknesspolicy', 'throatspray', 'ejectbutton', 'ejectpack',
@@ -242,6 +245,8 @@ export interface SpeedOption {
   by?: string[];
   /** Quanto moltiplica la velocità del membro (1 se agisce sui rivali). */
   memberFactor: number;
+  /** Unburden già attivo dal primo turno: il seme si consuma entrando col suo campo in squadra (2026-12-09). */
+  atOnce?: boolean;
   /** Quanto moltiplica la velocità di un rivale (Web: 2/3 se non immune; paralisi: metà se non immune). */
   rivalFactor?: (rival: SpeedRival) => number;
   /** Trick Room: un rivale è "superato" se è più veloce. */
@@ -270,7 +275,11 @@ export function speedOptions(set: TeamSet, team: TeamSet[]): SpeedOption[] {
     const byField = (ability === 'protosynthesis' && weathers.includes('sun')) || (ability === 'quarkdrive' && terrains.includes('electric'));
     if (byItem || byField) options.push({ condition: 'booster', source: byItem ? 'Booster Energy' : battleAbility(set), memberFactor: PARADOX_SPEED });
   }
-  if (ability === 'unburden' && consumable(set.item)) options.push({ condition: 'unburden', source: battleAbility(set), memberFactor: 2 });
+  if (ability === 'unburden' && consumable(set.item)) {
+    // Nell'area Velocità conta come possibilità; nelle prove del Meta solo se è attivo da subito (seme col suo campo)
+    const seed = SEED_TERRAIN[toID(set.item)];
+    options.push({ condition: 'unburden', source: battleAbility(set), memberFactor: 2, ...(seed && terrains.includes(seed) ? { atOnce: true } : {}) });
+  }
   const web = teamMove(team, new Set(['stickyweb']));
   if (web) options.push({ condition: 'web', source: web, by: holders(team, web), memberFactor: 1, rivalFactor: r => (r.webImmune ? 1 : 2 / 3) });
   const trickRoom = teamMove(team, new Set(['trickroom']));

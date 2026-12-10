@@ -1560,3 +1560,4 @@
   .coach-threat :is(.coach-threat-back, .coach-threat-clear) { position: relative; }
   .coach-threat :is(.coach-threat-back, .coach-threat-clear)::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
 }
+.core-off.ctl { --off: var(--move-special); }

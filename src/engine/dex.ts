@@ -211,6 +211,8 @@ export function isLegal(species: Species): boolean {
 export interface TierOverrides {
   natdex: Record<string, string>;
   gen9: Record<string, string>;
+  /** Tier del doppio di Gen 9 (DOU, DUber…); assente nei dati scaricati prima del 2026-12-08. */
+  doubles?: Record<string, string>;
 }
 let tierOverrides: TierOverrides | null = null;
 export function initTiers(tiers: TierOverrides | null): void {
@@ -224,6 +226,12 @@ export function initTiers(tiers: TierOverrides | null): void {
 export function natDexTier(species: Species): string {
   const library = String((species as { natDexTier?: string }).natDexTier ?? '');
   return (library ? tierOverrides?.natdex[species.id] ?? library : '').replace(/[()]/g, '');
+}
+
+/** Tier del doppio di Gen 9 (Gen 9 Doubles OU), con lo stesso aggiornamento da Showdown. */
+export function gen9DoublesTier(species: Species): string {
+  const library = String((species as { doublesTier?: string }).doublesTier ?? '');
+  return (library ? tierOverrides?.doubles?.[species.id] ?? library : '').replace(/[()]/g, '');
 }
 
 /** Tier di Gen 9 (Scarlatto/Violetto), con lo stesso aggiornamento da Showdown. */

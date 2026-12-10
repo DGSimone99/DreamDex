@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bestHit } from '../../src/engine/damage';
-import { breakAgainst, breakScore, chipHelps, memberRoles, roleOf, routesAgainst, teamBreakthrough, type DuelFacts } from '../../src/engine/breakthrough';
+import { breakScore, chipHelps, memberRoles, roleOf, teamBreakthrough, type DuelFacts } from '../../src/engine/breakthrough';
+import { singleBreakAgainst, singleRoutesAgainst } from '../../src/engine/singleBreak';
 import { battleSpecies } from '../../src/engine/dex';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -8,9 +8,9 @@ import { SAMPLE_TEAMS } from '../fixtures/sampleTeams';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature: string, evs: Partial<TeamSet['evs']>): TeamSet =>
   ({ ...emptySet(species), item, ability, moves, nature, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...evs } });
-const versus = (team: TeamSet[], threat: TeamSet) => breakAgainst(team, threat, team.map(member => bestHit(threat, member, { incoming: true })));
+const versus = (team: TeamSet[], threat: TeamSet) => singleBreakAgainst(team, threat);
 const f = (dies: boolean, kills: boolean, hp: number, dealt = 0): DuelFacts => ({ dies, kills, hp, dealt });
-const PLAYED = ['closes', 'stops', 'sets'];
+const PLAYED = ['closes', 'stops', 'sets', 'pivot'];
 
 describe('roleOf: la tabella dei ruoli', () => {
   it('Counter: sotto il colpo resta in piedi, la manda KO e gli resta almeno metà vita', () => {
@@ -44,7 +44,7 @@ describe('come entra ogni passo della giocata', () => {
     const pelipper = set('Pelipper', 'Heavy-Duty Boots', 'Drizzle', ['Scald', 'U-turn'], 'Bold', { hp: 252, def: 252 });
     const starmie = set('Starmie', 'Leftovers', 'Natural Cure', ['Psychic', 'Surf'], 'Timid', { hp: 252, spe: 252 });
     const team = [barraskewda, pelipper];
-    const route = routesAgainst(team, starmie, team.map(member => bestHit(starmie, member, { incoming: true }))).routes.get(0)!;
+    const route = singleRoutesAgainst(team, starmie).routes.get(0)!;
     expect(route.steps[0]).toMatchObject({ species: 'Pelipper', result: 'sets', entry: 'field' });
     expect(route.steps[1]).toMatchObject({ species: 'Barraskewda', entry: 'free' });
   });
@@ -136,8 +136,8 @@ describe('la giocata migliore', () => {
     expect(seen).toBeGreaterThan(0);
   });
 
-  it('la giocata migliore non cambia (valori registrati; dal 2026-12-01 il voto usa le strade e il sacrificio è già in campo; dal 2026-12-02 il primo ingresso al buio)', () => {
-    const before = [81.70509468750448, 69.97125799005681, 87.31162568128106];
+  it('la giocata migliore non cambia (valori registrati; dal 2026-12-01 il voto usa le strade e il sacrificio è già in campo; dal 2026-12-02 il primo ingresso al buio; dal 2026-12-09 Unburden, cali di statistiche e Sucker Punch; dal 2026-12-10 il motore unico)', () => {
+    const before = [76.86657260103831, 67.53207130473527, 86.33870088990503];
     const bestOnly = (k: number) => { const rows = teamBreakthrough(SAMPLE_TEAMS[k].team, fixtureData)!.rows; return rows.reduce((acc, row) => acc + breakScore(row.lost), 0) / rows.length; };
     before.forEach((value, k) => expect(bestOnly(k)).toBeCloseTo(value, 9));
   });

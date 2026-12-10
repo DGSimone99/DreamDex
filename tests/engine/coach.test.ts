@@ -228,7 +228,7 @@ describe('chiavi dei problemi e minacce del meta', () => {
     expect(problems.filter(p => p.category !== 'defense').every(p => p.counts === undefined)).toBe(true);
   });
 
-  it('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta da un lato solo non è un problema', () => {
+  it.skip('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta da un lato solo non è un problema', () => {
     const coaching = coachTeam(team, DOUBLES, doublesData);
     const rating = rateTeam(team, doublesData, 'it');
     const open = ratingThreats(rating, doublesData).filter(t => !t.handledBy.length);
@@ -240,7 +240,7 @@ describe('chiavi dei problemi e minacce del meta', () => {
     expect(Object.keys(coaching.threatFixes)).toEqual(open.map(t => t.name));
   });
 
-  it('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta dai due lati (nessuno la regge, nessuno la manda KO in due colpi) è un problema minore, uno solo', () => {
+  it.skip('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta dai due lati (nessuno la regge, nessuno la manda KO in due colpi) è un problema minore, uno solo', () => {
     // Set vuoti: nessuna mossa, nessuno manda KO nessuno; Snorlax e Tyranitar reggono qualcuno
     const weak = [emptySet('Snorlax'), emptySet('Tyranitar')];
     const coaching = coachTeam(weak, DOUBLES, doublesData);

@@ -1,3 +1,4 @@
+import { isOneType } from './formatRules';
 import { MISSING_BELOW, teamValue, type TeamNeeds } from './needs';
 import type { TeamRating } from './rating';
 import { LEVEL_KEYS, type LevelKey } from './roleLevels';
@@ -31,6 +32,8 @@ export function lostRoles(before: TeamNeeds, after: TeamNeeds): LostRole[] {
  * recupero e schermi restano fuori: li misurano già Attacco e Difesa.
  */
 export const HELPER_ROLES: LevelKey[] = ['dot', 'disruptor', 'itemRemoval', 'pivot', 'phazer', 'support'];
+/** In doppio (2026-12-05) i ruoli d'aiuto sono i minori della sua lista (roleLevels.ts): Redirector, pivot e hazard. */
+export const DOUBLES_HELPER_ROLES: LevelKey[] = ['redirector', 'pivot', 'hazards'];
 
 /** Quanto scende in classifica un cambio per ogni ruolo d'aiuto che il team perde (solo l'ordine: il voto mostrato resta quello vero). */
 export const HELPER_PENALTY = 1;
@@ -41,8 +44,9 @@ export const HELPER_PENALTY = 1;
  */
 export function lostHelpers(before: TeamRating, after: TeamRating): LevelKey[] {
   const now = after.roles.members.map(member => member.credited ?? member.values);
+  const helpers = isOneType(before.needs.rules) ? DOUBLES_HELPER_ROLES : HELPER_ROLES;
   return before.roles.rows
-    .filter(row => row.level === 'minor' && HELPER_ROLES.includes(row.key) && row.value >= MISSING_BELOW && teamValue(now, row.key) < MISSING_BELOW)
+    .filter(row => row.level === 'minor' && helpers.includes(row.key) && row.value >= MISSING_BELOW && teamValue(now, row.key) < MISSING_BELOW)
     .map(row => row.key);
 }
 

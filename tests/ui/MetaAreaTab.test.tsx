@@ -43,17 +43,16 @@ describe('area Meta nell\'Analisi', () => {
     expect(within(views()).getByRole('tab', { name: 'Meta' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('in doppio niente scheda Meta', async () => {
+  it('anche in doppio la scheda Meta', async () => {
     await start(true);
-    expect(names()).not.toContain('Meta');
+    expect(names()).toContain('Meta');
   });
 
-  it('passando al doppio con la scheda Meta aperta si torna alla Panoramica', async () => {
+  it('passando al doppio con la scheda Meta aperta si resta sul Meta', async () => {
     const user = await start();
     await user.click(within(views()).getByRole('tab', { name: 'Meta' }));
     await chooseBattle(user, 'doubles');
-    expect(names()).not.toContain('Meta');
-    expect(within(views()).getByRole('tab', { name: 'Panoramica' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(views()).getByRole('tab', { name: 'Meta' })).toHaveAttribute('aria-selected', 'true');
   });
 });
 

@@ -45,12 +45,12 @@ describe('catalogo bonus e malus', () => {
     expect(none.map(e => e.key)).toEqual(expect.arrayContaining(['coreDefense', 'coreOffense', 'conditionUsed', 'importantRole', 'pivotLink', 'pivotChain', 'fastMember']));
     // 2026-11-28: tolti Tipi doppioni, Rete di sicurezza e Arcobaleno di tipi
     for (const gone of ['sameType', 'weakCovered', 'typeVariety', 'weatherHelp']) expect(none.map(e => e.key as string)).not.toContain(gone);
-    // I ruoli minori non danno più punti: la voce "Ruolo extra" non c'è più; il pivot sfruttato c'è solo nel singolo
+    // I ruoli minori non danno più punti: la voce "Ruolo extra" non c'è più; pivot sfruttato e membro veloce anche in doppio (2026-12-05)
     expect(none.map(e => e.key as string)).not.toContain('minorRole');
     const doubles = bonusMalusCatalog('it', DOUBLES_RULES).map(e => e.key as string);
     expect(doubles).not.toContain('minorRole');
-    expect(doubles).not.toContain('pivotLink');
-    expect(doubles).not.toContain('fastMember');
+    expect(doubles).toContain('pivotLink');
+    expect(doubles).toContain('fastMember');
     expect(none.map(e => e.key as string)).not.toContain('tera');
     expect(none.map(e => e.key as string)).not.toContain('removers');
   });
@@ -66,7 +66,6 @@ describe('catalogo bonus e malus', () => {
     expect(c.find(e => e.key === 'weatherClash')!.points).toBe(`−${WEATHER_CLASH_POINTS}`);
     expect(c.find(e => e.key === 'unusedEnabler')!.points).toBe(`−${UNUSED_ENABLER_POINTS}`);
     expect(c.find(e => e.key === 'trickRoomFast')!.points).toContain(`−${TRICK_ROOM_FAST_POINTS} per membro`);
-    expect(bonusMalusCatalog('it', DOUBLES_RULES).find(e => e.key === 'coreTrio')!.points).toContain('2');
     expect(c.find(e => e.key === 'unanswered')!.points).toBe(`−${UNANSWERED_POINTS} per ogni tipo\n−${UNANSWERED_META_POINTS} per ogni Pokémon del meta`);
   });
 

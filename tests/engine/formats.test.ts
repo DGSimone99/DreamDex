@@ -52,9 +52,9 @@ describe('formati', () => {
     expect(isBannedIn(sp('Dragapult'), f({ formatId: 'natdexdoubles' }))).toBe(false);
   });
 
-  it('menu: Doppio solo in National Dex, ripiego sul Singolo', () => {
+  it('menu: Doppio in National Dex e in Gen 9 (Doubles OU, 2026-12-08); Senza limiti senza doppio', () => {
     expect(tiersOf('natdex', 'doubles')).toEqual([{ formatId: 'natdexdoubles', tier: 'OU' }]);
-    expect(tiersOf('gen9', 'doubles')).toEqual([]);
+    expect(tiersOf('gen9', 'doubles')).toEqual([{ formatId: 'gen9doublesou', tier: 'OU' }]);
     expect(tiersOf('nolimits', 'doubles')).toEqual([]);
   });
 

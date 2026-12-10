@@ -1,8 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { App } from '../../src/App';
 import { fixtureData } from '../fixtures/data';
+import { showAllFormats } from '../../src/engine/formatChoice';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 describe('Barra laterale', () => {
   it('contiene la targa del formato (nome, famiglia e riassunto) e le sezioni; niente famiglie né pulsanti del meta', () => {

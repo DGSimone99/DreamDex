@@ -17,7 +17,19 @@ export type GameChoice = { family: 'game'; game: GameId; allPokedex: boolean; le
 export type FreeChoice = { family: 'free'; genLimit: number; multipleMegas: boolean };
 export type FormatChoice = CompetitiveChoice | GameChoice | FreeChoice;
 export type Family = FormatChoice['family'];
-export const FAMILIES: Family[] = ['competitive', 'game', 'free'];
+export const FAMILIES: Family[] = ['competitive', 'free', 'game'];
+
+/**
+ * Sul sito (2026-12-05) solo i tier OU e i Giochi in arrivo: la linguetta Giochi si vede spenta, una scelta salvata di un
+ * gioco torna al formato di base e una di un tier nascosto diventa OU. Regole e dati restano: `showAllFormats(true)` rimette
+ * tutto com'era (lo usano i test di quelle parti).
+ */
+let allFormats = false;
+export const showAllFormats = (on: boolean): void => { allFormats = on; };
+export const gamesLocked = (): boolean => !allFormats;
+
+/** Tier nascosti dal menu (vedi sopra). */
+const HIDDEN_TIERS = new Set<FormatId>(['ubers', 'uu', 'gen9ubers', 'gen9uu', 'gen9ag']);
 
 export const DEFAULT_CHOICE: CompetitiveChoice = {
   family: 'competitive', source: 'smogon', gen: 'natdex', battle: 'singles', tier: 'OU', ignoreBans: false, multipleMegas: false,
@@ -25,7 +37,7 @@ export const DEFAULT_CHOICE: CompetitiveChoice = {
 
 /** I tier di una generazione Smogon per quella lotta (vuoto se non c'è). */
 export const tiersFor = (gen: CompetitiveGen, battle: BattleId): { formatId: FormatId; tier: string }[] =>
-  tiersOf(gen === 'natdex' ? 'natdex' : 'gen9', battle);
+  tiersOf(gen === 'natdex' ? 'natdex' : 'gen9', battle).filter(x => allFormats || !HIDDEN_TIERS.has(x.formatId));
 
 /** Lotta e tier che esistono davvero: senza doppio si torna al singolo; un tier che non c'è diventa il primo. */
 export function normalizeCompetitive(c: CompetitiveChoice): CompetitiveChoice {
@@ -80,7 +92,7 @@ export function sanitizeChoice(raw: unknown): FormatChoice {
   const r = obj(raw);
   if (!r) return DEFAULT_CHOICE;
   const game = sanitizeGame(r);
-  if (game) return gameReady(game.game) ? game : DEFAULT_CHOICE;
+  if (game) return !gamesLocked() && gameReady(game.game) ? game : DEFAULT_CHOICE;
   return sanitizeCompetitive(r) ?? sanitizeFree(r) ?? DEFAULT_CHOICE;
 }
 

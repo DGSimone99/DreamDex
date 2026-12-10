@@ -23,6 +23,7 @@ import { lockedStatusMoves, withUsableMoves } from './lockedMoves';
 import { t, type Lang } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
 import { conditionConflicts, conditionLabel, enables, teamEnabler, usesCondition, viaName, unmetBeneficiaries, unusedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
+import { CONTROL_CORE_POINTS, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MAX_SHARED, SYNERGY_MIN_ATTACKED, type ControlCore, type SynergyCore } from './doublesCores';
 import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, offensiveCore, teamCores, type Core, type DefensiveCore, type HeldBy, type OffensiveCore } from './cores';
 
 export { PIVOT_CHAIN_POINTS };
@@ -127,6 +128,12 @@ export const NATDEX_OU_META_WEIGHTS: Record<Exclude<Archetype, 'doubles'>, Recor
   stall: { defense: 35, strength: 15, speed: 15, meta: 35 },
 };
 
+/**
+ * Doppio col Meta a sé (2026-12-05, utente): il Meta pesa 35 come in singolo, il resto in parti uguali fra le tre aree
+ * (il doppio ha un tipo di team solo).
+ */
+export const DOUBLES_META_WEIGHTS: Record<VoteArea, number> = { defense: 65 / 3, strength: 65 / 3, speed: 65 / 3, meta: 35 };
+
 /** Per test e bench (confronto dei pesi del doppio): `null` rimette i terzi. Non va cambiato a runtime nell'interfaccia. */
 export function setDoublesWeights(w: Record<BaseArea, number> | null): void {
   DOUBLES_WEIGHTS = { ...NATDEX_OU_WEIGHTS, doubles: w ?? DOUBLES_THIRDS };
@@ -165,7 +172,7 @@ export interface RatingArea {
 /** Chiave della voce del catalogo bonus/malus a cui appartiene una voce del voto. */
 export type CatalogKey = 'sharedWeak' | 'hazardDuplicate' | 'weatherClash' | 'unmetCondition' | 'unusedEnabler'
   | 'weakMember' | 'lockedStatus' | 'essentialRole' | 'importantRole' | 'trickRoomFast' | 'defenseHole' | 'unanswered'
-  | 'coreTrio' | 'coreDefense' | 'coreOffense' | 'pivotLink' | 'pivotChain' | 'fastMember' | 'conditionUsed' | 'weatherSabotage';
+  | 'coreDefense' | 'coreOffense' | 'coreSynergy' | 'coreControl' | 'pivotLink' | 'pivotChain' | 'fastMember' | 'conditionUsed' | 'weatherSabotage';
 
 export interface Redundancy {
   text: string;
@@ -231,6 +238,9 @@ export interface TeamRating {
   /** I core che il voto conta in singolo (uno difensivo, uno offensivo), coi dati per disegnarli; null in doppio o se mancano. */
   coreDefense: DefensiveCore | null;
   coreOffense: OffensiveCore | null;
+  /** I core che il voto conta in doppio (doublesCores.ts): Core di sinergia e Core di controllo; null in singolo o se mancano. */
+  coreSynergy: SynergyCore | null;
+  coreControl: ControlCore | null;
 }
 
 
@@ -389,6 +399,11 @@ export function lockedStatusIssues(team: TeamSet[], lang: Lang): Redundancy[] {
  */
 export const SHARED_WEAK_POINTS = 1;
 /**
+ * In doppio (2026-12-09, utente) la debolezza condivisa conta da 3 membri: due membri dello stesso tipo sono spesso voluti
+ * (pioggia con due Acqua). Sul banco Gen 9 Doubles OU da 3 membri la prende il 16% dei team veri contro il 37% dei mescolati.
+ */
+export const SHARED_WEAK_FROM_DOUBLES = 3;
+/**
  * Buco in Difesa (2026-11-07): −2 per ogni tipo che nessun membro regge nella Coverage di tipi (sul lato peggiore tutti
  * perdono metà vita o più), solo nei team di 6. Sui dati delle partite National Dex è la parte della Difesa che indovina
  * di più chi vince (55%); il 35% dei team ladder ha almeno un buco, contro il 14% dei team da torneo.
@@ -419,18 +434,19 @@ export function unanswered(team: TeamSet[], offense: TeamOffense, defense: TeamD
 }
 /** Un membro che ha bisogno di una condizione (meteo, campo, Trick Room) che il team non porta: −3. */
 export const UNMET_POINTS = 3;
-
 /**
  * `roomFast`: il membro la cui Trick Room ha già il malus "Trick Room in team veloce"; la sua Trick Room non prende
- * anche "attivatore inutilizzato" (stessa mossa, un malus solo). Meteo e campi inutilizzati restano.
+ * anche "attivatore inutilizzato" (stessa mossa, un malus solo). Meteo e campi inutilizzati restano. In doppio (2026-12-09) la
+ * Trick Room non è mai un attivatore inutilizzato: in un team veloce è una seconda modalità o serve a ribaltare quella avversaria.
  */
-export function redundancies(team: TeamSet[], analysis: TeamAnalysis, lang: Lang = 'it', roomFast?: string): Redundancies {
-  // Le debolezze si contano su tutti i 18 tipi, senza il meta
+export function redundancies(team: TeamSet[], analysis: TeamAnalysis, lang: Lang = 'it', roomFast?: string, doubles = false): Redundancies {
+  // Le debolezze si contano su tutti i 18 tipi, senza il meta; in doppio da 3 membri deboli (il primo malus a −1)
+  const from = doubles ? SHARED_WEAK_FROM_DOUBLES : 2;
   const weaknesses = analysis.weakness
-    .filter(row => row.resist === 0 && row.weak >= 2)
+    .filter(row => row.resist === 0 && row.weak >= from)
     .map(row => ({
       text: t(lang, 'rating.redundancy.sharedWeak', { n: row.weak, type: typeName(row.type, lang), resistText: t(lang, 'rating.redundancy.noneResist') }),
-      points: (row.weak - 1) * SHARED_WEAK_POINTS,
+      points: (row.weak - from + 1) * SHARED_WEAK_POINTS,
       catalog: 'sharedWeak' as const,
       key: `sharedWeak:${row.type}`,
       parts: { n: String(row.weak), type: typeName(row.type, lang) },
@@ -440,7 +456,7 @@ export function redundancies(team: TeamSet[], analysis: TeamAnalysis, lang: Lang
       const parts = { member: i.member, via: viaName(i.via, lang), condition: conditionLabel(i.condition, lang) };
       return { text: t(lang, 'rating.redundancy.unmet', parts), points: UNMET_POINTS, catalog: 'unmetCondition' as const, parts };
     }),
-    ...unusedEnablers(team).filter(i => !(i.condition === 'trickroom' && i.member === roomFast)).map(i => {
+    ...unusedEnablers(team).filter(i => !(i.condition === 'trickroom' && (doubles || i.member === roomFast))).map(i => {
       const parts = { via: viaName(i.via, lang), member: i.member };
       return { text: t(lang, 'rating.redundancy.unused', parts), points: UNUSED_ENABLER_POINTS, catalog: 'unusedEnabler' as const, parts };
     }),
@@ -464,13 +480,6 @@ export const CORE_TRIO_POINTS = 3;
 /** I trii fra i core dell'Analisi (al massimo due): quelli che il voto conta. */
 export const coreTrios = (team: TeamSet[], held?: HeldBy): Core[] => teamCores(team, 2, held).filter(core => core.members.length === 3);
 
-/**
- * +3 per ogni trio fra i core dell'Analisi (al massimo due). Dal 2026-11-30 solo in doppio: in singolo valgono il core
- * difensivo e quello offensivo qui sotto.
- */
-export function coreTrioBonus(team: TeamSet[], lang: Lang = 'it', held?: HeldBy, trios: Core[] = coreTrios(team, held)): Redundancy[] {
-  return trios.map(core => ({ text: t(lang, 'rating.bonus.coreTrio', { list: core.members.join(', ') }), points: CORE_TRIO_POINTS, catalog: 'coreTrio' as const }));
-}
 
 /**
  * I core del singolo (2026-11-30, utente): un core difensivo e uno offensivo sono la base di un team, uno per tipo e non
@@ -492,6 +501,20 @@ export function offensiveCoreBonus(core: OffensiveCore | null, lang: Lang = 'it'
   if (!core) return [];
   const parts = { list: core.members.join(', ') };
   return [{ text: t(lang, 'rating.bonus.coreOffense', parts), points: OFFENSIVE_CORE_POINTS, catalog: 'coreOffense', parts }];
+}
+
+export function synergyCoreBonus(core: SynergyCore | null, lang: Lang = 'it'): Redundancy[] {
+  if (!core) return [];
+  const parts = { list: core.members.join(', '), n: String(core.attacked) };
+  return [{ text: t(lang, 'rating.bonus.coreSynergy', parts), points: SYNERGY_CORE_POINTS, catalog: 'coreSynergy', parts }];
+}
+
+export function controlCoreBonus(core: ControlCore | null, lang: Lang = 'it'): Redundancy[] {
+  if (!core) return [];
+  const [opener, user] = core.members;
+  const parts = { opener, user, via: core.via, uses: core.uses, condition: core.condition ? conditionLabel(core.condition, lang) : '' };
+  const key = core.kind === 'condition' ? 'rating.bonus.coreControlCondition' : core.kind === 'fakeOut' ? 'rating.bonus.coreControlFakeOut' : 'rating.bonus.coreControlRedirect';
+  return [{ text: t(lang, key, parts), points: CONTROL_CORE_POINTS, catalog: 'coreControl', parts }];
 }
 
 /** +1 se due membri con una mossa pivot si parano a vicenda (pivotBonus.ts), in più a "Pivot sfruttato". */
@@ -639,7 +662,8 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   const breakthrough = metaIsSeparate(data) ? teamBreakthrough(team, data) : null;
   const type = analysis.needs.archetype;
   const effective: Record<VoteArea, number> = !breakthrough ? { ...table, meta: 0 }
-    : weightTable === NATDEX_OU_WEIGHTS && type !== 'doubles' ? NATDEX_OU_META_WEIGHTS[type] : withMetaWeight(table);
+    : type === 'doubles' ? DOUBLES_META_WEIGHTS
+    : weightTable === NATDEX_OU_WEIGHTS ? NATDEX_OU_META_WEIGHTS[type] : withMetaWeight(table);
   // Velocità: ogni membro coi guadagni suoi e del controllo del team (speedArea.ts); col meta contro i più usati
   const speed = teamSpeedArea(team, data);
 
@@ -669,10 +693,11 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   const base = Math.round(100 * score + 1e-9);
   // Niente più penalità del meta: le minacce scoperte abbassano la Coverage meta della Difesa.
   // Trick Room in un team veloce: −1 per ogni membro che supera da solo almeno metà del meta (sotto Trick Room perde), fino a −3
-  const roomSetter = team.find(set => set.moves.some(move => toID(move) === 'trickroom'));
+  // Solo in singolo (2026-12-09, utente): in doppio la Trick Room in un team veloce è una seconda modalità normale
+  const roomSetter = isOneType(rules) ? undefined : team.find(set => set.moves.some(move => toID(move) === 'trickroom'));
   const fastMembers = roomSetter ? speed.members.filter(m => m.raw >= TRICK_ROOM_FAST) : [];
   // Con quel malus la stessa Trick Room non conta anche come attivatore inutilizzato
-  const redundant = redundancies(team, analysis, lang, fastMembers.length ? battleName(roomSetter!) : undefined);
+  const redundant = redundancies(team, analysis, lang, fastMembers.length ? battleName(roomSetter!) : undefined, isOneType(rules));
   const roomItems = fastMembers.length
     ? [{ text: t(lang, fastMembers.length === 1 ? 'rating.redundancy.trickRoomFastOne' : 'rating.redundancy.trickRoomFast', { setter: battleName(roomSetter!), n: fastMembers.length, list: fastMembers.map(m => m.species).join(', ') }), points: Math.min(TRICK_ROOM_MAX, fastMembers.length * TRICK_ROOM_FAST_POINTS), catalog: 'trickRoomFast' as const, parts: { list: fastMembers.map(m => m.species).join(', ') } }]
     : [];
@@ -712,20 +737,21 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   // 2026-11-07: tolto il bonus Tera (+1 per debolezza coperta da un Tera, fino a +3): lo prendevano quasi tutti allo
   // stesso modo (torneo 2,1, ladder 2,2) e il Tera si usa una volta sola, scelto in partita: troppe variabili
   const held = heldByOf(defense.coverageTypes.rows);
-  // I triangoli del Riassunto (la vecchia regola del giro): in singolo solo da mostrare finché le schermate non si rifanno
+  // I triangoli del Riassunto (la vecchia regola del giro): solo da mostrare finché le schermate non si rifanno
   const trios = coreTrios(team, held);
-  // Singolo: un core difensivo e uno offensivo, tenuti anche nel risultato per disegnarli (carta dei Core, Riassunto)
+  // Un core difensivo e uno offensivo (dal 2026-12-05 anche in doppio), tenuti anche nel risultato per disegnarli (carta dei Core, Riassunto)
+  // In doppio (2026-12-08) al loro posto il Core di sinergia e il Core di controllo (doublesCores.ts)
   const coreDefense = oneType ? null : defensiveCore(team, held);
   const coreOffense = oneType ? null : offensiveCore(team, offense);
-  const coreItems = oneType ? coreTrioBonus(team, lang, undefined, trios)
-    : [...defensiveCoreBonus(coreDefense, lang), ...offensiveCoreBonus(coreOffense, lang)];
+  const doubled = oneType ? doublesCores(team, held, offense) : { synergy: null, control: null };
+  const coreItems = [...defensiveCoreBonus(coreDefense, lang), ...offensiveCoreBonus(coreOffense, lang), ...synergyCoreBonus(doubled.synergy, lang), ...controlCoreBonus(doubled.control, lang)];
   const bonusItems = [
     ...coreItems, ...(oneType ? [] : conditionUsedBonus(team, lang)),
     // 2026-11-28 (utente): tolto "Scudo del clima" (+1 se il meteo del team toglieva una debolezza a un compagno): quasi
     // sempre un doppione di "Clima sfruttato", e l'effetto è già nella Difesa sui tipi e nel Meta
-    ...(oneType ? [] : pivotBonus(team, { offense, defense, speed, roles }, lang)),
-    ...(oneType ? [] : pivotChainBonus(pivotChain(team, held), lang)),
-    ...(oneType ? [] : fastMemberBonus(speed.members, lang)),
+    ...pivotBonus(team, { offense, defense, speed, roles }, lang),
+    ...pivotChainBonus(pivotChain(team, held), lang),
+    ...fastMemberBonus(speed.members, lang),
   ];
   const bonus = { total: sum(bonusItems.map(i => i.points)), items: bonusItems };
   // 2026-11-13: via il punto fisso per membro (+6 a un team completo, non mostrato). Lo sostituiscono le quote di Offesa e
@@ -737,6 +763,7 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
     base, penalty, bonus, power: power.members, overall, ...gradeFor(overall, lang), provisional: !complete, notes, areas, archetype, meta: usesMeta(data),
     teamType: analysis.needs.archetype, trickRoom, needs: analysis.needs,
     weights: areaWeights, weightTable, offense, defense, breakthrough, speed, roles, cores: trios, coreDefense, coreOffense,
+    coreSynergy: doubled.synergy, coreControl: doubled.control,
   };
 }
 
@@ -752,12 +779,12 @@ export interface CatalogEntry {
 const CATALOG_ORDER: { key: CatalogKey; kind: 'malus' | 'bonus' }[] = [
   ...(['sharedWeak', 'hazardDuplicate', 'weatherClash', 'weatherSabotage', 'unmetCondition', 'unusedEnabler', 'weakMember', 'lockedStatus', 'essentialRole', 'importantRole', 'trickRoomFast', 'defenseHole', 'unanswered'] as const)
     .map(key => ({ key, kind: 'malus' as const })),
-  ...(['coreTrio', 'coreDefense', 'coreOffense', 'conditionUsed', 'pivotLink', 'pivotChain', 'fastMember'] as const).map(key => ({ key, kind: 'bonus' as const })),
+  ...(['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl', 'conditionUsed', 'pivotLink', 'pivotChain', 'fastMember'] as const).map(key => ({ key, kind: 'bonus' as const })),
 ];
 
 /** Voci che esistono solo in doppio, e voci del singolo che in doppio non ci sono. */
-const DOUBLES_ONLY = new Set<CatalogKey>(['weatherSabotage', 'coreTrio']);
-const SINGLES_ONLY = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'conditionUsed', 'pivotLink', 'pivotChain', 'fastMember']);
+const DOUBLES_ONLY = new Set<CatalogKey>(['weatherSabotage', 'coreSynergy', 'coreControl']);
+const SINGLES_ONLY = new Set<CatalogKey>(['conditionUsed', 'coreDefense', 'coreOffense', 'trickRoomFast']);
 
 /**
  * Tutti i bonus e malus possibili nel formato (`rules`; senza, quelli del singolo), con il testo per il modale; i punti
@@ -766,18 +793,19 @@ const SINGLES_ONLY = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'conditi
 export function bonusMalusCatalog(lang: Lang, rules?: FormatRules): CatalogEntry[] {
   const doubles = !!rules && isOneType(rules);
   const values = {
-    shared: SHARED_WEAK_POINTS, hole: DEFENSE_HOLE_POINTS, unanswered: UNANSWERED_POINTS, unansweredMeta: UNANSWERED_META_POINTS, unansweredTie: UNANSWERED_META_POINTS / 2, unmet: UNMET_POINTS, hazard: HAZARD_DUPLICATE, member: WEAK_MEMBER_POINTS, memberMax: WEAK_MEMBER_MAX, locked: LOCKED_STATUS_POINTS,
+    shared: SHARED_WEAK_POINTS, sharedFrom: SHARED_WEAK_FROM_DOUBLES, hole: DEFENSE_HOLE_POINTS, unanswered: UNANSWERED_POINTS, unansweredMeta: UNANSWERED_META_POINTS, unmet: UNMET_POINTS, hazard: HAZARD_DUPLICATE, member: WEAK_MEMBER_POINTS, memberMax: WEAK_MEMBER_MAX, locked: LOCKED_STATUS_POINTS,
     essential: ESSENTIAL_POINTS, important: IMPORTANT_POINTS, room: TRICK_ROOM_MAX, roomEach: TRICK_ROOM_FAST_POINTS, clash: WEATHER_CLASH_POINTS, unused: UNUSED_ENABLER_POINTS,
     trio: CORE_TRIO_POINTS, pair: CORE_PAIR_POINTS, offCore: OFFENSIVE_CORE_POINTS, chain: PIVOT_CHAIN_POINTS,
     trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * FAST_MEMBER_MIN),
     pivot: PIVOT_POINTS, used: CONDITION_USED_POINTS, users: CONDITION_USERS_MIN, sabotage: SABOTAGE_POINTS,
+    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackedMin: SYNERGY_MIN_ATTACKED, sharedMax: SYNERGY_MAX_SHARED,
   };
   return CATALOG_ORDER.filter(({ key }) => !(doubles ? SINGLES_ONLY : DOUBLES_ONLY).has(key)).map(({ key, kind }) => ({
     key, kind,
     name: t(lang, `catalog.${key}.name`, values),
-    // "Senza risposta" in singolo: il Pokémon del meta lo giudica la prova di sfondamento (in doppio ancora il duello)
-    when: t(lang, key === 'unanswered' && !doubles ? 'catalog.unanswered.whenSingles' : `catalog.${key}.when`, values),
-    points: t(lang, key === 'unanswered' && !doubles ? 'catalog.unanswered.pointsSingles' : `catalog.${key}.points`, values),
+    // In doppio la debolezza condivisa ha la sua regola (da 3 membri)
+    when: t(lang, doubles && key === 'sharedWeak' ? 'catalog.sharedWeak.whenDoubles' : `catalog.${key}.when`, values),
+    points: t(lang, doubles && key === 'sharedWeak' ? 'catalog.sharedWeak.pointsDoubles' : `catalog.${key}.points`, values),
   }));
 }
 

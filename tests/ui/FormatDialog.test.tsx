@@ -1,12 +1,16 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CHOICE, DEFAULT_MEMORY, type FormatChoice } from '../../src/engine/formatChoice';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_CHOICE, DEFAULT_MEMORY, type FormatChoice, showAllFormats } from '../../src/engine/formatChoice';
 import { initGames } from '../../src/engine/games';
 import { t as translate, type MessageKey } from '../../src/i18n';
 import { LangProvider } from '../../src/i18n/react';
 import { FormatDialog } from '../../src/ui/FormatDialog';
 import { choiceName, choiceSummary } from '../../src/ui/formatName';
+
+// Questi test coprono anche i tier nascosti e i Giochi: tutti i formati visibili come prima del 2026-12-05
+beforeAll(() => showAllFormats(true));
+afterAll(() => showAllFormats(false));
 
 afterEach(() => initGames(null));
 
@@ -50,15 +54,15 @@ describe('finestra Scegli il formato', () => {
     expect(radio('format-family', 'free').closest('label')!).not.toHaveTextContent('modifiche non confermate');
   });
 
-  it('Lotta e Tier vengono subito dopo la generazione, prima delle generazioni passate', () => {
+  it('Lotta e Tier vengono subito dopo la generazione, prima delle opzioni avanzate', () => {
     open();
     const tier = radio('format-tier', 'ou');
     const battle = radio('format-battle', 'singles');
-    const past = screen.getByRole('radio', { name: /Gen 7/ });
+    const advanced = screen.getByRole('checkbox', { name: 'Ignora ban' });
     const natdex = radio('format-gen', 'natdex');
     expect(natdex.compareDocumentPosition(battle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(battle.compareDocumentPosition(tier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(tier.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tier.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('il Tab resta dentro la finestra', async () => {
@@ -98,20 +102,19 @@ describe('finestra Scegli il formato', () => {
     expect(onPick).toHaveBeenCalledWith({ ...DEFAULT_CHOICE, tier: 'Ubers' });
   });
 
-  it('passando a Gen 9 dal Doppio si torna al Singolo', async () => {
+  it('passando a Gen 9 dal Doppio si resta in Doppio (Gen 9 Doubles OU)', async () => {
     const user = userEvent.setup();
     const { onPick } = open({ ...DEFAULT_CHOICE, battle: 'doubles' });
     await user.click(radio('format-gen', '9'));
     await user.click(screen.getByRole('button', { name: /^Usa / }));
-    expect(onPick).toHaveBeenCalledWith({ ...DEFAULT_CHOICE, gen: 9, battle: 'singles' });
+    expect(onPick).toHaveBeenCalledWith({ ...DEFAULT_CHOICE, gen: 9, battle: 'doubles' });
   });
 
-  it('le generazioni passate, VGC e Champions si vedono ma sono spente', () => {
+  it('VGC e Champions si vedono ma sono spente; niente generazioni passate', () => {
     const { dialog } = open();
-    expect(within(dialog).getByRole('radio', { name: /Gen 7/ })).toBeDisabled();
-    expect(within(dialog).getByRole('radio', { name: /RBY/ })).toBeDisabled();
     expect(within(dialog).getByRole('radio', { name: /VGC/ })).toBeDisabled();
     expect(within(dialog).getByRole('radio', { name: /Champions/ })).toBeDisabled();
+    expect(within(dialog).queryByRole('radio', { name: /Gen 7/ })).toBeNull();
   });
 
   it('niente pulsante del meta e niente limite di generazione su Smogon', () => {
@@ -165,5 +168,29 @@ describe('nome e riassunto del formato', () => {
     expect(choiceSummary({ ...DEFAULT_MEMORY.game, allPokedex: true, legendaries: true }, t)).toEqual(['Gen 9', 'Tutto il Pokédex', 'Leggendari']);
     expect(choiceName(DEFAULT_MEMORY.free, t)).toBe('No Format');
     expect(choiceSummary({ family: 'free', genLimit: 7, multipleMegas: true }, t)).toEqual(['Fino alla Gen 7', 'Più Mega']);
+  });
+});
+
+describe('sul sito solo OU e Giochi in arrivo', () => {
+  beforeAll(() => showAllFormats(false));
+  afterAll(() => showAllFormats(true));
+
+  it('i tier sono solo OU, con la voce spenta degli altri formati', async () => {
+    const user = userEvent.setup();
+    const { dialog } = open();
+    const tiers = () => [...document.querySelectorAll<HTMLInputElement>('input[name="format-tier"]')].map(x => x.value);
+    expect(tiers()).toEqual(['ou']);
+    expect(within(dialog).getByText('Altri formati in arrivo')).toBeInTheDocument();
+    await user.click(radio('format-gen', '9'));
+    expect(tiers()).toEqual(['gen9ou']);
+  });
+
+  it('Giochi viene dopo No Format, spento e con la targhetta in arrivo', () => {
+    initGames({ sv: { dex: ['sprigatito'] } });
+    open();
+    const game = radio('format-family', 'game');
+    expect(game).toBeDisabled();
+    expect(game.closest('label')!).toHaveTextContent('in arrivo');
+    expect(radio('format-family', 'free').compareDocumentPosition(game) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

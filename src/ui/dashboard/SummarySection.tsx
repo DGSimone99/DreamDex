@@ -18,7 +18,9 @@ import { TipGlyph, TipHead, TipRow, TipRows, TipSec } from '../TipHead';
 import { ConditionTip, CONDITION_TYPE } from './ConditionTip';
 import { CoreSideRows, CoreTip } from './CoreTip';
 import { CoreArt, CoreTriangle, coreParts, coreTitle, coreParries } from './CoreTriangle';
-import { attackedTogether, DefenseCoreArt, OffenseCoreArt, parryLines } from './CoreDrawings';
+import { attackedTogether, ControlCoreArt, DefenseCoreArt, OffenseCoreArt, parryLines, SynergyCoreArt, synergyAsDefense } from './CoreDrawings';
+import type { ControlCore, SynergyCore } from '../../engine/doublesCores';
+import { conditionLabel } from '../../engine/synergy';
 import { TYPES } from '../../engine/types';
 import { FloatTip, goText, TipGo, useFloatAnchor } from '../FloatTip';
 import { DashCard } from './DashCard';
@@ -135,7 +137,20 @@ type Synergy = { core: Core; link?: undefined; duo?: undefined; counted?: undefi
   | { counted: Counted; core?: undefined; link?: undefined; duo?: undefined; countedDuo?: undefined }
   /** Singolo, tutti e due i core: affiancati in una riga (disegno e nome), il dettaglio nella descrizione. */
   | { countedDuo: [Counted, Counted]; counted?: undefined; core?: undefined; link?: undefined; duo?: undefined };
-type Counted = { kind: 'defense'; core: DefensiveCore } | { kind: 'offense'; core: OffensiveCore };
+type Counted = { kind: 'defense'; core: DefensiveCore } | { kind: 'offense'; core: OffensiveCore }
+  | { kind: 'synergy'; core: SynergyCore } | { kind: 'control'; core: ControlCore };
+/** Nome e colore di un core contato: verde quello che regge (difensivo, sinergia), arancio l'offensivo, lilla (mosse speciali) il controllo. */
+const COUNTED_TAG = { defense: 'catalog.coreDefense.name', offense: 'catalog.coreOffense.name', synergy: 'catalog.coreSynergy.name', control: 'catalog.coreControl.name' } as const;
+const COUNTED_COLOR = { defense: 'var(--good)', offense: 'var(--move-physical)', synergy: 'var(--good)', control: 'var(--move-special)' } as const;
+/** Il disegno di un core contato. */
+function CountedArt({ counted, sprite }: { counted: Counted; sprite?: number }) {
+  switch (counted.kind) {
+    case 'defense': return <DefenseCoreArt core={counted.core} sprite={sprite} />;
+    case 'offense': return <OffenseCoreArt core={counted.core} sprite={sprite} />;
+    case 'synergy': return <SynergyCoreArt core={counted.core} sprite={sprite} />;
+    default: return <ControlCoreArt core={counted.core} sprite={sprite} />;
+  }
+}
 
 /** Colore dell'etichetta e dell'anello: core verde, pivot e Baton Pass azzurro, Desiderio Accent Ink (azzurro come i link), trappole giallo. */
 const LINK_COLOR: Record<TeamLink['kind'], string> = {
@@ -151,10 +166,12 @@ function useSynergyView() {
   const countedView = (counted: Counted): SynergyView => {
     const text = counted.kind === 'defense'
       ? t('catalogue.cores.defFacts', { held: counted.core.held, total: TYPES.length, covered: counted.core.covered, weak: counted.core.weak })
-      : t('catalogue.cores.offFacts', { n: attackedTogether(counted.core, TYPES.length), total: TYPES.length });
+      : counted.kind === 'offense' ? t('catalogue.cores.offFacts', { n: attackedTogether(counted.core, TYPES.length), total: TYPES.length })
+      : counted.kind === 'synergy' ? t(counted.core.shared.length ? 'catalogue.cores.synFactsShared' : 'catalogue.cores.synFacts', { n: counted.core.attacked, total: TYPES.length, type: counted.core.shared.map(ty => typeName(ty, lang)).join('') })
+      : t(`catalogue.cores.ctl.${counted.core.kind}`, { opener: counted.core.members[0], user: counted.core.members[1], via: counted.core.via, uses: counted.core.uses, condition: counted.core.condition ? conditionLabel(counted.core.condition, lang) : '' });
     return {
-      key: `${counted.kind}:${counted.core.members.join('+')}`, tag: t(counted.kind === 'defense' ? 'catalog.coreDefense.name' : 'catalog.coreOffense.name'),
-      color: counted.kind === 'defense' ? 'var(--good)' : 'var(--move-physical)', title: counted.core.members.join(' / '), text,
+      key: `${counted.kind}:${counted.core.members.join('+')}`, tag: t(COUNTED_TAG[counted.kind]),
+      color: COUNTED_COLOR[counted.kind], title: counted.core.members.join(' / '), text,
       mons: counted.core.members, trio: false,
     };
   };
@@ -202,6 +219,8 @@ function useSynergyView() {
 /** Chi para o attacca cosa in un core contato dal voto, una frase per chi para o attacca (come le righe della carta). */
 function countedLines(counted: Counted, t: ReturnType<typeof useT>, lang: string): string[] {
   const types = (list: string[]) => list.map(ty => typeName(ty, lang as never)).join(', ');
+  if (counted.kind === 'synergy') return parryLines(synergyAsDefense(counted.core)).map(row => t('catalogue.cores.defLine', { name: row.from, types: types(row.types) }));
+  if (counted.kind === 'control') return [];
   return counted.kind === 'defense'
     ? parryLines(counted.core).map(row => t('catalogue.cores.defLine', { name: row.from, types: types(row.types) }))
     : counted.core.ways.filter(way => way.attacks.length).map(way => t('catalogue.cores.offLine', { name: way.from, types: types(way.attacks) }));
@@ -239,7 +258,7 @@ function SynergyRow({ syn, view, rich, small, onClick, hover, goId, second = fal
       {syn.counted && !flat
         ? (
           <span className={`sum-tri-row ${rich ? 'roomy' : 'normal'}`}>
-            {syn.counted.kind === 'defense' ? <DefenseCoreArt core={syn.counted.core} sprite={rich ? 52 : 40} /> : <OffenseCoreArt core={syn.counted.core} sprite={rich ? 52 : 40} />}
+            <CountedArt counted={syn.counted} sprite={rich ? 52 : 40} />
             <span className="sum-syn-body">
               <span className="sum-syn-head"><em className="sum-syn-tag">{view.tag}</em><strong className="sum-syn-title">{view.title}</strong></span>
               <span className="sum-syn-text" aria-hidden="true"><NamesIn text={view.text} names={view.mons} /></span>
@@ -315,7 +334,7 @@ function DuoCounted({ counted, view, goId, onClick }: { counted: Counted; view: 
   return (
     <button type="button" className={`sum-syn trio sum-duo-core counted ${counted.kind}`} style={{ '--c': view.color } as CSSProperties}
       aria-label={`${view.tag} ${view.title}`} aria-describedby={`${desc} ${goId}`} onClick={onClick}>
-      {counted.kind === 'defense' ? <DefenseCoreArt core={counted.core} /> : <OffenseCoreArt core={counted.core} />}
+      <CountedArt counted={counted} />
       <span className="sum-duo-title" aria-hidden="true"><em className="sum-syn-tag">{view.tag}</em></span>
       <span id={desc} className="visually-hidden">{[view.text, ...countedLines(counted, t, lang)].join('. ')}</span>
     </button>
@@ -437,26 +456,19 @@ export function SummarySection({ summary, members, grade, density, rich = false,
   // core a tre sono righe come quelli a due (tre sprite unite dalla catena); il triangolo resta nelle altre densità
   const short = useMediaQuery(SHORT_SCREEN);
   const flat = density === 'tight' && short;
-  // Due o più core a tre: i primi due affiancati in una riga (solo triangolo e titolo), così stanno entrambi nella card;
-  // nel Riassunto ricco (cruscotto alto) c'è posto per ognuno intero, con le righe di chi para cosa
-  const duo: Synergy[] = trios.length >= 2 && !flat && !rich ? [{ duo: [trios[0], trios[1]] }] : [];
-  // Singolo: le Sinergie partono dai core che il voto conta (prima il difensivo, poi l'offensivo se c'è posto); doppio:
-  // i trii a giro di sempre
-  const singles = summary.typeRule !== 'oneType';
+  // Le Sinergie partono dai core che il voto conta (prima il difensivo, poi l'offensivo se c'è posto), dal 2026-12-05
+  // anche in doppio: i trii a giro di prima non valgono più punti in nessun formato
   const counted: Synergy[] = [
     ...(summary.coreDefense ? [{ counted: { kind: 'defense' as const, core: summary.coreDefense } }] : []),
     ...(summary.coreOffense ? [{ counted: { kind: 'offense' as const, core: summary.coreOffense } }] : []),
+    ...(summary.coreSynergy ? [{ counted: { kind: 'synergy' as const, core: summary.coreSynergy } }] : []),
+    ...(summary.coreControl ? [{ counted: { kind: 'control' as const, core: summary.coreControl } }] : []),
   ];
   // Due core nel Riassunto normale: affiancati (disegno e nome), così stanno tutti e due; nel ricco ognuno intero, sullo
   // schermo basso righe piccole
   const countedRows: Synergy[] = counted.length === 2 && !flat && !rich
     ? [{ countedDuo: [counted[0].counted!, counted[1].counted!] }] : counted;
-  const synergies: Synergy[] = singles ? [...countedRows, ...links.filter(link => link.kind !== 'pivot').map(link => ({ link }))] : [
-    ...duo,
-    ...trios.slice(duo.length * 2).map(core => ({ core })),
-    ...cores.filter(core => core.members.length !== 3).map(core => ({ core })),
-    ...links.filter(link => link.kind !== 'pivot').map(link => ({ link })),
-  ];
+  const synergies: Synergy[] = [...countedRows, ...links.filter(link => link.kind !== 'pivot').map(link => ({ link }))];
   const keyOf = (parts: string[]) => `${lang}|${density}|${rich}|${flat}|${parts.join()}`;
   const small = rich ? 44 : 34;
   // Chi ne approfitta: grandi come le sprite delle righe (due misure sole nel Riassunto: righe e vertici del triangolo)

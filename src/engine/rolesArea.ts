@@ -102,6 +102,8 @@ export function teamRolesArea(team: TeamSet[], data: EngineData, lang: Lang, giv
     }).filter(b => b.value > 0).sort((a, b) => b.value - a.value);
     // Controllo Hazard coperto da chi non soffre le trappole: sono loro a portarlo, con lo strumento o l'abilità
     if (key === 'removal') for (const p of needs.hazardProof) by.push({ species: p.species, value: 1, source: p.source });
+    // Fake Out coperto dal Campo Psichico (doppio): lo porta chi ha Psychic Surge o la mossa
+    if (key === 'fakeOut') for (const p of needs.psychicTerrain ?? []) by.push({ species: p.species, value: 1, source: p.source });
     return { key, level: needs.levels[key], value: needs.values[key], by };
   });
   const covered = rows.filter(r => r.value >= MISSING_BELOW);

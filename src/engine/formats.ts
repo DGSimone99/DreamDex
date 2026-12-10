@@ -1,5 +1,5 @@
 import type { Species } from '@pkmn/dex';
-import { gen9Tier, isSelectable, natDexTier, toID } from './dex';
+import { gen9DoublesTier, gen9Tier, isSelectable, natDexTier, toID } from './dex';
 import type { Format, FormatId } from './format';
 import { t, type Lang } from '../i18n';
 
@@ -12,6 +12,8 @@ interface FormatDef {
   /** Teracristallizzazione ammessa (vietata in National Dex OU e UU). */
   tera: boolean;
   pokedex: Pokedex;
+  /** I divieti per tier guardano il tier del doppio (DUber) invece di quello del singolo. */
+  doublesTier?: boolean;
 }
 
 const ALWAYS = ['Illegal', 'Unreleased'];
@@ -28,9 +30,11 @@ const FORMATS: Record<FormatId, FormatDef> = {
   gen9ag: { source: 'gen9anythinggoes', banned: new Set(ALWAYS), tera: true, pokedex: 'sv' },
   // National Dex Doubles: i divieti sono una lista per nome di Showdown, nessun tier del singolo; Tera, Mega e Z ammesse
   natdexdoubles: { source: 'gen9nationaldexdoubles', banned: new Set(ALWAYS), tera: true, pokedex: 'natdex' },
+  // Gen 9 Doubles OU (2026-12-08): vietati i DUber del tier del doppio di Showdown, più Shadow Tag e Commander per nome
+  gen9doublesou: { source: 'gen9doublesou', banned: new Set(['DUber', ...ALWAYS]), tera: true, pokedex: 'sv', doublesTier: true },
 };
 
-const FORMAT_IDS: FormatId[] = ['ou', 'ubers', 'uu', 'all', 'gen9ou', 'gen9ubers', 'gen9uu', 'gen9ag', 'natdexdoubles'];
+const FORMAT_IDS: FormatId[] = ['ou', 'ubers', 'uu', 'all', 'gen9ou', 'gen9ubers', 'gen9uu', 'gen9ag', 'natdexdoubles', 'gen9doublesou'];
 
 /** I formati per il menu, con le etichette nella lingua data. */
 export const formatOptions = (lang: Lang = 'it'): { id: FormatId; label: string }[] =>
@@ -50,7 +54,7 @@ type TierEntry = { formatId: FormatId; tier: string };
 const DEX_TIERS: Record<DexId, Record<BattleId, TierEntry[]>> = {
   gen9: {
     singles: [{ formatId: 'gen9ou', tier: 'OU' }, { formatId: 'gen9ubers', tier: 'Ubers' }, { formatId: 'gen9uu', tier: 'UU' }, { formatId: 'gen9ag', tier: 'Anything Goes' }],
-    doubles: [],
+    doubles: [{ formatId: 'gen9doublesou', tier: 'OU' }],
   },
   natdex: {
     singles: [{ formatId: 'ou', tier: 'OU' }, { formatId: 'ubers', tier: 'Ubers' }, { formatId: 'uu', tier: 'UU' }],
@@ -98,7 +102,7 @@ export const speciesInPokedex = (species: Species, format: Format): boolean => p
 
 /** Tier del Pokémon nel formato: quello di Gen 9 per Scarlatto/Violetto, altrimenti quello National Dex. */
 export const tierIn = (species: Species, format: Format): string =>
-  (pokedexOf(format) === 'sv' ? gen9Tier(species) : natDexTier(species));
+  (FORMATS[format.formatId].doublesTier ? gen9DoublesTier(species) : pokedexOf(format) === 'sv' ? gen9Tier(species) : natDexTier(species));
 
 /** Mosse, abilità, strumenti e Pokémon vietati per nome in un formato (da Showdown, `npm run fetch-data`). */
 export interface FormatBans {
@@ -158,6 +162,7 @@ const SMOGON_FORMATS: Record<FormatId, string | null> = {
   gen9ou: 'ou', gen9ubers: 'uber', gen9uu: 'uu', gen9ag: 'ag',
   // Nessun indirizzo dell'analisi in doppio: si apre la pagina generale del Pokémon
   natdexdoubles: null,
+  gen9doublesou: 'doubles',
 };
 
 /**

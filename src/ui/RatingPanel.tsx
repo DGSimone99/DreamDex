@@ -18,7 +18,7 @@ import { bonusMalusTotals } from './BonusMalusView';
 import { useClickAway } from './useClickAway';
 
 /** Le voci di Bonus/Malus che sono un core (per il "· 2 core" della tendina del voto). */
-const CORE_KEYS = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'coreTrio']);
+const CORE_KEYS = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl']);
 
 const isDetailArea = (key: string): key is DetailArea => key === 'strength' || key === 'defense' || key === 'speed' || key === 'meta' || key === 'roles' || key === 'bonusMalus';
 

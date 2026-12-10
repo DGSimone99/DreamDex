@@ -189,8 +189,8 @@ function swapEvaluator(team: TeamSet[], data: EngineData, lang: Lang, archetype:
     const rating = rateTeam(after, data, lang);
     if (!rating) return null;
     const pivot = hasPivotBonus(rating) !== hasPivotBonus(before) ? (hasPivotBonus(rating) ? 'gained' as const : 'lost' as const) : null;
-    // Ruoli d'aiuto persi (solo nel singolo): il cambio scende in classifica. Il pivot che perde il suo bonus paga già un punto vero
-    const helpers = isOneType(rules) ? [] : lostHelpers(before, rating).filter(key => !(key === 'pivot' && pivot === 'lost'));
+    // Ruoli d'aiuto persi: il cambio scende in classifica. Il pivot che perde il suo bonus paga già un punto vero
+    const helpers = lostHelpers(before, rating).filter(key => !(key === 'pivot' && pivot === 'lost'));
     return {
       rating,
       gain: {

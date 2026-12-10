@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { DefensiveCore, OffensiveCore } from '../../engine/cores';
+import type { ControlCore, SynergyCore } from '../../engine/doublesCores';
 import type { TypeName } from '../../engine/types';
 import { Sprite } from '../Sprite';
 
@@ -135,3 +136,49 @@ export function parryLines(core: DefensiveCore): { from: string; types: TypeName
 
 /** Quanti dei 18 tipi d'attacco il core offensivo gestisce insieme: tutti tranne quelli che non gestisce nessuno dei due. */
 export const attackedTogether = (core: OffensiveCore, total: number): number => total - (core.ways[0].stops.length - core.ways[0].attacks.length);
+
+/**
+ * I core del doppio (2026-12-08) con gli stessi disegni del singolo:
+ * - Core di sinergia (verde): la coppia del difensivo, una freccia per chi para l'altro.
+ * - Core di controllo (azzurro): due Pokémon affiancati e una freccia sola, da chi apre (meteo, Fake Out, Follow Me) a chi
+ *   ne approfitta.
+ */
+export const synergyAsDefense = (core: SynergyCore): DefensiveCore => ({
+  kind: 'pair', members: [...core.members], held: 0, parried: 1, weak: 0, covered: 0,
+  sides: core.sides.filter(side => side.types.length).map(side => ({ from: side.from, to: side.to, types: side.types })),
+});
+
+export function SynergyCoreArt({ core, sprite = 40 }: { core: SynergyCore; sprite?: number }) {
+  return <DefenseCoreArt core={synergyAsDefense(core)} sprite={sprite} />;
+}
+
+export function ControlCoreArt({ core, sprite = 40 }: { core: ControlCore; sprite?: number }) {
+  const marker = useMarker('ctl');
+  return (
+    <span className="core-off ctl" aria-hidden="true">
+      <svg className="core-off-edges" viewBox={`0 0 ${OW} ${OH}`}>
+        <defs>
+          <marker id={marker} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 10 5 0 10z" />
+          </marker>
+        </defs>
+        <path className="core-off-way" d={WAYS[0]} markerEnd={`url(#${marker})`} />
+      </svg>
+      {core.members.map((name, i) => (
+        <span key={name} className="sum-tri-v core-off-v" style={{ left: pct(OFF_SPOTS[i][0], OW), top: pct(OFF_SPOTS[i][1], OH) }}>
+          <Sprite species={name} size={sprite} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Il posto vuoto di un core del doppio: la coppia tratteggiata, con la freccia sola per il controllo. */
+export function GhostPair({ kind }: { kind: 'synergy' | 'control' }) {
+  return (
+    <svg className={`core-ghost ${kind === 'synergy' ? 'defense' : 'offense'}`} viewBox={`0 0 ${OW} ${OH}`} aria-hidden="true" focusable="false">
+      {kind === 'synergy' ? <path d="M60 62h50" /> : <path d={WAYS[0]} />}
+      {OFF_SPOTS.map(([x, y]) => <g key={x}><ellipse cx={x} cy={y + 16} rx="17" ry="5" /><circle cx={x} cy={y - 4} r="13" /></g>)}
+    </svg>
+  );
+}
