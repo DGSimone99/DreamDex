@@ -76,6 +76,8 @@ export interface Hit {
   exact?: boolean;
   /** La precisione della mossa (0–1) se è sotto 100 e si tira una volta sola: già dentro `expected`, qui per mostrarla. */
   accuracy?: number;
+  /** Il tipo con cui la mossa colpisce davvero (Pixilate, Ivy Cudgel, Tera Blast…) e se è super efficace sul bersaglio (bacche di resistenza, Weakness Policy). */
+  type?: string; superEffective?: boolean;
 }
 
 /** Il danno da tiro minimo a tiro massimo in % dei PS, come il calc di Showdown ("79–93%"): solo da mostrare. */
@@ -441,7 +443,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
       const ability = overlordScale(attacker) * proteanScale(attacker, results[0].move.type, !!options.tera && !!attacker.teraType);
       // Un colpo vero del calcolo (la forbice si può mostrare) solo senza stime sopra: precisione, turni, PS, abilità, sconto di Band/Specs
       const exact = !perHit && accuracy === 1 && charge === 1 && firstTurn === 1 && hpScaled === 1 && ability === 1 && hp === target.maxHP();
-      const hit: Hit = { move: data.name, expected: (avg / hp) * accuracy * charge * firstTurn * hpScaled * ability * spread, min: (low / hp) * charge * hpScaled * ability * spread, max: (high / hp) * charge * ability * spread, exact, ...(accuracy < 1 && !perHit ? { accuracy } : {}) };
+      const hit: Hit = { move: data.name, expected: (avg / hp) * accuracy * charge * firstTurn * hpScaled * ability * spread, min: (low / hp) * charge * hpScaled * ability * spread, max: (high / hp) * charge * ability * spread, exact, ...(accuracy < 1 && !perHit ? { accuracy } : {}), type: results[0].move.type, superEffective: superEffective(results[0].move.type, data.id, types) };
       if (!best || hit.expected > best.expected) best = hit;
     } catch {
       // Una mossa che la libreria non sa calcolare non conta

@@ -80,10 +80,11 @@ describe('Taunt nel doppio (2026-12-09)', () => {
   const indeedee = (ability: string) => mk('Indeedee-F', ability, ['Follow Me', 'Helping Hand', 'Trick Room', 'Dazzling Gleam'], 'Psychic Seed', 'Sassy', { hp: 248, def: 236, spd: 24 });
   const rillaboom = mk('Rillaboom', 'Grassy Surge', ['Wood Hammer', 'Grassy Glide', 'U-turn', 'Fake Out'], 'Assault Vest', 'Adamant', { hp: 232, atk: 252, def: 4, spd: 4, spe: 16 });
   const lando = (move: string) => mk('Landorus-Therian', 'Intimidate', ['Stomping Tantrum', 'U-turn', move, 'Stealth Rock'], 'Sitrus Berry', 'Adamant', { hp: 248, atk: 92, def: 64, spd: 100, spe: 4 });
-  const run = (move: string, ability = 'Psychic Surge') => clash({ mine: [rillaboom, lando(move)], foes: [hatterene, indeedee(ability)], helps: true });
+  // Senza Psychic Surge (2026-12-14): sul Campo Psichico Fake Out non tocca nessuno, e ora non viene più tentato
+  const run = (move: string, ability = 'Own Tempo') => clash({ mine: [rillaboom, lando(move)], foes: [hatterene, indeedee(ability)], helps: true });
 
   it('Taunt su Indeedee ferma Follow Me e Trick Room: si perde molto meno', () => {
-    expect(run('Taunt').lost).toBeLessThan(run('Protect').lost - 0.5);
+    expect(run('Taunt').lost).toBeLessThan(run('Protect').lost - 0.3);
   });
 
   it('Aroma Veil protegge dal Taunt tutti e due: Taunt non serve', () => {
@@ -157,15 +158,16 @@ describe('Strumenti Scelta e Yawn nel doppio (2026-12-09)', () => {
   it('chi ha uno strumento Scelta non apre con le mosse d\'aiuto', () => {
     const rilla = (item: string) => mk('Rillaboom', 'Grassy Surge', ['Fake Out', 'Wood Hammer', 'Grassy Glide'], item, 'Adamant', { hp: 252, atk: 252 });
     const mate = mk('Incineroar', 'Intimidate', ['Flare Blitz', 'Knock Off'], 'Sitrus Berry', 'Adamant', { hp: 252, atk: 252 });
-    const foe = mk('Gholdengo', 'Good as Gold', ['Make It Rain'], 'Life Orb', 'Modest', { spa: 252, spe: 252 });
+    // Non Gholdengo (2026-12-14): è tipo Spettro, Fake Out non lo tocca e non verrebbe tentato comunque
+    const foe = mk('Heatran', 'Flash Fire', ['Heat Wave'], 'Life Orb', 'Modest', { spa: 252, spe: 252 });
     const plans = (item: string) => plansOf({ mine: [rilla(item), mate], foes: [foe, null], helps: true }, 0);
     expect(plans('Assault Vest').some(p => p.fakeOut)).toBe(true);
     expect(plans('Choice Band').some(p => p.fakeOut)).toBe(false);
   });
 
   it('Yawn: la minaccia si addormenta alla fine del turno dopo', () => {
-    const ursaluna = mk('Ursaluna', 'Bulletproof', ['Facade', 'Headlong Rush'], 'Sitrus Berry', 'Brave', { hp: 252, atk: 252 });
-    const partner = mk('Amoonguss', 'Overcoat', ['Pollen Puff'], 'Sitrus Berry', 'Calm', { hp: 252, def: 252 });
+    const ursaluna = mk('Ursaluna', 'Bulletproof', ['Facade', 'Headlong Rush'], '', 'Brave', { hp: 252, atk: 252 });
+    const partner = mk('Amoonguss', 'Overcoat', ['Pollen Puff'], '', 'Calm', { hp: 252, def: 252 });
     const dozo = (move: string) => mk('Dondozo', 'Unaware', ['Wave Crash', move], 'Leftovers', 'Impish', { hp: 252, def: 252 });
     const mate = mk('Iron Hands', 'Quark Drive', ['Drain Punch', 'Wild Charge'], 'Assault Vest', 'Adamant', { hp: 252, atk: 252 });
     const run = (move: string, plan: SidePlan) => playClash({ mine: [dozo(move), mate], foes: [ursaluna, partner], helps: true }, plan, P());

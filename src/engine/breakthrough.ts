@@ -5,8 +5,8 @@ import { battleSpecies } from './dex';
 import { isOneType, rulesOf } from './formatRules';
 import { teamPairBreakthrough, type PairRow } from './pairBreak';
 import { singleBreakthrough, singleDuelLog, singleRoleFacts, singleRollRisk } from './singleBreak';
-import { LOST_FOR_ZERO, type StatusKind } from './clashRules';
-export { LOST_FOR_ZERO, STALL_COST } from './clashRules';
+import { LOST_FOR_ZERO, LOST_FREE, type StatusKind } from './clashRules';
+export { LOST_FOR_ZERO, LOST_FREE, STALL_COST } from './clashRules';
 import type { TeamSet } from './sets';
 
 /**
@@ -16,13 +16,6 @@ import type { TeamSet } from './sets';
  * È un modello, non una partita: l'avversario non cambia Pokémon e nessuno prevede le mosse dell'altro.
  */
 
-/**
- * La franchigia (2026-11-28): fino a un terzo di membro perso contro una minaccia non costa niente. Chi la ferma entra
- * sempre su un colpo e paga le rocce: è il prezzo normale di una risposta buona (anche il miglior team trovato perde zero
- * solo contro 11 minacce su 40). Senza, il Meta aveva il tetto a 86 mentre le altre aree arrivano a 98–100; così il
- * massimo raggiungibile è 95. L'ordine dei team non cambia.
- */
-export const LOST_FREE = 1 / 3;
 /** Il punteggio contro una minaccia dai membri persi: 100 fino a LOST_FREE, 0 da LOST_FOR_ZERO, in mezzo in linea. */
 export const breakScore = (lost: number): number => 100 * (1 - Math.min(1, Math.max(0, lost - LOST_FREE) / (LOST_FOR_ZERO - LOST_FREE)));
 /**
@@ -170,6 +163,39 @@ export function teamBreakthrough(team: TeamSet[], data: EngineData): TeamBreakth
   if (teamCache.size >= TEAM_LIMIT) teamCache.clear();
   teamCache.set(key, { threats, result });
   return result;
+}
+
+/**
+ * Il Meta del doppio è pesante (scontri due contro due): si calcola in sottofondo, diviso fra più calcoli, e il risultato
+ * si mette qui in memoria; poi il voto del team lo ritrova senza rifarlo (2026-12-14). `pairMetaPending` dice se serve.
+ */
+export function pairMetaPending(team: TeamSet[], data: EngineData): boolean {
+  if (!isOneType(rulesOf(data))) return false;
+  const known = team.filter(set => !!battleSpecies(set));
+  const threats = metaThreats(data);
+  if (!threats.length || !known.length) return false;
+  const cached = teamCache.get(teamKey(known, data));
+  return !cached || cached.threats !== threats;
+}
+/** Quante minacce ha la prova del doppio (0 se non serve): per dividerla. */
+export function pairMetaThreatCount(data: EngineData): number {
+  return isOneType(rulesOf(data)) ? metaThreats(data).length : 0;
+}
+/** Le righe di alcune minacce (`only`, i loro numeri), calcolate in sottofondo. */
+export function pairMetaRows(team: TeamSet[], data: EngineData, only: readonly number[]): BreakRow[] {
+  const known = team.filter(set => !!battleSpecies(set));
+  return teamPairBreakthrough(known, data, only)?.rows ?? [];
+}
+/** Mette in memoria la prova del doppio fatta in sottofondo: `rows` tutte le righe, nell'ordine delle minacce. */
+export function primePairMeta(team: TeamSet[], data: EngineData, rows: BreakRow[]): void {
+  const known = team.filter(set => !!battleSpecies(set));
+  const threats = metaThreats(data);
+  if (!known.length || rows.length !== threats.length) return;
+  // Il set della minaccia torna lo stesso oggetto di qui (dal calcolo in sottofondo arriva una copia)
+  const own = rows.map((row, i) => ({ ...row, set: threats[i].set }));
+  const result: TeamBreakthrough = { value: own.reduce((acc, row) => acc + row.score, 0) / own.length, rows: own };
+  if (teamCache.size >= TEAM_LIMIT) teamCache.clear();
+  teamCache.set(teamKey(known, data), { threats, result });
 }
 
 /**

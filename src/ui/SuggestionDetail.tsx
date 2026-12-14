@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EngineData } from '../engine/data';
 import { rankedChanges } from '../engine/coach';
 import { battleSpecies, getSpecies } from '../engine/dex';
-import { rateTeam, type TeamRating } from '../engine/rating';
+import type { TeamRating } from '../engine/rating';
 import { areaDrops, extrasDelta, rolesDelta, withCandidate, type SwapOption, type TeamGain } from '../engine/teamGain';
 import { rulesOf } from '../engine/formatRules';
 import { roleLabel } from '../engine/roles';
@@ -14,6 +14,7 @@ import { SmogonLink } from './SmogonLink';
 import type { Format } from '../engine/format';
 import { typeName } from '../i18n/game';
 import { useLang, useT } from '../i18n/react';
+import { useRatingLater } from '../app/usePairMeta';
 import { copyText } from './clipboard';
 import { Icon } from './icons';
 import { useFitCount } from './useFit';
@@ -118,7 +119,9 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
   const lang = useLang();
   const set = item.set;
   // Il voto vero del team, come nella card del voto (il tipo scelto decide solo chi compare)
-  const after = useMemo(() => rateTeam(withCandidate(team, set, replaceIndex), data, lang), [team, replaceIndex, set, data, lang]);
+  // In doppio il Meta si calcola prima in sottofondo: intanto i confronti col voto di adesso aspettano
+  const withIt = useMemo(() => withCandidate(team, set, replaceIndex), [team, replaceIndex, set]);
+  const after = useRatingLater(withIt, data, lang);
   // Senza altri membri non c'è un voto da confrontare
   const before = item.teamGain ? rating : null;
   const changes = 'diff' in item && item.diff ? rankedChanges(item.diff, item.teamGain, lang) : null;

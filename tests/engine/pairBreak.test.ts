@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { duelLog, LOST_FOR_ZERO, memberRoles, teamBreakthrough } from '../../src/engine/breakthrough';
+import { duelLog, LOST_FOR_ZERO, memberRoles, pairMetaPending, pairMetaRows, pairMetaThreatCount, primePairMeta, teamBreakthrough } from '../../src/engine/breakthrough';
 import type { EngineData } from '../../src/engine/data';
-import { pairRoutes, pairRouteScore, pairScore, shownPair, type PairPlay, type PairRow } from '../../src/engine/pairBreak';
+import { PAIR_LOST_FREE, pairPick, pairRoutes, pairRouteScore, pairScore, shownPair, type PairPlay, type PairRow } from '../../src/engine/pairBreak';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -21,19 +21,31 @@ const team: TeamSet[] = [
 const harmless: TeamSet[] = ['Blissey', 'Chansey', 'Toxapex', 'Cresselia', 'Porygon2', 'Clefable'].map(s => mk(s, '', ['Protect']));
 
 describe('il punteggio della prova del doppio', () => {
-  it('pairScore: pieno a zero membri persi, zero da due', () => {
-    expect(pairScore(0)).toBe(100); expect(pairScore(1)).toBe(50); expect(pairScore(2)).toBe(0); expect(pairScore(3)).toBe(0);
+  it('pairScore: pieno fino alla franchigia (un terzo, come il singolo), zero da due', () => {
+    expect(PAIR_LOST_FREE).toBeCloseTo(1 / 3);
+    expect(pairScore(0)).toBe(100); expect(pairScore(PAIR_LOST_FREE)).toBe(100);
+    expect(pairScore(1)).toBeCloseTo(60); expect(pairScore(2)).toBe(0); expect(pairScore(3)).toBe(0);
   });
 
-  it('pairRouteScore "best": 70% la miglior coppia, 20% la seconda, 10% la terza', () => {
-    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 1 }, { a: 1, b: 2, lost: 2 }], 3)).toBeCloseTo(80);
-    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }], 2)).toBeCloseTo(70);
-    expect(pairRouteScore([], 1)).toBe(0);
+  it('pairRouteScore: 70% la prima coppia, 30% una seconda senza membri in comune', () => {
+    // La seconda migliore (0+2) ha un membro in comune con la prima: conta la migliore separata (2+3)
+    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0 }, { a: 2, b: 3, lost: 1 }])).toBeCloseTo(88);
+    // Meglio due coppie separate discrete che una ottima senza una seconda separata
+    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0.8 }, { a: 1, b: 3, lost: 0.8 }, { a: 2, b: 3, lost: 2 }])).toBeCloseTo(72);
+    // Una sola coppia (team di 2 o 3 membri): solo il 70%
+    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 1 }, { a: 1, b: 2, lost: 2 }])).toBeCloseTo(70);
+    expect(pairRouteScore([])).toBe(0);
   });
 
-  it('pairRouteScore "members": il 70% alla media, sui membri, della loro miglior coppia', () => {
-    const pairs = [{ a: 0, b: 1, lost: 0 }, { a: 2, b: 3, lost: 1 }, { a: 0, b: 2, lost: 2 }, { a: 0, b: 3, lost: 2 }, { a: 1, b: 2, lost: 2 }, { a: 1, b: 3, lost: 2 }];
-    expect(pairRouteScore(pairs, 4, 'members')).toBeCloseTo(62.5);
+  it('pairPick: le due coppie del voto (quelle della scheda)', () => {
+    const plays = [{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0 }, { a: 2, b: 3, lost: 1 }];
+    const pick = pairPick(plays);
+    expect([pick.first, pick.second]).toEqual([plays[0], plays[2]]);
+    expect(pick.score).toBeCloseTo(88);
+    // Nessun'altra coppia separata la ferma: niente seconda
+    expect(pairPick([{ a: 0, b: 1, lost: 0 }, { a: 2, b: 3, lost: 2 }]).second).toBeNull();
+    // Nessuna coppia la ferma
+    expect(pairPick([{ a: 0, b: 1, lost: 2 }])).toEqual({ first: null, second: null, score: 0 });
   });
 });
 
@@ -123,5 +135,35 @@ describe('la riga in doppio parla della coppia mostrata', () => {
       const shown = row.pairs!.find(p => p.partner === (row.partner ?? null))!;
       expect(row.routes[0].lost).toBeCloseTo(shown.pairs[0].lost);
     }
+  });
+});
+
+describe('la prova del doppio divisa fra i calcoli in sottofondo', () => {
+  it('le righe fatte a pezzi e rimesse insieme sono la prova intera', () => {
+    const whole = teamBreakthrough(team, doublesData)!;
+    const count = pairMetaThreatCount(doublesData);
+    expect(count).toBe(whole.rows.length);
+    const even = Array.from({ length: count }, (_, i) => i).filter(i => i % 2 === 0);
+    const odd = Array.from({ length: count }, (_, i) => i).filter(i => i % 2 === 1);
+    const rows = new Array(count);
+    pairMetaRows(team, doublesData, even).forEach((row, k) => { rows[even[k]] = row; });
+    pairMetaRows(team, doublesData, odd).forEach((row, k) => { rows[odd[k]] = row; });
+    expect(rows).toEqual(whole.rows);
+  });
+
+  it('il risultato arrivato da fuori (una copia) va in memoria e il voto lo ritrova', () => {
+    const five = team.slice(0, 5);
+    expect(pairMetaPending(five, doublesData)).toBe(true);
+    const count = pairMetaThreatCount(doublesData);
+    const rows = JSON.parse(JSON.stringify(pairMetaRows(five, doublesData, Array.from({ length: count }, (_, i) => i))));
+    primePairMeta(five, doublesData, rows);
+    expect(pairMetaPending(five, doublesData)).toBe(false);
+    const proof = teamBreakthrough(five, doublesData)!;
+    // Il set della minaccia è di nuovo quello del motore, non la copia
+    expect(proof.rows[0].set).not.toBe(rows[0].set);
+    expect(proof.rows.map(r => r.score)).toEqual(rows.map((r: { score: number }) => r.score));
+    // Nel singolo non serve
+    expect(pairMetaPending(team, fixtureData)).toBe(false);
+    expect(pairMetaThreatCount(fixtureData)).toBe(0);
   });
 });

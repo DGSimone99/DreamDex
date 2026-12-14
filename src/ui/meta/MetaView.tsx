@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { duelLog, LOST_FREE, memberRoles, openingOf, type BreakRoute, type BreakRow, type BreakStep, type ThreatRoles } from '../../engine/breakthrough';
 import type { EngineData } from '../../engine/data';
+import { pairPlayLog } from '../../engine/pairBreak';
 import { battleAbility, battleSpecies, getMove, toID } from '../../engine/dex';
 import type { TeamRating } from '../../engine/rating';
 import type { TeamSet } from '../../engine/sets';
@@ -21,6 +22,7 @@ import { shownOptions, useLine, type ShownKind } from './openings';
 import { PlanList, PlanPlus, plusId, type PlanItem } from './PlanMenu';
 import { anonSacrifice, closerWho, elide, lostNames, lostWho, roleHint, roleName, threatLevel } from './roleText';
 import { threatBand } from './metaBands';
+import { PairBoard } from './PairBoard';
 import { RouteBoard, type RouteEntry, type RouteVariant } from './RouteBoard';
 
 /**
@@ -148,7 +150,7 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
         </ul>
         {open && (
           <AnalysisSheet title={open.row.species} onClose={close} className="ma-sheet" back={t('meta.backThreats')} nav={nav}>
-            <ThreatBody key={`${open.row.species}|${teamKeyOf(ctx.team)}`} row={open.row} roles={roles?.[open.index] ?? null} team={ctx.team} heading="h4" stacked sheet onStop={ctx.stopThreat} back={backOf(open.row)}
+            <ThreatBody key={`${open.row.species}|${teamKeyOf(ctx.team)}`} row={open.row} roles={roles?.[open.index] ?? null} team={ctx.team} data={ctx.data} heading="h4" stacked sheet onStop={ctx.stopThreat} back={backOf(open.row)}
               lead={<div className="ma-top"><ThreatMon row={open.row} size={64} /></div>} score={<ThreatLine rating={rating} row={open.row} noCost />} />
           </AnalysisSheet>
         )}
@@ -174,7 +176,7 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
         })}
       </div>
       </div>
-      <ThreatDetail rating={rating} row={current.row} roles={roles?.[current.index] ?? null} team={ctx.team} onStop={ctx.stopThreat} back={backOf(current.row)}
+      <ThreatDetail rating={rating} row={current.row} roles={roles?.[current.index] ?? null} team={ctx.team} data={ctx.data} onStop={ctx.stopThreat} back={backOf(current.row)}
         roomy={!!ctx.roomy} onCollapseTeam={ctx.collapseTeam} />
       {setTip.tip}
     </div>
@@ -262,7 +264,7 @@ function setText(row: BreakRow, lang: Lang): string {
 const STACK_UNDER = 640;
 
 /** La minaccia scelta (desktop): testata, il piano coi turni al centro, gli altri membri. */
-function ThreatDetail({ rating, row, roles, team, onStop, back, roomy = false, onCollapseTeam }: { rating: TeamRating; row: BreakRow; roles: ThreatRoles | null; team: TeamSet[]; onStop?: (species: string) => void; back?: BackLine; roomy?: boolean; onCollapseTeam?: () => void }) {
+function ThreatDetail({ rating, row, roles, team, data, onStop, back, roomy = false, onCollapseTeam }: { rating: TeamRating; row: BreakRow; roles: ThreatRoles | null; team: TeamSet[]; data?: EngineData; onStop?: (species: string) => void; back?: BackLine; roomy?: boolean; onCollapseTeam?: () => void }) {
   const lang = useLang();
   const name = row.species;
   // Il set della minaccia: la sua carta dallo sprite (ThreatMon), per chi legge lo schermo in una riga
@@ -284,7 +286,7 @@ function ThreatDetail({ rating, row, roles, team, onStop, back, roomy = false, o
     <section ref={box} className={`ma-detail${stacked ? ' stacked' : ''}`} aria-label={name}>
       {/* La chiave: cambiando minaccia o team il membro scelto si azzera (è un posto nel team). Il set della minaccia sta
           nel fumetto del suo nome (2026-12-01, mockup piano E) */}
-      <ThreatBody key={`${row.species}|${teamKeyOf(team)}`} row={row} roles={roles} team={team} heading="h6" stacked={stacked} onStop={onStop} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam}
+      <ThreatBody key={`${row.species}|${teamKeyOf(team)}`} row={row} roles={roles} team={team} data={data} heading="h6" stacked={stacked} onStop={onStop} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam}
         lead={<div className="ma-top"><ThreatMon row={row} size={64} hover={!touch} /><span className="ma-top-name visually-hidden">{name}</span><span className="visually-hidden ma-top-set">{setText(row, lang)}</span></div>}
         score={<ThreatLine rating={rating} row={row} noCost />} />
     </section>
@@ -298,8 +300,8 @@ function ThreatDetail({ rating, row, roles, team, onStop, back, roomy = false, o
  * (pivot, chip damage, un membro qualsiasi…), sull'ultima chi la chiude (la strada di un altro membro, quella che conta
  * nel voto). Passandoci sopra il piano si vede subito, e quello che cambia si colora: verde se va meglio, rosso se peggio.
  */
-function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false, sheet = false, onPlan, onStop, back, roomy = false, onCollapseTeam }: {
-  row: BreakRow; roles: ThreatRoles | null; team: TeamSet[]; heading: 'h4' | 'h6'; lead?: ReactNode;
+function ThreatBody({ row, roles, team, data, heading: H, lead, score, stacked = false, sheet = false, onPlan, onStop, back, roomy = false, onCollapseTeam }: {
+  row: BreakRow; roles: ThreatRoles | null; team: TeamSet[]; data?: EngineData; heading: 'h4' | 'h6'; lead?: ReactNode;
   /** Il punteggio della minaccia (col malus), grande nel riquadro del verdetto. */
   score?: ReactNode;
   /** Il piano mostrato in una riga, per la testata della pagina (che sta fuori). */
@@ -329,6 +331,8 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
   // Il piano di prima, dopo una scelta: i cambi restano colorati finché non si riapre una tendina
   const [prev, setPrev] = useState<Choice | null>(null);
   const [said, setSaid] = useState('');
+  // Doppio: il diario di una coppia per la finestra dei turni (stabile finché non cambiano team, dati o minaccia)
+  const turnsOf = useCallback((partner: string | null, a: number, b: number) => (data ? pairPlayLog(team, data, row.species, partner, a, b) : null), [team, data, row.species]);
   // La carta del set di chi non mandare (2026-12-02, utente: a tutti i Pokémon presenti)
   // La strada di ogni membro, per posto nel team (`route.member` è il posto fra i membri conosciuti, come `roles.roles`)
   const routeOf = new Map<number, BreakRoute>();
@@ -564,10 +568,19 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
   // Sul computer (2026-12-05, utente, mockup strade-lista): il banner della minaccia e una scheda per ogni membro che la
   // chiude; i turni in una finestra. Dal 2026-12-05 anche nel foglio di telefono e tablet (`sheet`); solo il dettaglio
   // stretto del computer resta col piano a carte e i turni sotto
-  if (!stacked || sheet || pairMode) {
+  // Doppio (2026-12-13, utente, mockup due-coppie-singolo E): i compagni della minaccia e le due coppie del voto
+  if (pairMode) {
+    const lvl = threatLevel(row, t, lang);
+    return (
+      <PairBoard row={row} names={knownSlots.map(slot => battleSpecies(team[slot])?.name ?? team[slot].species)} setOf={setOf} lead={lead} score={score}
+        level={t(`meta.level.${band === 'easy' ? 'free' : band}`)} levelTone={band === 'none' ? 'bad' : lvl.tone ?? 'plain'}
+        stop={stop ? () => onStop(row.species) : undefined} back={back} was={back ? t('meta.back.was', { from: back.was }) : undefined} sheet={sheet}
+        turnsOf={data ? turnsOf : undefined} />
+    );
+  }
+  if (!stacked || sheet) {
     const closesEnd = (list: BreakStep[]) => !!closerOf(list);
-    const entries: RouteEntry[] = !bestCloser || !closesEnd(row.steps) ? [] : pairMode ? row.routes.map((r, k) => (
-      { key: k === 0 ? 'best' : `s${knownSlots[r.member]}`, pick: k === 0 ? null : knownSlots[r.member], species: r.species, best: k === 0 })) : [
+    const entries: RouteEntry[] = !bestCloser || !closesEnd(row.steps) ? [] : [
       { key: 'best', pick: null, species: bestCloser, best: true },
       ...bySlot.filter(m => routeOf.has(m.slot) && m.species !== bestCloser)
         .sort((a, b) => routeOf.get(a.slot)!.lost - routeOf.get(b.slot)!.lost)
@@ -589,14 +602,11 @@ function ThreatBody({ row, roles, team, heading: H, lead, score, stacked = false
     const bestCost = !entries.length ? '' : bestNames.length
       ? t('meta.banner.best', { cost: t('meta.loseWho', { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(bestNames) }).replace(/^./, c => c.toLocaleLowerCase()) })
       : t('meta.banner.bestFree');
-    // Doppio: la coppia migliore per nome (lì si perde vita in due: "non ti fa perdere nessuno" direbbe il falso)
-    const pairCost = pairMode && row.steps.length === 2 ? t('meta.banner.bestPair', { a: row.steps[0].species, b: row.steps[1].species }) : '';
-    const sub = [back ? t('meta.back.was', { from: back.was }) : '', pairMode ? pairCost : bestCost].filter(Boolean).join(' · ');
+    const sub = [back ? t('meta.back.was', { from: back.was }) : '', bestCost].filter(Boolean).join(' · ');
     return (
       <RouteBoard row={row} entries={entries} planOf={planAt} variantsOf={variantsOf} chapterOf={chapterOf} setOf={setOf}
         lead={lead} score={score} level={t(`meta.level.${band === 'easy' ? 'free' : band}`)} levelTone={levelTone} sub={sub}
-        stop={stop ? () => onStop(row.species) : undefined} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam} sheet={sheet}
-        pairs={pairMode} partner={row.partner} />
+        stop={stop ? () => onStop(row.species) : undefined} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam} sheet={sheet} />
     );
   }
   return (

@@ -9,13 +9,13 @@ import { fillStylesFor, PROPOSALS_PER_ROUND, proposalOrder, type FavoriteMode, t
 import type { Format } from '../engine/format';
 import { formatRules, isOneType } from '../engine/formatRules';
 import { isUserFavorite } from '../engine/lists';
-import { rateTeam } from '../engine/rating';
 import { bannedInPool } from '../engine/scoring';
 import { STAT_IDS, type TeamSet } from '../engine/sets';
 import { rankTournamentTeams } from '../engine/tournamentTeams';
 import { gameName, natureName, statShort, typeName } from '../i18n/game';
 import type { Lang } from '../i18n';
 import { useLang, useT } from '../i18n/react';
+import { useRatingLater } from '../app/usePairMeta';
 import { FloatTip, useFloatAnchor } from './FloatTip';
 import { Icon, type IconName } from './icons';
 import { Pager } from './Pager';
@@ -126,7 +126,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
   // Chi è nella lista Ban dell'utente non entra nelle proposte: si dice quanti sono
   const banned = useMemo(() => bannedInPool(team, format, data), [team, format, data]);
   // Il voto del team attuale (già calcolato qui per il +N delle proposte): in testa al pannello, che copre la carta del voto
-  const current = useMemo(() => (team.length ? rateTeam(team, data, lang) : null), [team, data, lang]);
+  const current = useRatingLater(team.length ? team : null, data, lang);
   const before = current?.overall ?? null;
   const tournament = useMemo(() => rankTournamentTeams(data.tournamentTeams ?? [], team), [data.tournamentTeams, team]);
   const root = useRef<HTMLDivElement>(null);

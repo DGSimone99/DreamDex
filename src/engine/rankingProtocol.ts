@@ -10,6 +10,7 @@ import type { TeamSet } from './sets';
 import type { SetChange } from './bestPreset';
 import type { DuelTipsResult } from './duelTips';
 import type { FillChoice, Proposal } from './fillProposals';
+import type { BreakRow } from './breakthrough';
 
 /** I consigli del Coaching (coachAdvice) per un team: si calcolano in sottofondo come la lista dei candidati. */
 export interface AdviceParams { team: TeamSet[]; format: Format; problems: CoachProblem[]; lang: Lang }
@@ -43,6 +44,10 @@ export type WorkerRequest =
   | { kind: 'improve'; id: number; team: TeamSet[]; genLimit: number; data: WorkerData }
   | { kind: 'duelTips'; id: number; team: TeamSet[]; index: number; opp: TeamSet; pool: string[]; data: WorkerData }
   | { kind: 'fill'; id: number; team: TeamSet[]; choice: FillChoice; shown: string[][]; format: Format; data: WorkerData; max?: number }
+  /** Il Meta del doppio di alcune minacce (i loro numeri): la prova si divide fra i calcoli (2026-12-14). */
+  | { kind: 'pairMeta'; id: number; team: TeamSet[]; only: number[]; data: WorkerData }
+  /** Il Meta del doppio intero di un team, fatto dai calcoli insieme: da mettere in memoria (senza risposta). */
+  | { kind: 'primePairMeta'; team: TeamSet[]; rows: BreakRow[]; data: WorkerData }
   | { kind: 'cancel'; id: number };
 
 /** Le risposte intermedie: arrivano prima di quella finale (con lo stesso id) e non la chiudono. */
@@ -56,6 +61,7 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'advice'; advice: CoachAdvice }
   | { id: number; ok: true; kind: 'improve'; changes: SetChange[] }
   | { id: number; ok: true; kind: 'duelTips'; result: DuelTipsResult }
+  | { id: number; ok: true; kind: 'pairMeta'; rows: BreakRow[] }
   | WorkerProgress
   | { id: number; ok: true; kind: 'fillDone'; shown: string[][]; exhausted: boolean }
   | { id: number; ok: false; error: string };

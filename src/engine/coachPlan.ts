@@ -34,6 +34,30 @@ const applied = (team: TeamSet[], p: Proposal): TeamSet[] => withCandidate(team,
  * `start`: il voto di ora (quello che l'app mostra).
  */
 export function coachPlan(groups: ProposalGroup[], pickOf: (g: ProposalGroup) => Proposal, team: TeamSet[], data: EngineData, lang: Lang, start: number, max = PLAN_STEPS): PlanStep[] {
+  const steps = planSteps(groups, pickOf, team, lang, start, max);
+  let next = steps.next();
+  while (!next.done) next = steps.next(rateTeam(next.value, data, lang)?.overall ?? null);
+  return next.value;
+}
+
+/**
+ * Come coachPlan, senza fermare la pagina (2026-12-14): prima di ogni voto `prime` prepara il team (in doppio il Meta in
+ * sottofondo), poi il voto qui è veloce. `alive` false: si ferma (il risultato non serve più).
+ */
+export async function coachPlanLater(groups: ProposalGroup[], pickOf: (g: ProposalGroup) => Proposal, team: TeamSet[], data: EngineData, lang: Lang, start: number,
+  prime: (team: TeamSet[]) => Promise<void>, alive: () => boolean = () => true, max = PLAN_STEPS): Promise<PlanStep[] | null> {
+  const steps = planSteps(groups, pickOf, team, lang, start, max);
+  let next = steps.next();
+  while (!next.done) {
+    await prime(next.value);
+    if (!alive()) return null;
+    next = steps.next(rateTeam(next.value, data, lang)?.overall ?? null);
+  }
+  return next.value;
+}
+
+/** I passi del piano: chiede (yield) il voto di ogni team provato e lo riceve. */
+function* planSteps(groups: ProposalGroup[], pickOf: (g: ProposalGroup) => Proposal, team: TeamSet[], lang: Lang, start: number, max: number): Generator<TeamSet[], PlanStep[], number | null> {
   const steps: PlanStep[] = [];
   const seats = new Set<number>();
   const species = new Set(team.map(battleName));
@@ -50,7 +74,7 @@ export function coachPlan(groups: ProposalGroup[], pickOf: (g: ProposalGroup) =>
     if (incoming && species.has(incoming)) continue;
     const next = applied(current, p);
     tries++;
-    const after = rateTeam(next, data, lang)?.overall ?? null;
+    const after: number | null = yield next;
     if (after === null || after <= overall) continue;
     steps.push({ groupId: group.id, proposal: p, overall: after, grade: gradeFor(after, lang).grade });
     if (seat === 'add') free--; else seats.add(seat);

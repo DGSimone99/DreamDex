@@ -14,6 +14,8 @@ const calls = vi.hoisted(() => [] as {
   push: (p: Proposal) => void; end: (exhausted?: boolean) => void;
 }[]);
 vi.mock('../../src/ui/useRanking', () => ({
+  pairMetaInBackground: () => false,
+  pairMetaLater: () => null,
   streamFill: (_team: unknown, choice: FillChoice, shown: string[][], _format: unknown, _data: unknown,
     onProposal: (p: Proposal) => void, options: { max?: number } = {}) => {
     type Done = { shown: string[][]; failed: boolean; exhausted: boolean };

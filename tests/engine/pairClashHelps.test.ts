@@ -33,6 +33,12 @@ describe('lo scontro due contro due: gli aiuti', () => {
     expect(plans.some(p => p.fakeOut && p.tailwind !== undefined)).toBe(true);
   });
 
+  it('Fake Out mai su un tipo Spettro: non lo sente', () => {
+    const plans = plansOf({ mine: [incineroar, idle], foes: [metagross, glass], helps: true }, 0);
+    expect(plans.some(p => p.fakeOut?.on === 0)).toBe(true);
+    expect(plans.some(p => p.fakeOut?.on === 1)).toBe(false);
+  });
+
   it('lo stesso Pokémon non fa due aiuti insieme', () => {
     const both = mk('Whimsicott', 'Prankster', ['Tailwind', 'Fake Out', 'Moonblast']);
     const plans = plansOf({ mine: [both, idle], foes: [metagross, null], helps: true }, 0);
@@ -74,6 +80,37 @@ describe('lo scontro due contro due: gli aiuti', () => {
     const quake = mk('Garchomp', 'Rough Skin', ['Earthquake'], '', 'Jolly');
     const b = playClash({ mine: [indeedee, idle], foes: [quake, null], helps: true }, P({ redirect: 0 }), P({ target: 'second' }));
     expect(b.hp[1]).toBeLessThan(1);
+  });
+
+  it('attirato da Rage Powder, sceglie la mossa contro chi prende il colpo (non contro il bersaglio voluto)', () => {
+    // Contro Blissey la mossa migliore è Close Combat, che Amoonguss (Veleno) resiste; su Amoonguss va Flamethrower
+    const only = mk('Infernape', 'Blaze', ['Close Combat'], '', 'Hasty');
+    const both = mk('Infernape', 'Blaze', ['Close Combat', 'Flamethrower'], '', 'Hasty');
+    const setup = (foe: typeof only): ClashSetup => ({ mine: [amoonguss, idle], foes: [foe, null], helps: true, turns: 1 } as ClashSetup);
+    const a = playClash(setup(only), P({ redirect: 0 }), P({ target: 'second' }));
+    const b = playClash(setup(both), P({ redirect: 0 }), P({ target: 'second' }));
+    expect(b.hp[0], show({ a, b })).toBeLessThan(a.hp[0] - 0.1);
+    expect(b.hp[1]).toBe(1);
+  });
+
+  it('il compagno della minaccia lascia il posto alla riserva solo col pivot (qui Incineroar: Intimidate cala i nostri colpi fisici)', () => {
+    const scary = mk('Incineroar', 'Intimidate', ['Knock Off'], '', 'Adamant', bulky);
+    const setup = { mine: [garchomp, idle], foes: [metagross, idle], foeBench: scary, foeBenchFor: 'partner', helps: true, turns: 1 } as ClashSetup;
+    // 2026-12-14, utente: "il cambio è solo se cade o in caso di pivot"
+    expect(plansOf(setup, 1).some(p => p.swap)).toBe(false);
+    const pivoter = mk('Rillaboom', 'Grassy Surge', ['U-turn', 'Wood Hammer'], '', 'Adamant');
+    const withPivot = { ...setup, foes: [metagross, pivoter] } as ClashSetup;
+    const swaps = plansOf(withPivot, 1).filter(p => p.swap);
+    expect(swaps.length).toBeGreaterThan(0);
+    expect(swaps.every(p => p.swap!.slot === 1 && p.swap!.pivot)).toBe(true);
+    // Anche per noi (2026-12-14, utente): dalla panchina si entra solo se uno cade o esce col pivot
+    const ours = { mine: [garchomp, idle], foes: [metagross, idle], bench: [scary], helps: true, turns: 1 } as ClashSetup;
+    expect(plansOf(ours, 0).some(p => p.swap)).toBe(false);
+    const ourPivot = plansOf({ ...ours, mine: [garchomp, pivoter] } as ClashSetup, 0).filter(p => p.swap);
+    expect(ourPivot.length).toBeGreaterThan(0);
+    expect(ourPivot.every(p => p.swap!.slot === 1 && p.swap!.pivot)).toBe(true);
+    const stay = playClash(setup, P(), P()), swap = playClash(setup, P(), P({ swap: { slot: 1, to: 0, turn: 1 } }));
+    expect(swap.threatHp, show({ stay, swap })).toBeGreaterThan(stay.threatHp + 0.02);
   });
 
   it('Tailwind vale subito: chi muove dopo nello stesso turno è già più veloce', () => {

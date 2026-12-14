@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CoachAdvice, Coaching } from '../engine/coach';
 import { neutralAsAlternatives, proposalGroups, type Proposal, type ProposalGroup } from '../engine/coachProposals';
 import { columnOf } from '../engine/coachSteps';
-import { coachPlan, type PlanStep } from '../engine/coachPlan';
+import { coachPlanLater, type PlanStep } from '../engine/coachPlan';
+import { primeRating } from '../app/usePairMeta';
 import type { EngineData } from '../engine/data';
 import type { TeamRating } from '../engine/rating';
 import { areaSnapshot } from '../engine/teamGain';
@@ -84,10 +85,14 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
   const [plan, setPlan] = useState<{ groups: ProposalGroup[]; steps: PlanStep[] } | null>(null);
   useEffect(() => {
     if (!groups || !team || !data || !rating || groups.length < 2) return;
+    // I voti del piano senza fermare la pagina: in doppio il Meta di ogni team provato si fa in sottofondo
+    let live = true;
     const timer = window.setTimeout(() => {
-      setPlan({ groups, steps: coachPlan(groups, g => g.options[0], team, data, lang, rating.overall) });
+      void coachPlanLater(groups, g => g.options[0], team, data, lang, rating.overall, next => primeRating(next, data), () => live).then(steps => {
+        if (live && steps) setPlan({ groups, steps });
+      });
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => { live = false; window.clearTimeout(timer); };
   }, [groups, team, data, rating, lang]);
   const planSteps = plan && plan.groups === groups ? plan.steps : [];
   useEffect(() => {

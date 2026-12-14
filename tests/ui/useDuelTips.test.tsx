@@ -6,6 +6,8 @@ import { fixtureData, gholdengo, tusk } from '../fixtures/data';
 
 const calls: { team: TeamSet[]; resolve: (r: DuelTipsResult) => void }[] = [];
 vi.mock('../../src/ui/useRanking', () => ({
+  pairMetaInBackground: () => false,
+  pairMetaLater: () => null,
   duelTipsLater: (team: TeamSet[]) => new Promise<DuelTipsResult>(resolve => { calls.push({ team, resolve }); }),
 }));
 

@@ -579,7 +579,7 @@ describe('Imposter e Destiny Bond: i casi della revisione (2026-12-03)', () => {
 
 describe('Destiny Bond: già in campo non butta lo scambio (2026-12-03)', () => {
   it('Banette-Mega contro Toxapex: entrando lo porta giù; da già in campo cadrebbe senza: si tiene lo scambio', () => {
-    const banette = set('Banette', 'Banettite', 'Cursed Body', ['Destiny Bond', 'Encore', 'Night Shade', 'Infestation'], 'Adamant', { hp: 252, atk: 252 });
+    const banette = set('Banette', 'Banettite', 'Cursed Body', ['Destiny Bond', 'Trick', 'Night Shade', 'Infestation'], 'Adamant', { hp: 252, atk: 252 });
     const magikarp = set('Magikarp', 'Leftovers', 'Swift Swim', ['Splash'], 'Jolly', fast);
     const toxapex = metaThreats(fixtureData).find(x => x.set.species === 'Toxapex')!.set;
     const r = versus([banette, magikarp], toxapex);

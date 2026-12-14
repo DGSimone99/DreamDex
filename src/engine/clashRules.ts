@@ -24,6 +24,13 @@ const EPS = 1e-9;
 /** Membri persi che valgono zero contro una minaccia (scelta dell'utente, 2026-11-27: l'ordine è già il migliore). */
 export const LOST_FOR_ZERO = 2;
 /**
+ * La franchigia (2026-11-28): fino a un terzo di membro perso contro una minaccia non costa niente. Chi la ferma entra
+ * sempre su un colpo e paga le rocce: è il prezzo normale di una risposta buona (anche il miglior team trovato perde zero
+ * solo contro 11 minacce su 40). Senza, il Meta aveva il tetto a 86 mentre le altre aree arrivano a 98–100; così il
+ * massimo raggiungibile è 95. L'ordine dei team non cambia. Dal 2026-12-13 vale anche per il doppio (pairBreak.ts).
+ */
+export const LOST_FREE = 1 / 3;
+/**
  * Se a fine scambio nessuno dei due è caduto la minaccia è fermata, ma un membro che non le ha tolto niente non la ferma
  * davvero: costa mezzo membro, a scalare fino a zero se le ha tolto tutta la vita che aveva. Valore scelto a mano: sui
  * controlli zero, mezzo e uno danno lo stesso ordine; da rivedere col livello del voto.
@@ -33,6 +40,28 @@ export const STALL_COST = 0.5;
 export const REGENERATOR = 1 / 3;
 
 export const holdsSash = (set: TeamSet): boolean => toID(set.item) === 'focussash';
+
+/**
+ * Le bacche nello scontro (2026-12-11, utente: tutte quelle usate, singolo e doppio). Ognuna si mangia una volta (poi lo
+ * strumento non c'è più: Unburden raddoppia la velocità); Ripen ne raddoppia l'effetto, Gluttony anticipa a metà vita
+ * quelle che scattano a un quarto, Cheek Pouch cura un terzo in più, Cud Chew la rimangia alla fine del turno dopo,
+ * Harvest la ritrova (al sole sempre, altrimenti un turno sì e uno no).
+ */
+/** Le bacche di resistenza: dimezzano il primo colpo super efficace del loro tipo (Chilan Berry: ogni colpo Normale). */
+export const RESIST_BERRIES: Record<string, string> = {
+  occaberry: 'Fire', passhoberry: 'Water', wacanberry: 'Electric', rindoberry: 'Grass', yacheberry: 'Ice', chopleberry: 'Fighting',
+  kebiaberry: 'Poison', shucaberry: 'Ground', cobaberry: 'Flying', payapaberry: 'Psychic', tangaberry: 'Bug', chartiberry: 'Rock',
+  kasibberry: 'Ghost', habanberry: 'Dragon', colburberry: 'Dark', babiriberry: 'Steel', chilanberry: 'Normal', roseliberry: 'Fairy',
+};
+/** A un quarto di vita curano un terzo. */
+export const PINCH_HEAL_BERRIES = new Set(['figyberry', 'wikiberry', 'magoberry', 'aguavberry', 'iapapaberry']);
+/** A un quarto di vita +1 a una statistica. */
+export const PINCH_BOOST_BERRIES: Record<string, 'atk' | 'def' | 'spa' | 'spd' | 'spe'> = {
+  liechiberry: 'atk', ganlonberry: 'def', petayaberry: 'spa', apicotberry: 'spd', salacberry: 'spe',
+};
+/** Le bacche che lo scontro conosce (le altre restano uno strumento qualsiasi). */
+export const isClashBerry = (item: string): boolean => item === 'sitrusberry' || item === 'lumberry' || item === 'custapberry' || item === 'keeberry'
+  || item === 'marangaberry' || item in RESIST_BERRIES || PINCH_HEAL_BERRIES.has(item) || item in PINCH_BOOST_BERRIES;
 
 /** La mossa colpisce più volte (Bullet Seed, Dual Wingbeat, Surging Strikes…): la Sash non la ferma. */
 export const multiHit = (move: string): boolean => !!getMove(move)?.multihit;

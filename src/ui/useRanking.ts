@@ -10,6 +10,7 @@ import { defaultChoice, fillProposals, formeId, type FillChoice, type FillEnd, t
 import type { Format } from '../engine/format';
 import type { GainJob } from '../engine/teamGain';
 import { currentGameNames, gameNamesVersion } from '../i18n/game';
+import { pairMetaPending, pairMetaThreatCount, primePairMeta, type BreakRow } from '../engine/breakthrough';
 
 /**
  * Quello che decide la lista: i parametri e i dati del formato. `source` è la parte che cambia col team (senza worker
@@ -97,8 +98,15 @@ class RankingClient {
   /** Completa team in corso sull'ultimo calcolo: intanto i voti della lista vanno agli altri. */
   private fills = 0;
 
-  constructor(make: (lead: boolean) => Worker, count: number) {
-    this.workers = Array.from({ length: count }, (_, i) => new EngineWorker(make(i === 0), () => { this.broken = true; }));
+  /**
+   * I calcoli solo per il Meta del doppio del team (2026-12-14): non fanno la fila dietro la lista dei candidati, che in
+   * doppio è lunga, così il voto arriva subito anche mentre la lista si calcola.
+   */
+  private metaWorkers: EngineWorker[];
+
+  constructor(make: (role: 'lead' | 'gains' | 'meta') => Worker, count: number, metaCount: number) {
+    this.workers = Array.from({ length: count }, (_, i) => new EngineWorker(make(i === 0 ? 'lead' : 'gains'), () => { this.broken = true; }));
+    this.metaWorkers = Array.from({ length: metaCount }, () => new EngineWorker(make('meta'), () => { this.broken = true; }));
   }
 
   private idOf(value: object | null | undefined): number {
@@ -125,7 +133,7 @@ class RankingClient {
     if (drop.length) this.values.delete(this.lists);
     this.lists = wire.userLists;
     const needed = [wire.stats, wire.sets, wire.fallback, wire.presets, wire.fallbackPresets, wire.fallbackStats, wire.tournamentTeams, wire.userLists].filter(Boolean);
-    for (const worker of this.workers) {
+    for (const worker of [...this.workers, ...this.metaWorkers]) {
       const parts = needed.filter(id => !worker.sent.has(id)).map(id => [id, this.values.get(id)] as [number, unknown]);
       for (const [id] of parts) worker.sent.add(id);
       for (const id of drop) worker.sent.delete(id);
@@ -142,6 +150,7 @@ class RankingClient {
     if (this.broken) return rank(input);
     try {
       const params = paramsOf(input);
+      await this.pairMeta(params.team, input.source.data).catch(() => undefined);
       const data = this.wire(input.source.data);
       const [first] = this.workers;
       let primed: [string, GainValue][] = [];
@@ -207,6 +216,44 @@ class RankingClient {
     }
   }
 
+  /** Le prove del Meta del doppio in corso o fatte, per team e dati (le ultime): ognuna si fa una volta sola. */
+  private pairRuns = new Map<string, Promise<void>>();
+
+  /**
+   * Il Meta del doppio del team (2026-12-14): pesante, si divide fra tutti i calcoli (ogni minaccia sempre allo stesso,
+   * che ha in memoria i suoi scontri), poi il risultato intero va in memoria qui e in ogni calcolo. Così il voto della
+   * pagina e i voti in sottofondo lo ritrovano senza rifarlo. Niente da fare nel singolo o se è già in memoria.
+   */
+  pairMeta(team: TeamSet[], given: EngineData): Promise<void> {
+    const count = pairMetaThreatCount(given);
+    if (!count || this.broken) return Promise.resolve();
+    const data = this.wire(given);
+    // Le liste dell'utente non contano nel Meta: il voto della pagina e la lista dei candidati fanno la stessa prova
+    const key = JSON.stringify([team, { ...data, userLists: 0 }]);
+    let run = this.pairRuns.get(key);
+    if (run) return run;
+    if (!pairMetaPending(team, given)) {
+      // Già in memoria qui (calcolata sulla pagina): i calcoli in sottofondo la rifanno da sé se serve
+      return Promise.resolve();
+    }
+    const pool = this.metaWorkers.length ? this.metaWorkers : this.workers;
+    const groups = pool.map((_, w) => Array.from({ length: count }, (_, i) => i).filter(i => i % pool.length === w));
+    run = Promise.all(groups.map((only, w) => (only.length
+      ? pool[w].call<'pairMeta'>({ kind: 'pairMeta', team, only, data }).then(r => r.rows)
+      : Promise.resolve([] as BreakRow[])))).then(parts => {
+      const rows: BreakRow[] = new Array(count);
+      groups.forEach((only, w) => only.forEach((i, k) => { rows[i] = parts[w][k]; }));
+      primePairMeta(team, given, rows);
+      for (const worker of [...this.workers, ...this.metaWorkers]) worker.post({ kind: 'primePairMeta', team, rows, data });
+    });
+    if (this.pairRuns.size >= 20) this.pairRuns.clear();
+    this.pairRuns.set(key, run);
+    // Un calcolo rotto: da qui in poi il voto lo fa la pagina, come prima
+    run = run.catch(() => { this.broken = true; this.pairRuns.delete(key); });
+    this.pairRuns.set(key, run);
+    return run;
+  }
+
   /** Un calcolo si è rotto (errore del worker): da qui in poi tutto si fa sulla pagina. */
   get isBroken(): boolean { return this.broken; }
 
@@ -234,6 +281,7 @@ class RankingClient {
     const direct = () => coachAdvice(params.team, params.format, engine, params.problems, params.lang);
     if (this.broken) return direct();
     try {
+      await this.pairMeta(params.team, engine).catch(() => undefined);
       const data = this.wire(engine);
       const [first] = this.workers;
       let primed: [string, GainValue][] = [];
@@ -289,7 +337,8 @@ function rankingClient(): RankingClient | null {
   try {
     const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;
     client = typeof Worker === 'undefined' ? null
-      : new RankingClient(lead => new Worker(new URL('../engine/ranking.worker.ts', import.meta.url), { type: 'module', name: lead ? 'lead' : 'gains' }), Math.max(1, Math.min(6, Math.floor(cores / 2))));
+      : new RankingClient(role => new Worker(new URL('../engine/ranking.worker.ts', import.meta.url), { type: 'module', name: role }),
+        Math.max(1, Math.min(6, Math.floor(cores / 2))), Math.max(1, Math.min(4, Math.floor(cores / 4))));
   } catch {
     client = null;
   }
@@ -393,6 +442,22 @@ export function duelTipsLater(team: TeamSet[], index: number, opp: TeamSet, pool
   const worker = rankingClient();
   return worker ? worker.duelTips(team, index, opp, pool, data)
     : new Promise<DuelTipsResult>(resolve => setTimeout(() => resolve(duelTips(team, index, opp, pool, data)), 30));
+}
+
+/**
+ * Il Meta del doppio del team in sottofondo, diviso fra i calcoli (vedi RankingClient.pairMeta): null se non serve
+ * (singolo, già in memoria) o se non ci sono calcoli in sottofondo (test, browser vecchi: il voto lo fa la pagina).
+ */
+/** C'è chi calcola il Meta del doppio in sottofondo (altrimenti lo fa la pagina, come prima). */
+export function pairMetaInBackground(): boolean {
+  const worker = rankingClient();
+  return !!worker && !worker.isBroken;
+}
+
+export function pairMetaLater(team: TeamSet[], data: EngineData): Promise<void> | null {
+  const worker = rankingClient();
+  if (!worker || worker.isBroken || !pairMetaPending(team, data)) return null;
+  return worker.pairMeta(team, data);
 }
 
 /** Come è finita una richiesta di Completa team. */

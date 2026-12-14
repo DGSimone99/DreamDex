@@ -3,10 +3,11 @@ import { family, type SetChange } from '../engine/bestPreset';
 import { improveSetsLater } from './useRanking';
 import type { EngineData } from '../engine/data';
 import { battleAbility } from '../engine/dex';
-import { gradeFor, rateTeam } from '../engine/rating';
+import { gradeFor } from '../engine/rating';
 import { STAT_IDS, type TeamSet } from '../engine/sets';
 import { gameName, natureName, statShort } from '../i18n/game';
 import { useLang, useT } from '../i18n/react';
+import { useRatingLater } from '../app/usePairMeta';
 import { Icon } from './icons';
 import { ItemIcon } from './ItemIcon';
 import { Sprite } from './Sprite';
@@ -96,11 +97,12 @@ export function ImproveSetsDialog({ team, data, genLimit, onApply, onCancel }: {
   useEffect(() => { if (changes) ok.current?.focus(); }, [changes]);
 
   const changedCount = changes?.filter(c => c.changed).length ?? 0;
-  const result = useMemo(() => {
-    if (!changes) return null;
-    const next = team.map((s, i) => (picked.has(i) ? changes[i].after : s));
-    return { next, before: rateTeam(team, data, lang)?.overall ?? null, after: rateTeam(next, data, lang)?.overall ?? null };
-  }, [changes, picked, team, data, lang]);
+  // I voti di prima e di dopo senza fermare la pagina (in doppio il Meta si calcola in sottofondo)
+  const next = useMemo(() => (changes ? team.map((s, i) => (picked.has(i) ? changes[i].after : s)) : null), [changes, picked, team]);
+  const beforeRating = useRatingLater(changes ? team : null, data, lang);
+  const afterRating = useRatingLater(next, data, lang);
+  const result = useMemo(() => (next ? { next, before: beforeRating?.overall ?? null, after: afterRating?.overall ?? null } : null),
+    [next, beforeRating, afterRating]);
   const toggle = (i: number) => setPicked(prev => {
     const next = new Set(prev);
     if (next.has(i)) next.delete(i); else next.add(i);

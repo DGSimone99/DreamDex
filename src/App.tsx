@@ -36,6 +36,7 @@ import { useDismissMenus } from './ui/useDismissMenus';
 import { TouchTips } from './ui/TouchTips';
 import { TipHost } from './ui/MoveTip';
 import { useAdvice } from './ui/useRanking';
+import { usePairMeta } from './app/usePairMeta';
 import { EeveeMoment } from './ui/EeveeMoment';
 import { AutoBand } from './ui/AutoBand';
 import { useFormatChoice, useLang, usePalette } from './app/useSettings';
@@ -164,15 +165,20 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     setCandidateFocus(current => ({ species: fix.species, mode: fix.kind === 'add' ? 'add' : 'member', nonce: (current?.nonce ?? 0) + 1 }));
   };
   const analysis = useMemo(() => (booted ? analyzeTeam(team, rated) : null), [booted, team, rated]);
-  const rating = useMemo(() => (booted ? rateTeam(team, rated, lang) : null), [booted, team, rated, lang]);
-  /** Il voto del team non c'è ancora: si sta calcolando (solo al primo disegno, vedi useBooted). */
-  const grading = !booted && team.length > 0;
+  // Il Meta del doppio in sottofondo: finché non arriva, il voto aspetta (la pagina non si ferma)
+  const pairMeta = usePairMeta(team, rated, booted);
+  const ratingWaits = pairMeta.waiting(team, rated);
+  // pairMeta.tick: è arrivato il Meta del doppio, il voto si rifà
+  const rating = useMemo(() => (booted && !ratingWaits ? rateTeam(team, rated, lang) : null), [booted, ratingWaits, team, rated, lang, pairMeta.tick]);
+  /** Il voto del team non c'è ancora: si sta calcolando (al primo disegno, vedi useBooted, e col Meta del doppio in sottofondo). */
+  const grading = (!booted && team.length > 0) || ratingWaits;
   // Il coach prova gli scambi per ogni membro (un decimo di secondo): si aggiorna subito dopo il team, senza bloccarlo
   const coachInput = useMemo(() => ({ team, format, data, lang }), [team, format, data, lang]);
   const coachSource = useDeferredValue(coachInput);
   // Team vuoto: niente aree da mostrare, Analisi torna alla Panoramica
   useEffect(() => { if (team.length === 0) setAnalysisView('overview'); }, [team.length]);
-  const coaching = useMemo(() => (booted ? coachTeam(coachSource.team, coachSource.format, coachSource.data, coachSource.lang) : COACHING_WAIT), [booted, coachSource]);
+  const coachWaits = pairMeta.waiting(coachSource.team, coachSource.data);
+  const coaching = useMemo(() => (booted && !coachWaits ? coachTeam(coachSource.team, coachSource.format, coachSource.data, coachSource.lang) : COACHING_WAIT), [booted, coachWaits, coachSource, pairMeta.tick]);
 
   // Contatori delle schede: i problemi del coach; sotto Meta l'uso medio del team (la scheda è solo informativa)
   // Le debolezze in comune non sono nella lista del Coaching (le dice già la Difesa): non si contano

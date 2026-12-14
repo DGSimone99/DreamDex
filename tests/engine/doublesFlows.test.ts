@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Completa team in doppio con la regola B è troppo lento per un test (oltre un minuto): qui si prova la sua logica, che
+// non dipende dalla B. Completa team è da ripensare (utente, 2026-12-14)
+vi.hoisted(() => { process.env.REGOLA_B = '0'; });
 import { coachTeam } from '../../src/engine/coach';
 import { DEFAULT_FORMAT, type Format } from '../../src/engine/format';
 import { defaultChoice, fillProposals, matchesChoice, type FillChoice } from '../../src/engine/fillProposals';

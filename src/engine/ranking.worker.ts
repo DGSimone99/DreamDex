@@ -21,6 +21,7 @@ import { rateTeam } from './rating';
 import { improveSets } from './bestPreset';
 import { duelTips } from './duelTips';
 import { fillProposals } from './fillProposals';
+import { pairMetaRows, primePairMeta } from './breakthrough';
 
 const ready = Promise.all([loadTiers().then(initTiers), loadBans().then(initBans), loadGameDex().then(initGames)]);
 // I learnset (tanta memoria) servono solo a fare i set dei candidati, cioè a chi decide i voti e fa la lista: chi
@@ -61,7 +62,7 @@ function sameTeam(team: TeamSet[]): TeamSet[] {
 }
 const withTeam = (params: RankingParams): RankingParams => ({ ...params, team: sameTeam(params.team) });
 
-function handle(message: Exclude<WorkerRequest, { kind: 'parts' | 'names' | 'warm' | 'fill' | 'cancel' }>): WorkerResponse {
+function handle(message: Exclude<WorkerRequest, { kind: 'parts' | 'names' | 'warm' | 'fill' | 'cancel' | 'primePairMeta' }>): WorkerResponse {
   if (message.kind === 'plan') {
     const params = withTeam(message.params);
     const data = engineData(message.data);
@@ -82,6 +83,8 @@ function handle(message: Exclude<WorkerRequest, { kind: 'parts' | 'names' | 'war
   // Migliora i set: i set nuovi e il guadagno di ogni membro (qualche secondo la prima volta: qui non ferma la pagina)
   if (message.kind === 'improve') return { id: message.id, ok: true, kind: 'improve', changes: improveSets(message.team, engineData(message.data), message.genLimit) };
   // I consigli della Sfida dell'editor: varianti, voti del team ed effetti sul meta
+  // Il Meta del doppio: solo le minacce chieste (le altre le fanno gli altri calcoli)
+  if (message.kind === 'pairMeta') return { id: message.id, ok: true, kind: 'pairMeta', rows: pairMetaRows(sameTeam(message.team), engineData(message.data), message.only) };
   if (message.kind === 'duelTips') return { id: message.id, ok: true, kind: 'duelTips', result: duelTips(message.team, message.index, message.opp, message.pool, engineData(message.data)) };
   primeGains(message.primed);
   return { id: message.id, ok: true, kind: 'rank', result: rankCandidates(withTeam(message.params), engineData(message.data)) };
@@ -136,12 +139,16 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     return;
   }
   await ready;
+  if (message.kind === 'primePairMeta') {
+    primePairMeta(sameTeam(message.team), engineData(message.data), message.rows);
+    return;
+  }
   // Il voto di partenza del team: i voti che arrivano dopo trovano i colpi del team già in cache (senza risposta)
   if (message.kind === 'warm') {
     try { rateTeam(sameTeam(message.team), engineData(message.data), message.lang); } catch { /* lo rifarà il voto vero */ }
     return;
   }
-  if (message.kind !== 'gains') await (learnsets ??= initLearnsets());
+  if (message.kind !== 'gains' && message.kind !== 'pairMeta') await (learnsets ??= initLearnsets());
   let response: WorkerResponse;
   try {
     response = message.kind === 'fill' ? await fill(message) : handle(message);
