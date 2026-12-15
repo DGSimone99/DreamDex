@@ -16,7 +16,7 @@ export function luminance(rgb: number[]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export const hexToRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const hexToRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
 /** Il colore del tipo, schiarito quanto basta per leggersi come testo sul fondo scuro (contrasto ≥ 6, uniforme tra i tipi). */
 function readable(hex: string): string {
@@ -34,7 +34,7 @@ const TEXT_COLORS = Object.fromEntries(TYPES.map(type => [type, readable(TYPE_CO
 export const typeTextColor = (type: string): string | undefined => TEXT_COLORS[type as TypeName];
 
 /** Il nome di un tipo, nel suo colore. */
-export function TypeLabel({ type }: { type: string }) {
+function TypeLabel({ type }: { type: string }) {
   const lang = useLang();
   // Colore per i fondi scuri; chi lo contiene può cambiarlo con --type-color
   const style = { color: `var(--type-color, ${typeTextColor(type)})` } as CSSProperties;

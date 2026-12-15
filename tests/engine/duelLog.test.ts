@@ -69,8 +69,8 @@ describe('duelLog: lo scontro di un passo, rigiocato', () => {
     expect(speed).toBeGreaterThan(0);
   });
 
-  it('il voto non cambia col diario (valori registrati; aggiornati il 2026-12-01 col sacrificio già in campo e senza i tuoi hazard sulla minaccia e col pivot lento qualsiasi; il 2026-12-02 col primo ingresso al buio; il 2026-12-09 con Unburden, i cali di statistiche e Sucker Punch; il 2026-12-10 col motore unico)', () => {
-    const before = [74.77623120043636, 65.89273961845753, 83.38746163287654];
+  it('il voto non cambia col diario (valori registrati; aggiornati il 2026-12-01 col sacrificio già in campo e senza i tuoi hazard sulla minaccia e col pivot lento qualsiasi; il 2026-12-02 col primo ingresso al buio; il 2026-12-09 con Unburden, i cali di statistiche e Sucker Punch; il 2026-12-10 col motore unico; il 2026-12-15 con le mosse pivot usate solo per uscire)', () => {
+    const before = [74.77623120043636, 66.05878386510356, 83.38746163287654];
     before.forEach((value, k) => expect(teamBreakthrough(SAMPLE_TEAMS[k].team, fixtureData)!.value).toBe(value));
   });
 });

@@ -41,7 +41,7 @@ export interface DuelHit extends Hit {
   hitsMaybe: number;
 }
 
-export interface EvTip {
+interface EvTip {
   /** Dove mettere gli EV in più, e quanti. */
   add: Partial<Record<StatID, number>>;
   total: number;
@@ -246,7 +246,7 @@ export function battleSpeed(set: TeamSet, opp?: TeamSet): number {
   return Math.floor(value * Math.max(booster, opp ? fieldFactor(set, duelField(set, opp)) : 1));
 }
 
-export interface DuelSpeed {
+interface DuelSpeed {
   mine: number;
   theirs: number;
   /** Chi muove per primo (senza mosse con priorità): 'pari' = 50% a testa. */
@@ -288,7 +288,7 @@ export interface DuelBuff {
   first?: 'mine' | 'theirs' | 'tie';
 }
 
-export interface BuffEffect {
+interface BuffEffect {
   boosts?: NonNullable<HitOptions['boosts']>;
   conditions?: FieldCondition[];
   /** Velocità: moltiplicatori tuo e suo. */

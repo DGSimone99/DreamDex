@@ -6,11 +6,11 @@ import { ratingThreats, type TeamRating } from './rating';
 import { LEVEL_KEYS, type LevelKey } from './roleLevels';
 import { poolMedian } from './speed';
 
-export type TileKey = 'defense' | 'strength' | 'roles' | 'speed' | 'meta' | 'bonusMalus';
-export type TileStatus = 'good' | 'mid' | 'bad';
+type TileKey = 'defense' | 'strength' | 'roles' | 'speed' | 'meta' | 'bonusMalus';
+type TileStatus = 'good' | 'mid' | 'bad';
 export type Missing = { kind: 'type'; type: string } | { kind: 'role'; need: LevelKey } | { kind: 'mon'; species: string };
-export interface SpeedPoint { species: string; speed: number; share: number }
-export interface SummaryTile {
+interface SpeedPoint { species: string; speed: number; share: number }
+interface SummaryTile {
   key: TileKey;
   status: TileStatus;
   value: string;

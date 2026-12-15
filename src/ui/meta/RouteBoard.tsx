@@ -1,22 +1,23 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { duelLog, type BreakRow, type BreakStep } from '../../engine/breakthrough';
-import { battleSpecies } from '../../engine/dex';
 import type { TeamSet } from '../../engine/sets';
 import { useT } from '../../i18n/react';
 import { Icon } from '../icons';
 import { AnalysisSheet } from '../AnalysisSheet';
-import { ModalShell } from '../ModalShell';
 import { MoreBelow } from '../MoreBelow';
 import { hint } from '../MoveTip';
-import { Sprite, TypeChip, typeColor } from '../Sprite';
+import { Sprite } from '../Sprite';
 import { useEscape } from '../useEscape';
 import type { Change } from './BattleScreen';
 import { TurnsStory } from './TurnsStory';
 import type { ShownKind } from './openings';
-import { cap, elide } from './roleText';
+import { cap } from './roleText';
+import { ThreatBanner } from './ThreatBanner';
+import { TurnsDialog } from './TurnsDialog';
+import { watchSize } from '../watchSize';
 
 /** Un piano mostrabile: i passi, chi è anonimo, quanti membri costa. */
-export interface RoutePlan { steps: BreakStep[]; anon: boolean; lost: number }
+interface RoutePlan { steps: BreakStep[]; anon: boolean; lost: number }
 /** Una via per far entrare chi la chiude: `kind` null è quella che il motore sceglie da solo. */
 export interface RouteVariant extends RoutePlan { kind: ShownKind | null }
 /** Una scheda: chi la chiude (il posto nel team, null la giocata migliore) e la sua via di base. */
@@ -87,11 +88,7 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
     const el = wrap.current;
     if (!el) return;
     const measure = () => setRoom(el.clientHeight || Infinity);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
+    return watchSize(el, measure);
   }, []);
   const fit = (h: number) => Math.max(1, Math.floor((h + GAP) / (CARD_H + GAP)));
   const n = plans.length;
@@ -109,30 +106,15 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
   const opened = plans.find(p => p.entry.key === open);
   const lines = useRef<HTMLUListElement>(null);
   const board = useRef<HTMLDivElement>(null);
-  const typeList = battleSpecies(row.set)?.types ?? [];
   const sumBox = (cls: string) => (
     <div className={cls}>
       <b>{n === 0 ? t('meta.banner.none') : n === 1 ? t('meta.banner.route') : t('meta.banner.routes', { n })}</b>
       {sub && <span>{sub}</span>}
     </div>
   );
-  const stopBtn = stop && <button type="button" className="ma-stop" onClick={stop}>{t('meta.stop')}</button>;
-  const plate = { '--t1': typeColor(typeList[0] ?? ''), '--t2': typeColor(typeList[1] ?? typeList[0] ?? '') } as CSSProperties;
   return (
     <div ref={board} className={`ma-part rc-board${sheet ? ' in-sheet' : ''}`}>
-      {back && <p className="ma-back-line" role="status"><Icon name="check" />{back.line}</p>}
-      <div className="rc-banner">
-        <div className="rc-plate" style={plate}>{lead}<span className="rc-vs" aria-hidden="true">VS</span></div>
-        <div className="rc-id">
-          {/* Nel foglio il nome è già il titolo (nascosto) del foglio: qui solo per gli occhi, niente titolo saltato */}
-          {sheet ? <p className="rc-name" aria-hidden="true">{name}</p> : <h5 className="rc-name">{name}</h5>}
-          <span className="rc-types">{typeList.map(type => <TypeChip key={type} type={type} />)}</span>
-        </div>
-        {!sheet && sumBox('rc-sum')}
-        <div className="rc-grade">{score}<span className={`rc-level tone-${levelTone}`}>{level}</span></div>
-        {!sheet && stopBtn}
-      </div>
-      {sheet && <div className="rc-pline">{sumBox('rc-psum')}{stopBtn}</div>}
+      <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sumBox} stop={stop} back={back} sheet={sheet} />
       <div ref={wrap} className="rc-wrap">
         {n === 0 ? <p className="ma-none">{t('meta.playNone')}</p> : (
           <ul ref={lines} className="rc-list" aria-label={t('meta.banner.list', { name })}>
@@ -362,18 +344,9 @@ function TurnsModal({ threat, threatName, species, plan, chapter, setOf, nested 
   setOf: (species: string) => TeamSet | undefined; nested?: boolean; onClose: () => void;
 }) {
   const t = useT();
-  const id = useId();
-  const close = useRef<HTMLButtonElement>(null);
-  useEscape(onClose, { capture: nested });
-  // I turni si contano quando la finestra ha già la sua altezza (al primo giro è ancora vuota): un fotogramma dopo
-  const [ready, setReady] = useState(false);
-  useEffect(() => { close.current?.focus(); const id = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(id); }, []);
-  const title = t('meta.route', { name: species });
   return (
-    <ModalShell className="ma-turns-dialog" titleId={`${id}-title`} title={elide(title)} closeLabel={t('help.close')} onClose={onClose} closeRef={close} contained>
-      <div className="ma-turns">
-        {ready && <TurnsStory steps={plan.steps} threat={threat} threatName={threatName} setOf={setOf} anon={plan.anon} chapter={chapter} />}
-      </div>
-    </ModalShell>
+    <TurnsDialog title={t('meta.route', { name: species })} nested={nested} onClose={onClose}>
+      <TurnsStory steps={plan.steps} threat={threat} threatName={threatName} setOf={setOf} anon={plan.anon} chapter={chapter} />
+    </TurnsDialog>
   );
 }

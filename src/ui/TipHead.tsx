@@ -16,7 +16,7 @@ import { TypeTile } from './typeIcons';
  * titolo). `sprite`: il tooltip parla di un Pokémon, la sua sprite (SPRITE_TIP, SPRITE_TIP_TALL con la riga sotto) al posto di
  * `lead`, in piedi sul fondo della testata (spriteFeet.ts): esce dal bordo alto solo se il Pokémon è grande davvero.
  */
-export type TipHeadProps = {
+type TipHeadProps = {
   lead?: ReactNode;
   sprite?: string;
   title: ReactNode;
@@ -112,7 +112,7 @@ export function TipType({ type }: { type: string }) {
 }
 
 /** La tessera da 24px di un tipo nelle righe (`--ti-head`), senza nome. */
-export function TipTypeTile({ type }: { type: string }) {
+function TipTypeTile({ type }: { type: string }) {
   return <TypeTile type={type} className="tip-type-tile" />;
 }
 

@@ -1,4 +1,5 @@
 import { getMove, toID } from '../../engine/dex';
+import { PRIMAL } from '../../engine/synergy';
 import type { ConditionRow } from '../../engine/teamSummary';
 import type { TypeName } from '../../engine/types';
 import type { MessageKey } from '../../i18n';
@@ -64,8 +65,6 @@ const LONGER: Record<string, string[]> = {
   electricterrain: ['terrainextender'], psychicterrain: ['terrainextender'], grassyterrain: ['terrainextender'], mistyterrain: ['terrainextender'],
   reflect: ['lightclay'], lightscreen: ['lightclay'], auroraveil: ['lightclay'],
 };
-/** Meteo primordiali: durano finché chi li porta resta in campo. */
-const PRIMAL = new Set(['desolateland', 'primordialsea']);
 /** Gli effetti che valgono solo per il team di chi la porta (schermi, Ventoincoda); gli altri per tutti in campo. */
 const TEAM_ONLY = new Set(['reflect', 'lightscreen', 'auroraveil', 'tailwind']);
 

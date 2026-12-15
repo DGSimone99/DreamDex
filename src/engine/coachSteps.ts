@@ -9,7 +9,7 @@ import { netGain } from './teamGain';
  * e pesa abbastanza (`MIN_COVERAGE_WEIGHT`: allora il problema è grave). Un tipo coperto a metà (solo in tre colpi, taglia 1)
  * o leggero resta un problema minore, ma non basta da solo a consigliare un cambio.
  */
-export const STEP_MIN_COVERAGE_SIZE = 2;
+const STEP_MIN_COVERAGE_SIZE = 2;
 
 /**
  * Un problema che può guidare una tappa o comparire nel suo titolo (la coverage minore finisce solo in "risolve anche").
@@ -35,7 +35,7 @@ export interface CoachStep {
 }
 
 /** Le colonne dei problemi (le aree in cui il Coaching e le testate delle aree li mettono). */
-export type MapColumn = 'defense' | 'offense' | 'roles' | 'rules';
+type MapColumn = 'defense' | 'offense' | 'roles' | 'rules';
 
 export function columnOf(category: ProblemCategory): MapColumn {
   switch (category) {

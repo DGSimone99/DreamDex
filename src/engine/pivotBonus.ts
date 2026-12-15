@@ -19,16 +19,16 @@ import { defensiveMultiplier, TYPES } from './types';
  */
 export const PIVOT_POINTS = 1;
 /** Lento: supera da solo meno di questa quota del gruppo della Velocità (Teleport, a priorità −6, è sempre lento). */
-export const PIVOT_SLOW_BELOW = 0.35;
+const PIVOT_SLOW_BELOW = 0.35;
 /** Difensivo: regge almeno un terzo delle minacce del meta (senza meta: dei colpi di tipo). */
-export const PIVOT_STURDY = { meta: 33, types: 43 };
+const PIVOT_STURDY = { meta: 33, types: 43 };
 /** Attaccante fragile: attacca forte (Offesa del membro) e regge meno di un colpo su sei del meta (senza meta: dei tipi). */
-export const FRAGILE_OFFENSE = 48;
-export const FRAGILE_HOLD = { meta: 17, types: 19 };
+const FRAGILE_OFFENSE = 48;
+const FRAGILE_HOLD = { meta: 17, types: 19 };
 
 
 
-export interface PivotLink {
+interface PivotLink {
   /** 'slow': lento e difensivo, fa entrare un fragile; 'cover': non lento, i compagni parano ogni sua debolezza (ingresso sicuro). */
   kind: 'slow' | 'cover';
   /** Chi ha la mossa pivot e la mossa. */

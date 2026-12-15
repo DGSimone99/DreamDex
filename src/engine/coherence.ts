@@ -1,6 +1,7 @@
 import { getMove, isDefined, toID } from './dex';
 import { isOneType, type FormatRules } from './formatRules';
 import { detectRoles } from './roles';
+import { CHOICE_ITEMS, TRICK_MOVES } from './lockedMoves';
 import type { TeamSet } from './sets';
 import { defensiveMultiplier, TYPES, type TypeName } from './types';
 
@@ -32,8 +33,6 @@ export function coherenceGaps(team: TeamSet[], rules: FormatRules): Gap[] {
   return gaps;
 }
 
-const CHOICE_ITEMS = new Set(['choiceband', 'choicespecs', 'choicescarf']);
-const CHOICE_OK_STATUS = new Set(['trick', 'switcheroo']);
 
 /**
  * Set che si contraddice: strumento Choice con una mossa di stato (tranne Trick/Switcheroo; le mosse
@@ -44,5 +43,5 @@ export function contradictorySet(set: TeamSet): boolean {
   const status = set.moves.map(getMove).filter(isDefined).filter(m => m.category === 'Status');
   if (item === 'assaultvest') return status.length > 0;
   if (!CHOICE_ITEMS.has(item)) return false;
-  return status.some(m => !CHOICE_OK_STATUS.has(m.id));
+  return status.some(m => !TRICK_MOVES.has(m.id));
 }

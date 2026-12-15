@@ -15,7 +15,7 @@ import type { ListUndo } from './UndoToast';
 const isGame = (context: ListContext): context is GameId => (GAME_IDS as string[]).includes(context);
 
 /** Il nome di una raccolta come lo mostra l'interfaccia: il formato o il gioco, "Universale", il nome dato dall'utente. */
-export function scopeName(lists: UserLists, scope: ListScope, lang: Lang): string {
+function scopeName(lists: UserLists, scope: ListScope, lang: Lang): string {
   if (scope === 'universal') return t(lang, 'lists.universal');
   const id = customIdOf(scope);
   if (id !== null) return lists.custom.find(c => c.id === id)?.name ?? id;

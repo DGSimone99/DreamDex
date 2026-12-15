@@ -4,7 +4,7 @@ import { defensiveMultiplier, effectiveness, TYPES } from './types';
 import type { TypeName } from './types';
 
 /** `from` para `type` per `to`: resiste ciò che colpirebbe forte `to` (nomi di battaglia). */
-export interface CoreSide {
+interface CoreSide {
   from: string; to: string;
   /** Il tipo parato più forte (per le frecce del triangolo). */
   type: TypeName;
@@ -162,10 +162,10 @@ export function teamCores(team: TeamSet[], max = 2, held?: HeldBy): Core[] {
  */
 export const DEF_TRIO_MIN_HELD = 12;
 export const DEF_PAIR_MIN_HELD = 8;
-export const DEF_CORE_PARRIED = 0.5;
+const DEF_CORE_PARRIED = 0.5;
 
 /** `from` para a `to` questi tipi reggendoli davvero (dal più pericoloso per `to`). Solo i versi con almeno un tipo. */
-export interface CoreParry { from: string; to: string; types: TypeName[] }
+interface CoreParry { from: string; to: string; types: TypeName[] }
 
 export interface DefensiveCore {
   kind: 'trio' | 'pair';
@@ -232,11 +232,11 @@ export function defensiveCore(team: TeamSet[], held: HeldBy): DefensiveCore | nu
  * l'altro. Sui tipi e non sul meta, come il core difensivo; riconosce le coppie da manuale di Smogon (Keldeo + Mega
  * Metagross, Mega Gallade + Diggersby).
  */
-export const OFF_CORE_BREAK = 50;
-export const OFF_CORE_COVER = 0.5;
+const OFF_CORE_BREAK = 50;
+const OFF_CORE_COVER = 0.5;
 
 /** Un verso del core offensivo: i tipi che fermano `to`, e quelli fra questi che `from` attacca (gestisce). */
-export interface OffenseWay { from: string; to: string; stops: TypeName[]; attacks: TypeName[] }
+interface OffenseWay { from: string; to: string; stops: TypeName[]; attacks: TypeName[] }
 
 export interface OffensiveCore {
   members: string[];

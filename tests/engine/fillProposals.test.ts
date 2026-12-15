@@ -6,7 +6,7 @@ import type { EngineData } from '../../src/engine/data';
 import { battleAbility, battleName, isMega, toID } from '../../src/engine/dex';
 import { bestCoherentPreset } from '../../src/engine/bestPreset';
 import { coherenceGaps, contradictorySet } from '../../src/engine/coherence';
-import { defaultChoice, FILL_FAVORITE_MARGIN, fillProposals, matchesChoice, MAX_ATTEMPTS, maxShared, MAX_MISSES, MIN_OVERALL, proposalOrder, PROPOSALS_PER_ROUND, REPEAT_PENALTY, type FillChoice, type Proposal } from '../../src/engine/fillProposals';
+import { defaultChoice, FILL_FAVORITE_MARGIN, fillProposals, matchesChoice, MAX_ATTEMPTS, maxShared, MAX_BAND_MISSES, MAX_MISSES, MIN_OVERALL, proposalOrder, PROPOSALS_PER_ROUND, REPEAT_PENALTY, type FillChoice, type Proposal } from '../../src/engine/fillProposals';
 import { formatRules } from '../../src/engine/formatRules';
 import { DEFAULT_FORMAT, type Format } from '../../src/engine/format';
 import { rateTeam } from '../../src/engine/rating';
@@ -73,6 +73,21 @@ describe('proposte di Completa team', () => {
     const setters = again.map(p => toID(battleName(setterOf(p, 'sun')!)));
     if (setters.length >= 2) expect(new Set(setters).size).toBeGreaterThan(1);
   }, 60000);
+
+  it('lo stesso team non torna mai, neanche con un meteo e due posti liberi (chi porta lo stile non conta per la metà)', () => {
+    // Pioggia con 4 membri: prima Pelipper + Barraskewda e Pelipper + Kingdra tornavano identici a ogni giro
+    const team = ['Garchomp', 'Kingambit', 'Toxapex', 'Great Tusk'].map(name => set(name, ['Protect']));
+    const shown: string[][] = [];
+    const seen = new Set<string>();
+    for (let round = 0; round < 3; round++) {
+      for (const p of take(team, { archetype: null, style: 'rain' }, shown)) {
+        const key = formes(p.added).sort().join(',');
+        expect(seen.has(key)).toBe(false);
+        seen.add(key);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(PROPOSALS_PER_ROUND);
+  }, 120000);
 
   it('chi porta lo stile si ripete solo se non ce n’è uno nuovo; gli altri nel primo giro mai, dopo con la regola della metà', () => {
     const first = take([], { archetype: null, style: 'sun' });
@@ -200,11 +215,12 @@ describe('proposte di Completa team', () => {
     const steps = [...fillProposals([set('Garchomp', ['Protect'])], { archetype: 'hyperOffense', style: null }, [], DEFAULT_FORMAT, fillData, 0)];
     const firstFound = steps.findIndex(step => step !== null);
     expect(firstFound).toBeGreaterThan(8);
-    expect(steps.filter(step => step === null).length).toBeLessThanOrEqual(MAX_ATTEMPTS);
+    // Oltre ai tentativi, al massimo un passo a vuoto per ogni fascia mancata (MAX_BAND_MISSES)
+    expect(steps.filter(step => step === null).length).toBeLessThanOrEqual(MAX_ATTEMPTS + MAX_BAND_MISSES);
     let run = 0;
     for (const step of steps) {
       run = step === null ? run + 1 : 0;
-      expect(run).toBeLessThanOrEqual(MAX_MISSES);
+      expect(run).toBeLessThanOrEqual(MAX_MISSES + MAX_BAND_MISSES);
     }
   }, 60000);
 
@@ -388,10 +404,14 @@ describe('Completa team 2.0: preferiti in tre modi, coerenza, set dei membri', (
     const team = [strong, set('Kingambit', ['Kowtow Cleave'])];
     const list = take(team, { ...any, keepSets: [false, true] }, [], DEFAULT_FORMAT, data);
     expect(list.length).toBeGreaterThanOrEqual(1);
+    // Il preset (allineato alle mosse di adesso) entra solo se col resto del team alza il voto: dove non lo alza il
+    // set resta com'è (2026-12-15: con un team, senza Rocky Helmet il voto sale di 1 e il cambio è giusto)
     for (const p of list) {
-      expect(p.changed).toEqual([]);
-      expect(p.team[0]).toEqual(strong);
+      const kept = rateTeam([strong, ...p.team.slice(1)], data, 'en')!.overall;
+      if (p.changed.includes(0)) expect(p.overall).toBeGreaterThan(kept);
+      else expect(p.team[0]).toEqual(strong);
     }
+    expect(list.some(p => !p.changed.length)).toBe(true);
   });
 
   it('set sbloccato: un preset senza trappole non apre il buco delle trappole', () => {

@@ -1737,8 +1737,6 @@ label.improve-col-head { cursor: pointer; }
   /* I consigli della Sfida: la riga ritaglia quello che non entra; 2px d'aria sopra e sotto (a vista uguale) così la zona
      da 24 dei chip non viene tagliata */
   .duel-tips { padding-block: 2px; margin-block: -2px; }
-  /* "Reggono N/18" nei core (apre il fumetto): 12 di scritta, 24 da colpire */
-  .bm-core-held { display: inline-block; padding-block: 6px; margin-block: -6px; }
   /* Le righe dei ruoli della Panoramica (il ::before è la luce del passaggio del mouse) */
   :where(.dash-role:not(.more))::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 24px); translate: 0 -50%; }
   /* Gli interruttori (Ignora ban, Più Mega, Custom Skillset): la levetta resta 36×20 */

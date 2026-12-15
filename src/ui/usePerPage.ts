@@ -34,7 +34,7 @@ const usableBottom = () => {
 /** Solo con lista e scheda affiancate la lista ha un'altezza sua: sotto, crescerebbe col contenuto. */
 const WIDE = '(min-width: 1100px)';
 
-export interface PerPage {
+interface PerPage {
   perPage: number;
   /** Colonne e altezza di ogni carta. */
   columns?: number;

@@ -16,7 +16,7 @@ import { ThreatTip } from './dashboard/ThreatTip';
 import { useClickAway } from './useClickAway';
 
 /** I tipi colorati; `plain`: senza colore (nella pillola l'icona del tipo è già davanti). */
-export function ProblemText({ text, plain = false }: { text: string; plain?: boolean }) {
+function ProblemText({ text, plain = false }: { text: string; plain?: boolean }) {
   return plain ? <>{text}</> : <Typed text={text} />;
 }
 

@@ -4,7 +4,7 @@ import { STAT_IDS, type StatID, type TeamSet } from './sets';
 /** Tetto degli EV totali di un set. */
 export const EV_TOTAL = 510;
 
-export interface StatLine {
+interface StatLine {
   stat: StatID;
   base: number;
   ev: number;

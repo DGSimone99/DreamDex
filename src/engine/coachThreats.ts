@@ -3,12 +3,12 @@ import { LOST_FOR_ZERO, teamBreakthrough } from './breakthrough';
 import { rankedReplacements, type CoachFix } from './coachFixes';
 import type { Proposal } from './coachProposals';
 import type { EngineData } from './data';
-import { battleName, battleSpecies } from './dex';
+import { battleName } from './dex';
 import type { Format } from './format';
 import { rulesOf } from './formatRules';
 import type { MoveFix } from './moveFixes';
 import type { TeamSet } from './sets';
-import { isCollectingGains, netGain, swapsPerMember } from './teamGain';
+import { freshFor, isCollectingGains, netGain, swapsPerMember } from './teamGain';
 
 /**
  * Da qui in su una minaccia del Meta è "sistemata": esce dalle Difficili (la fascia Gestibile, BAND_OK della scheda Meta).
@@ -47,16 +47,14 @@ export function threatAdvice(team: TeamSet[], format: Format, data: EngineData, 
   const rows = teamBreakthrough(team, data)?.rows;
   const hard = (rows ?? []).filter(isHard);
   if (!hard.length) return {};
-  const base = (set: TeamSet) => battleSpecies(set)?.baseSpecies ?? set.species;
-  const forme = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
 
   // I candidati, come coachFixes: niente preferiti da sostituire, niente doppioni né la stessa forma
   const proposals: Proposal[] = [];
   team.forEach((member, index) => {
-    if (member.favorite) return;
-    const others = new Set(team.filter((_, i) => i !== index).map(base));
+    const fresh = freshFor(team, index);
+    if (!fresh) return;
     for (const c of rankedReplacements(team, index, format, data, swapsPerMember(rulesOf(data)), lang)) {
-      if (others.has(base(c.set)) || forme(c.set) === forme(member)) continue;
+      if (!fresh(c.set)) continue;
       const fix: CoachFix = { kind: 'swap', species: c.species, set: c.set, index, member: battleName(member), gain: c.teamGain?.gain ?? 0, solves: [], reduces: [],
         ...(c.teamGain?.after && { after: c.teamGain.after }),
         ...(c.teamGain?.lostHelpers && { lostHelpers: c.teamGain.lostHelpers, penalty: c.teamGain.penalty }) };

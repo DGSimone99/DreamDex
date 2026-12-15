@@ -23,8 +23,8 @@ describe('dizionari', () => {
 
 describe('t e numeri', () => {
   it('sostituisce i segnaposti e lascia intatti quelli senza valore', () => {
-    expect(t('en', 'common.ofTotal', { n: 3, total: 18 })).toBe('3/18');
-    expect(t('it', 'common.ofTotal', { n: 3 })).toBe('3/{total}');
+    expect(t('en', 'fill.page', { n: 3, total: 18 })).toBe('Page 3 of 18');
+    expect(t('en', 'fill.page', { n: 3 })).toBe('Page 3 of {total}');
   });
 
   it('percentuali con la virgola in italiano', () => {

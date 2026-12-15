@@ -24,7 +24,7 @@ export interface StatsData {
   pokemon: Record<string, SpeciesStats>;
 }
 
-export type CheckValue = { n: number; p: number; d: number } | [number, number, number];
+type CheckValue = { n: number; p: number; d: number } | [number, number, number];
 
 interface ChaosEntry {
   usage: number;

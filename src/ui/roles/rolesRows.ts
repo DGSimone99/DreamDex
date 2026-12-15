@@ -70,7 +70,7 @@ export const rolesMalusOn = (roles: TeamRoles) => roles.failures.length > 0;
  * - minore: 'ok' se coperta, 'none' se no (non è un difetto e non vale punti);
  * - una voce che non conta: sempre 'zero'.
  */
-export type RolePointsKind = 'ok' | 'malus' | 'missing' | 'zero' | 'none';
+type RolePointsKind = 'ok' | 'malus' | 'missing' | 'zero' | 'none';
 export function rolePoints(line: Pick<RoleLine, 'level' | 'missing'>, full: boolean): { kind: RolePointsKind; points: number } {
   if (line.level === 'essential' || line.level === 'important') {
     if (!line.missing) return { kind: 'ok', points: 0 };

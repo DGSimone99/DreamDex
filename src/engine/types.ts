@@ -69,7 +69,7 @@ export function weaknessTable(team: TeamSet[]): WeaknessRow[] {
   });
 }
 
-export interface AttackMove {
+interface AttackMove {
   name: string;
   type: TypeName;
 }
@@ -172,7 +172,7 @@ const ATE_ABILITIES: Record<string, TypeName> = { pixilate: 'Fairy', aerilate: '
 /** Abilità che colpiscono i Spettro con Normale e Lotta. */
 const GHOST_HITTERS = new Set(['scrappy', 'mindseye']);
 /** Abilità che ignorano quelle del bersaglio (Levitate, Flash Fire...). */
-const MOLD_BREAKERS = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
+export const MOLD_BREAKERS = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
 
 /** Il tipo con cui una mossa di `attacker` colpisce davvero: Pixilate & co. fanno Folletto/Volante/Ghiaccio/Elettro le Normale. */
 export function battleMoveType(attacker: TeamSet, moveName: string): TypeName | null {

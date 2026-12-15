@@ -16,8 +16,8 @@ import type { TeamSet } from './sets';
  * Pelipper). Sul banco i più fragili sono Ditto 31 mila, Wartortle 51, Rotom-Wash 60, Pelipper 62, Toxapex e Lando ~69;
  * i tipi giusti non cambiano. Pelipper difensivo resta un tank: è robusto quanto Rotom-Wash.
  */
-export const TANK_EVS = 350;
-export const TANK_MIN_BULK = 50_000;
+const TANK_EVS = 350;
+const TANK_MIN_BULK = 50_000;
 export const TANK_BRAKE = 2;
 export function isTank(set: TeamSet): boolean {
   if ((set.evs?.hp ?? 0) + (set.evs?.def ?? 0) + (set.evs?.spd ?? 0) < TANK_EVS) return false;

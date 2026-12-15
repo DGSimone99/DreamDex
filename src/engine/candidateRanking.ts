@@ -19,7 +19,7 @@ export const MAX = 50;
 const POOL = 100;
 
 /** Un candidato della lista: aggiunta, sostituto o scambio libero, col voto che darebbe al team. */
-export type RankedCandidate = (Suggestion | Replacement) & { teamGain?: TeamGain; replaces?: number; alternatives?: SwapOption[] };
+type RankedCandidate = (Suggestion | Replacement) & { teamGain?: TeamGain; replaces?: number; alternatives?: SwapOption[] };
 
 /** Tutto quello che decide la lista dei candidati (oltre ai dati). */
 export interface RankingParams {
@@ -49,7 +49,7 @@ export interface RankingResult {
  * Nel gioco i tre starter evoluti vanno in cima alle aggiunte (nell'ordine del gioco), se non sono già nel team, si
  * possono avere e l'utente non li ha bannati; quelli che non erano in lista si valutano a parte. Senza gioco: la lista com'è.
  */
-export function startersFirst(items: RankedCandidate[], team: TeamSet[], format: Format, data: EngineData, lang: Lang,
+function startersFirst(items: RankedCandidate[], team: TeamSet[], format: Format, data: EngineData, lang: Lang,
   rank: (list: (Suggestion | Replacement)[]) => RankedCandidate[]): RankedCandidate[] {
   const game = gameOf(format);
   // Senza statistiche (dati del formato in arrivo) la lista è vuota: niente starter da soli con set inventati

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chipHelps, type BreakStep, type DuelFacts, type MemberRoleRow } from '../../src/engine/breakthrough';
 import { t as translate, type MessageKey } from '../../src/i18n';
-import { anonSacrifice, closerWho, lostWho, roleIn, roleLine, roleName, threatCost, threatCostShort } from '../../src/ui/meta/roleText';
+import { anonSacrifice, closerWho, lostWho, roleIn, roleName, threatCost, threatCostShort } from '../../src/ui/meta/roleText';
 
 const t = (key: MessageKey, values?: Record<string, string | number>) => translate('it', key, values);
 const en = (key: MessageKey, values?: Record<string, string | number>) => translate('en', key, values);
@@ -12,72 +12,6 @@ const row = (over: Partial<MemberRoleRow> & { onHit?: Partial<DuelFacts>; free?:
   const { onHit, free, faster = false, priority = false, ...rest } = over;
   return { species: 'Garchomp', slot: 0, role: 'avoid', after: [], facts: { onHit: duel(onHit), free: duel(free), faster, priority }, ...rest };
 };
-
-describe('roleLine: la riga che spiega il ruolo', () => {
-  it('Counter: la batte e quanto gli resta', () => {
-    expect(roleLine(row({ role: 'counter', onHit: { dies: false, kills: true, hp: 0.94 } }), t)).toBe('La batte, resta al 94%');
-  });
-
-  it('Muro: quanto le toglie, niente se meno del 5%, o solo entrando gratis', () => {
-    expect(roleLine(row({ role: 'wall', onHit: { dies: false, hp: 0.6, dealt: 0.4 } }), t)).toBe('La regge, le toglie il 40%');
-    expect(roleLine(row({ role: 'wall', onHit: { dies: false, hp: 0.9, dealt: 0.03 } }), t)).toBe('La regge, non la ferisce');
-    expect(roleLine(row({ role: 'wall', onHit: { dies: true }, free: { dies: false, hp: 0.5, dealt: 0.2 } }), t)).toBe('La regge solo entrando gratis');
-  });
-
-  it('Revenge Killer: più veloce, o con la priorità se non è più veloce', () => {
-    expect(roleLine(row({ role: 'revenge', faster: true, free: { dies: false, kills: true, hp: 1 } }), t)).toBe('Più veloce: KO subito');
-    expect(roleLine(row({ role: 'revenge', priority: true, free: { dies: false, kills: true, hp: 1 } }), t)).toBe('Con la priorità: KO subito');
-    expect(roleLine(row({ role: 'revenge', faster: true, priority: true, free: { dies: false, kills: true, hp: 1 } }), t)).toBe('Più veloce: KO subito');
-    // Né più veloce né con la priorità (la manda KO in un colpo che lei non arriva a restituire): una riga neutra
-    expect(roleLine(row({ role: 'revenge', free: { dies: false, kills: true, hp: 1 } }), t)).toBe('KO senza farsi toccare');
-    expect(roleLine(row({ role: 'revenge', free: { dies: false, kills: true, hp: 1 } }), en)).toBe('KOs it untouched');
-  });
-
-  it('Check: sotto il colpo, o solo entrando gratis', () => {
-    expect(roleLine(row({ role: 'check', onHit: { dies: false, kills: true, hp: 0.14 } }), t)).toBe('La batte, resta al 14%');
-    expect(roleLine(row({ role: 'check', onHit: { dies: true }, free: { dies: false, kills: true, hp: 0.36 } }), t)).toBe('Vince solo entrando gratis');
-  });
-
-  it('l\'italiano elide l\'articolo davanti a 1, 8, 11 e agli 80', () => {
-    expect(roleLine(row({ role: 'check', onHit: { dies: false, kills: true, hp: 0.01 } }), t)).toBe('La batte, resta all\'1%');
-    expect(roleLine(row({ role: 'check', onHit: { dies: false, kills: true, hp: 0.08 } }), t)).toBe('La batte, resta all\'8%');
-    expect(roleLine(row({ role: 'wall', onHit: { dies: false, hp: 0.2, dealt: 0.83 } }), t)).toBe('La regge, le toglie l\'83%');
-  });
-
-  it('Sconsigliato: cade, con quanto le toglie se le toglie qualcosa', () => {
-    expect(roleLine(row({ role: 'avoid' }), t)).toBe('Cade');
-    expect(roleLine(row({ role: 'avoid', onHit: { dealt: 0.25 } }), t)).toBe('Cade, le toglie il 25%');
-  });
-
-  it('Nella giocata: da solo cade; la chiude dopo chi è caduto prima', () => {
-    expect(roleLine(row({ role: 'inPlay', step: step(), after: ['Ferrothorn'] }), t)).toBe('Da solo cade; la manda KO dopo Ferrothorn');
-    expect(roleLine(row({ role: 'inPlay', step: step({ result: 'stops' }), after: ['Ferrothorn'] }), t)).toBe('Da solo cade; la blocca dopo Ferrothorn');
-    expect(roleLine(row({ role: 'inPlay', step: step(), after: ['Ferrothorn', 'Kyurem'] }), t)).toBe('Da solo cade; la manda KO dopo Ferrothorn e Kyurem');
-  });
-
-  it('Nella giocata: nomina solo chi è caduto prima (non chi ha portato il campo)', () => {
-    const steps = [step({ species: 'Ninetales-Alola', result: 'sets', entry: 'field', carrier: true }), step({ species: 'Ferrothorn', result: 'ko', entry: 'hit', hp: 0 })];
-    expect(roleLine(row({ role: 'inPlay', step: step(), after: ['Ninetales-Alola', 'Ferrothorn'] }), t, steps)).toBe('Da solo cade; la manda KO dopo Ferrothorn');
-    expect(roleLine(row({ role: 'inPlay', step: step(), after: ['Ninetales-Alola'] }), t, steps.slice(0, 1))).toBe('Da solo cade; nel piano la manda KO');
-    expect(roleLine(row({ role: 'inPlay', step: step({ result: 'sets', entry: 'field', carrier: true }) }), t)).toBe('Da solo cade; nel piano prepara il campo');
-  });
-
-  it('chi nella giocata cade e le toglie vita: la riga in più', () => {
-    const fell = step({ species: 'Ferrothorn', result: 'ko', entry: 'hit', hp: 0 });
-    expect(roleLine(row({ role: 'avoid', step: fell, onHit: { dealt: 0.3 } }), t)).toBe('Cade, le toglie il 30% · nel piano la indebolisce');
-    expect(roleLine(row({ role: 'avoid', step: fell }), t)).toBe('Cade');
-  });
-
-  it('il sacrificio senza nome: niente "entra per indebolirla"', () => {
-    const fell = step({ species: 'Ferrothorn', result: 'ko', entry: 'hit', hp: 0 });
-    expect(roleLine(row({ role: 'avoid', step: fell, onHit: { dealt: 0.3 } }), t, undefined, true)).toBe('Cade, le toglie il 30%');
-  });
-
-  it('in inglese le stesse righe', () => {
-    expect(roleLine(row({ role: 'counter', onHit: { dies: false, kills: true, hp: 0.94 } }), en)).toBe('Beats it, stays at 94%');
-    expect(roleLine(row({ role: 'inPlay', step: step(), after: ['Ferrothorn'] }), en)).toBe('Alone it falls; KOs it after Ferrothorn');
-  });
-});
 
 describe('anonSacrifice: chiunque può essere il sacrificio', () => {
   const fell = step({ species: 'Kingambit', result: 'ko', entry: 'hit', hp: 0, cost: 1 });
@@ -184,9 +118,6 @@ describe('Destiny Bond nei testi (2026-12-03)', () => {
   it('chi la porta giù cadendo: è fra chi perdi, e non "resta allo 0%"', () => {
     expect(lostWho([st('Banette-Mega', 'closes', 0)], 1, false, t, 'it')).toBe('Perdi Banette-Mega');
     expect(closerWho(st('Banette-Mega', 'closes', 0), t)).toBe('Banette-Mega la porta giù cadendo con lei');
-  });
-  it('Check con Destiny Bond: la riga lo dice', () => {
-    expect(roleLine(row({ role: 'check', onHit: bond, free: bond }), t)).toBe('La porta giù cadendo con lei (Destiny Bond)');
   });
   it('chipHelps: chi viene dopo la porta giù con Destiny Bond anche da solo: chi cade prima non è chip damage', () => {
     const fell: BreakStep = { species: 'Kingambit', result: 'ko', hp: 0, cost: 1, entry: 'front' };

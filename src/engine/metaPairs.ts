@@ -12,7 +12,7 @@ import { statsEntry } from './stats';
  */
 export const PARTNERS = 3;
 
-export interface MetaPair {
+interface MetaPair {
   threat: TeamSet;
   /** Null solo se la minaccia non ha nessun compagno con un set utilizzabile: gioca da sola. */
   partner: TeamSet | null;

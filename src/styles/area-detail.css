@@ -197,14 +197,6 @@
 .bm-core.shut .bm-core-body { position: absolute; top: 10px; left: calc(var(--tri-w, 150px) + 48px); width: 300px; visibility: hidden; opacity: 0; transition: none; }
 .bm .bm-core-body h5 { display: flex; align-items: baseline; gap: var(--sp-5); margin: 0 0 var(--sp-4); font: 700 var(--fs-title)/1.15 var(--display); font-style: italic; }
 .bm-core-pts { margin-left: auto; font: 800 var(--fs-headline)/1 var(--display); color: var(--good); }
-/* "Reggono N/18" prima dei punti, piccolo e quieto, sottolineato a puntini: apre il tooltip coi tipi retti */
-.bm-core-held {
-  margin-left: auto; font: 600 var(--fs-caption)/1 var(--ui); font-style: normal; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums;
-  text-decoration: underline dotted; text-underline-offset: 3px; cursor: help;
-}
-.bm-core-held:hover { color: var(--text); }
-.bm-core-held:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bm-core-held + .bm-core-pts { margin-left: 0; }
 .bm-core-lines { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-small); color: var(--muted); }
 .bm-core-lines li { display: flex; align-items: center; gap: var(--sp-3); margin: 0; }
 .bm-core-lines img { flex: none; width: var(--ti-inline); height: var(--ti-inline); border-radius: 50%; }
@@ -220,16 +212,8 @@
 .bm-core-row:not(.two) .bm-core { max-width: none; }
 /* Un core solo: dove starebbe il secondo, il suo posto tratteggiato e quanto varrebbe */
 .bm-core-ghost { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-9); }
-.bm-core-ghost .bm-cores-ghost { width: 112px; height: 96px; }
 .bm-core-ghost p { font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
 .bm-core-ghost b { display: block; margin-bottom: 3px; font: 700 var(--fs-body)/1.2 var(--display); font-style: italic; color: var(--text); }
-.bm-cores-none { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--sp-10); padding: 0 24px; }
-.bm-cores-none p { max-width: 520px; font-size: var(--fs-small); line-height: 1.45; color: var(--muted); }
-/* Il core che manca: triangolo e piedistalli tratteggiati, appena visibili */
-.bm-cores-ghost { flex: none; width: 128px; height: 109px; overflow: visible; }
-.bm-cores-ghost path, .bm-cores-ghost circle { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.bm-cores-ghost ellipse { fill: color-mix(in srgb, var(--line) 45%, transparent); }
-.bm-cores-none b { display: block; margin-bottom: var(--sp-1); font: 700 var(--fs-body)/1.2 var(--display); font-style: italic; color: var(--text); }
 /* Singolo (CoreSlots): due posti fissi, difensivo verde e offensivo arancio; un posto vuoto è tratteggiato e spento */
 .bm-cores.slots .bm-core.off { background: linear-gradient(115deg, color-mix(in srgb, var(--move-physical) 12%, transparent), transparent 70%); }
 .bm-cores.slots .bm-core.off .bm-core-pts, .bm-cores.slots .bm-core.off .bm-core-mini, .bm-cores.slots .bm-core.off .bm-core-kind { color: var(--move-physical); }
@@ -300,7 +284,6 @@
   .bm-core-row { --pair-min: 685px; }
   .bm-core-row.pair .sum-tri { --tri-w: 84px; --tri-badge: calc(var(--ti-inline) + 3px); }
   .bm-core-ghost { gap: var(--sp-5); padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-7); }
-  .bm-core-ghost .bm-cores-ghost { width: 84px; height: 72px; }
   .bm-core-ghost p { font-size: var(--fs-caption); line-height: 1.3; }
   .bm-core-ghost b { font-size: var(--fs-section); }
   .bm .bm-label, .bm .bm-grade .bm-label { margin-bottom: var(--sp-3); }
@@ -309,7 +292,6 @@
   .bm-cores.dash-card { --cores-h: 118px; }
   .bm-head-medal.bm-medal { left: -11px; top: -12px; width: 44px; height: 50px; }
   .bm-cores .dash-plate { padding-left: 38px; }
-  .bm-cores-ghost { width: 92px; height: 78px; }
   .bm-list { gap: var(--sp-4) var(--sp-10); padding-top: 3px; }
   .bm-row, .bm-more-cell { height: 40px; }
   .bm-row { padding-left: 34px; }

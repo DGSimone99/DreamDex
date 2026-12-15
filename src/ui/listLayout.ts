@@ -5,7 +5,7 @@
 const num = (n: number): number => (Number.isFinite(n) && n > 0 ? n : 0);
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
-export interface CardsLayout {
+interface CardsLayout {
   columns: number;
   rows: number;
   perPage: number;
@@ -16,25 +16,25 @@ export interface CardsLayout {
 }
 
 /** Spazio fra le carte e margine interno della griglia (CSS .suggestions.cards): lo spazio per la carta che si alza. */
-export const CARDS_GAP = 8;
-export const CARDS_PAD = 14;
+const CARDS_GAP = 8;
+const CARDS_PAD = 14;
 /** Carta più alta: oltre, le carte non si allungano e la griglia si centra. */
-export const CARDS_MAX_TILE = 232;
-export const CARDS_MAX_ROWS = 4;
+const CARDS_MAX_TILE = 232;
+const CARDS_MAX_ROWS = 4;
 /** La quarta fila (schermi alti, team nascosto) solo se le carte restano almeno così alte: niente carte schiacciate. */
-export const CARDS_FOURTH_ROW_TILE = 196;
+const CARDS_FOURTH_ROW_TILE = 196;
 /** Larghezza della carta: 150 px sugli schermi normali, 140 su quelli compatti. */
-export const CARDS_WIDE_W = 150;
-export const CARDS_NARROW_W = 140;
+const CARDS_WIDE_W = 150;
+const CARDS_NARROW_W = 140;
 
 /** Spazio fra la lista e il dettaglio (CSS .picker.has-detail) e larghezza minima del dettaglio: sotto, Perché e Set
  *  non stanno più affiancati e il dettaglio finisce a linguette. Una colonna di carte in meno piuttosto che un dettaglio
  *  stretto (1280: 3 colonne anche col team nascosto). */
-export const DETAIL_GAP = 16;
-export const DETAIL_MIN_W = 500;
+const DETAIL_GAP = 16;
+const DETAIL_MIN_W = 500;
 
 /** Carta bassa senza motivi (solo nome e sprite da 64 px): per avere 2 file dove ne entrerebbe una sola. */
-export const CARDS_SHORT_TILE = 120;
+const CARDS_SHORT_TILE = 120;
 
 /** Motivi sotto il nome delle carte: 2 col team aperto, 3 col team nascosto (0 sulle carte basse, vedi cardsLayout). */
 export const cardsReasons = (teamCollapsed: boolean): number => (teamCollapsed ? 3 : 2);

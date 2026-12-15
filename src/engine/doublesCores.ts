@@ -32,7 +32,7 @@ export const SYNERGY_MAX_SHARED = 1;
 const BREAK = 50;
 
 /** `from` para a `to` questi tipi reggendoli davvero (per il disegno: una freccia per verso). */
-export interface SynergyParry { from: string; to: string; types: TypeName[] }
+interface SynergyParry { from: string; to: string; types: TypeName[] }
 
 export interface SynergyCore {
   /** Nomi di battaglia, nell'ordine del team. */
@@ -45,7 +45,7 @@ export interface SynergyCore {
   attacked: number;
 }
 
-export type ControlKind = 'condition' | 'fakeOut' | 'redirect';
+type ControlKind = 'condition' | 'fakeOut' | 'redirect';
 
 export interface ControlCore {
   kind: ControlKind;
@@ -63,7 +63,7 @@ const FAKE_OUT = new Set(['fakeout']);
 const moveOf = (set: TeamSet, ids: ReadonlySet<string>) => set.moves.find(m => ids.has(toID(m)));
 
 /** Le coppie del Core di sinergia, migliori prima (più tipi attaccati, meno debolezze in comune, i nomi). */
-export function synergyPairs(team: TeamSet[], held: HeldBy, offense: { members: { hits: { label: string; pct: number }[] }[] }): SynergyCore[] {
+function synergyPairs(team: TeamSet[], held: HeldBy, offense: { members: { hits: { label: string; pct: number }[] }[] }): SynergyCore[] {
   const present = team.filter(set => battleSpecies(set) !== null);
   if (offense.members.length !== present.length) return [];
   const names = present.map(battleName);

@@ -34,7 +34,7 @@ export type Item = (Suggestion | Replacement) & { teamGain?: TeamGain; replaces?
 
 
 /** I motivi sotto il nome: bonus (col "+" verde) o, senza bonus, una frase sola. */
-export interface ReasonSummary { pros: boolean; items: Bring[] }
+interface ReasonSummary { pros: boolean; items: Bring[] }
 
 /** Quello che serve a ogni candidato della lista, in qualunque stile. */
 export interface CandidateProps {
@@ -214,7 +214,8 @@ export function ResultCell({ item, usage, favorite = false, className = '', out,
     return cell(label(tr('suggest.usageAria', { pct: formatPercent(lang, usage) })),
       <>{heart}<strong>{formatPercent(lang, usage)}</strong><small>{tr('suggest.usageShort')}</small></>);
   }
-  const gain = signed(result.gain, '±0');
+  // Dal conto veloce del doppio (in fondo alla lista, finché non arriva il voto vero): una stima
+  const gain = `${result.rough ? '≈' : ''}${signed(result.gain, '±0')}`;
   // Chi esce (Tutti) anche nell'etichetta: dentro un'immagine il testo nascosto di OutMark non si sente
   const outText = out ? ` · ${tr('suggest.outFor', { member: out })}` : '';
   return cell(label(tr('suggest.teamGrade', { grade: result.grade, n: result.overall, gain }) + outText),

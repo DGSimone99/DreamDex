@@ -14,7 +14,7 @@ import type { FieldFlag, FieldFlags } from '../SetEditor';
 import { slotProblems } from './slotProblems';
 
 /** Problemi e avvisi di un membro: i segni sulla carta (rossi e gialli) e gli stessi problemi sui campi dell'editor. */
-export interface SlotAlerts {
+interface SlotAlerts {
   fieldFlags: FieldFlags;
   /** Problemi di legalità (rossi): regole del formato, specie ripetuta, mosse o abilità che la specie non impara. */
   dangers: Alert[];

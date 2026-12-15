@@ -18,7 +18,7 @@ import { tabStep } from './tabStep';
 import { useClickAway } from './useClickAway';
 
 /** "Capsula energetica · Allegra · 252 Att / 252 Vel": strumento, natura e i due EV più alti. */
-export function setSummary(set: TeamSet, lang: Lang): string {
+function setSummary(set: TeamSet, lang: Lang): string {
   const evs = STAT_IDS.filter(stat => (set.evs[stat] ?? 0) > 0)
     .sort((a, b) => (set.evs[b] ?? 0) - (set.evs[a] ?? 0))
     .slice(0, 2)
@@ -48,7 +48,7 @@ interface Props {
 }
 
 /** Il preset da cui sembra venire un set cambiato a mano: almeno 2 mosse in comune, poi strumento, abilità, natura ed EV. */
-export function nearestPreset(set: TeamSet, presets: Preset[]): number {
+function nearestPreset(set: TeamSet, presets: Preset[]): number {
   const moves = new Set(set.moves.filter(Boolean).map(toID));
   const evs = (s: TeamSet) => STAT_IDS.map(stat => s.evs[stat] ?? 0).join(',');
   let best = -1;

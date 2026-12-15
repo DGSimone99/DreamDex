@@ -57,7 +57,8 @@ describe('il diario a quattro del doppio (2026-12-14)', () => {
     const log: PairLog = { events: [], start: [] };
     playClash(setup, P(), P(), { pairLog: log });
     const ev = log.events;
-    expect(ev[0]).toEqual({ kind: 'turn', n: 1 });
+    expect(ev[0]).toMatchObject({ kind: 'turn', n: 1 });
+    expect((ev[0] as { speeds?: number[] }).speeds?.every(v => v > 0)).toBe(true);
     const acts = ev.filter(e => e.kind === 'act');
     expect(acts.length).toBeGreaterThan(2);
     for (const a of acts) { expect(a.before).toHaveLength(4); expect(a.after).toHaveLength(4); if (!a.move) expect(a.fail).toBe(true); }

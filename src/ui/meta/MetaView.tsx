@@ -24,6 +24,7 @@ import { anonSacrifice, closerWho, elide, lostNames, lostWho, roleHint, roleName
 import { threatBand } from './metaBands';
 import { PairBoard } from './PairBoard';
 import { RouteBoard, type RouteEntry, type RouteVariant } from './RouteBoard';
+import { watchSize } from '../watchSize';
 
 /**
  * I ruoli dei membri contro ogni minaccia (stesso ordine di `rating.breakthrough.rows`): calcolati solo qui, quando si
@@ -205,7 +206,7 @@ function ThreatLine({ rating, row, noCost = false, anon = false, line }: { ratin
   const malus = malusOf(rating, row.species);
   const malusText = malus === null ? '' : t('meta.malus', { name: t('catalog.unanswered.name'), points: signed(-malus) });
   // Coi nomi, come la riga del piano sul desktop (2026-12-03, utente): "Perdi Kingambit · Iron Valiant la chiude al 97%"
-  const plan: PlanLine = line ?? { cost: lostWho(row.steps, row.pairs && row.routes[0] ? row.routes[0].lost : row.lost, anon, t, lang), left: elide(closerWho(row.steps[row.steps.length - 1], t)), costChange: null, leftChange: null };
+  const plan: PlanLine = line ?? { cost: lostWho(row.steps, row.pairs && row.routes[0] ? row.routes[0].shown ?? row.routes[0].lost : row.lost, anon, t, lang), left: elide(closerWho(row.steps[row.steps.length - 1], t)), costChange: null, leftChange: null };
   const chg = (c: Change | null) => (c ? `chg ${c}` : undefined);
   const score = Math.round(row.score);
   const tone = scoreTone(malus !== null, threatLevel(row, t, lang).tone);
@@ -276,11 +277,7 @@ function ThreatDetail({ rating, row, roles, team, data, onStop, back, roomy = fa
     const el = box.current;
     if (!el) return;
     const measure = () => setStacked(el.clientWidth > 0 && el.clientWidth < STACK_UNDER);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
+    return watchSize(el, measure);
   }, []);
   return (
     <section ref={box} className={`ma-detail${stacked ? ' stacked' : ''}`} aria-label={name}>
@@ -447,11 +444,7 @@ function ThreatBody({ row, roles, team, data, heading: H, lead, score, stacked =
       el.classList.toggle('tight', over);
       setTight(over);
     };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
+    return watchSize(el, measure);
   }, [stop, row]);
   const verdict = (
     <div ref={verdictBox} className={`ma-verdict${lead ? ' has-lead' : ''}${stop ? ' has-stop' : ''}${tight ? ' tight' : ''}`}>

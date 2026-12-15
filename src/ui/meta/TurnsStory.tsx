@@ -1,22 +1,17 @@
-import type React from 'react';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo } from 'react';
 import { duelLog, type BreakStep } from '../../engine/breakthrough';
 import type { TeamSet } from '../../engine/sets';
 import { useLang, useT } from '../../i18n/react';
-import { BackSprite } from '../BackSprite';
-import { Icon } from '../icons';
+import { useMemberTip } from '../MemberCard';
 import { MovePill } from '../MovePill';
-import { hint } from '../MoveTip';
-import { TypeDot } from '../PokemonName';
-import { Sprite } from '../Sprite';
+import { kitTip } from '../MoveTip';
 import { StatIcon } from '../StatIcon';
 import { shotsOf, type Shot, type ShotTurn } from './battleText';
 import type { Chapter } from './RouteBoard';
-
-const pct = (hp: number) => Math.round(Math.max(0, Math.min(1, hp)) * 100);
-const KO = 1e-9;
-/** Le condizioni che il campo mostra (meteo e terreni), nell'ordine in cui cercarle nel diario. */
-const FIELD_CONDITIONS = ['sun', 'rain', 'sand', 'snow', 'electricterrain', 'grassyterrain', 'psychicterrain', 'mistyterrain'] as const;
+import { useStepList } from './useStepList';
+import { FieldTags } from './Arena';
+import { BattleField, BattleStrip, BeatRow, FieldMon, HpPlate, HpTrack, KO, pct, Res, SpeedBadge, StripLabel, StripPlate, TurnBar, TurnBox, TurnEnd } from './BattleParts';
+import { PHONE_QUERY, useMediaQuery } from '../useMediaQuery';
 
 /**
  * La finestra dei turni di una strada (2026-12-05, utente, mockup turni.html strada 3 "Battaglia + racconto"): in alto un
@@ -34,20 +29,17 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
   const shots = useMemo(() => shotsOf(steps, logs, {
     me: steps.map(step => step.species), foe: threatName, anon: steps.map((_, i) => anon && i === 0), sets, foeSet: threat,
   }, t, lang), [steps, logs, threatName, anon, sets, threat, t, lang]);
-  const [sel, setSel] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
   // Il colpo scelto resta in vista nel racconto quando ci si arriva con ◀ ▶
-  useEffect(() => { list.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [sel]);
+  const { at, go, onKey, list } = useStepList<HTMLDivElement>(shots.length);
+  // Il tooltip del set passando su uno sprite, nel campo e nelle righe (2026-12-15, utente)
+  const setTip = useMemberTip(undefined, '.bf-img, .ts-who, .bs-mon');
+  // Telefono: la striscia al posto del campo (2026-12-15, utente)
+  const phone = useMediaQuery(PHONE_QUERY);
   if (!shots.length) return null;
-  const at = Math.min(sel, shots.length - 1);
-  const go = (k: number) => setSel(Math.max(0, Math.min(shots.length - 1, k)));
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(at + 1); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(at - 1); }
-  };
+  const setOfAll = (species: string) => (species === threat.species ? threat : setOf(species));
   const nameless = (k: number) => anon && k === 0;
   const nameOf = (k: number) => (nameless(k) ? t('meta.sacrifice') : steps[k].species);
-  const mon = (species: string, size: number) => <Sprite species={setOf(species)?.species ?? species} item={setOf(species)?.item} size={size} />;
+  const mon = (species: string, size: number, tip = true) => <FieldMon species={species} setOf={setOfAll} size={size} tip={tip ? setTip.bind : undefined} />;
 
   // ===== Il campo: il colpo scelto =====
   const s = shots[at];
@@ -55,49 +47,21 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
   const foeBefore = prev ? prev.foeHp : 1;
   const meBefore = prev && prev.step === s.step ? prev.meHp : 1;
   const conditions = logs[s.step]?.conditions ?? [];
-  const weather = FIELD_CONDITIONS.find(c => conditions.includes(c));
-  const meSet = sets[s.step];
-  // Il turno del colpo scelto (anche per i colpi dopo il primo del turno) e le velocità dei due in quel turno
-  const turnOf = (i: number) => { for (let j = i; j >= 0 && shots[j].step === shots[i].step; j--) if (shots[j].turn) return shots[j].turn; return null; };
-  const cur = turnOf(at);
-  const speeds = cur ? { me: cur.first === 'me' ? cur.a : cur.b, foe: cur.first === 'me' ? cur.b : cur.a } : { me: logs[s.step]?.meSpeed ?? 0, foe: logs[s.step]?.foeSpeed ?? 0 };
-  const speedLine = (side: 'me' | 'foe', name: string, face: React.ReactNode) => {
-    const first = cur?.first === side;
-    const why = first && cur && cur.why !== 'speed' ? (cur.why === 'priority' ? t('battle.chip.priority') : cur.why === 'prankster' ? t('battle.chip.prankster') : '') : '';
-    return (
-      <span className={`ts-spd ${side}${first ? ' first' : ''}`}>
-        <StatIcon stat="spe" /><b>{Math.round(speeds[side])}</b><span className="ts-spd-mon" aria-hidden="true">{face}</span><span className="ts-spd-n">{name}</span>{why && <em>{why}</em>}
-      </span>
-    );
-  };
-  // La vita come in Champions (2026-12-05, utente, foto di Champions): piastra obliqua scura nell'angolo, il ritratto in un
-  // riquadro obliquo che sporge a sinistra, il nome, la barra obliqua e sotto il numero grande. Sotto la tua, i pallini dei passi.
-  const plate = (side: 'me' | 'foe', name: string, face: React.ReactNode, before: number, now: number) => (
-    <div className={`ts-plate ${side}`}>
-      <span className="ts-face">{face}</span>
-      <span className="ts-plate-body">
-        <span className="ts-hp-top">
-          <b className="ts-hp-name">{name}</b>
-          {side === 'me' && steps.length > 1 && (
-            <span className="ts-left">{steps.map((st, k) => <i key={k} className={k === s.step ? 'on' : k < s.step && st.result === 'ko' ? 'out' : undefined} />)}</span>
-          )}
-        </span>
-        <span className="ts-bar" aria-hidden="true">
-          <i className="ghost" style={{ width: `${pct(before)}%` }} />
-          <i className={`now ${tone(now)}`} style={{ width: `${pct(now)}%` }} />
-        </span>
-        <span className="ts-hp-n">{pct(now)}<small>%</small></span>
-      </span>
-    </div>
+  // La vita come nel doppio (2026-12-15, utente: "le barre vita mi piacciono più in doubles"): la stessa piastra. Accanto al
+  // tuo nome, i pallini dei passi.
+  const stepDots = steps.length > 1 && (
+    <span className="ts-left">{steps.map((st, k) => <i key={k} className={k === s.step ? 'on' : k < s.step && st.result === 'ko' ? 'out' : undefined} />)}</span>
   );
   // Sopra il colpito: la mossa (o cosa l'ha colpito, come le rocce) e sotto il danno (2026-12-05, utente)
   // I colori del sito (2026-12-05, critique, utente): verde quello che fai alla minaccia (e le cure), rosso quello che subisci
   const hitTone = (hit: NonNullable<Shot['hit']>) => (hit.text.startsWith('+') || hit.side === 'foe' ? 'good' : 'bad');
-  const popClass = s.hit ? `ts-pop ${hitTone(s.hit)}` : '';
+  const popClass = s.hit ? `bf-pop ts-pop ${hitTone(s.hit)}` : '';
   const hitMark = s.hit && (
     <span key={at} className="ts-hit">
-      {s.move ? <MovePill name={s.move} size="sm" tip={false} /> : s.chip ? <span className="ts-chip">{s.chip}</span> : null}
-      <span className={popClass}>{s.hit.text}</span>
+      {/* Nel campo anche la mossa e la causa (strumento, abilità) hanno il loro tooltip (2026-12-15, utente) */}
+      {s.move ? <MovePill name={s.move} size="sm" /> : s.chip ? <span className="ts-chip" {...(s.kit ? kitTip(s.kit.kind, s.kit.name) : {})}>{s.chip}</span> : null}
+      {/* Il KO come nella riga: l'etichetta rossa (critique 2026-12-15) */}
+      {s.hit.text === 'KO' ? <span className="ts-pop ts-ko"><Res tone="ko">KO</Res></span> : <span className={popClass}>{s.hit.text}</span>}
       {/* Come nella storia: un danno che si fa da solo (rocce, Life Orb...) lo dice, se no sembra un colpo dato */}
       {s.hit.side === 'me' && s.actor === 'me' && <small className="ts-self">{t('battle.toSelf')}</small>}
     </span>
@@ -105,44 +69,45 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
 
   // ===== Il racconto =====
   // Chi muove prima nel turno: verde se tu, rosso se lei, neutro a pari velocità (come la Velocità della Matchup)
-  const speedTone = (turn: ShotTurn) => (turn.why === 'speed' && turn.a === turn.b ? 'tie' : turn.first === 'me' ? 'first' : 'second');
   // Il turno di ogni colpo (per il "T1" anche sulle righe dopo la prima del turno, se cambia chi agisce)
   const actorSpecies = (shot: Shot) => (shot.actor === 'foe' ? threat.species : nameless(shot.step) ? null : sets[shot.step]?.species ?? steps[shot.step].species);
   const beat = (shot: Shot, i: number) => {
-    const on = i === at;
     const sideName = shot.hit?.side === 'me' ? nameOf(shot.step) : threatName;
-    const small = [shot.onlyTarget ? '' : shot.rest, ...shot.why].filter(Boolean).join(' · ');
-    const hitFoe = shot.hit?.side === 'foe' && i > 0 ? shots[i - 1].foeHp : shot.hit?.side === 'foe' ? 1 : null;
-    const dmgTone = shot.hit ? hitTone(shot.hit) : '';
+    const small = shot.onlyTarget ? '' : shot.rest;
     const who = shot.actor === 'foe' ? mon(threat.species, 40) : nameless(shot.step) ? <span className="bt-anon" aria-hidden="true">?</span> : mon(steps[shot.step].species, 40);
-    return (
-      <li key={i}>
-        <button type="button" className={`ts-beat${on ? ' on' : ''}`} aria-current={on} onClick={() => go(i)}>
-          <span className="ts-who" aria-hidden="true">{who}</span>
-          <span className="ts-txt" aria-hidden="true">
-            <span className="ts-line">
-              {/* La regola dei nomi nel testo: grassetto Text col pallino del tipo (non più azzurro/rosa) */}
-              <span className="ts-name">{actorSpecies(shot) && <TypeDot name={actorSpecies(shot)!} />}<b>{shot.who}</b></span>
-              {shot.move ? <MovePill name={shot.move} size="sm" /> : shot.chip ? <span className="ts-chip">{shot.chip}</span> : null}
-            </span>
-            {small && <small>{small}</small>}
-          </span>
-          <span className={`ts-dmg ${dmgTone}`} aria-hidden="true">
-            {shot.hit?.dmg && shot.hit.text === 'KO' ? <span className="ts-dmg-n">{shot.hit.dmg}</span> : null}
-            {shot.hit?.text ?? ''}
-            {shot.hit && shot.hit.side === 'me' && <small>{shot.actor === 'me' ? t('battle.toSelf') : t('battle.toWho', { name: sideName })}</small>}
-          </span>
-          {hitFoe !== null && pct(hitFoe) !== pct(shot.foeHp) && (
-            <span className="ts-track" aria-hidden="true">
-              <span className="ts-track-n">{threatName}</span>
-              <span className="ts-bar"><i className="ghost" style={{ width: `${pct(hitFoe)}%` }} /><i className={`now ${tone(shot.foeHp)}`} style={{ width: `${pct(shot.foeHp)}%` }} /></span>
-              <span className="ts-track-v">{pct(hitFoe)} → {pct(shot.foeHp)}%</span>
-            </span>
-          )}
-          <span className="visually-hidden">{shot.turn ? `${t('battle.turnName', { n: nOf(shot.turn) })}: ` : ''}{shot.line}</span>
-        </button>
-      </li>
+    // La vita di chi prende il colpo, prima e dopo (2026-12-15, utente, bozza A: una barra su ogni riga che cambia la vita)
+    const prevShot = i > 0 ? shots[i - 1] : null;
+    const side = shot.hit?.side;
+    const before = side === 'foe' ? (prevShot ? prevShot.foeHp : 1) : side === 'me' ? (prevShot && prevShot.step === shot.step ? prevShot.meHp : 1) : null;
+    const now = side === 'foe' ? shot.foeHp : shot.meHp;
+    // Col danno più alto e più basso del colpo: la parte a strisce (solo se la vita usata dal calcolo sta tra le due)
+    const ev = shot.event;
+    let lo: number | undefined, hi: number | undefined;
+    if (before !== null && ev.kind === 'move' && ev.min !== undefined && ev.max !== undefined) {
+      lo = Math.max(0, before - ev.max); hi = Math.max(0, before - ev.min);
+      if (now < lo - 0.005 || now > hi + 0.005) lo = hi = undefined;
+    }
+    const ko = shot.hit?.text === 'KO';
+    const out = shot.hit
+      ? <>{ko ? <>{shot.hit.dmg}<Res tone="ko">KO</Res></> : shot.hit.text}</>
+      : resultOf(shot);
+    const track = before !== null && side && pct(before) !== pct(now) && (
+      <HpTrack name={side === 'me' ? sideName : threatName} side={side} before={before} now={now} lo={lo} hi={hi} />
     );
+    return (
+      <BeatRow key={i} on={i === at} onClick={() => go(i)} who={who} side={shot.actor} name={shot.who} typeOf={actorSpecies(shot)} move={shot.move} chip={shot.chip} kit={shot.kit}
+        small={small} chips={shot.why} out={out} outTone={shot.hit ? (ko ? (shot.hit.side === 'foe' ? 'good' : 'bad') : hitTone(shot.hit)) : ''} extra={track}
+        label={`${shot.turn ? `${t('battle.turnName', { n: nOf(shot.turn) })}: ` : ''}${t(shot.actor === 'me' ? 'pt.stripMe' : 'pt.stripFoe')}, ${shot.line}`} />
+    );
+  };
+  // Le righe senza vita che cambia: il risultato come etichetta (si protegge, dorme, scottato...)
+  const resultOf = (shot: Shot) => {
+    const e = shot.event;
+    if (e.kind === 'protect') return <Res tone="good">{t('pt.guarded')}</Res>;
+    if (e.kind === 'sleep') return <Res tone="warn">{t('pt.sleep')}</Res>;
+    if (e.kind === 'fail') return <Res>{t('pt.miss')}</Res>;
+    if (e.kind === 'status' && e.status !== 'seed') return <Res tone={e.side === 'me' ? 'good' : 'warn'}>{t(`battle.res.${e.status}`)}</Res>;
+    return null;
   };
   // I capitoli: chi entra, come finisce (e con quanta vita, chi la chiude)
   const chapters = steps.map((step, k) => ({ k, step, rows: shots.map((shot, i) => ({ shot, i })).filter(r => r.shot.step === k) }));
@@ -161,51 +126,75 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
     return '';
   };
 
+  // Il badge della Velocità sotto i due sprite (come nella Matchup): chi muove prima nel turno della pagina
+  const speedBadge = (side: 'me' | 'foe') => {
+    const tt = page.turn;
+    if (!tt || tt.a <= 0) return null;
+    const value = tt.first === side ? tt.a : tt.b;
+    const tie = tt.why === 'speed' && tt.a === tt.b;
+    const place = t(tie ? 'editor.duelSpeedEven' : tt.first === side ? 'editor.duelSpeedFirst' : 'editor.duelSpeedSecond');
+    // Il perché, non solo il badge ripetuto (critique 2026-12-15): l'altro con la sua Velocità, o la priorità di chi la usa
+    const first = tt.first === side;
+    const other = side === 'me' ? threatName : nameOf(page.k);
+    const why = tt.why === 'speed' ? t('battle.spd.vs', { name: other, n: first ? tt.b : tt.a })
+      : tt.why === 'priority' || tt.why === 'prankster' ? t(`battle.spd.why.${tt.why}.${first ? 'me' : 'other'}`, { name: other }) : '';
+    const tip = `${t(tie ? 'battle.spd.tie' : first ? 'battle.spd.first' : 'battle.spd.second', { n: value })}${why ? ` · ${why}` : ''}`;
+    return <SpeedBadge place={place} tone={tie ? 'tie' : tt.first === side ? 'first' : 'second'} value={value} tip={tip} />;
+  };
+
+  // Sul telefono la striscia al posto del campo: il numero sopra la piastra di chi prende il colpo
+  const stripPop = (side: 'me' | 'foe') => (s.hit?.side === side ? { text: s.hit.text, tone: s.hit.text === 'KO' ? 'ko' : hitTone(s.hit) } : null);
+
+  // ===== La fine, come nel doppio (critique 2026-12-15): sotto l'ultimo turno com'è finita, chi la chiude, chi dei tuoi cade =====
+  const last = steps[steps.length - 1];
+  const fallen = steps.flatMap((st, k) => (st.result === 'ko' || (k === steps.length - 1 && st.result === 'closes' && st.hp <= 0) ? [nameOf(k)] : []));
+  const falls = fallen.length ? t(fallen.length > 1 ? 'pt.fallMany' : 'pt.falls', { names: fallen.join(` ${t('pt.and')} `) }) : t('pt.noneFalls');
+  const fin = last.result === 'closes'
+    ? { head: t('pt.stopped', { n: turnNo.size }), line: `${t('pt.closes', { name: nameOf(steps.length - 1) })} · ${falls}`, tone: 'good' as const }
+    : last.result === 'stops' ? { head: t('pt.held'), line: falls, tone: 'warn' as const } : { head: t('pt.notStopped'), line: falls, tone: 'bad' as const };
+
   return (
     <div className="ts" onKeyDown={onKey}>
-      <div className="ts-field" role="group" aria-label={t('battle.field', { me: nameOf(s.step), foe: threatName })}>
-        {/* Una griglia fissa (2026-12-05, utente: niente sopra i Pokémon): in alto il meteo e la piastra della minaccia, in
-            mezzo il tuo che poggia sulla sua piastra e la minaccia sulla pedana col colpo sopra, in basso la tua piastra e le frecce */}
-        {/* In alto a sinistra (2026-12-05, utente): il turno, il meteo e la velocità dei due; chi muove prima è acceso */}
-        <div className="ts-wxc" {...(cur?.text ? hint(cur.text) : {})}>
-          <span className="ts-turnc-h"><b>{cur ? t('battle.turnName', { n: nOf(cur) }) : <><span className="ts-long">{t('battle.entryGroup')}</span><span className="ts-short">{t('battle.entryShort')}</span></>}</b>{weather && <span className={`ts-wx wx-${weather}`}>{t(`battle.wx.${weather}`)}</span>}</span>
-          {speedLine('me', nameOf(s.step), nameless(s.step) ? null : mon(steps[s.step].species, 24))}
-          {speedLine('foe', threatName, mon(threat.species, 24))}
-        </div>
-        <span className="ts-pfoe" aria-hidden="true">{plate('foe', threatName, mon(threat.species, 40), foeBefore, s.foeHp)}</span>
-        <span className={`ts-mon ts-me${s.meHp <= KO ? ' down' : ''}`} aria-hidden="true">
-          <span className="ts-img">
-            {nameless(s.step) ? <span className="bt-anon ts-anon">?</span> : <BackSprite species={meSet?.species ?? steps[s.step].species} item={meSet?.item} size={150} />}
-            {s.hit?.side === 'me' && hitMark}
+      {phone ? (
+        <BattleStrip label={t('battle.field', { me: nameOf(s.step), foe: threatName })}>
+          {/* Come il doppio (critique 2026-12-15): il meta sopra, tu sotto */}
+          <StripLabel left={t('pt.stripFoe')} right={<FieldTags field={conditions} />} />
+          <StripPlate wide side="foe" mon={mon(threat.species, 40)} name={threatName} before={foeBefore} now={s.foeHp} act={s.actor === 'foe'} pop={stripPop('foe')} speed={speedBadge('foe')} />
+          <StripLabel left={t('pt.stripMe')} />
+          <StripPlate wide side="me" mon={nameless(s.step) ? <span className="bt-anon">?</span> : mon(steps[s.step].species, 40)} name={nameOf(s.step)}
+            before={meBefore} now={s.meHp} act={s.actor === 'me'} pop={stripPop('me')} speed={speedBadge('me')} />
+        </BattleStrip>
+      ) : (
+        <BattleField field={conditions} className="ts-field" label={t('battle.field', { me: nameOf(s.step), foe: threatName })}>
+          {/* Come i giochi e come il doppio (2026-12-15, utente): in alto a sinistra la vita della minaccia (sotto, il meteo), in
+              alto a destra la minaccia; in basso a sinistra il tuo di spalle, in basso a destra la tua vita */}
+          <div className="ts-cfoe">
+            <span className="ts-pfoe" aria-hidden="true"><HpPlate name={threatName} before={foeBefore} now={s.foeHp} /></span>
+            <FieldTags field={conditions} />
+          </div>
+          <span className={`bf-mon ts-me${s.meHp <= KO ? ' down' : ''}`} aria-hidden="true">
+            <span className="bf-img">
+              {nameless(s.step) ? <span className="bt-anon ts-anon">?</span> : <FieldMon species={steps[s.step].species} setOf={setOf} back size={180} tip={setTip.bind} />}
+              {speedBadge('me')}
+              {s.hit?.side === 'me' && hitMark}
+            </span>
           </span>
-        </span>
-        <span className={`ts-mon ts-foe${s.foeHp <= KO ? ' down' : ''}`} aria-hidden="true">
-          <span className="ts-img">
-            {mon(threat.species, 104)}
-            {s.hit?.side === 'foe' && hitMark}
+          <span className={`bf-mon foe ts-foe${s.foeHp <= KO ? ' down' : ''}`} aria-hidden="true">
+            <span className="bf-img">
+              {mon(threat.species, 132)}
+              {speedBadge('foe')}
+              {s.hit?.side === 'foe' && hitMark}
+            </span>
           </span>
-        </span>
-        <span className="ts-pme" aria-hidden="true">{plate('me', nameOf(s.step), nameless(s.step) ? <span className="bt-anon">?</span> : mon(steps[s.step].species, 40), meBefore, s.meHp)}</span>
-        {/* Al posto delle mosse di Champions: le frecce per andare avanti e indietro tra i colpi */}
-        <div className="ts-ctl">
-          <button type="button" className="ts-arrow" aria-label={t('battle.shotPrev')} disabled={at === 0} onClick={() => go(at - 1)}><Icon name="prev" /></button>
-          <span className="ts-where">
-            {/* Una sola unità (2026-12-05, critique 2): i pallini e la scritta contano i colpi del turno aperto, come le linguette sotto */}
-            <span className="ts-dots" aria-hidden="true">{page.rows.map(({ i }) => <i key={i} className={i === at ? 'on' : i < at ? 'past' : undefined} />)}</span>
-            <span aria-live="polite">{page.turn
-              ? t('battle.shotInTurn', { turn: nOf(page.turn), n: page.rows.findIndex(r => r.i === at) + 1, of: page.rows.length })
-              : t('battle.shotInEntry', { n: page.rows.findIndex(r => r.i === at) + 1, of: page.rows.length })}</span>
-          </span>
-          <button type="button" className="ts-arrow" aria-label={t('battle.shotNext')} disabled={at === shots.length - 1} onClick={() => go(at + 1)}><Icon name="next" /></button>
-        </div>
-      </div>
-      {/* Il racconto a pagine, una per turno (2026-12-05, utente): si vede il turno del colpo scelto; le linguette sopra
-          portano al primo colpo di ogni turno */}
-      <nav className="ts-pages" aria-label={t('battle.shots')}>
-        {chapters.map(({ k }) => (
+          <span className="ts-pme" aria-hidden="true"><HpPlate name={nameOf(s.step)} before={meBefore} now={s.meHp} extra={stepDots} /></span>
+        </BattleField>
+      )}
+      {/* Sotto il campo la barra del doppio (2026-12-15, utente): le linguette per membro (come prima) a sinistra, ◀ ▶ a destra.
+          Il racconto è a pagine, una per turno: si vede il turno del colpo scelto */}
+      <TurnBar at={at} count={shots.length} go={go} turn={page.turn ? nOf(page.turn) : null} n={page.rows.findIndex(r => r.i === at) + 1} of={page.rows.length}
+        tabs={chapters.map(({ k }) => (
           <span key={k} className="ts-pg-step">
-            <span className="ts-pg-who" aria-hidden="true">{nameless(k) ? <span className="bt-anon">?</span> : mon(steps[k].species, 28)}</span>
-            {/* Come le sottoschede del sito (.area-subs): segmenti neutri, quello aperto chiaro col filo azzurro sotto */}
+            <span className="ts-pg-who" aria-hidden="true">{nameless(k) ? <span className="bt-anon">?</span> : mon(steps[k].species, 28, false)}</span>
             <span className="ts-seg">
               {pages.filter(pg => pg.k === k).map(pg => (
                 <button key={pg.n} type="button" aria-current={pg.n === page.n ? 'step' : undefined} className={`ts-pg${pg.n === page.n ? ' on' : ''}`} onClick={() => go(pg.rows[0].i)}>
@@ -214,8 +203,7 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
               ))}
             </span>
           </span>
-        ))}
-      </nav>
+        ))} />
       <div ref={list} className="ts-story">
         <div className="ts-ch-head">
           <span className="ts-ch-n">{page.k + 1}</span>
@@ -225,17 +213,14 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
           <span className="ts-ch-rule" aria-hidden="true" />
           {endOf(page.k) && <span className="ts-ch-end">{endOf(page.k)}</span>}
         </div>
-        <div className={`ts-turnbox${page.turn ? '' : ' entry'}`}>
-          {/* L'entrata la dice già l'angolo del campo: qui la testata solo per i turni, col perché muove prima */}
-          {page.turn && (
-            <div className="ts-turn-head">
-              <b>{t('battle.turnName', { n: nOf(page.turn) })}</b>
-              {page.turn.text && <span className={`ts-turn-why ${speedTone(page.turn)}`}><StatIcon stat="spe" />{page.turn.text}</span>}
-            </div>
-          )}
-          <ol className="ts-beats">{page.rows.map(({ shot, i }) => beat(shot, i))}</ol>
-        </div>
+        {/* La testa del turno col perché muove prima; l'entrata senza testa (la dice la linguetta) */}
+        <TurnBox entry={!page.turn} head={page.turn ? t('battle.turnName', { n: nOf(page.turn) }) : undefined}
+>
+          {page.rows.map(({ shot, i }) => beat(shot, i))}
+        </TurnBox>
+        {page.n === pages.length - 1 && <TurnEnd tone={fin.tone} head={fin.head} line={fin.line} />}
       </div>
+      {setTip.tip}
     </div>
   );
 }
@@ -250,4 +235,3 @@ function turnsOf<R extends { shot: Shot }>(rows: R[]): { turn: ShotTurn | null; 
   return groups;
 }
 
-const tone = (hp: number) => (pct(hp) >= 60 ? 'hi' : pct(hp) >= 30 ? 'mid' : 'lo');

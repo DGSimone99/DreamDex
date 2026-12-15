@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { duelLog, LOST_FOR_ZERO, memberRoles, pairMetaPending, pairMetaRows, pairMetaThreatCount, primePairMeta, teamBreakthrough } from '../../src/engine/breakthrough';
 import type { EngineData } from '../../src/engine/data';
-import { PAIR_LOST_FREE, pairPick, pairRoutes, pairRouteScore, pairScore, shownPair, type PairPlay, type PairRow } from '../../src/engine/pairBreak';
+import { pairPick, pairRoutes, pairRouteScore, shownPair, type PairPlay, type PairRow } from '../../src/engine/pairBreak';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -21,11 +21,6 @@ const team: TeamSet[] = [
 const harmless: TeamSet[] = ['Blissey', 'Chansey', 'Toxapex', 'Cresselia', 'Porygon2', 'Clefable'].map(s => mk(s, '', ['Protect']));
 
 describe('il punteggio della prova del doppio', () => {
-  it('pairScore: pieno fino alla franchigia (un terzo, come il singolo), zero da due', () => {
-    expect(PAIR_LOST_FREE).toBeCloseTo(1 / 3);
-    expect(pairScore(0)).toBe(100); expect(pairScore(PAIR_LOST_FREE)).toBe(100);
-    expect(pairScore(1)).toBeCloseTo(60); expect(pairScore(2)).toBe(0); expect(pairScore(3)).toBe(0);
-  });
 
   it('pairRouteScore: 70% la prima coppia, 30% una seconda senza membri in comune', () => {
     // La seconda migliore (0+2) ha un membro in comune con la prima: conta la migliore separata (2+3)

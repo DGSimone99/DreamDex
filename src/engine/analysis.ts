@@ -8,8 +8,8 @@ import {
   coverageTable, defensiveMultiplier, TYPES, weaknessTable, type CoverageRow, type TypeName, type WeaknessRow,
 } from './types';
 
-export const CHECK_THRESHOLD = 0.5;
-export const THREAT_COUNT = 20;
+const CHECK_THRESHOLD = 0.5;
+const THREAT_COUNT = 20;
 
 /** Una minaccia del meta. In `analyzeTeam` i check vengono dalle statistiche Smogon (servono solo a classificare i candidati);
  * quello che si mostra viene dal voto: `ratingThreats`. */
@@ -40,7 +40,7 @@ export function checksThreat(data: EngineData, set: TeamSet, threat: string): bo
 }
 
 /** Tutti i tipi con lo stesso peso: la valutazione senza meta. */
-export const UNIFORM_TYPE_WEIGHTS = Object.fromEntries(TYPES.map(type => [type, 1 / TYPES.length])) as Record<TypeName, number>;
+const UNIFORM_TYPE_WEIGHTS = Object.fromEntries(TYPES.map(type => [type, 1 / TYPES.length])) as Record<TypeName, number>;
 
 /** Il voto usa il meta: ci sono le statistiche e la modalità senza meta non è scelta. */
 export const usesMeta = (data: EngineData): boolean => !!data.stats && !data.ignoreMeta;

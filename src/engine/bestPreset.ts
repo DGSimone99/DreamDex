@@ -30,7 +30,7 @@ export function coreMoves(set: TeamSet, data: EngineData, genLimit: number, game
 }
 
 /** Il set con le mosse quasi obbligatorie che gli mancano, ognuna al posto della mossa meno usata (o in uno slot vuoto). */
-export function withCoreMoves(set: TeamSet, data: EngineData, genLimit = LATEST_GEN): TeamSet {
+function withCoreMoves(set: TeamSet, data: EngineData, genLimit = LATEST_GEN): TeamSet {
   const core = coreMoves(set, data, genLimit, data.game ?? null);
   const missing = core.filter(move => !set.moves.some(m => family(m) === family(move)));
   if (!missing.length) return set;
@@ -102,7 +102,7 @@ export function presetSet(member: TeamSet, preset: TeamSet): TeamSet {
     ...(member.ivs ? { ivs: member.ivs } : {}) };
 }
 
-export interface BestPreset {
+interface BestPreset {
   /** Posizione del preset nella lista di presetsForSet (null se il membro non ne ha). */
   index: number | null;
   set: TeamSet;

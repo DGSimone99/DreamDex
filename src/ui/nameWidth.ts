@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
  * Si misura una volta con il canvas nel font vero delle carte (Kanit corsivo 800) e si tiene in memoria per testo + font.
  * Senza canvas (i test) o prima che il font sia caricato si usa la stima di prima: 0.7em per lettera.
  */
-export const NAME_FONT = "italic 800 16px Kanit";
+const NAME_FONT = "italic 800 16px Kanit";
 /** Spaziatura delle lettere del nome (team.css: letter-spacing 0.01em) e un po' d'aria per la pendenza del corsivo. */
 const SPACING = 0.01;
 const SLANT = 0.06;

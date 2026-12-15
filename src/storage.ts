@@ -153,7 +153,7 @@ export function saveLang(lang: Lang, storage: Storage | undefined = defaultStora
 
 const TAB_KEY = 'dreamdex.tab';
 const TABS = ['pokemon', 'analysis', 'meta', 'lists'] as const;
-export type SavedTab = typeof TABS[number];
+type SavedTab = typeof TABS[number];
 
 /** Ultima scheda aperta (Pokémon, Analisi, Meta), o null. */
 export function loadTab(storage: Storage | undefined = defaultStorage()): SavedTab | null {
@@ -219,7 +219,7 @@ export function saveTeamCollapsed(collapsed: boolean, storage: Storage | undefin
 const MY_SETS_KEY = 'dreamdex.mySets';
 /** Set salvati dall'utente, per specie (al massimo MY_SETS_MAX ciascuna). */
 export interface MySet { name: string; set: TeamSet }
-export type MySets = Record<string, MySet[]>;
+type MySets = Record<string, MySet[]>;
 export const MY_SETS_MAX = 5;
 
 export function loadMySets(storage: Storage | undefined = defaultStorage()): MySets {

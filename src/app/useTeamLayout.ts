@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 import { loadTeamCollapsed, saveTeamCollapsed } from '../storage';
 import type { TabId } from '../ui/Tabs';
 import { AUTO_BAND_QUERY, FLIP_TABLES_QUERY, PHONE_QUERY, SHORT_SCREEN, TABLET_SIDE_QUERY, useMediaQuery } from '../ui/useMediaQuery';
+import { watchSize } from '../ui/watchSize';
 
 /**
  * Quanto spazio prende il team sopra le sezioni, secondo lo schermo, la scheda aperta e l'editor.
@@ -46,9 +47,6 @@ export function useWorkspaceHeight(main: RefObject<HTMLElement | null>, workspac
     const area = workspace.current;
     if (!area || typeof ResizeObserver === 'undefined') return;
     const apply = () => main.current?.style.setProperty('--ws-h', `${area.clientHeight}px`);
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(area);
-    return () => observer.disconnect();
+    return watchSize(area, apply);
   }, [main, workspace]);
 }

@@ -148,7 +148,7 @@ function ownBaseFormeSet(data: EngineData, speciesName: string): TeamSet | undef
  * Molti preset e analisi non scrivono l'abilità: si mette la più usata della specie nelle statistiche del formato
  * (o del formato in cui è più giocata), altrimenti la prima della specie. Ninetales prende Drought, non Flash Fire.
  */
-export function withAbility(set: TeamSet, data?: EngineData): TeamSet {
+function withAbility(set: TeamSet, data?: EngineData): TeamSet {
   if (set.ability) return set;
   const species = getSpecies(set.species);
   const own = Object.values(species?.abilities ?? {}).map(toID);
@@ -269,7 +269,7 @@ function makeLegal(set: TeamSet, data: EngineData, genLimit: number): TeamSet {
 }
 
 type OneOrMany<T> = T | T[];
-export interface RawAnalysisSet {
+interface RawAnalysisSet {
   moves?: OneOrMany<string>[];
   item?: OneOrMany<string>;
   ability?: OneOrMany<string>;
@@ -322,7 +322,7 @@ export interface Preset {
 export type PresetsData = Record<string, Preset[]>;
 
 /** Quanti preset proporre per Pokémon. */
-export const MAX_PRESETS = 5;
+const MAX_PRESETS = 5;
 
 /** Tutti i set con nome delle analisi di un formato. */
 export function normalizeAnalysisPresets(raw: Record<string, Record<string, RawAnalysisSet>>, format: string): PresetsData {
@@ -361,7 +361,7 @@ function isStoneForme(forme: Species): boolean {
 }
 
 /** Pietre Mega e Orb che fanno cambiare forma alla specie (Charizard: Charizardite X e Y). */
-export function formeItemIds(speciesName: string): Set<string> {
+function formeItemIds(speciesName: string): Set<string> {
   const species = getSpecies(speciesName);
   if (!species) return new Set();
   return new Set((species.otherFormes ?? [])
@@ -486,7 +486,7 @@ function fromPkmn(parsed: Partial<PkmnSet>): TeamSet {
 }
 
 /** Nome non trovato in un set letto (hackrom o errore di battitura): il set si importa lo stesso, col nome com'era. */
-export interface ImportMissing {
+interface ImportMissing {
   /** Posizione del set tra quelli importati */
   set: number;
   part: 'move' | 'ability' | 'item' | 'tera' | 'nature';

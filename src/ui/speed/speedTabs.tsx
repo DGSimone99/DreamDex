@@ -6,7 +6,7 @@ import { SpeedGeneral } from './SpeedGeneral';
 import { SpeedGuideSection } from './SpeedGuide';
 
 /** I membri che portano Trick Room (nome di battaglia): con almeno uno, l'interruttore "Trick Room · chi" sopra la tabella. */
-export const roomSetters = (ctx: AreaContext): string[] =>
+const roomSetters = (ctx: AreaContext): string[] =>
   [...new Set(ctx.team.filter(set => set.moves.some(m => toID(m) === 'trickroom')).map(set => battleSpecies(set)?.name ?? set.species))];
 
 /** La Velocità ha una scheda sola: i membri a barre, e da ogni barra il modale coi rivali; con Trick Room l'interruttore. */

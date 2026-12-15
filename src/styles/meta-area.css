@@ -42,8 +42,6 @@
 /* I titoli delle due parti (h6): piccoli, maiuscoli e spenti come le testate delle colonne */
 .ad-panel .ma-sec { margin: var(--sp-6) 0 var(--sp-3); font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); color: var(--col-head-ink); }
 .ad-panel .ma-none { margin: 0; font-size: var(--fs-small); }
-
-.ma-tile-name { max-width: 100%; overflow: hidden; font-size: var(--fs-small); color: var(--text); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .ma-role { display: inline-flex; align-items: center; height: var(--pill-h, 22px); margin-top: var(--sp-3); padding: 0 var(--sp-4); border-radius: var(--alt-r-sm); font: 700 var(--fs-caption)/1 var(--ui); white-space: nowrap;
   background: var(--field); color: var(--muted); }
 /* Come le barre della Generale e la guida di stile (2026-12-05, critique): Counter, Muro e Check verdi, Revenge giallo;

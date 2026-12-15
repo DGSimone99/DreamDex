@@ -34,12 +34,12 @@ export interface Suggestion {
 }
 
 /** Quota di team in comune oltre la quale un candidato è "spesso usato insieme" a un membro. */
-export const OFTEN_TOGETHER = 0.15;
+const OFTEN_TOGETHER = 0.15;
 
 /** Penalità dei conflitti di meteo/campo con il team (come nella valutazione del team). */
-export const CLASH_PENALTY = 5;
-export const WEAKENED_STAB_PENALTY = 3;
-export const WEAKENED_COVERAGE_PENALTY = 1;
+const CLASH_PENALTY = 5;
+const WEAKENED_STAB_PENALTY = 3;
+const WEAKENED_COVERAGE_PENALTY = 1;
 
 function clashFacts(set: TeamSet, team: TeamSet[], lang: Lang): { texts: string[]; penalty: number } {
   const conflicts = clashesWith(set, team, lang);
@@ -182,7 +182,7 @@ function synergyRaw(set: TeamSet, team: TeamSet[], data: EngineData) {
 
 const LOG_MIN = Math.log(0.001);
 const LOG_MAX = Math.log(0.5);
-export function strengthComponent(usage: number): number {
+function strengthComponent(usage: number): number {
   return usage > 0 ? clamp01((Math.log(usage) - LOG_MIN) / (LOG_MAX - LOG_MIN)) : 0;
 }
 

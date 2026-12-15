@@ -23,7 +23,7 @@ import { useClickAway } from './useClickAway';
 const TIP_S = 300;
 
 /** Quanti Pokémon mostra il tooltip di un effetto sul meta prima di "e altri N". */
-export const META_TIP_ROWS = 8;
+const META_TIP_ROWS = 8;
 const STATS: StatID[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const evList = (evs: EvMap) => STATS.filter(stat => evs[stat]).map(stat => [stat, evs[stat]!] as const);
 

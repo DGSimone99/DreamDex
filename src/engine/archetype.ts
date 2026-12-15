@@ -1,7 +1,7 @@
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
 import { orbStatus } from './damage';
 import { memberPower } from './power';
-import { detectRoles, hasSetup, isFast, isPassive, isStall, legacyRoles, shownRoles, type ShownRole } from './roles';
+import { detectRoles, hasSetup, isFast, isPassive, isStall, legacyRoles, RECOVERY_ABILITIES, shownRoles, type ShownRole } from './roles';
 import { ATTACKER_ROLES, FAMILIES, primaryFamily, rolesListFor, setSubRoles, type SubRole, type SubRoleValues } from './subRoles';
 import { isOneType, type FormatRules } from './formatRules';
 import type { TeamSet } from './sets';
@@ -25,7 +25,7 @@ export interface TeamArchetype {
   styles: TeamStyle[];
 }
 
-export const MAX_STYLES = 2;
+const MAX_STYLES = 2;
 /** Robustezza media (percentile) sotto cui un team offensivo non è "bulky". */
 const BULKY = 55;
 /** …e sotto cui un team senza muri passivi è Hyper Offense. */
@@ -37,11 +37,10 @@ const HEAL_MOVES = new Set([
   'recover', 'roost', 'softboiled', 'slackoff', 'wish', 'rest', 'moonlight', 'synthesis', 'morningsun',
   'strengthsap', 'shoreup', 'milkdrink',
 ]);
-const HEAL_ABILITIES = new Set(['regenerator', 'poisonheal']);
 const CONDITION_STYLES: [Condition, TeamStyle][] = [['rain', 'rain'], ['sun', 'sun'], ['sand', 'sand'], ['snow', 'snow'], ['trickroom', 'trickroom']];
 
 const poisonHealer = (set: TeamSet) => toID(battleAbility(set)) === 'poisonheal' && orbStatus(set) === 'tox';
-const heals = (set: TeamSet) => set.moves.some(m => HEAL_MOVES.has(toID(m))) || HEAL_ABILITIES.has(toID(battleAbility(set)));
+const heals = (set: TeamSet) => set.moves.some(m => HEAL_MOVES.has(toID(m))) || RECOVERY_ABILITIES.has(toID(battleAbility(set)));
 /** Veloce di suo (statistica, Scarf, abilità) o con una mossa che gli alza la velocità (Dragon Dance, Quiver Dance…). */
 const fastOrSpeedSetup = (set: TeamSet) => isFast(set)
   || set.moves.some(m => { const move = getMove(m); return move?.category === 'Status' && move.target === 'self' && (move.boosts?.spe ?? 0) > 0; });
@@ -145,7 +144,7 @@ function conditionStyles(team: TeamSet[]): TeamStyle[] {
 }
 
 /** Gli stili del doppio nell'ordine che decide i pari merito: meteo, campi, Trick Room, Tailwind. */
-export const DOUBLES_STYLES: TeamStyle[] = ['sun', 'rain', 'sand', 'snow', 'grassyterrain', 'psychicterrain', 'electricterrain', 'mistyterrain', 'trickroom', 'tailwind'];
+const DOUBLES_STYLES: TeamStyle[] = ['sun', 'rain', 'sand', 'snow', 'grassyterrain', 'psychicterrain', 'electricterrain', 'mistyterrain', 'trickroom', 'tailwind'];
 
 /**
  * Doppio (2026-11-21): una sola etichetta di stile, quella con più membri che la portano o la sfruttano; a pari merito
@@ -206,7 +205,7 @@ export function fitsTeamType(set: TeamSet, archetype: Archetype, rules: FormatRu
 }
 
 /** Ruoli della carta del team: i ruoli mostrati (in doppio anche "Attaccante" e "Muro"), più il meteo e il setup, che compaiono solo lì. */
-export type CardRole = ShownRole | 'weather' | 'setup';
+type CardRole = ShownRole | 'weather' | 'setup';
 const WEATHERS: Condition[] = ['rain', 'sun', 'sand', 'snow'];
 
 /** Il meteo che il membro porta, con abilità o mossa (non la neve di passaggio di Chilly Reception). */

@@ -1,4 +1,4 @@
-import type { Move, Species } from '@pkmn/dex';
+import type { Species } from '@pkmn/dex';
 import { battleAbility, battleSpecies, dex, effectiveStats, isLegal, toID } from './dex';
 import { DEFAULT_FORMAT, type FormatId } from './format';
 import { isLegalIn } from './formats';
@@ -7,7 +7,7 @@ import { attackStyle } from './roles';
 import type { TeamSet } from './sets';
 
 /** Quanto pesa il lato forte (offesa o robustezza) nella forza del membro. */
-export const STRONG_SIDE = 0.65;
+const STRONG_SIDE = 0.65;
 
 type Stats = Species['baseStats'];
 
@@ -100,27 +100,6 @@ export function memberPower(set: TeamSet, pool: FormatId | null = null): MemberP
   const bulk = percentile(ref.bulk, bulkIndex(stats));
   const power = Math.round(STRONG_SIDE * Math.max(offense, bulk) + (1 - STRONG_SIDE) * Math.min(offense, bulk));
   return { species: species.name, offense, bulk, power };
-}
-
-/** Valore minimo di un colpo super efficace, anche da chi ha la statistica d'attacco più bassa. */
-export const MIN_HIT_QUALITY = 0.4;
-/** Percentile della statistica d'attacco da cui il colpo vale pieno. */
-const FULL_HIT_PERCENTILE = 50;
-
-/**
- * Quanto vale un colpo (0,4–1) dalla statistica che usa: Attacco, Attacco Speciale o Difesa (Body Press).
- * Danno fisso (Seismic Toss) 0,6; Foul Play, che usa l'Attacco del bersaglio, 0,7.
- */
-export function hitQuality(set: TeamSet, move: Move | string): number {
-  const m = typeof move === 'string' ? dex.moves.get(move) : move;
-  const species = battleSpecies(set);
-  if (!species || !m.exists) return MIN_HIT_QUALITY;
-  if (m.damage) return 0.6;
-  if (m.overrideOffensivePokemon === 'target') return 0.7;
-  const stat = (m.overrideOffensiveStat ?? (m.category === 'Physical' ? 'atk' : 'spa')) as 'atk' | 'spa' | 'def';
-  const ref = referencePool();
-  const p = percentile(ref[stat] ?? ref.atk, effectiveStats(set)[stat]);
-  return Math.min(1, MIN_HIT_QUALITY + (1 - MIN_HIT_QUALITY) * p / FULL_HIT_PERCENTILE);
 }
 
 /**

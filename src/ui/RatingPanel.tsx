@@ -247,7 +247,7 @@ function GradeMini({ rating }: { rating: TeamRating }) {
  * Le righe delle aree della carta del voto: le tre aree con barra e numero, i Ruoli "8/8 +2" e Bonus/Malus "+6"; ogni
  * riga chiama `onOpen` con la sua area. Le stesse righe nella carta grande e nella tendina del team ridotto.
  */
-export function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?: (area: DetailArea) => void }) {
+function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?: (area: DetailArea) => void }) {
   const t = useT();
   return (
     <span className="grade-areas">

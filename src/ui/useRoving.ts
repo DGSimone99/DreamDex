@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 
 /** I pezzi raggiungibili con le frecce dentro un gruppo (`useRoving`), se il gruppo non ne sceglie altri. */
-export const ROVING_ITEM = '[data-nav]';
+const ROVING_ITEM = '[data-nav]';
 
 /**
  * Le caselle di una griglia di Coverage (tabella con role="grid"): le testate delle colonne (non quella in alto a

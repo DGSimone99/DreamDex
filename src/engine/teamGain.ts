@@ -5,6 +5,7 @@ import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
 import { rateTeam, type TeamRating } from './rating';
+import { isQuickMeta, setQuickMeta } from './pairBreak';
 import { rolesTally } from './rolesArea';
 import type { TeamSet } from './sets';
 import type { LevelKey } from './roleLevels';
@@ -42,6 +43,8 @@ export interface TeamGain {
   after?: AreaSnapshot;
   /** Il bonus "Pivot sfruttato" che il cambio fa guadagnare o perdere al team (assente se non cambia). */
   pivot?: 'gained' | 'lost';
+  /** Dal conto veloce del doppio (pairBreak.ts), non ancora dal voto vero: una stima, in fondo alla lista finché non arriva quello vero. */
+  rough?: true;
 }
 
 /**
@@ -81,7 +84,7 @@ export interface TypeShift {
   weakAfter: string[];
 }
 
-export function typeShiftOf(before: TeamRating, after: TeamRating): TypeShift {
+function typeShiftOf(before: TeamRating, after: TeamRating): TypeShift {
   const delta = (was: { key: string; level: number }[], now: { key: string; level: number }[]) =>
     Object.fromEntries(now.map(row => [row.key, row.level - (was.find(r => r.key === row.key)?.level ?? row.level)]));
   const off = (r: TeamRating) => r.offense.types.rows.map(row => ({ key: row.label, level: row.level }));
@@ -108,7 +111,7 @@ const bonusMalusNet = (rating: TeamRating) =>
   rating.bonus.items.filter(notRole).reduce((n, i) => n + i.points, 0) - rating.penalty.items.filter(notRole).reduce((n, i) => n + i.points, 0);
 
 /** I punti dei Ruoli: le mancanze di essenziali e importanti, come la sottoscheda Ruoli (mai sopra zero). */
-export const rolesNet = (rating: TeamRating) =>
+const rolesNet = (rating: TeamRating) =>
   -rating.roles.failures.reduce((a, i) => a + i.points, 0);
 
 /**
@@ -122,26 +125,21 @@ export const rolesDelta = (before: TeamRating, after: TeamRating): number => rol
 
 /** Le aree che calano col cambio, dalla più grande; le aree che non contano o senza valore non si contano. */
 export function areaDrops(before: TeamRating, after: TeamRating): { key: string; label: string; change: number }[] {
-  return after.areas
-    .flatMap(area => {
-      const prev = before.areas.find(a => a.key === area.key);
-      if (area.value === null || prev?.value == null || area.inactive || prev.inactive) return [];
-      const change = area.value - prev.value;
-      return change < 0 ? [{ key: area.key, label: area.label, change }] : [];
-    })
-    .sort((a, b) => a.change - b.change);
+  return areaChanges(before, after).filter(a => a.change < 0).sort((a, b) => a.change - b.change);
 }
 
 /** Le aree che salgono col cambio, dalla più grande (stessi conti delle righe del dettaglio). */
 export function areaGains(before: TeamRating, after: TeamRating): { label: string; change: number }[] {
-  return after.areas
-    .flatMap(area => {
-      const prev = before.areas.find(a => a.key === area.key);
-      if (area.value === null || prev?.value == null || area.inactive || prev.inactive) return [];
-      const change = area.value - prev.value;
-      return change > 0 ? [{ label: area.label, change }] : [];
-    })
-    .sort((a, b) => b.change - a.change);
+  return areaChanges(before, after).filter(a => a.change > 0).sort((a, b) => b.change - a.change).map(({ label, change }) => ({ label, change }));
+}
+
+/** Quanto cambia ogni area col cambio; le aree che non contano o senza valore non si contano. */
+function areaChanges(before: TeamRating, after: TeamRating): { key: string; label: string; change: number }[] {
+  return after.areas.flatMap(area => {
+    const prev = before.areas.find(a => a.key === area.key);
+    if (area.value === null || prev?.value == null || area.inactive || prev.inactive) return [];
+    return [{ key: area.key, label: area.label, change: area.value - prev.value }];
+  });
 }
 
 /** Variazione di ogni area per il suo peso nel voto (i pesi sommano a 1), arrotondata a un decimale; i Ruoli coi loro punti. */
@@ -235,6 +233,7 @@ let evaluationMisses = 0;
 export const teamGainMisses = () => evaluationMisses;
 
 type GainValue = TeamGain | 'excluded' | null;
+const isRough = (value: GainValue | undefined): boolean => !!value && value !== 'excluded' && !!value.rough;
 
 /** Un voto da calcolare: il team, il membro sostituito (null: aggiunta) e il candidato; `key` è la sua chiave in cache. */
 export interface GainJob {
@@ -273,15 +272,66 @@ export function primeGains(results: [string, GainValue][]): void {
   for (const [key, value] of results) storeGain(key, value);
 }
 
-/** I voti di una lista di richieste (lo stesso calcolo della classifica), nell'ordine. */
-export function computeGains(jobs: GainJob[], data: EngineData, lang: Lang, archetype: Archetype | undefined): GainValue[] {
-  const evaluators = new Map<string, ReturnType<typeof swapEvaluator>>();
+/**
+ * I voti di una lista di richieste (lo stesso calcolo della classifica), nell'ordine. `quick`: col conto veloce del
+ * doppio, segnati come stima (`rough`).
+ */
+export function computeGains(jobs: GainJob[], data: EngineData, lang: Lang, archetype: Archetype | undefined, quick = false): GainValue[] {
+  if (!quick) return gainsOf(jobs, data, lang, archetype);
+  setQuickMeta(true);
+  try {
+    return gainsOf(jobs, data, lang, archetype).map(value => (value && value !== 'excluded' ? { ...value, rough: true } : value));
+  } finally {
+    setQuickMeta(false);
+  }
+}
+
+/** Quanti candidati di una lista del doppio si contano col voto vero prima di mostrarla (2026-12-15, utente). */
+export const EXACT_FIRST = 20;
+
+/**
+ * Quali richieste rifare col voto vero, dopo il conto veloce (`values`, nello stesso ordine): quelle dei primi `count`
+ * candidati nell'ordine della lista (prima chi arriva al tipo scelto, poi il voto più alto; a pari, l'ordine di oggi).
+ * Le altre restano nell'ordine del conto veloce, per correggerle dopo. Nel Sostituto un candidato ha più richieste
+ * (una per membro): contano tutte le sue fra le prime, finché i candidati diversi sono `count`.
+ */
+export function exactFirst(jobs: GainJob[], values: GainValue[], count = EXACT_FIRST): { now: number[]; later: number[] } {
+  const value = (i: number) => (values[i] && values[i] !== 'excluded' ? values[i] as TeamGain : undefined);
+  const order = jobs.map((_, i) => i).sort((a, b) => compareGains(value(a), value(b)) || a - b);
+  const seen = new Set<string>();
+  const now: number[] = [], later: number[] = [];
+  for (const i of order) {
+    const id = JSON.stringify(jobs[i].set);
+    if (!seen.has(id) && seen.size >= count) { later.push(i); continue; }
+    seen.add(id);
+    now.push(i);
+  }
+  return { now, later };
+}
+
+/**
+ * Gli ultimi team di partenza con il loro voto, per dati (2026-12-15): i voti arrivano a pezzi piccoli (per poterli
+ * fermare, vedi useRanking.ts) e il voto di partenza non si rifà a ogni pezzo. Il conto veloce ha i suoi.
+ */
+const evaluatorCache = new WeakMap<EngineData, Map<string, ReturnType<typeof swapEvaluator>>>();
+const EVALUATOR_LIMIT = 8;
+function evaluatorFor(team: TeamSet[], data: EngineData, lang: Lang, archetype: Archetype | undefined) {
+  let byTeam = evaluatorCache.get(data);
+  if (!byTeam) evaluatorCache.set(data, (byTeam = new Map()));
+  const key = `${isQuickMeta() ? 'quick|' : ''}${lang}|${archetype ?? ''}|${JSON.stringify(team)}`;
+  let evaluator = byTeam.get(key);
+  if (!evaluator) {
+    if (byTeam.size >= EVALUATOR_LIMIT) byTeam.clear();
+    byTeam.set(key, (evaluator = swapEvaluator(team, data, lang, archetype)));
+  }
+  return evaluator;
+}
+
+function gainsOf(jobs: GainJob[], data: EngineData, lang: Lang, archetype: Archetype | undefined): GainValue[] {
   return jobs.map(job => {
     // Team vuoto: il voto del Pokémon da solo (aloneGains)
     if (job.team.length === 0 && job.replaceIndex === null) return aloneGain(job.set, data, lang);
-    const teamKey = JSON.stringify(job.team);
-    let evaluator = evaluators.get(teamKey);
-    if (!evaluator) evaluators.set(teamKey, (evaluator = swapEvaluator(job.team, data, lang, archetype)));
+    const evaluator = evaluatorFor(job.team, data, lang, archetype);
     const result = evaluator.evaluate(withCandidate(job.team, job.set, job.replaceIndex), job.set, job.replaceIndex === null ? null : job.team[job.replaceIndex]);
     return result && result !== 'excluded' ? result.gain : result;
   });
@@ -299,8 +349,8 @@ export const netGain = (change: { gain: number; penalty?: number } | undefined):
 export const rankKey = (gain: TeamGain | undefined) => (gain ? gain.overall - (gain.penalty ?? 0) : -1);
 
 /** Ordine fra due cambi: prima chi porta il team al tipo scelto, poi la chiave d'ordine più alta. */
-export const compareGains = (a: TeamGain | undefined, b: TeamGain | undefined): number =>
-  Number(!!b?.reaches) - Number(!!a?.reaches) || rankKey(b) - rankKey(a);
+const compareGains = (a: TeamGain | undefined, b: TeamGain | undefined): number =>
+  Number(!!b?.reaches) - Number(!!a?.reaches) || Number(!!a?.rough) - Number(!!b?.rough) || rankKey(b) - rankKey(a);
 
 /** Il team col candidato: aggiunto in fondo, o al posto del membro `replaceIndex`. */
 export function withCandidate(team: TeamSet[], set: TeamSet, replaceIndex: number | null): TeamSet[] {
@@ -357,10 +407,11 @@ export function rankByTeamGain<T extends { set: TeamSet; score: number }>(
   const prefix = `${idOf(team)}|${replaceIndex}|${dataKey(data)}|${lang}|${archetype ?? ''}|${sort}|`;
   const gainOf = (set: TeamSet) => {
     const key = prefix + JSON.stringify(set);
-    if (evaluations.has(key)) return evaluations.get(key)!;
+    // Una stima del conto veloce: si usa, ma raccogliendo i voti si chiede di nuovo quello vero
+    if (evaluations.has(key) && !(recording && isRough(evaluations.get(key)))) return evaluations.get(key)!;
     if (recording) {
       recording.push({ key, team, replaceIndex, set });
-      return null;
+      return evaluations.get(key) ?? null;
     }
     evaluationMisses += 1;
     const result = evaluate(withCandidate(team, set, replaceIndex), set, replaceIndex === null ? null : team[replaceIndex]);
@@ -405,6 +456,19 @@ export const swapsPerMember = (rules: FormatRules): number => (isOneType(rules) 
  * Niente doppioni: un candidato della stessa specie di un altro membro, o lo stesso Pokémon del membro, si salta.
  * `candidatesFor(index)`: i sostituti del membro, già ordinati per punteggio.
  */
+/**
+ * Chi può prendere il posto del membro `index` senza doppioni: non la specie di un altro membro, non lo stesso Pokémon
+ * di chi esce. null se il membro è un preferito (i preferiti non si propongono da sostituire).
+ */
+export function freshFor(team: TeamSet[], index: number): ((set: TeamSet) => boolean) | null {
+  const member = team[index];
+  if (member.favorite) return null;
+  const base = (set: TeamSet) => battleSpecies(set)?.baseSpecies ?? set.species;
+  const forme = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
+  const others = new Set(team.filter((_, i) => i !== index).map(base));
+  return set => !others.has(base(set)) && forme(set) !== forme(member);
+}
+
 export function bestSwaps<T extends { species: string; set: TeamSet; score: number }>(
   team: TeamSet[], data: EngineData, lang: Lang, candidatesFor: (index: number) => T[],
   { archetype, report }: { archetype?: Archetype; report?: SwapReport } = {},
@@ -412,16 +476,14 @@ export function bestSwaps<T extends { species: string; set: TeamSet; score: numb
   const { before, evaluate } = swapEvaluator(team, data, lang, archetype);
   if (!before || team.length < 2) return [];
   const best = new Map<string, T & { teamGain: TeamGain; replaces: number; alternatives: SwapOption[] }>();
-  const base = (set: TeamSet) => battleSpecies(set)?.baseSpecies ?? set.species;
-  const forme = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
   // Lo stesso voto di rankByTeamGain (stessa chiave): così si può calcolare in parallelo e riusare
   const prefix = `${idOf(team)}|${dataKey(data)}|${lang}|${archetype ?? ''}|swap|`;
   const gainOf = (index: number, set: TeamSet): GainValue | undefined => {
     const key = `${prefix}${index}|${JSON.stringify(set)}`;
-    if (evaluations.has(key)) return evaluations.get(key)!;
+    if (evaluations.has(key) && !(recording && isRough(evaluations.get(key)))) return evaluations.get(key)!;
     if (recording) {
       recording.push({ key, team, replaceIndex: index, set });
-      return undefined;
+      return evaluations.get(key) ?? undefined;
     }
     const result = evaluate(withCandidate(team, set, index), set, team[index]);
     const value = result && result !== 'excluded' ? result.gain : result;
@@ -429,10 +491,10 @@ export function bestSwaps<T extends { species: string; set: TeamSet; score: numb
     return value;
   };
   team.forEach((member, index) => {
-    if (member.favorite) return;
-    const others = new Set(team.filter((_, i) => i !== index).map(base));
+    const fresh = freshFor(team, index);
+    if (!fresh) return;
     const candidates = candidatesFor(index)
-      .filter(c => !others.has(base(c.set)) && forme(c.set) !== forme(member))
+      .filter(c => fresh(c.set))
       .slice(0, swapsPerMember(rulesOf(data)));
     for (const candidate of candidates) {
       const gain = gainOf(index, candidate.set);

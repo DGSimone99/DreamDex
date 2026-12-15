@@ -6,7 +6,7 @@ import wave from '../assets/eevee/wave.svg';
 /** Le pose di Eevee per i momenti speciali (illustrazioni Dream World, dreamworld.svg). */
 const POSES = { wave, thinking, happy, down } as const;
 
-export type EeveePose = keyof typeof POSES;
+type EeveePose = keyof typeof POSES;
 
 /**
  * Eevee nei momenti speciali, solo dove la pagina sarebbe vuota: team vuoto (saluta), ricerca senza risultati (ci

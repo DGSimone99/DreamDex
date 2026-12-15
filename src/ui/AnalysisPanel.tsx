@@ -32,7 +32,7 @@ export const problemsOf = (problems: CoachProblem[] | undefined, area: AreaKey, 
   .filter(p => AREA_PROBLEMS[area].includes(p.category) && !(metaApart && META_CATEGORIES.includes(p.category)) && !p.key.startsWith('redundancy:sharedWeak:'));
 
 /** Il problema su cui si apre il Coaching; con `threat` solo i cambi che sistemano quella minaccia del Meta. */
-export interface CoachFocus { key: string; nonce: number; threat?: { species: string; from: number; vote: number } }
+interface CoachFocus { key: string; nonce: number; threat?: { species: string; from: number; vote: number } }
 
 /**
  * La scheda Analisi: le schede interne (Panoramica e le aree del voto) e il loro contenuto. La Panoramica dice cosa fare;

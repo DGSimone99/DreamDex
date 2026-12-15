@@ -18,6 +18,7 @@ import { Typed } from './TypeText';
 import { TypeTile } from './typeIcons';
 import { useFitCount } from './useFit';
 import { EDITOR_TABS_QUERY, useMediaQuery } from './useMediaQuery';
+import { watchSize } from './watchSize';
 
 type T = ReturnType<typeof useT>;
 // Lo zero senza segno, come sulla scheda e nella scheda del voto
@@ -50,7 +51,7 @@ const ICONS: Record<Family, ReactElement> = {
 };
 
 /** Medaglia esagonale con l'icona della famiglia; il malus è rosso e incrinato. Decorativa. */
-export function Medal({ entry, className = '', style }: { entry: Pick<CatalogEntry, 'key' | 'kind'>; className?: string; style?: CSSProperties }) {
+function Medal({ entry, className = '', style }: { entry: Pick<CatalogEntry, 'key' | 'kind'>; className?: string; style?: CSSProperties }) {
   // Gradienti propri per ogni medaglia (gli id vanno dentro url(#…): senza i due punti di useId)
   const id = useId().replace(/[^\w-]/g, '');
   return (
@@ -203,10 +204,7 @@ function usePairFits(row: RefObject<HTMLUListElement | null>, on: boolean, key: 
       last = width;
       setWide(width >= need);
     };
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return watchSize(el, check);
   }, [row, on]);
   const pair = on && wide && tall !== key;
   // Affiancati: se un testo esce dal fondo del suo core, per questi core si torna come prima

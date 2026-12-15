@@ -321,7 +321,7 @@ const SUN_HALF = new Set(['thunder', 'hurricane']);
  * Thundurus e Landorus non mancano, col sole Thunder e Hurricane fanno 50%, con la neve Blizzard non manca.
  * Come in partita, per pioggia e sole conta il meteo del bersaglio: con l'Utility Umbrella resta la precisione normale.
  */
-export function weatherAccuracy(moveId: string, base: number, conditions: FieldCondition[], defenderItem = ''): number {
+function weatherAccuracy(moveId: string, base: number, conditions: FieldCondition[], defenderItem = ''): number {
   if (conditions.includes('snow') && moveId === 'blizzard') return 1;
   const umbrella = toID(defenderItem) === 'utilityumbrella';
   if (conditions.includes('rain') && RAIN_SURE.has(moveId) && !umbrella) return 1;
@@ -333,7 +333,7 @@ export function weatherAccuracy(moveId: string, base: number, conditions: FieldC
  * La precisione con abilità e strumenti (2026-11-08): No Guard (di chi attacca o di chi difende) non fa mancare,
  * Compound Eyes ×1,3, Victory Star ×1,1, Wide Lens ×1,1, Hustle ×0,8 sulle mosse fisiche; mai sopra il 100%.
  */
-export function modifiedAccuracy(accuracy: number, attacker: TeamSet, defender: TeamSet, category: string): number {
+function modifiedAccuracy(accuracy: number, attacker: TeamSet, defender: TeamSet, category: string): number {
   const ability = toID(battleAbility(attacker));
   if (ability === 'noguard' || toID(battleAbility(defender)) === 'noguard') return 1;
   let mult = ability === 'compoundeyes' ? 1.3 : ability === 'victorystar' ? 1.1 : 1;
@@ -347,7 +347,7 @@ export function modifiedAccuracy(accuracy: number, attacker: TeamSet, defender: 
  * o un cristallo unico (Kommonium Z) per la sua mossa (Clanging Scales) sul suo Pokémon (Kommo-o). La libreria non
  * controlla il cristallo: lo fa questa funzione.
  */
-export function zPowered(set: TeamSet, move: NonNullable<ReturnType<typeof getMove>>): boolean {
+function zPowered(set: TeamSet, move: NonNullable<ReturnType<typeof getMove>>): boolean {
   if (move.category === 'Status') return false;
   const item = dex.items.get(set.item ?? '');
   if (!item.exists) return false;
@@ -468,7 +468,7 @@ export const SELF_KO_SHARE = 0.25;
  * Eruption). Il massimo resta pieno: la Difesa guarda il caso peggiore, un colpo a PS pieni.
  */
 const HP_SCALED = new Set(['eruption', 'waterspout', 'dragonenergy']);
-export const HP_SCALED_SHARE = FIRST_HIT_SHARE + (1 - FIRST_HIT_SHARE) * 0.5;
+const HP_SCALED_SHARE = FIRST_HIT_SHARE + (1 - FIRST_HIT_SHARE) * 0.5;
 /**
  * Supreme Overlord: +10% per ogni compagno KO (fino a 5, ×1,5). Il calcolo partirebbe sempre da 0 KO: si conta il danno
  * di mezzo, ×1,25 (scelta dell'utente 2026-11-10, controllo 2 punto 3.13).
@@ -495,7 +495,7 @@ const IF_TARGET_PRIORITY = new Set(['upperhand']);
 const FIRST_TURN = new Set(['fakeout', 'firstimpression']);
 /** Mosse prioritarie che falliscono se l'avversario non attacca (setup, mosse di stato): tre quarti. */
 export const IF_ATTACKED = new Set(['suckerpunch', 'thunderclap']);
-export const IF_ATTACKED_SHARE = 0.75;
+const IF_ATTACKED_SHARE = 0.75;
 
 /** Loaded Dice o Skill Link: le mosse che tirano la precisione a ogni colpo la tirano una volta sola. */
 const diceOrLink = (set: TeamSet) => toID(set.item) === 'loadeddice' || toID(battleAbility(set)) === 'skilllink';

@@ -37,7 +37,7 @@ export type WorkerRequest =
   /** Prepara un calcolo sul team (il voto di partenza, coi suoi colpi in cache) mentre il primo decide quali voti servono. */
   | { kind: 'warm'; team: TeamSet[]; lang: Lang; data: WorkerData }
   | { kind: 'plan'; id: number; params: RankingParams; data: WorkerData }
-  | { kind: 'gains'; id: number; jobs: GainJob[]; lang: Lang; archetype?: Archetype; data: WorkerData }
+  | { kind: 'gains'; id: number; jobs: GainJob[]; lang: Lang; archetype?: Archetype; data: WorkerData; quick?: boolean }
   | { kind: 'rank'; id: number; params: RankingParams; data: WorkerData; primed: [string, GainValue][] }
   | { kind: 'advicePlan'; id: number; params: AdviceParams; data: WorkerData }
   | { kind: 'advice'; id: number; params: AdviceParams; data: WorkerData; primed: [string, GainValue][] }

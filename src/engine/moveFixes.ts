@@ -36,7 +36,7 @@ export interface MoveFix {
 /** Si tengono (e si rianalizzano) solo i cambi di mossa più forti per membro. */
 export const MOVE_FIXES_PER_MEMBER = 3;
 /** Slot provati per ogni mossa: quelli con la mossa meno usata. */
-export const MOVE_SLOTS = 2;
+const MOVE_SLOTS = 2;
 /** Cambi a pari voto rianalizzati al massimo per membro (ognuno costa una ricerca dei problemi). */
 export const ZERO_GAIN_TRIES = 3;
 

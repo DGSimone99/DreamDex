@@ -95,7 +95,7 @@ describe('lo scontro due contro due: gli aiuti', () => {
 
   it('il compagno della minaccia lascia il posto alla riserva solo col pivot (qui Incineroar: Intimidate cala i nostri colpi fisici)', () => {
     const scary = mk('Incineroar', 'Intimidate', ['Knock Off'], '', 'Adamant', bulky);
-    const setup = { mine: [garchomp, idle], foes: [metagross, idle], foeBench: scary, foeBenchFor: 'partner', helps: true, turns: 1 } as ClashSetup;
+    const setup = { mine: [garchomp, idle], foes: [metagross, idle], foeBench: scary, helps: true, turns: 1 } as ClashSetup;
     // 2026-12-14, utente: "il cambio è solo se cade o in caso di pivot"
     expect(plansOf(setup, 1).some(p => p.swap)).toBe(false);
     const pivoter = mk('Rillaboom', 'Grassy Surge', ['U-turn', 'Wood Hammer'], '', 'Adamant');

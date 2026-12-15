@@ -63,7 +63,7 @@ export function HelpButton({ title, label = title, className, children }: { titl
 /** `scores`: il voto di ogni area, scritto nella sua scheda (la Panoramica e Ruoli e Bonus non ne hanno). */
 /** Il numero sulla scheda: tutti i problemi, quanti gravi e quanti minori (per il suggerimento al passaggio del mouse). */
 /** `neutral`: team incompleto, il numero resta grigio anche con problemi gravi (come il contatore della barra laterale). */
-export interface TabBadge { n: number; serious: number; minor: number; neutral?: boolean }
+interface TabBadge { n: number; serious: number; minor: number; neutral?: boolean }
 const badgeTitle = ({ serious, minor }: TabBadge, t: ReturnType<typeof useT>) => [
   serious ? t(serious === 1 ? 'analysis.seriousOne' : 'analysis.seriousMany', { n: serious }) : null,
   minor ? t(minor === 1 ? 'analysis.minorOne' : 'analysis.minorMany', { n: minor }) : null,

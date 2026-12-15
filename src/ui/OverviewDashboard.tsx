@@ -9,6 +9,7 @@ import { CoverageSection } from './dashboard/CoverageSection';
 import { RolesSection } from './dashboard/RolesSection';
 import { SpeedSection } from './dashboard/SpeedSection';
 import { SummarySection } from './dashboard/SummarySection';
+import { watchSize } from './watchSize';
 
 export type Density = 'tight' | 'normal' | 'roomy';
 
@@ -16,7 +17,7 @@ export type Density = 'tight' | 'normal' | 'roomy';
  * Fino a quanti membri la Copertura è tenue (caselle scoperte e minacce tratteggiate in grigio, niente numero sulla scheda
  * Meta): a team appena iniziato i buchi ci sono per forza e il rosso insegnerebbe a ignorarlo.
  */
-export const GENTLE_UP_TO = 3;
+const GENTLE_UP_TO = 3;
 
 /**
  * Soglia sull'altezza del cruscotto (px CSS), misurata con la card del voto a cinque righe (6 membri):
@@ -31,7 +32,7 @@ export const TIGHT_BELOW = 440;
  * Da RICH_TALL (2560×1440 ridotto 954) le schede crescono e riempiono la colonna più alta.
  */
 export const RICH_FROM = 600;
-export const RICH_TALL = 820;
+const RICH_TALL = 820;
 
 /** La densità col team aperto sotto RICH_FROM: stretta o normale secondo l'altezza. */
 export function densityFor(height: number): Density {
@@ -80,10 +81,7 @@ export function OverviewDashboard({ data, summary, members, grade, weak = {}, bo
         setHeight(box.clientHeight);
       }
     };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(box);
-    return () => observer.disconnect();
+    return watchSize(box, apply);
   }, [forced]);
   // Ampia col team ridotto o, col team aperto, sugli schermi alti del computer (1920×1080 e su): lo spazio in più va ai contenuti
   // Telefono e tablet: il cruscotto è alto quanto il contenuto, la sua altezza non dice quanto spazio c'è

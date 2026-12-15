@@ -36,7 +36,7 @@ export type AreaKey = 'coverage' | 'defense' | 'strength' | 'bulk' | 'roles' | '
  * La Coverage offensiva è una sottostatistica dell'Offesa (offense.ts); Robustezza, Coverage difensiva e Meta
  * sono parti della Difesa (defense.ts).
  */
-export type BaseArea = Exclude<AreaKey, 'meta' | 'coverage' | 'bulk' | 'roles'>;
+type BaseArea = Exclude<AreaKey, 'meta' | 'coverage' | 'bulk' | 'roles'>;
 /** Le aree che fanno il voto di base: le tre di sempre più il Meta, dove è un'area a sé. */
 type VoteArea = BaseArea | 'meta';
 const VOTE_AREAS: VoteArea[] = ['defense', 'strength', 'speed', 'meta'];
@@ -45,7 +45,7 @@ const VOTE_AREAS: VoteArea[] = ['defense', 'strength', 'speed', 'meta'];
  * l'Offesa (50%). Con i pesi 25/50/25 di un Hyper Offense: Difesa 15, Offesa 25, Velocità 25, Meta 35. È il punto di
  * partenza neutro (lo stesso peso che il confronto col meta aveva già); i pesi veri si decidono alla fine.
  */
-export const META_FROM = { defense: DEFENSE_SHARES.meta, strength: OFFENSE_SHARES.meta };
+const META_FROM = { defense: DEFENSE_SHARES.meta, strength: OFFENSE_SHARES.meta };
 /** I pesi delle aree con il Meta a sé, dai pesi del tipo di team. */
 export function withMetaWeight(table: Record<BaseArea, number>): Record<VoteArea, number> {
   return {
@@ -188,7 +188,7 @@ export interface Redundancy {
   parts?: Record<string, string>;
 }
 
-export interface Redundancies {
+interface Redundancies {
   total: number;
   items: Redundancy[];
 }
@@ -256,7 +256,7 @@ const HAZARDS: Record<string, string> = {
 };
 
 /** Un setter in più dello stesso hazard costa 1 punto. */
-export const HAZARD_DUPLICATE = 1;
+const HAZARD_DUPLICATE = 1;
 /** Meteo o campi in conflitto costano 3 punti. */
 export const WEATHER_CLASH_POINTS = 3;
 /** Un attivatore (meteo, campo, Trick Room) che nessun compagno usa costa 2 punti. */
@@ -319,15 +319,15 @@ export function weatherSabotage(team: TeamSet[], data: EngineData, lang: Lang = 
 }
 
 /** Trick Room rallenta un membro che supera da solo almeno questa quota del meta; il malus si ferma a −3. */
-export const TRICK_ROOM_FAST = 0.5;
+const TRICK_ROOM_FAST = 0.5;
 /** Ogni membro veloce sotto Trick Room costa 1 punto. */
 export const TRICK_ROOM_FAST_POINTS = 1;
-export const TRICK_ROOM_MAX = 3;
+const TRICK_ROOM_MAX = 3;
 
 /** Forza sotto cui un membro senza utilità chiave è considerato debole. */
-export const WEAK_POWER = 30;
+const WEAK_POWER = 30;
 /** Valore minimo di un sotto-ruolo di Campo o Disturbo perché un Pokémon debole porti un'utilità chiave. */
-export const UTILITY_MIN = 0.5;
+const UTILITY_MIN = 0.5;
 // Il Pivot da solo non salva un membro debole (Raticate con solo Teleport): cambia ma non porta niente al team
 const UTILITY_ROLES = [...FAMILIES.support, ...FAMILIES.utility].filter(role => role !== 'pivot');
 
@@ -346,8 +346,8 @@ function bringsUtility(set: TeamSet, values: SubRoleValues): boolean {
  * Ogni membro debole senza utilità chiave costa 4 punti, fino a un massimo di 12 (2026-11-03: era −2; con −2 mettere
  * Raticate al posto di un muro poteva alzare il voto, perché le aree quasi non lo notano. Nessun team da torneo ne ha uno).
  */
-export const WEAK_MEMBER_POINTS = 4;
-export const WEAK_MEMBER_MAX = 12;
+const WEAK_MEMBER_POINTS = 4;
+const WEAK_MEMBER_MAX = 12;
 
 /**
  * Membri deboli senza utilità chiave (−4 ciascuno, al massimo −12; non dipende dal meta: Pelipper che porta la pioggia è esente).
@@ -380,7 +380,7 @@ export function memberIssues(team: TeamSet[], lang: Lang, needs: TeamNeeds): Red
  */
 export const LOCKED_STATUS_POINTS = 2;
 
-export function lockedStatusIssues(team: TeamSet[], lang: Lang): Redundancy[] {
+function lockedStatusIssues(team: TeamSet[], lang: Lang): Redundancy[] {
   return team.flatMap(set => {
     const locked = lockedStatusMoves(set);
     if (!locked.length) return [];
@@ -397,12 +397,12 @@ export function lockedStatusIssues(team: TeamSet[], lang: Lang): Redundancy[] {
  * 2026-11-04: da 2 a 1 punto. A 2 allargavano le differenze fra team dello stesso tipo senza seguire torneo/ladder
  * (separazione nello stesso tipo 1,31 → 1,38).
  */
-export const SHARED_WEAK_POINTS = 1;
+const SHARED_WEAK_POINTS = 1;
 /**
  * In doppio (2026-12-09, utente) la debolezza condivisa conta da 3 membri: due membri dello stesso tipo sono spesso voluti
  * (pioggia con due Acqua). Sul banco Gen 9 Doubles OU da 3 membri la prende il 16% dei team veri contro il 37% dei mescolati.
  */
-export const SHARED_WEAK_FROM_DOUBLES = 3;
+const SHARED_WEAK_FROM_DOUBLES = 3;
 /**
  * Buco in Difesa (2026-11-07): −2 per ogni tipo che nessun membro regge nella Coverage di tipi (sul lato peggiore tutti
  * perdono metà vita o più), solo nei team di 6. Sui dati delle partite National Dex è la parte della Difesa che indovina
@@ -433,7 +433,7 @@ export function unanswered(team: TeamSet[], offense: TeamOffense, defense: TeamD
   return { types, threats };
 }
 /** Un membro che ha bisogno di una condizione (meteo, campo, Trick Room) che il team non porta: −3. */
-export const UNMET_POINTS = 3;
+const UNMET_POINTS = 3;
 /**
  * `roomFast`: il membro la cui Trick Room ha già il malus "Trick Room in team veloce"; la sua Trick Room non prende
  * anche "attivatore inutilizzato" (stessa mossa, un malus solo). Meteo e campi inutilizzati restano. In doppio (2026-12-09) la
@@ -503,13 +503,13 @@ export function offensiveCoreBonus(core: OffensiveCore | null, lang: Lang = 'it'
   return [{ text: t(lang, 'rating.bonus.coreOffense', parts), points: OFFENSIVE_CORE_POINTS, catalog: 'coreOffense', parts }];
 }
 
-export function synergyCoreBonus(core: SynergyCore | null, lang: Lang = 'it'): Redundancy[] {
+function synergyCoreBonus(core: SynergyCore | null, lang: Lang = 'it'): Redundancy[] {
   if (!core) return [];
   const parts = { list: core.members.join(', '), n: String(core.attacked) };
   return [{ text: t(lang, 'rating.bonus.coreSynergy', parts), points: SYNERGY_CORE_POINTS, catalog: 'coreSynergy', parts }];
 }
 
-export function controlCoreBonus(core: ControlCore | null, lang: Lang = 'it'): Redundancy[] {
+function controlCoreBonus(core: ControlCore | null, lang: Lang = 'it'): Redundancy[] {
   if (!core) return [];
   const [opener, user] = core.members;
   const parts = { opener, user, via: core.via, uses: core.uses, condition: core.condition ? conditionLabel(core.condition, lang) : '' };
@@ -537,7 +537,7 @@ export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it'
 }
 
 /** Quota dei rivali che il membro più veloce deve superare, coi suoi potenziamenti, perché valga il bonus. */
-export const FAST_MEMBER_MIN = 0.9;
+const FAST_MEMBER_MIN = 0.9;
 export const FAST_MEMBER_POINTS = 1;
 
 /**
@@ -554,7 +554,7 @@ export function fastMemberBonus(members: Pick<MemberSpeed, 'species' | 'own'>[],
 }
 
 /** Compagni (non il portatore) che devono sfruttare un meteo, un campo o Trick Room perché valga il bonus. */
-export const CONDITION_USERS_MIN = 2;
+const CONDITION_USERS_MIN = 2;
 export const CONDITION_USED_POINTS = 1;
 
 /**
@@ -603,7 +603,7 @@ export function gradeFor(score: number, lang: Lang = 'it'): { grade: string; lab
 }
 
 /** Opzioni del voto: `archetype` giudica il team come quel tipo (pesi, livelli dei ruoli, modalità stall), anche se è riconosciuto come un altro. */
-export interface RateOptions {
+interface RateOptions {
   archetype?: Archetype;
 }
 

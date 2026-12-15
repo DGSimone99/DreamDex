@@ -3,7 +3,7 @@ import { HAZARD_MOVES, PIVOT_MOVES } from './roles';
 import type { TeamSet } from './sets';
 
 
-export type LinkKind = 'pivot' | 'batonpass' | 'wish' | 'phazer';
+type LinkKind = 'pivot' | 'batonpass' | 'wish' | 'phazer';
 
 /** Un legame di squadra: `from` fa la mossa, `to` ne approfitta (nomi di battaglia); `move` è il nome inglese della mossa principale. */
 export interface TeamLink { kind: LinkKind; from: string[]; to: string[]; move: string }

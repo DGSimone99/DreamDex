@@ -7,6 +7,7 @@ import { statLines } from './statCalc';
 import { DEFAULT_FORMAT, type FormatId } from './format';
 import { usesMeta } from './analysis';
 import { isLegalIn, tierIn } from './formats';
+import { PARADOX } from './synergy';
 
 /** Velocità finale al livello 100 (IV del set, 31 se non indicati); `scarf` se la Sciarpa Scelta la moltiplica per 1,5. */
 export interface Speed {
@@ -29,15 +30,13 @@ export function speedStat(set: Pick<TeamSet, 'species' | 'item' | 'nature' | 'ev
   return { value: scarf ? Math.floor(withNature * 1.5) : withNature, scarf };
 }
 
-/** Le abilità dei Paradox: alzano la statistica più alta (×1,5 se è la Velocità) con la Booster Energy, il sole o il campo elettrico. */
-export const PARADOX_ABILITIES = new Set(['protosynthesis', 'quarkdrive']);
 
 /**
  * Se Protosynthesis o Quark Drive alzerebbero la Velocità: deve essere la statistica finale più alta (livello 100, EV, IV,
  * natura, senza strumento); a pari valore vince la statistica che viene prima (Attacco, Difesa, Att. Sp., Dif. Sp.), mai la Velocità.
  */
 export function paradoxSpeedBoost(set: Pick<TeamSet, 'species' | 'ability' | 'item' | 'nature' | 'evs' | 'ivs'>): boolean {
-  if (!PARADOX_ABILITIES.has(toID(set.ability))) return false;
+  if (!PARADOX.has(toID(set.ability))) return false;
   const lines = statLines(set);
   const value = (stat: string) => lines.find(l => l.stat === stat)?.value ?? 0;
   const spe = value('spe');

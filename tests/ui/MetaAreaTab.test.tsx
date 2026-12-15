@@ -381,11 +381,11 @@ describe('scheda Meta: la minaccia e i turni', () => {
     const { name, region, closer, first } = long!;
     const dialog = await openTurns(user, region, closer);
     expect(field(dialog)).toHaveAccessibleName(`Campo di lotta: ${first} contro ${name}`);
-    expect(within(dialog).getByRole('button', { name: 'Colpo prima' })).toBeDisabled();
-    await user.click(within(dialog).getByRole('button', { name: 'Colpo dopo' }));
-    expect(within(dialog).getByRole('button', { name: 'Colpo prima' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Azione prima' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Azione dopo' }));
+    expect(within(dialog).getByRole('button', { name: 'Azione prima' })).toBeEnabled();
     // L'ultima linguetta: il turno di chi la chiude
-    const tabs = within(within(dialog).getByRole('navigation', { name: /^I colpi/ })).getAllByRole('button');
+    const tabs = within(within(dialog).getByRole('navigation', { name: /^I turni/ })).getAllByRole('button');
     await user.click(tabs[tabs.length - 1]);
     expect(tabs[tabs.length - 1]).toHaveAttribute('aria-current', 'step');
     expect(field(dialog)).toHaveAccessibleName(`Campo di lotta: ${closer} contro ${name}`);
@@ -402,7 +402,7 @@ describe('scheda Meta: la minaccia e i turni', () => {
     if (beats.length > 1) {
       await user.click(beats[1]);
       expect(beats[1]).toHaveAttribute('aria-current', 'true');
-      expect(within(dialog).getByRole('button', { name: 'Colpo prima' })).toBeEnabled();
+      expect(within(dialog).getByRole('button', { name: 'Azione prima' })).toBeEnabled();
     }
   });
 
@@ -411,13 +411,13 @@ describe('scheda Meta: la minaccia e i turni', () => {
     const { name, region, at } = (await pickWithAlts(user))!;
     const closer = closersOf(region, name)[at]!;
     let dialog = await openTurns(user, region, closer);
-    await user.click(within(dialog).getByRole('button', { name: 'Colpo dopo' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Azione dopo' }));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: `Come la ferma ${closer}` })).toBeNull();
     await user.click(cardAt(region, name, at));
     await user.click(within(fan()).getAllByRole('button', { pressed: false })[0]);
     dialog = await openTurns(user, region, closer);
-    expect(within(dialog).getByRole('button', { name: 'Colpo prima' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Azione prima' })).toBeDisabled();
   });
 });
 

@@ -136,8 +136,8 @@ describe('la giocata migliore', () => {
     expect(seen).toBeGreaterThan(0);
   });
 
-  it('la giocata migliore non cambia (valori registrati; dal 2026-12-01 il voto usa le strade e il sacrificio è già in campo; dal 2026-12-02 il primo ingresso al buio; dal 2026-12-09 Unburden, cali di statistiche e Sucker Punch; dal 2026-12-10 il motore unico)', () => {
-    const before = [76.86657260103831, 67.53207130473527, 86.33870088990503];
+  it('la giocata migliore non cambia (valori registrati; dal 2026-12-01 il voto usa le strade e il sacrificio è già in campo; dal 2026-12-02 il primo ingresso al buio; dal 2026-12-09 Unburden, cali di statistiche e Sucker Punch; dal 2026-12-10 il motore unico; dal 2026-12-15 le mosse pivot solo per uscire)', () => {
+    const before = [76.86657260103831, 67.88788040469103, 86.33870088990503];
     const bestOnly = (k: number) => { const rows = teamBreakthrough(SAMPLE_TEAMS[k].team, fixtureData)!.rows; return rows.reduce((acc, row) => acc + breakScore(row.lost), 0) / rows.length; };
     before.forEach((value, k) => expect(bestOnly(k)).toBeCloseTo(value, 9));
   });

@@ -18,13 +18,13 @@ import { moveAttackMultiplier, TYPES } from './types';
 /** Quanti Pokémon del meta, dal più usato, danno le combinazioni di tipi da coprire. */
 export const TARGET_SCAN = 40;
 /** Un membro copre un bersaglio se lo manda KO in due colpi. */
-export const COVER_HIT = 0.5;
+const COVER_HIT = 0.5;
 /** Sotto questo danno super efficace nessuno ha un vantaggio di tipo vero: è un buco (non arriva al KO in tre colpi). */
 export const HOLE_HIT = 1 / 3;
 /** Tera e mosse Z (una volta a partita) contano un quarto anche nella Coverage, come nel resto dell'Offesa. */
 const ONE_USE_COVER = 0.25;
 /** Profondità: il 1°, 2° e 3° membro che copre un bersaglio valgono 70, 20 e 10%. */
-export const COVERAGE_DEPTH = [0.7, 0.2, 0.1];
+const COVERAGE_DEPTH = [0.7, 0.2, 0.1];
 /**
  * Nel meta come nei tipi, 70/20/10 (2026-11-13, era 50/30/20). Il 50/30/20 serviva quando il punto fisso per membro portava
  * un terzo dei team forti fra 95 e 100; tolto quello, su 710 team National Dex OU il livello resta quello di prima.
@@ -33,7 +33,7 @@ export const META_DEPTH = [0.7, 0.2, 0.1];
 /** I pesi della profondità per la misura: tipi e meta 70/20/10. */
 export const depthWeights = (kind: CoverageKind): number[] => (kind === 'meta' ? META_DEPTH : COVERAGE_DEPTH);
 
-export interface CoverageTarget {
+interface CoverageTarget {
   /** Combinazione di tipi ("Water/Ground") o, senza meta, il tipo. */
   label: string;
   set: Target;
@@ -78,7 +78,7 @@ const typeWeights = new Map<string, number>();
  * Peso tipico del tipo: la mediana (non la media: Celesteela pesa 999 kg) dei completamente evoluti del Pokédex del formato
  * con quel tipo. Serve al manichino: prima era Mew, 4 kg, e Low Kick e Grass Knot facevano sempre 20 di potenza (2026-11-08).
  */
-export function typeWeight(type: string, data: EngineData): number {
+function typeWeight(type: string, data: EngineData): number {
   const format = { ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' };
   const key = `${pokedexOf(format)}|${type}`;
   let weight = typeWeights.get(key);
@@ -105,7 +105,7 @@ const targetsCache = new Map<string, CoverageTarget[]>();
  * più usato e il suo set più comune (difese, abilità e strumento veri). Senza meta: i 18 tipi, stesso peso, il Pokémon medio del tipo.
  */
 /** Coverage di tipi (i 18 tipi, bersaglio neutro) o del meta (i Pokémon più usati). */
-export type CoverageKind = 'types' | 'meta';
+type CoverageKind = 'types' | 'meta';
 
 export function coverageTargets(data: EngineData, kind: CoverageKind = usesMeta(data) ? 'meta' : 'types'): CoverageTarget[] {
   const meta = kind === 'meta' && usesMeta(data);
@@ -133,7 +133,7 @@ export function coverageTargets(data: EngineData, kind: CoverageKind = usesMeta(
   return targets;
 }
 
-export interface TeamCoverage {
+interface TeamCoverage {
   /** 0–100: quota pesata dei bersagli coperti, con la profondità 70/20/10 nei tipi e nel meta. */
   value: number;
   /** Bersagli che nessuno porta al 33%. */

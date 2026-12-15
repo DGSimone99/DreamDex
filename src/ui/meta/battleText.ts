@@ -18,6 +18,8 @@ export interface Shot {
   actor: DuelSide; who: string; move: string | null; chip: string | null; rest: string; why: string[];
   /** `rest` dice solo su chi va il colpo ("su Latios"): nei passi in fila si toglie (2026-12-03, utente: occupa e non serve). */
   onlyTarget?: boolean;
+  /** La causa della pillola `chip` se è uno strumento o un'abilità (nome inglese): apre il suo tooltip (2026-12-15, utente). */
+  kit?: Kit;
 }
 /**
  * L'apertura di un turno: chi muove prima e perché (`why`), con la Velocità di chi muove prima (`a`) e dell'altro (`b`);
@@ -25,9 +27,13 @@ export interface Shot {
  */
 export interface ShotTurn { n: number; text: string; first: DuelSide; why: 'speed' | 'priority' | 'prankster' | 'last'; a: number; b: number }
 /** I pezzi di una riga (vedi Shot). */
-type Parts = Pick<Shot, 'actor' | 'move' | 'chip' | 'rest' | 'onlyTarget'>;
+type Parts = Pick<Shot, 'actor' | 'move' | 'chip' | 'rest' | 'onlyTarget' | 'kit'>;
+export interface Kit { kind: 'item' | 'ability'; name: string }
+/** Lo strumento o l'abilità dietro una causa (Leftovers, Rough Skin...), se è uno solo dei due. */
+const kitOf = (source: string): Kit | undefined => (dex.items.get(source).exists ? { kind: 'item', name: dex.items.get(source).name }
+  : dex.abilities.get(source).exists ? { kind: 'ability', name: dex.abilities.get(source).name } : undefined);
 /** I nomi e i set di chi gioca: un nome per passo (`anon`: il sacrificio senza nome) e la minaccia. */
-export interface ShotNames { me: string[]; foe: string; anon: boolean[]; sets: (TeamSet | undefined)[]; foeSet: TeamSet }
+interface ShotNames { me: string[]; foe: string; anon: boolean[]; sets: (TeamSet | undefined)[]; foeSet: TeamSet }
 
 const pct = (x: number) => Math.round(Math.abs(x) * 100);
 /**
@@ -72,7 +78,7 @@ export function shotsOf(steps: BreakStep[], logs: (DuelLog | null)[], names: Sho
     };
     const plain = (actor: DuelSide, rest: string): Parts => ({ actor, move: null, chip: null, rest });
     const withMove = (actor: DuelSide, name: string, rest = ''): Parts => ({ actor, move: getMove(name)?.name ?? name, chip: null, rest });
-    const withChip = (actor: DuelSide, chip: string, rest = ''): Parts => ({ actor, move: null, chip, rest });
+    const withChip = (actor: DuelSide, chip: string, rest = '', kit?: Kit): Parts => ({ actor, move: null, chip, rest, ...(kit ? { kit } : {}) });
     // Il membro qualsiasi (l'alternativa senza nome): cade senza fare niente
     if (step.anon) { meHp = 0; push({ kind: 'out' }, t('battle.anonKo', { name: me }), { side: 'me', text: 'KO' }, plain('me', t('battle.part.anonKo'))); return; }
     for (const e of log?.events ?? []) {
@@ -162,7 +168,7 @@ export function shotsOf(steps: BreakStep[], logs: (DuelLog | null)[], names: Sho
         case 'touch': {
           const d = lost('foe');
           push(e, t('battle.lose', { who: names.foe, pct: pct(d), source: touchName(e.source, lang) }), { side: 'foe', text: foeHp <= KO ? 'KO' : `−${pct(d)}%` },
-            withChip('foe', touchName(e.source, lang), t('battle.part.touch')));
+            withChip('foe', touchName(e.source, lang), t('battle.part.touch'), kitOf(e.source)));
           break;
         }
         case 'end': {
@@ -171,7 +177,7 @@ export function shotsOf(steps: BreakStep[], logs: (DuelLog | null)[], names: Sho
           if (pct(d) === 0) break;
           const left = e.side === 'me' ? meHp : foeHp;
           push(e, t(d > 0 ? 'battle.lose' : 'battle.gain', { who: who(e.side), pct: pct(d), source }),
-            { side: e.side, text: left <= KO ? 'KO' : d > 0 ? `−${pct(d)}%` : `+${pct(d)}%` }, withChip(e.side, source));
+            { side: e.side, text: left <= KO ? 'KO' : d > 0 ? `−${pct(d)}%` : `+${pct(d)}%` }, withChip(e.side, source, '', kitOf(e.source)));
           break;
         }
         case 'out':
@@ -184,7 +190,7 @@ export function shotsOf(steps: BreakStep[], logs: (DuelLog | null)[], names: Sho
       const gained = Math.min(1, meHp + log.regen) - meHp;
       meHp += gained;
       push({ kind: 'end', side: 'me', source: 'Regenerator', meHp, foeHp }, t('battle.regen', { name: me, pct: pct(gained), ability: gameName('ability', 'Regenerator', lang) }), { side: 'me', text: `+${pct(gained)}%` },
-        withChip('me', gameName('ability', 'Regenerator', lang)));
+        withChip('me', gameName('ability', 'Regenerator', lang), '', { kind: 'ability', name: 'Regenerator' }));
     }
     // Ogni passo ha almeno una riga (per la fila dei membri e per il contatore)
     if (shots.length === first) push({ kind: 'enter', rocks: 0, meHp, foeHp }, t('battle.enter', { name: me }), null, plain('me', t('battle.part.enter')));

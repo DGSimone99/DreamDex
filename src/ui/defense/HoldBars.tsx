@@ -30,9 +30,9 @@ export type HoldPiece = HoldBand;
 type Piece = HoldPiece;
 const PIECE_CLS: Record<Piece, string> = { four: 'hb-4', three: 'hb-3', two: 'hb-2', ohko: 'hb-ohko' };
 /** L'etichetta del pezzo, nella barra e nel tooltip. */
-export const PIECE_TAG: Record<Piece, string> = { four: '4HKO+', three: '3HKO', two: '2HKO', ohko: 'OHKO' };
+const PIECE_TAG: Record<Piece, string> = { four: '4HKO+', three: '3HKO', two: '2HKO', ohko: 'OHKO' };
 /** Regge: gli tolgono meno di metà PS (4HKO+ o 3HKO); è il conto "12/18" e "La reggono N/6". */
-export const isHeld = (b: HoldBand) => b === 'four' || b === 'three';
+const isHeld = (b: HoldBand) => b === 'four' || b === 'three';
 /** La legenda corta dei pezzi (carte, telefono), dalla migliore. */
 export const HOLD_LEGEND: [string, string][] = ORDER.map(b => [b, PIECE_TAG[b]]);
 
@@ -156,7 +156,7 @@ export function TypeAttackers({ formatId }: { formatId: FormatId }) {
  * Un colpo peggiore sotto la barra (squadra chiusa): il tipo o la minaccia, quanto toglie, la sua fascia, il colore della
  * pastiglia (il tipo, o il primo tipo della minaccia) e il contenuto del tooltip (lo stesso delle caselle di Coverage).
  */
-export interface WorstHit { label: string; kind: 'type' | 'mon'; pct: number | null; band: HoldBand; color?: string; tip?: ReactNode }
+interface WorstHit { label: string; kind: 'type' | 'mon'; pct: number | null; band: HoldBand; color?: string; tip?: ReactNode }
 
 /** I tre colpi che fanno più male: prima chi manda KO in un colpo, poi dal danno più alto (a parità, l'ordine dato). */
 export function worstOf<T extends WorstHit>(hits: T[], n = 3): T[] {

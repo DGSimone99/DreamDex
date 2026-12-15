@@ -72,7 +72,7 @@ export interface CandidateFilters {
   favoritesOnly: boolean;
 }
 
-export type TierFilter = 'all' | 'legal' | 'uber' | 'ou' | 'uu' | 'ru' | 'nfe';
+type TierFilter = 'all' | 'legal' | 'uber' | 'ou' | 'uu' | 'ru' | 'nfe';
 /** Includere, escludere o mostrare solo una categoria (leggendari e misteriosi, Mega). */
 export type Inclusion = 'all' | 'none' | 'only';
 
@@ -83,7 +83,7 @@ export const EMPTY_FILTERS: CandidateFilters = {
 
 /** Soglie del filtro "Uso nel meta". */
 export const COMMON_USAGE = 0.05;
-export const NICHE_USAGE = 0.01;
+const NICHE_USAGE = 0.01;
 
 /** Quanti filtri sono attivi (la ricerca per nome non conta). */
 export function activeFilterCount(f: CandidateFilters): number {
@@ -125,7 +125,7 @@ function matchesTier(speciesName: string, tier: TierFilter, format: Format): boo
   }
 }
 
-export function matchesFilters(candidate: { species: string; set: TeamSet }, f: CandidateFilters, data: EngineData, format: Format): boolean {
+function matchesFilters(candidate: { species: string; set: TeamSet }, f: CandidateFilters, data: EngineData, format: Format): boolean {
   const { set } = candidate;
   const rules = formatRules(format.formatId);
   const query = toID(f.query);

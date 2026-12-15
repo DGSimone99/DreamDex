@@ -8,7 +8,7 @@ import { elide, roleIn } from './roleText';
  * frase d'uso delle tessere. I numeri vengono dalle strade del motore (route.options) e dai diari (duelLog).
  */
 export type ShownKind = 'pivot' | 'chip' | 'any' | 'field' | 'direct';
-export interface ShownOption {
+interface ShownOption {
   kind: ShownKind; option: RouteOption;
   /** La più economica fra quelle vere (il membro qualsiasi non conta nel voto): scelta all'apertura. */
   best: boolean;

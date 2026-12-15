@@ -38,14 +38,14 @@ export const UBERS_RULES: FormatRules = { ...DEFAULT_RULES, offensiveWallBulk: 1
 export const UU_RULES: FormatRules = { ...DEFAULT_RULES, strengthPool: 'uu' };
 
 /** Gen 9: le regole di sempre (il bonus Tera è stato tolto il 2026-11-07). */
-export const GEN9_RULES: FormatRules = { ...DEFAULT_RULES };
+const GEN9_RULES: FormatRules = { ...DEFAULT_RULES };
 
 /** Gen 9 Ubers e UU: le regole di National Dex Ubers e UU (UU confrontato coi Pokémon di Gen 9 UU). */
-export const GEN9_UBERS_RULES: FormatRules = { ...UBERS_RULES };
-export const GEN9_UU_RULES: FormatRules = { ...UU_RULES, strengthPool: 'gen9uu' };
+const GEN9_UBERS_RULES: FormatRules = { ...UBERS_RULES };
+const GEN9_UU_RULES: FormatRules = { ...UU_RULES, strengthPool: 'gen9uu' };
 
 /** Gen 9 AG: le soglie di muro di Ubers (Arceus e Kingambit hanno bulk naturale da muro senza esserlo); il resto come Gen 9. */
-export const GEN9_AG_RULES: FormatRules = { ...GEN9_RULES, wallIndex: UBERS_RULES.wallIndex };
+const GEN9_AG_RULES: FormatRules = { ...GEN9_RULES, wallIndex: UBERS_RULES.wallIndex };
 
 /** Doppio: un tipo di team solo; il resto come le regole di sempre. */
 export const DOUBLES_RULES: FormatRules = { ...DEFAULT_RULES, typeRule: 'oneType' };

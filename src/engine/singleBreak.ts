@@ -27,7 +27,7 @@ import type { TeamSet } from './sets';
 
 const EPS = 1e-9;
 /** I turni di ogni scontro, come EXCHANGE_TURNS del vecchio. */
-export const SINGLE_TURNS = 12;
+const SINGLE_TURNS = 12;
 const SCREEN_MOVES = ['reflect', 'lightscreen', 'auroraveil'];
 /** Chi fa entrare un compagno gratis: i pivot dei ruoli e Baton Pass. */
 const PIVOT_MOVES = new Set([...PIVOTS, 'batonpass']);
@@ -134,8 +134,8 @@ const stateText = ({ foe: f, field: d }: State) => (f
 const ends = (o: Outcome) => !o.dies || o.kills;
 const resultOf = (o: Outcome): BreakStep['result'] => (o.kills ? 'closes' : o.dies ? 'ko' : 'stops');
 
-export interface SingleRow { species: string; set: TeamSet; lost: number; score: number; steps: BreakStep[]; front: number[]; routes: BreakRoute[] }
-export interface SingleBreakthrough { value: number; rows: SingleRow[] }
+interface SingleRow { species: string; set: TeamSet; lost: number; score: number; steps: BreakStep[]; front: number[]; routes: BreakRoute[] }
+interface SingleBreakthrough { value: number; rows: SingleRow[] }
 
 interface Ctx {
   team: TeamSet[]; threat: TeamSet; tera: boolean; wonder: ClashSetup['wonder']; remover: string | null;
@@ -524,7 +524,7 @@ function contexts(known: TeamSet[], data: EngineData): (threat: TeamSet) => Ctx 
 }
 
 /** I fatti del ruolo di un membro contro una minaccia (vedi memberRoles): il ruolo da solo e i due scambi che lo danno. */
-export interface SingleRoleFacts { role: Exclude<MemberRole, 'inPlay' | 'chip'>; onHit: DuelFacts; free: DuelFacts; faster: boolean; priority: boolean; freeAfter: number }
+interface SingleRoleFacts { role: Exclude<MemberRole, 'inPlay' | 'chip'>; onHit: DuelFacts; free: DuelFacts; faster: boolean; priority: boolean; freeAfter: number }
 const ROLE_ORDER: Exclude<MemberRole, 'inPlay' | 'chip'>[] = ['counter', 'wall', 'revenge', 'check', 'avoid'];
 const factsOf = (o: Outcome): DuelFacts => ({ dies: o.dies, kills: o.kills, hp: o.hp, dealt: o.dealt });
 /**

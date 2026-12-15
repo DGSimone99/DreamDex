@@ -19,7 +19,7 @@ import type { MoveProposal } from '../ui/TeamPanel';
 import type { DoneNote, UndoAction } from '../ui/UndoToast';
 
 /** Una modifica del team che si può annullare: vale finché il team resta quello lasciato dall'azione. */
-export type TeamUndo = UndoAction & { before: TeamSet[]; after: TeamSet[]; choice?: FormatChoice };
+type TeamUndo = UndoAction & { before: TeamSet[]; after: TeamSet[]; choice?: FormatChoice };
 
 /**
  * Il team, salvato nel browser col formato, e quello che gli sta attorno: il membro da sostituire, la proposta di mossa

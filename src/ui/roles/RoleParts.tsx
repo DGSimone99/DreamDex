@@ -26,7 +26,7 @@ export function reasonText(r: SubRoleReason, t: T): string {
 }
 
 /** La nota dopo il motivo: pivot offensivo o difensivo (se chi lo porta è un muro), "misto" per chi attacca da entrambi i lati. */
-export function kindNote(key: LevelKey, h: RoleHolder, roles: TeamRoles, team: TeamSet[], t: T): string {
+function kindNote(key: LevelKey, h: RoleHolder, roles: TeamRoles, team: TeamSet[], t: T): string {
   const m = roles.members[h.slot];
   if (key === 'pivot') {
     const v = m?.credited ?? m?.values ?? {};

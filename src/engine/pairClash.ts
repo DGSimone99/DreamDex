@@ -37,12 +37,12 @@ const MAX_UPS = 4;
 export const PLAN_LIMIT = 24;
 
 /** Chi colpire: tutti e due sul primo avversario, tutti e due sul secondo, o ognuno su quello a cui fa più male. */
-export type TargetPlan = 'first' | 'second' | 'split';
+type TargetPlan = 'first' | 'second' | 'split';
 /**
  * La mossa ad area che colpisce anche il compagno (Terremoto, Discharge, Surf): 'use' a turni alterni, col compagno che
  * si protegge (Protect non riesce due turni di fila); 'hurt' sempre, e il compagno prende il danno; 'avoid' mai.
  */
-export type AllyHitPlan = 'use' | 'hurt' | 'avoid';
+type AllyHitPlan = 'use' | 'hurt' | 'avoid';
 export interface SidePlan {
   target: TargetPlan;
   allyHit: AllyHitPlan;
@@ -96,6 +96,11 @@ export interface ClashResult {
   stopped: boolean;
   /** Membri persi da mine fino alla caduta della minaccia (KO = 1, altrimenti la vita persa); 2 se non fermata. */
   lost: number;
+  /**
+   * I membri persi davvero, da mostrare (2026-12-15, utente: due KO devono dire 2): come `lost` ma senza lo sconto sul danno
+   * del compagno della minaccia (`mateWeight`) e senza il costo del muro, e anche quando non la ferma. `lost` resta per il voto.
+   */
+  shownLost?: number;
   /** Vita rimasta (0–1) ai due di mine, nell'ordine dato. */
   hp: [number, number];
   /** Chi di mine ha dato il colpo che l'ha mandata KO (0 o 1); null se non fermata o se l'ha fatta cadere altro. */
@@ -119,7 +124,7 @@ export interface ClashResult {
   enter?: [ClashEntry | null, ClashEntry | null];
 }
 /** Un posto dei nostri cambiato: chi c'è alla fine e quando è entrato; chi era partito è caduto (`ko`) o uscito, al turno `out`. */
-export interface ClashEntry { set: TeamSet; turn: number; ko: boolean; out: number }
+interface ClashEntry { set: TeamSet; turn: number; ko: boolean; out: number }
 /**
  * Lo stato della minaccia fra uno scontro e il prossimo (singolo, 2026-12-10): resta in campo mentre i nostri si
  * alternano. I turni sono quelli che restano dal turno 1 del prossimo scontro.
@@ -153,7 +158,9 @@ export interface ClashStart {
  * (0–1) dei quattro posti prima e dopo; chi ha perso vita in un'azione l'ha presa da lei (o se l'è tolta da solo).
  */
 export type PairEvent =
-  | { kind: 'turn'; n: number }
+  /** `field`: il meteo e il terreno a inizio turno (2026-12-15, per lo sfondo dei turni), assente se non c'è niente. */
+  /** `speeds`: la Velocità di ognuno dei quattro posti a inizio turno (0 se vuoto), per il badge sotto lo sprite (2026-12-15, utente). */
+  | { kind: 'turn'; n: number; field?: FieldCondition[]; speeds?: number[]; room?: boolean }
   /** Un'azione: la mossa (nome inglese), su chi (un posto, 'spread' se ad area), chi si è protetto, se è andata a vuoto (mossa vuota: nessun colpo utile). */
   | { kind: 'act'; at: number; move: string; to: number | 'spread' | null; blocked?: number[]; fail?: true; before: number[]; after: number[] }
   | { kind: 'skip'; at: number; why: 'sleep' | 'flinch' }
@@ -174,12 +181,10 @@ export interface ClashSetup {
    */
   bench?: TeamSet[];
   /**
-   * La riserva del meta (prova 2026-12-10, utente): entra a fine turno al posto del primo dei due che cade, la minaccia o
-   * il suo compagno. Senza, nessuno li sostituisce.
+   * La riserva del meta (2026-12-10, utente): entra a fine turno al posto del compagno della minaccia se cade (la minaccia
+   * caduta chiude lo scontro). Senza, nessuno li sostituisce.
    */
   foeBench?: TeamSet | null;
-  /** 'partner': la riserva entra solo al posto del compagno (la minaccia caduta chiude lo scontro); 'first': di chi cade prima. */
-  foeBenchFor?: 'partner' | 'first';
   /**
    * Dopo il KO della minaccia (prova 2026-12-10, utente): senza, lo scontro finisce nell'istante in cui cade; 0 finisce il
    * turno in corso (chi doveva ancora muovere muove); n gioca anche n turni dopo. I membri persi contano fino alla fine.
@@ -281,6 +286,12 @@ interface Attack { move: string; idx: number; priority: number; spread: boolean;
   selfLoss: number; contact: boolean; punch: boolean; hits: number; knock: boolean;
   /** Fa uscire chi la usa dopo il colpo (U-turn, Volt Switch, Flip Turn). */
   pivot: boolean;
+  /**
+   * Messa da parte (2026-12-15, utente: Alomomola usava Flip Turn quattro volte contro Charizard restando in campo): una
+   * mossa pivot si usa solo quando il piano è uscire, e allora si esce davvero. Se no attacca con le altre; se è il suo unico
+   * attacco non attacca (usa le mosse di stato o non fa danno), anche questo come in una lotta vera.
+   */
+  spare: boolean;
   /** Quanto abbassa sempre (100%) le statistiche di chi colpisce: Icy Wind −1 Velocità, Snarl −1 Attacco Speciale…; o null. */
   foeDrop: { atk: number; spa: number; spe: number } | null }
 /** Uno dei quattro in campo: 0 e 1 sono mine, 2 è la minaccia, 3 il suo compagno. */
@@ -431,11 +442,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
   // campo del set stesso non contano finché non le usa
   const carriers = conditions.map(c => FIELD_CARRIERS[c]);
   const grassy = conditions.includes('grassyterrain');
-  const fighters = sets.map((plain, at): Fighter | null => {
-    if (!plain) return null;
-    // Ditto con Imposter dei nostri diventa la minaccia; le rocce lo colpiscono prima (da Ditto). Già in campo quando lei
-    // entra (singolo senza ingresso) resta com'era: si è trasformato nell'avversario di prima
-    const copies = sideAt(at) === 0 && abilityOf(plain) === 'imposter' && !!setup.foes[0] && !(last === 2 && at === 0);
+  const build = (plain: TeamSet, at: number, copies: boolean): Fighter => {
     const set = copies ? transformedSet(plain, setup.foes[0]) as TeamSet : plain;
     const moves = ids(set);
     const redirect = moves.find(m => REDIRECT_MOVES.has(m)) as Fighter['redirect'] | undefined;
@@ -450,7 +457,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
         move, idx: attacks.length, priority: data.priority + (data.id === 'grassyglide' && grassy && onGround ? 1 : 0),
         spread: SPREAD_TARGETS.has(data.target), allAdj: data.target === 'allAdjacent', physical: data.category === 'Physical', multi: multiHit(move), self, ifAttacked: ifAttacked(move), foeDrop: foeDropOf(data),
         halves: HALVING.has(data.id), passSub: !!data.flags.sound || !!data.flags.bypasssub || ability === 'infiltrator',
-        selfLoss: moveSelfLoss(move, ability), contact: !!data.flags.contact, punch: !!data.flags.punch, hits: hitsOf(move), knock: data.id === 'knockoff', pivot: data.selfSwitch === true,
+        selfLoss: moveSelfLoss(move, ability), contact: !!data.flags.contact, punch: !!data.flags.punch, hits: hitsOf(move), knock: data.id === 'knockoff', pivot: data.selfSwitch === true, spare: data.selfSwitch === true,
       });
     }
     // Schermi: Aurora Veil solo con la neve in campo; Light Clay li allunga
@@ -499,6 +506,25 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
       grounded: onGround, sash: holdsSash(set), noFlinch: NO_FLINCH.has(ability) || item === 'covertcloak',
       noPowder: typesOf(set).includes('Grass') || NO_POWDER.has(ability) || item === 'safetygoggles',
     };
+  };
+  // La scheda di un lottatore dipende solo dal set, dal campo, dal lato e dalle rocce: si fa una volta e si copia in ogni
+  // arena col suo posto (2026-12-15, velocità: prima si rifaceva per ogni scontro). Ogni arena ha le sue copie
+  // (Intimidate cambia atk e spa)
+  const fieldKey = conditions.join(',');
+  const fighters = sets.map((plain, at): Fighter | null => {
+    if (!plain) return null;
+    // Ditto con Imposter dei nostri diventa la minaccia; le rocce lo colpiscono prima (da Ditto). Già in campo quando lei
+    // entra (singolo senza ingresso) resta com'era: si è trasformato nell'avversario di prima
+    const copies = sideAt(at) === 0 && abilityOf(plain) === 'imposter' && !!setup.foes[0] && !(last === 2 && at === 0);
+    const side = sideAt(at);
+    const key = `${setNum(plain)}|${copies ? setNum(setup.foes[0]!) : '-'}|${fieldKey}|${side}|${side === 0 && setup.rocks ? `r${setup.remover ?? ''}` : ''}`;
+    let base = fighterParts.get(key);
+    if (!base) {
+      base = build(plain, at, copies);
+      if (fighterParts.size >= FIGHTER_LIMIT) fighterParts.clear();
+      fighterParts.set(key, base);
+    }
+    return { ...base, id: at, at, side, slot: (at > 3 ? 0 : at % 2) as 0 | 1, atk: 0, spa: 0, noTaunt: tauntImmune(base.set, at < 4 ? sets[at ^ 1] : null) };
   });
   // Intimidate: all'inizio, sui due avversari. Nel singolo solo quello di chi entra per ultimo: l'altro era già in campo
   for (const f of fighters.slice(0, 4)) {
@@ -582,6 +608,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
     if (known) return known === 1 ? null : fighters[a]!.attacks[known - 2];
     let best: Attack | null = null, top = 0;
     for (const attack of fighters[a]!.attacks) {
+      if (attack.spare) continue;
       if (noAlly && attack.allAdj && hurtsAlly(a, ally)) continue;
       const x = dmg(a, attack.idx, d, many && attack.spread, ups);
       if (x > top) { top = x; best = attack; }
@@ -619,6 +646,9 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
   return self;
 }
 
+/** Le schede dei lottatori già fatte (vedi arenaOf), per set, campo, lato e rocce, con un limite. */
+const fighterParts = new Map<string, Fighter>();
+const FIGHTER_LIMIT = 20_000;
 const arenas = new WeakMap<ClashSetup, Arena>();
 /**
  * Nel singolo l'arena è la stessa per chi entra su un colpo e chi entra gratis (conta solo chi è entrato per ultimo):
@@ -688,7 +718,7 @@ const PLAN_SHARE_LIMIT = 50_000;
 function sharedPlans(setup: ClashSetup, side: 0 | 1): SidePlan[] {
   const num = (set: TeamSet | null | undefined) => (set ? setNum(set) : '-');
   const key = `${side}|${setup.helps ? 1 : 0}|${lastIn(setup)}|${setup.tera ? 1 : 0}|${num(setup.mine[0])},${num(setup.mine[1])},${num(setup.foes[0])},${num(setup.foes[1])}`
-    + `|${side === 0 ? setup.bench?.length ?? 0 : setup.foeBench ? setup.foeBenchFor ?? 'u' : 0}`;
+    + `|${side === 0 ? setup.bench?.length ?? 0 : setup.foeBench ? 1 : 0}`;
   let plans = planShare.get(key);
   if (!plans) {
     if (planShare.size >= PLAN_SHARE_LIMIT) planShare.clear();
@@ -714,7 +744,7 @@ function plansFor(setup: ClashSetup, side: 0 | 1): SidePlan[] {
   const bench = side === 0 ? setup.bench?.length ?? 0 : 0;
   // Il meta (2026-12-11, utente): il compagno della minaccia può lasciare il posto alla riserva, come facciamo noi (meteo,
   // Intimidate di nuovo); la minaccia non esce mai
-  const foeSwap = side === 1 && !!setup.foeBench && setup.foeBenchFor !== 'first';
+  const foeSwap = side === 1 && !!setup.foeBench;
   const outs = (f: Fighter): number[] => (side === 0 ? Array.from({ length: bench }, (_, to) => to) : foeSwap && f.slot === 1 ? [0] : []);
   // Al turno 1 o 2, solo col pivot (chi ha U-turn, Teleport, Parting Shot…): si esce dal campo solo cadendo o così
   // (2026-12-14, utente: "il cambio è solo se cade o in caso di pivot", prima per il compagno della minaccia, poi anche per
@@ -907,6 +937,13 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   const mateHit = new Map<number, number>();
   const eased = (id: number, loss: number) => (mateCut > 0 ? Math.max(0, loss - mateCut * (mateHit.get(id) ?? 0)) : loss);
   const awayLoss = () => { let total = 0; for (const [id, v] of away) total += eased(id, v); return total; };
+  /** I membri persi davvero (vedi ClashResult.shownLost): chi è caduto, la vita persa da chi è in campo e da chi è uscito. */
+  const realLost = () => {
+    let total = gone;
+    for (const p of [0, 1]) if (F[p]) total += hp[p] > EPS ? Math.max(0, 1 - hp[p] - (F[p]!.regen ? REGENERATOR : 0)) : 1;
+    for (const v of away.values()) total += v;
+    return total;
+  };
   // Regenerator (dal singolo): chi resta in piedi recupera un terzo quando esce, alla fine
   const onField = (p: number) => (!F[p] ? 0 : eased(F[p]!.id, hp[p] > EPS ? Math.max(0, 1 - hp[p] - (F[p]!.regen ? REGENERATOR : 0)) : 1));
   /** Il set con cui il nostro al posto `p` è stato dato (Ditto: prima di trasformarsi). */
@@ -931,6 +968,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     ...entries(),
     stopped, turns, closer: stopped ? closer : null, by: stopped ? holder(closer) : null, threatHp: down >= 0 ? 0 : Math.max(0, hp[2]), dealt: dealtFoe, foe: foeNow(turns), field: fieldNow(turns),
     lost: stopped ? Math.min(LOST_FOR_ZERO, spent + onField(0) + onField(1) + awayLoss()) : LOST_FOR_ZERO,
+    shownLost: realLost(),
     hp: [Math.max(0, hp[0]), Math.max(0, hp[1])],
   });
   /** Persi i membri per lo zero: se la minaccia era già caduta (turni in più) è fermata, ma coi membri persi. */
@@ -946,7 +984,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     const wall = [0, 1].find(p => F[p] && hp[p] > EPS) ?? 0;
     const share = (p: number) => (p === wall ? Math.min(1, kept(p) + STALL_COST * (1 - progress)) : kept(p));
     return { ...entries(), stopped: true, turns, closer: null, by: holder(null), threatHp: Math.max(0, hp[2]), hp: [Math.max(0, hp[0]), Math.max(0, hp[1])], dealt: dealtFoe, foe: foeNow(turns), field: fieldNow(turns),
-      lost: Math.min(LOST_FOR_ZERO, spent + share(0) + share(1) + awayLoss()) };
+      lost: Math.min(LOST_FOR_ZERO, spent + share(0) + share(1) + awayLoss()), shownLost: realLost() };
   };
   // Chi vuole colpire ognuno ('split': l'avversario a cui fa più male, deciso all'inizio) e chi si protegge con 'use'
   const want = [0, 0, 0, 0];
@@ -1012,7 +1050,25 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
       else slowed[t] = clampStage(slowed[t] + r);
     } else if (item === 'custapberry') custap[t] = true;
     if (F[t]!.ability === 'cheekpouch') hp[t] = Math.min(1, hp[t] + 1 / 3);
-    if (said(t) && Math.abs(hp[t] - b0) > EPS) say({ kind: 'end', side: sideOf(t), source: F[t]!.set.item, ...life() });
+    if (said(t) && Math.abs(hp[t] - b0) > EPS) {
+      if (held) held.push({ t, gain: hp[t] - b0 });
+      else say({ kind: 'end', side: sideOf(t), source: F[t]!.set.item, ...life() });
+    }
+  };
+  /**
+   * La bacca che scatta durante un colpo (Sitrus sotto metà) si dice DOPO la riga del colpo (2026-12-15, utente: nei turni
+   * la cura usciva prima del colpo e sembrava un danno). `held` raccoglie le cure durante `hurt`; `sayHit` scrive il colpo
+   * con la vita senza la cura, poi la riga della bacca. Solo il diario: la vita vera non cambia.
+   */
+  let held: { t: number; gain: number }[] | null = null;
+  const sayHit = (make: () => DuelEvent | null) => {
+    const list = held ?? [];
+    held = null;
+    for (const h of list) hp[h.t] -= h.gain;
+    const e = make();
+    if (e) say(e);
+    for (const h of list) hp[h.t] += h.gain;
+    for (const h of list) say({ kind: 'end', side: sideOf(h.t), source: F[h.t]!.set.item, ...life() });
   };
   /** `t` mangia la sua bacca: l'effetto, poi lo strumento non c'è più; Cud Chew la rimangia alla fine del turno dopo. */
   const eat = (t: number) => {
@@ -1152,7 +1208,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     // Sucker Punch solo su chi attacca in questo turno: chi lo ha sa cosa fa il bersaglio (2026-12-09); Destiny Bond è
     // una mossa di stato, e lo fa fallire (2026-12-10)
     const quiet = kind[target] !== K_ATTACK || bondsNow(target) || (movedNow & (1 << target)) !== 0;
-    const usable = (attack: Attack) => attack.priority > 0 && !(quiet && attack.ifAttacked) && !(arena.psychic && F[target]!.grounded) && !prioWall(target) && !(noAlly[at] && attack.allAdj && hurtsP(at));
+    const usable = (attack: Attack) => !attack.spare && attack.priority > 0 && !(quiet && attack.ifAttacked) && !(arena.psychic && F[target]!.grounded) && !prioWall(target) && !(noAlly[at] && attack.allAdj && hurtsP(at));
     // La priorità per chiudere (dal singolo): se una mossa con priorità la manda KO adesso, quella
     for (const attack of F[at]!.attacks) if (usable(attack) && power(at, attack, target, many && attack.spread) >= hp[target] - EPS) return attack;
     // La priorità per colpire prima di cadere (2026-12-10, dal singolo vecchio): chi è più lento e cadrebbe in questo turno
@@ -1170,6 +1226,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     }
     let best: Attack | null = null, top = 0;
     for (const attack of F[at]!.attacks) {
+      if (attack.spare) continue;
       if (noAlly[at] && attack.allAdj && hurtsP(at)) continue;
       if (quiet && attack.ifAttacked) continue;
       const v = attack.halves ? power(at, attack, target, false) : dmgP(at, attack.idx, target, many && attack.spread, boosted[at]) * weaken(at, attack.physical) / (attack.knock && knocked[target] ? 1.5 : 1);
@@ -1387,8 +1444,9 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
       if (o.choice) locked[q] = a;
       // Gli schermi già su dalla nostra parte (messi da un compagno prima) valgono anche sul colpo d'entrata (2026-12-10)
       const dealt = power(q, a, 0, false) * ((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? screenCut : 1);
+      held = [];
       hurt(0, dealt, a.multi, q, a.idx, a.physical);
-      if (said(q)) say({ kind: 'move', side: 'foe', move: nameOf(a.move), damage: dealt, ...life(), ...rangeOf(q, a.move, 0, dealt), onEntry: true, ...((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? { screened: true as const } : {}) });
+      sayHit(() => (said(q) ? { kind: 'move', side: 'foe', move: nameOf(a.move), damage: dealt, ...life(), ...rangeOf(q, a.move, 0, dealt), onEntry: true, ...((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? { screened: true as const } : {}) } : null));
       if (dealt > EPS) {
         if (a.contact && F[0]!.touch > 0 && !(a.punch ? o.noTouchPunch : o.noTouch)) {
           hp[q] -= o.onePs ? hp[q] : F[0]!.touch * a.hits;
@@ -1459,7 +1517,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     clock = turn - 1;
     const roomActive = roomOn && turn >= roomFrom && turn <= roomUntil;
     nowTurn = turn; roomNow = roomActive;
-    if (PL) pairSay({ kind: 'turn', n: turn });
+    if (PL) pairSay({ kind: 'turn', n: turn, ...(field.length ? { field: [...field] } : {}), ...(roomActive ? { room: true } : {}), speeds: [0, 1, 2, 3].map(q => (F[q] && hp[q] > EPS ? Math.round(speedOf(q)) : 0)) });
     const odd = turn % 2 === 1;
     // Il cambio al turno 1: esce (Regenerator: un terzo) e entra quello della panchina, che prende i colpi del turno
     let switched = 0;
@@ -1696,8 +1754,9 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
         if (hp[target] <= EPS || (guarded & (1 << target)) || (arena.psychic && F[target]!.grounded) || prioWall(target)) { if (cur && !cur.blocked) cur.fail = true; continue; }
         const dealt = dmgP(at, f.attacks.length, target, false) * cutPhys * (roll ? (f.side === 0 ? roll.me : roll.foe) : 1);
         const hadSub = subHp[target] > EPS;
+        held = [];
         hurt(target, dealt, false, at, f.attacks.length, true);
-        if (me) say({ kind: 'move', side, move: 'Fake Out', damage: dealt, ...life(), ...rangeOf(at, 'Fake Out', target, dealt), ...(cutPhys < 1 ? { screened: true as const } : {}) });
+        sayHit(() => (me ? { kind: 'move', side, move: 'Fake Out', damage: dealt, ...life(), ...rangeOf(at, 'Fake Out', target, dealt), ...(cutPhys < 1 ? { screened: true as const } : {}) } : null));
         if (dealt > EPS && F[target]!.touch > 0 && !f.noTouch) {
           hp[at] -= F[target]!.touch;
           if (me) say(side === 'foe' ? { kind: 'touch', source: touchName(target), foeHp: Math.max(0, hp[2]) } : { kind: 'end', side, source: touchName(target), ...life() });
@@ -1777,13 +1836,12 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
           if (z > dealt + EPS) { dealt = z; zUsed[at] = true; zNow = true; }
         }
         bondHit = -1;
+        held = [];
         hurt(t, dealt, attack.multi, at, attack.idx, attack.physical);
         if (t === 2 && f.side === 0 && down < 0) dealtFoe += dealt;
         const logs = me && said(t);
-        if (logs) {
-          say({ kind: 'move', side, move: nameOf(attack.move), damage: dealt, ...life(), ...rangeOf(at, attack.move, t, dealt, zNow), ...(screen < 1 ? { screened: true as const } : {}) });
-          if (bondHit >= 0) say({ kind: 'bond', side: sideOf(bondHit), both: true });
-        }
+        sayHit(() => (logs ? { kind: 'move', side, move: nameOf(attack.move), damage: dealt, ...life(), ...rangeOf(at, attack.move, t, dealt, zNow), ...(screen < 1 ? { screened: true as const } : {}) } : null));
+        if (logs && bondHit >= 0) say({ kind: 'bond', side: sideOf(bondHit), both: true });
         dropOn(t, attack);
         if (dealt > EPS) {
           const d = F[t]!;
@@ -1897,8 +1955,8 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     // (non se lo scontro finisce adesso: entrerebbe a cose fatte, e i membri persi sono gli stessi)
     const ending = down >= 0 && turn >= down + after;
     for (const p of [0, 1]) if (!ending && F[p] && hp[p] <= EPS && left.length) { enter(p, turn, roomOn && turn + 1 >= roomFrom && turn + 1 <= roomUntil); last = Math.max(last, turn + turnsN); }
-    // La riserva del meta al posto del primo dei due che è caduto (la minaccia prima, se cadono insieme)
-    if (foeLeft) for (const p of setup.foeBenchFor === 'partner' ? (down < 0 ? [3] : []) : [2, 3]) if (F[p] && hp[p] <= EPS) { const from = foeLeft; foeLeft = null; place(p, from); if (PL) pairSay({ kind: 'enter', at: p, species: F[p]!.set.species, hp: Math.max(0, hp[p]), why: 'ko' }); break; }
+    // La riserva del meta al posto del compagno caduto, finché la minaccia è in piedi
+    if (foeLeft && down < 0 && F[3] && hp[3] <= EPS) { place(3, foeLeft); foeLeft = null; if (PL) pairSay({ kind: 'enter', at: 3, species: F[3]!.set.species, hp: Math.max(0, hp[3]), why: 'ko' }); }
     // Caduta la minaccia: i turni in più, finché resta qualcuno del meta in piedi
     if (down >= 0) {
       if (turn >= down + after || ![2, 3].some(q => F[q] && hp[q] > EPS)) return result(true, down, downBy);
@@ -1916,38 +1974,51 @@ export function clash(setup: ClashSetup): ClashResult {
   const mine = plansOf(setup, 0), foes = plansOf(setup, 1);
   let best: ClashResult | null = null;
   let bestWorth = Infinity, bestAt = -1, bestFoe = -1;
-  // Prima la risposta del meta che ha appena battuto un nostro piano: di solito batte anche il prossimo, e il piano si
-  // scarta dopo uno scontro solo. E prima il nostro piano che ha vinto l'ultima volta con gli stessi piani (2026-12-14).
-  // Stesso esito di prima: a pari valore vince il piano che viene prima nell'elenco, per noi e per il meta.
-  const order = foes.map((_, k) => k);
+  // Il valore di un nostro piano è la risposta del meta peggiore per lui; vince il piano col valore più basso (a pari,
+  // il primo dell'elenco), e fra le risposte a pari valore conta la prima dell'elenco. L'ordine in cui si provano non
+  // cambia l'esito, cambia solo quante partite si possono saltare (2026-12-15, velocità):
+  // - le risposte del meta, nell'ordine dell'ultimo scontro con gli stessi piani: prima quella che ha scartato un piano;
+  // - ogni nostro piano gioca prima contro la risposta più forte (`lead`), poi si provano dal più promettente: trovato
+  //   presto un piano buono, gli altri si scartano con quella partita sola.
+  const order = foeOrder.get(foes)?.slice() ?? foes.map((_, k) => k);
+  const lead = order[0];
+  const opening = mine.map(m => playClash(setup, m, foes[lead]));
+  const openWorth = opening.map(worth);
   const hint = bestHint.get(mine) ?? 0;
-  for (let j = 0; j < mine.length; j++) {
-    const at = j === 0 ? hint : j <= hint ? j - 1 : j;
+  const tries = mine.map((_, at) => at).sort((a, b) => openWorth[a] - openWorth[b] || Number(b === hint) - Number(a === hint) || a - b);
+  for (const at of tries) {
+    // Già la risposta più forte lo rende peggiore del piano migliore trovato: scartato senza altre partite
+    if (openWorth[at] > bestWorth || (openWorth[at] === bestWorth && at > bestAt)) continue;
     const m = mine[at];
-    let worst: ClashResult | null = null;
-    let worstWorth = -Infinity, worstAt = -1;
+    let worst: ClashResult | null = opening[at];
+    let worstWorth = openWorth[at], worstAt = lead;
+    let cut = false;
     for (let n = 0; n < order.length; n++) {
       const k = order[n];
+      if (k === lead) continue;
       const r = playClash(setup, m, foes[k]);
       const w = worth(r);
       if (w > worstWorth || (w === worstWorth && k < worstAt)) { worst = r; worstWorth = w; worstAt = k; }
       // Già peggio del piano migliore trovato: inutile cercare ancora
       if (worstWorth > bestWorth || (worstWorth === bestWorth && at > bestAt)) {
         if (n > 0) { order.splice(n, 1); order.unshift(k); }
+        cut = true;
         break;
       }
     }
-    if (worstWorth < bestWorth || (worstWorth === bestWorth && at < bestAt)) { best = worst; bestWorth = worstWorth; bestAt = at; bestFoe = worstAt; }
+    if (!cut && (worstWorth < bestWorth || (worstWorth === bestWorth && at < bestAt))) { best = worst; bestWorth = worstWorth; bestAt = at; bestFoe = worstAt; }
   }
   if (bestAt >= 0) bestHint.set(mine, bestAt);
-  if (best) winners.set(best, [mine[bestAt], foes[bestFoe]]);
-  return best!;
+  foeOrder.set(foes, order);
+  return (best && winners.set(best, [mine[bestAt], foes[bestFoe]]), best!);
 }
 /** I due piani dello scontro scelto da `clash` (il nostro migliore, la risposta del meta peggiore per lui): per rigiocarlo. */
 const winners = new WeakMap<ClashResult, [SidePlan, SidePlan]>();
 export const clashPlans = (r: ClashResult): [SidePlan, SidePlan] | undefined => winners.get(r);
 /** Il nostro piano che ha vinto l'ultima volta, per elenco di piani: si prova per primo. */
 const bestHint = new WeakMap<SidePlan[], number>();
+/** L'ordine in cui provare le risposte del meta, per elenco di piani (quella che ha scartato l'ultimo nostro piano prima). */
+const foeOrder = new WeakMap<SidePlan[], number[]>();
 
 /**
  * Quello che la regia del singolo (singleBreak.ts) sa di un nostro contro la minaccia prima di giocare: rocce, velocità,

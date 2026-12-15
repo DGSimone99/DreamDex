@@ -11,7 +11,7 @@ import { speedOptions } from './speedArea';
  * KO prima di andare KO lui. Più veloce: gli bastano tanti colpi quanti ne servono alla minaccia; più lento: uno in meno;
  * stessa velocità: metà. Una mossa con priorità che lo manda KO in tempo vince sempre. Niente setup della minaccia.
  */
-export type DuelOutcome = 0 | 0.5 | 1;
+type DuelOutcome = 0 | 0.5 | 1;
 
 /** Colpi per mandare KO con un danno medio `x` (frazione dei PS); Infinity se non fa danni. */
 export const hitsToKO = (x: number): number => (x > 0 ? Math.ceil(1 / x - 1e-9) : Infinity);

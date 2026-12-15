@@ -1,0 +1,273 @@
+/* Lo sfondo dei turni, uguale nel singolo e nel doppio (2026-12-15, utente: stadio + meteo e terreno). Sta dietro a tutto
+   (z-index −1 dentro il campo, che isola i suoi livelli) e non prende i tocchi. Tre strati: le luci dello stadio, il campo in
+   prospettiva, il meteo. I colori del meteo e del terreno sono quelli della targhetta del campo (.fld-tag, in fondo). */
+
+.arena { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  --arena-sky: #1a2034; --arena-mid: #141927; --arena-low: #0f121b;
+  --arena-me: rgb(70 140 255 / 13%); --arena-foe: rgb(255 80 110 / 11%); --arena-line: rgb(255 255 255 / 17%);
+  --arena-glow: transparent;
+  background: linear-gradient(180deg, var(--arena-sky) 0%, var(--arena-mid) 48%, var(--arena-low) 100%); }
+
+/* Le luci: due fari dagli angoli in alto, una fila di lampade lontane e la tribuna come una fascia scura */
+.arena-lights { position: absolute; inset: 0; }
+.arena-lights::before { content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(55% 70% at 12% -12%, rgb(255 236 205 / 16%), transparent 70%),
+    radial-gradient(55% 70% at 88% -12%, rgb(210 225 255 / 15%), transparent 70%),
+    conic-gradient(from 160deg at 12% -6%, transparent 0deg, rgb(255 240 215 / 6%) 12deg, transparent 26deg),
+    conic-gradient(from 174deg at 88% -6%, transparent 0deg, rgb(220 232 255 / 6%) 14deg, transparent 28deg); }
+.arena-lights::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 34%; opacity: .55;
+  background:
+    radial-gradient(2.5px 2.5px at 8% 22%, #ffe6bd, transparent), radial-gradient(2px 2px at 19% 14%, #ffe6bd, transparent),
+    radial-gradient(2.5px 2.5px at 31% 24%, #ffe6bd, transparent), radial-gradient(2px 2px at 44% 12%, #ffe6bd, transparent),
+    radial-gradient(2.5px 2.5px at 57% 22%, #ffe6bd, transparent), radial-gradient(2px 2px at 69% 13%, #ffe6bd, transparent),
+    radial-gradient(2.5px 2.5px at 81% 23%, #ffe6bd, transparent), radial-gradient(2px 2px at 93% 15%, #ffe6bd, transparent),
+    linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 22%) 80%, transparent); }
+
+/* Il campo: un trapezio che si stringe verso il fondo (visto di sbieco, senza 3D così resta dove deve), più largo della
+   finestra così i lati non si vedono e il campo la riempie tutta (2026-12-15, utente: "si taglia"), la metà del meta
+   lontana (rossa) e la nostra vicina (azzurra), la linea di metà, il cerchio, le righe che fuggono verso il fondo */
+.arena-floor { position: absolute; left: -70%; right: -70%; top: 19%; bottom: 0; clip-path: polygon(28% 0, 72% 0, 100% 100%, 0 100%);
+  --mid: 42%;
+  background:
+    radial-gradient(ellipse 46% 42% at 50% var(--mid), var(--arena-glow), transparent 75%),
+    linear-gradient(180deg, var(--arena-line) 0 2px, transparent 2px calc(var(--mid) - 1px), var(--arena-line) calc(var(--mid) - 1px) calc(var(--mid) + 1px), transparent calc(var(--mid) + 1px)),
+    repeating-conic-gradient(from 168deg at 50% -140%, rgb(255 255 255 / 4%) 0 .25deg, transparent .25deg 4.5deg),
+    linear-gradient(180deg, var(--arena-foe) 0 var(--mid), var(--arena-me) var(--mid) 100%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 55%), #000 35%); }
+/* Il cerchio di metà campo, schiacciato dalla prospettiva */
+.arena-floor::before { content: ''; position: absolute; left: 50%; top: var(--mid); width: 184px; height: 52px; translate: -50% -50%; border: 2px solid var(--arena-line); border-radius: 50%; }
+
+/* ===== Il terreno: un bagliore del suo colore al centro del campo ===== */
+.arena[data-terrain="electric"] { --arena-glow: rgb(255 214 60 / 30%); --arena-line: rgb(255 226 120 / 30%); }
+.arena[data-terrain="grassy"] { --arena-glow: rgb(90 210 110 / 28%); --arena-line: rgb(150 230 150 / 28%); }
+.arena[data-terrain="psychic"] { --arena-glow: rgb(240 90 200 / 28%); --arena-line: rgb(250 150 220 / 28%); }
+.arena[data-terrain="misty"] { --arena-glow: rgb(255 170 230 / 26%); --arena-line: rgb(255 210 240 / 30%); }
+
+/* ===== Il meteo: il cielo cambia colore, e sopra si muove piano quello che cade ===== */
+.arena[data-wx="sun"] { --arena-sky: #2c2318; --arena-mid: #1d1a1c; --arena-low: #14141a; }
+.arena[data-wx="rain"] { --arena-sky: #152033; --arena-mid: #151b27; --arena-low: #10131b; }
+.arena[data-wx="sand"] { --arena-sky: #2a2419; --arena-mid: #1e1b1b; --arena-low: #15151a; }
+.arena[data-wx="snow"] { --arena-sky: #1d2836; --arena-mid: #181d27; --arena-low: #12151c; }
+.arena-wx { position: absolute; inset: 0; }
+/* Sole: una luce calda che respira dall'alto a destra */
+.arena[data-wx="sun"] .arena-wx { background: radial-gradient(70% 80% at 78% -8%, rgb(255 180 70 / 30%), rgb(255 150 60 / 8%) 45%, transparent 70%);
+  animation: arena-sun 6s ease-in-out infinite alternate; }
+/* Pioggia: righe sottili e storte che scendono */
+.arena[data-wx="rain"] .arena-wx { opacity: .7;
+  background:
+    repeating-linear-gradient(104deg, transparent 0 22px, rgb(160 200 255 / 22%) 22px 23px, transparent 23px 47px),
+    repeating-linear-gradient(98deg, transparent 0 35px, rgb(160 200 255 / 14%) 35px 36px, transparent 36px 61px);
+  background-size: 120px 90px, 160px 130px;
+  animation: arena-rain .7s linear infinite; }
+/* Sabbia: granelli che passano di traverso, e una nebbia color sabbia in basso */
+.arena[data-wx="sand"] .arena-wx {
+  background:
+    radial-gradient(1.5px 1.5px at 20% 30%, rgb(235 200 140 / 55%), transparent), radial-gradient(1px 1px at 70% 60%, rgb(235 200 140 / 50%), transparent),
+    radial-gradient(2px 2px at 45% 80%, rgb(220 180 120 / 45%), transparent), radial-gradient(1px 1px at 85% 20%, rgb(235 200 140 / 45%), transparent),
+    linear-gradient(0deg, rgb(200 160 100 / 16%), transparent 60%);
+  background-size: 90px 70px, 130px 90px, 110px 120px, 70px 60px, 100% 100%;
+  animation: arena-sand 3s linear infinite; }
+/* Neve: fiocchi di due grandezze che scendono lenti */
+.arena[data-wx="snow"] .arena-wx {
+  background:
+    radial-gradient(2px 2px at 25% 30%, rgb(255 255 255 / 70%), transparent), radial-gradient(1.5px 1.5px at 70% 65%, rgb(255 255 255 / 55%), transparent),
+    radial-gradient(3px 3px at 50% 15%, rgb(235 245 255 / 50%), transparent), radial-gradient(1.5px 1.5px at 85% 85%, rgb(255 255 255 / 50%), transparent);
+  background-size: 97px 83px, 131px 113px, 173px 157px, 67px 71px;
+  animation: arena-snow 8s linear infinite; }
+
+@keyframes arena-sun { from { opacity: .75; } to { opacity: 1; } }
+@keyframes arena-rain { to { background-position: -24px 90px, -26px 130px; } }
+@keyframes arena-sand { to { background-position: 90px 10px, 130px -8px, 110px 12px, 70px -6px, 0 0; } }
+@keyframes arena-snow { to { background-position: 18px 83px, -14px 113px, 22px 157px, -9px 71px; } }
+
+@media (prefers-reduced-motion: reduce) { .arena-wx { animation: none !important; } }
+
+/* ===== La targhetta del campo: sotto le vite del meta, una piastra scura obliqua con un pezzo per condizione ===== */
+.fld-tags { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.fld-tag { --c: var(--text); display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 12px 0 9px; white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); background: rgb(12 14 22 / 86%);
+  box-shadow: inset 2px 0 0 var(--c); font: 700 var(--fs-caption)/1 var(--ui); color: var(--c); }
+.fld-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.fld-sun { --c: #ffcf8a; } .fld-rain { --c: #9cc4ff; } .fld-sand { --c: #e6c48c; } .fld-snow { --c: #d6ecff; }
+.fld-electricterrain { --c: #ffdb5c; } .fld-grassyterrain { --c: #86e08f; } .fld-psychicterrain { --c: #f59ad9; } .fld-mistyterrain { --c: #ffc6ec; }
+
+/* ===== I pezzi comuni dei turni (2026-12-15, utente: "unire le cose uguali, non creiamo componenti doppi"): BattleParts.tsx.
+   Questo file si carica prima di meta-turns.css (singolo) e meta-pair-turns.css (doppio), che spostano e ridimensionano. ===== */
+
+/* Il campo: una griglia fissa (ogni modo mette la sua) sopra lo stadio; 330 di altezza (2026-12-15, utente: un pelo più basso,
+   per far entrare meglio i turni sotto) */
+.bf { --pt-slant: 10px; position: relative; isolation: isolate; flex: none; display: grid; height: 330px; overflow: hidden; border-radius: var(--alt-r);
+  padding: var(--sp-5); background: #10131d; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* I Pokémon in campo: l'ombra sotto, grigi quando vanno KO, la pedana sotto chi sta dalla parte del meta, e la luce su chi agisce */
+.bf-mon { --pad-w: 150%; --pad-h: 28px; --pad-b: -6px; position: relative; display: flex; min-height: 0; transition: opacity .3s ease-out, filter .3s ease-out; }
+.bf-img { position: relative; flex: none; display: grid; place-items: end center; }
+/* Lo sprite col tooltip del set (2026-12-15): il contenitore non cambia la disposizione */
+.bf-tip { display: contents; }
+/* Il badge della Velocità sotto lo sprite (lo stesso della Matchup, 2026-12-15) */
+.bf-img > .bf-speed { position: absolute; z-index: 3; grid-area: auto; justify-self: auto; top: calc(100% + 4px); left: 50%; translate: -50% 0; white-space: nowrap; background: linear-gradient(color-mix(in srgb, var(--s) 14%, transparent), color-mix(in srgb, var(--s) 14%, transparent)), rgb(12 14 22 / 90%); }
+/* I nostri stanno in fondo al campo: il badge ai loro piedi, dentro */
+.ts-me .bf-img > .bf-speed, .pt-s0 .bf-img > .bf-speed, .pt-s1 .bf-img > .bf-speed { top: auto; bottom: 14px; }
+/* Il meta che agisce ha la mossa sotto lo sprite: il badge scende sotto la mossa (critique 2026-12-15: la copriva) */
+.pt-s2.act .bf-img > .bf-speed, .pt-s3.act .bf-img > .bf-speed { top: calc(100% + 36px); }
+.bf-img > * > .sprite, .bf-img > .sprite, .bf-img > * > .back-sprite, .bf-img > .back-sprite, .bf-img > .bt-anon { filter: drop-shadow(0 6px 6px rgb(0 0 0 / 45%)); transition: filter .3s ease-out, opacity .3s ease-out; }
+.bf-mon.foe .bf-img::before { content: ''; position: absolute; z-index: -1; left: 50%; bottom: var(--pad-b); width: var(--pad-w); height: var(--pad-h); translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 210 140 / 16%), rgb(0 0 0 / 40%) 70%, transparent); box-shadow: inset 0 0 0 2px rgb(255 210 140 / 10%); }
+.bf-mon.act .bf-img > * > .sprite, .bf-mon.act .bf-img > .sprite, .bf-mon.act .bf-img > * > .back-sprite, .bf-mon.act .bf-img > .back-sprite { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 60%, transparent)) drop-shadow(0 6px 6px rgb(0 0 0 / 45%)); }
+.bf-mon.down .bf-img > * > .sprite, .bf-mon.down .bf-img > .sprite, .bf-mon.down .bf-img > * > .back-sprite, .bf-mon.down .bf-img > .back-sprite, .bf-mon.down .bf-img > .bt-anon { opacity: .35; filter: grayscale(1); }
+
+/* Il danno che salta fuori: verde quello che fai (e le cure), rosso quello che subisci */
+.bf-pop { font: 800 italic var(--fs-headline)/1 var(--display); white-space: nowrap; text-shadow: 0 2px 0 rgb(0 0 0 / 55%), 0 3px 12px rgb(0 0 0 / 60%); }
+.bf-pop.good { color: var(--good); } .bf-pop.bad { color: var(--bad); }
+/* Il KO sul campo è l'etichetta della riga (critique 2026-12-15) */
+.ts-ko .ts-res, .pt-ko .ts-res { height: 26px; padding: 0 var(--sp-5); font-size: var(--fs-body); box-shadow: 0 3px 12px rgb(0 0 0 / 55%); }
+@keyframes ts-pop { from { opacity: 0; margin-bottom: -10px; scale: .9; } }
+
+/* La piastra della vita: obliqua e scura, il nome e il numero sopra, la barra sotto */
+.pt-plate { position: relative; display: grid; gap: 4px; width: 210px; min-width: 0; max-width: 100%; padding: 6px var(--sp-7) 7px var(--sp-6);
+  clip-path: polygon(var(--pt-slant) 0, 100% 0, calc(100% - var(--pt-slant)) 100%, 0 100%);
+  background: linear-gradient(180deg, rgb(26 29 44 / 96%), rgb(12 14 22 / 96%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%); transition: background .25s ease-out; }
+/* Coi pallini di chi è passato di lì la piastra si allarga un po', così il nome non si taglia */
+.pt-plate:has(.ts-left) { width: 236px; }
+.pt-plate.act { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, #1a1d2c), rgb(12 14 22 / 96%)); }
+.pt-plate-top { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; }
+.pt-plate-top b { flex: 0 1 auto; min-width: 0; overflow: hidden; font: 600 var(--fs-small)/1.1 var(--ui); white-space: nowrap; text-overflow: ellipsis; }
+.pt-plate.down .pt-plate-top b { color: var(--muted); }
+.pt-hp-n { flex: none; margin-left: auto; white-space: nowrap; font: 800 italic var(--fs-body)/1 var(--display); font-variant-numeric: tabular-nums; }
+.pt-hp-n small { display: inline; margin-left: 1px; font-size: var(--fs-caption); font-style: normal; color: var(--muted); }
+.pt-plate.down .pt-hp-n { color: var(--bad); }
+.pt-plate .ts-bar { height: 6px; }
+
+/* La barra della vita */
+.ts-bar { position: relative; display: block; height: 7px; border-radius: 4px; background: rgb(255 255 255 / 9%); overflow: hidden; }
+.ts-bar i { position: absolute; left: 0; top: 0; bottom: 0; transition: width .45s var(--ease-out, ease-out); }
+.ts-bar i.ghost { background: color-mix(in srgb, var(--bad) 60%, transparent); }
+/* Recuperato (verde chiaro) e il "forse" del danno, a strisce (2026-12-15, bozza A) */
+.ts-bar i.gain { background: color-mix(in srgb, var(--good) 45%, var(--panel)); }
+.ts-bar i.maybe { background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 34%) 0 3px, transparent 3px 6px), color-mix(in srgb, var(--bad) 35%, transparent); }
+.ts-bar i.now.hi { background: var(--good); } .ts-bar i.now.mid { background: var(--warn); } .ts-bar i.now.lo { background: var(--bad); }
+
+/* Le frecce come il cambio pagina del sito (.pager .step, 2026-12-05 critique): neutre, 28×26, angolo 3px, icona 14 */
+.ts-arrow { flex: none; display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--raised); color: var(--muted); cursor: pointer; }
+.ts-arrow .icon { width: 14px; height: 14px; }
+.ts-arrow:disabled { opacity: .35; cursor: default; }
+.ts-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .ts-arrow:not(:disabled):hover { color: var(--text); border-color: var(--accent); } }
+
+/* Le linguette dei turni, come le sottoschede del sito: segmenti neutri, quello aperto chiaro col filo azzurro sotto */
+.ts-seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.ts-pg { padding: 7px var(--sp-6); border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); font: 500 var(--fs-small)/1 var(--ui); white-space: nowrap; cursor: pointer; }
+.ts-pg:last-child { border-right: 0; }
+.ts-pg.on { color: var(--text); background: var(--raised); box-shadow: inset 0 -2px 0 var(--accent); }
+.ts-pg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .ts-pg:not(.on):hover { color: var(--text); background: color-mix(in srgb, var(--raised) 55%, transparent); } }
+
+/* Un'etichetta senza mossa (rocce, sonno, tentennamento) */
+.ts-chip { display: inline-flex; align-items: center; height: var(--pill-h, 22px); padding: 0 var(--sp-4); border-radius: var(--alt-r-sm); font: 700 var(--fs-caption)/1 var(--ui); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+
+
+/* ===== La barra sotto il campo (2026-12-15, utente: il sistema dei turni del doppio, in tutti e due): le linguette a sinistra,
+   ◀ dove sei ▶ a destra ===== */
+.bf-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.bf-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); min-width: 0; }
+.bf-ctl { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
+.bf-where { min-width: 0; font: 600 var(--fs-caption)/1 var(--ui); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ===== Telefono: la striscia al posto del campo (2026-12-15, utente, bozza striscia-bozze.html) ===== */
+.bs-strip { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: var(--sp-3); border-radius: var(--alt-r);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-2) 12%, var(--panel)), color-mix(in srgb, var(--accent) 6%, var(--panel))); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.bs-lab { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); min-height: 16px; padding: 0 2px;
+  font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--faint); }
+.bs-lab > span:last-child { display: inline-flex; align-items: center; gap: var(--sp-3); }
+.bs-lab .fld-tags { margin: 0; }
+.bs-plate { position: relative; display: grid; grid-template: "m t" auto "m b" auto "m s" auto / 40px minmax(0, 1fr); align-items: center; gap: 3px 6px; min-width: 0;
+  padding: 6px 8px 7px 4px; border-radius: var(--alt-r-sm); background: rgb(10 12 18 / 72%); box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow .2s ease-out, opacity .3s ease-out; }
+.bs-plate.act { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }
+/* Singolo: una piastra per riga, come il doppio ha il meta sopra e tu sotto (critique 2026-12-15) */
+.bs-plate.wide { grid-column: 1 / -1; }
+.bs-plate.down { opacity: .5; } .bs-plate.down .pt-hp-n { color: var(--bad); }
+.bs-mon { grid-area: m; display: grid; place-items: center; width: 40px; height: 40px; }
+.bs-mon .sprite { width: 40px; height: 40px; }
+.bs-top { grid-area: t; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+.bs-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-small)/1.1 var(--ui); }
+.bs-plate.me .bs-top b { color: var(--accent-ink); } .bs-plate.foe .bs-top b { color: var(--accent-2-ink); }
+.bs-top .pt-hp-n { font-size: var(--fs-small); }
+.bs-plate > .ts-bar { grid-area: b; height: 6px; }
+.bs-plate > .bf-speed { grid-area: s; justify-self: start; height: 18px; padding: 0 6px 0 4px; }
+.bs-plate > .bf-speed svg { width: 10px; height: 10px; }
+.bs-pop { position: absolute; z-index: 2; top: -9px; right: 6px; padding: 2px 5px; border-radius: 3px; font: 800 italic var(--fs-small)/1 var(--display); white-space: nowrap;
+  background: var(--field); box-shadow: inset 0 0 0 1px var(--line); animation: ts-pop .4s cubic-bezier(.2, .8, .2, 1) both; }
+.bs-pop.ko { color: #2a0710; background: var(--bad); box-shadow: none; } .bs-pop.good { color: var(--good); } .bs-pop.bad { color: var(--bad); } .bs-pop.shield { color: var(--accent-ink); font-style: normal; font-family: var(--ui); }
+@media (prefers-reduced-motion: reduce) { .bs-pop { animation: none; } }
+
+/* ===== Il racconto del turno (2026-12-15, utente: la presentazione del singolo, in tutti e due) ===== */
+.ts-story { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0 var(--sp-3) 0 0; list-style: none; overscroll-behavior: contain; }
+.ts-story::-webkit-scrollbar { width: 8px; } .ts-story::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+/* I turni divisi (2026-12-05, utente): un riquadro per turno, a fondo alterno, con la testa "Turno N · chi muove prima" */
+.ts-turnbox { padding: var(--sp-3) var(--sp-3) var(--sp-3); border-radius: var(--alt-r); background: color-mix(in srgb, var(--raised) 55%, var(--panel)); }
+.ts-turnbox.even { background: color-mix(in srgb, var(--raised) 30%, var(--panel)); }
+.ts-turnbox.entry { background: none; box-shadow: inset 0 0 0 1px var(--line-soft); }
+.ts-turnbox + .ts-turnbox { margin-top: var(--sp-3); }
+.ts-turn-head { display: flex; align-items: center; gap: var(--sp-5); min-height: 26px; padding: 0 var(--sp-4) var(--sp-2); }
+.ts-turn-head b { font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); color: var(--muted); }
+.ts-turnbox:not(.entry) .ts-turn-head b { color: var(--text); }
+.ts-turn-why { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-small); color: var(--muted); }
+.ts-turn-why .stat-icon, .ts-turn-why svg { width: 14px; height: 14px; flex: none; }
+.ts-turn-why.first { color: color-mix(in srgb, var(--good) 80%, var(--text)); } .ts-turn-why.second { color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
+.ts-beats { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.ts-beat { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2) var(--sp-6); width: 100%; padding: var(--sp-4) var(--sp-6) var(--sp-4) var(--sp-4);
+  border: 0; border-radius: var(--alt-r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background .15s ease-out, box-shadow .15s ease-out; }
+.ts-beat.on { background: color-mix(in srgb, var(--text) 5%, var(--raised)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, var(--line)); }
+.ts-beat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Di chi è chi agisce (critique 2026-12-15): il nome col colore della squadra e una striscia a sinistra, come le barre sotto */
+.ts-beat.me, .ts-beat.foe { position: relative; }
+.ts-beat.me::before, .ts-beat.foe::before { content: ''; position: absolute; left: 0; top: var(--sp-4); bottom: var(--sp-4); width: 3px; border-radius: 2px; background: var(--accent); }
+.ts-beat.foe::before { background: var(--accent-2); }
+.ts-name b { font-weight: inherit; } .ts-beat.me .ts-name b { color: var(--accent-ink); } .ts-beat.foe .ts-name b { color: var(--accent-2-ink); }
+@media (hover: hover) { .ts-beat:not(.on):hover { background: var(--raised); } }
+.ts-who { display: grid; place-items: center; width: 40px; height: 40px; }
+.ts-who .bt-anon { width: 34px; height: 34px; }
+.ts-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ts-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
+.ts-name { display: inline-flex; align-items: center; gap: var(--sp-2); font: 600 var(--fs-body)/1.2 var(--ui); color: var(--text); }
+.ts-txt small { font-size: var(--fs-caption); line-height: 1.3; color: var(--muted); }
+.ts-dmg { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 96px; font: 800 italic var(--fs-title)/1 var(--display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ts-dmg.good { color: var(--good); } .ts-dmg.bad { color: var(--bad); }
+.ts-dmg small { font: 600 var(--fs-caption)/1 var(--ui); color: var(--muted); }
+/* La vita di chi cambia, larga quanto la riga (2026-12-15, utente, bozza A "barra grande") */
+.ts-track { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr) minmax(96px, auto); align-items: center; gap: var(--sp-5); }
+.ts-track-n { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; font: 600 var(--fs-small)/1.1 var(--ui); white-space: nowrap; }
+.ts-track-n .icon { width: 13px; height: 13px; flex: none; color: var(--faint); }
+.ts-track.me .ts-track-n { color: var(--accent-ink); } .ts-track.foe .ts-track-n { color: var(--accent-2-ink); }
+.ts-track .ts-bar { height: 9px; border-radius: 5px; }
+.ts-track-v { display: inline-flex; justify-content: flex-end; align-items: center; gap: var(--sp-2); font: 600 var(--fs-small)/1 var(--ui); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ts-track-v b { font-weight: 700; color: var(--text); }
+.ts-track-v b.ko { color: var(--bad); }
+/* L'etichetta del risultato: KO rosso pieno, Protetto/Dorme/Scottato... */
+.ts-res { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-4); border-radius: var(--alt-r-sm); font: 800 italic var(--fs-small)/1 var(--display); letter-spacing: .02em; color: var(--muted); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.ts-res.ko { color: #2a0710; background: var(--bad); box-shadow: none; }
+.ts-res.good { color: var(--good); background: var(--good-bg); box-shadow: none; }
+.ts-res.warn { color: var(--warn); background: var(--warn-bg); box-shadow: none; }
+/* Le spiegazioni come etichette (precisione, meteo, schermo, Choice) */
+.ts-why { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 2px; }
+.ts-why-c { display: inline-flex; align-items: center; height: var(--pill-h, 22px); padding: 0 var(--sp-4); border-radius: var(--alt-r-sm); font: 600 var(--fs-caption)/1 var(--ui); color: var(--muted); background: color-mix(in srgb, var(--field) 70%, transparent); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.ts-who > .icon { width: 18px; height: 18px; color: var(--accent-ink); }
+
+@media (max-width: 599px) {
+  /* Telefono (2026-12-15): la vita su due righe (nome e numeri sopra, la barra larga sotto), il risultato stretto */
+  .ts-track { grid-template: "n v" auto "b b" auto / minmax(0, 1fr) auto; gap: 4px var(--sp-4); }
+  .ts-track-n { grid-area: n; } .ts-track-v { grid-area: v; } .ts-track .ts-bar { grid-area: b; }
+  .ts-dmg { min-width: 0; font-size: var(--fs-body); }
+  .bf-img > .bf-speed { height: 20px; padding: 0 6px 0 4px; } .bf-img > .bf-speed, .bf-img > .bf-speed b { font-size: var(--fs-caption); }
+  .ts-me .bf-img > .bf-speed, .pt-s0 .bf-img > .bf-speed, .pt-s1 .bf-img > .bf-speed { bottom: 6px; }
+  .pt-plate { width: auto; }
+  .bf-bar { flex-wrap: wrap; }
+  .bf-ctl { flex: 1; justify-content: space-between; }
+  .ts-beat { grid-template-columns: 34px minmax(0, 1fr) auto; gap: var(--sp-2) var(--sp-5); padding: var(--sp-4) var(--sp-5) var(--sp-4) var(--sp-3); }
+  .ts-who, .ts-who .sprite { width: 34px; height: 34px; }
+  .ts-arrow { width: 44px; height: 44px; }
+  .ts-pg { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .ts-bar i { transition: none; } }

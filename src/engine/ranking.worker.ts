@@ -70,7 +70,7 @@ function handle(message: Exclude<WorkerRequest, { kind: 'parts' | 'names' | 'war
     return { id: message.id, ok: true, kind: 'plan', jobs };
   }
   if (message.kind === 'gains') {
-    return { id: message.id, ok: true, kind: 'gains', values: computeGains(message.jobs, engineData(message.data), message.lang, message.archetype) };
+    return { id: message.id, ok: true, kind: 'gains', values: computeGains(message.jobs, engineData(message.data), message.lang, message.archetype, message.quick) };
   }
   if (message.kind === 'advicePlan' || message.kind === 'advice') {
     // I consigli del Coaching: stesso schema della lista (voti raccolti, calcolati in parallelo, messi in cache)

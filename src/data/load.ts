@@ -15,7 +15,7 @@ const files: Loaders = import.meta.glob<unknown>('/data/*/*.json', { import: 'de
 const EMPTY: EngineData = { stats: null, sets: null, fallback: null, presets: null, fallbackPresets: null, fallbackStats: null };
 
 /** Cartella dei set di riserva comuni a tutti i formati. */
-export const FALLBACK_DIR = '_fallback';
+const FALLBACK_DIR = '_fallback';
 
 /** Legge i dati di una fonte (`data/<fonte>/`). Fonte assente o file corrotto: statistiche nulle. */
 export async function readSource(loaders: Loaders, source: string): Promise<EngineData> {

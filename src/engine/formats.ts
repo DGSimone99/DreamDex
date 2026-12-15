@@ -43,7 +43,7 @@ export const formatOptions = (lang: Lang = 'it'): { id: FormatId; label: string 
 export const formatLabel = (format: Format, lang: Lang = 'it'): string => t(lang, `format.${format.formatId}`);
 
 /** Pokédex del menu: Gen 9, National Dex, Senza limiti. Ogni formato appartiene a uno solo. */
-export type DexId = 'gen9' | 'natdex' | 'nolimits';
+type DexId = 'gen9' | 'natdex' | 'nolimits';
 
 /** Tipo di lotta: singolo o doppio (due Pokémon per parte in campo). */
 export type BattleId = 'singles' | 'doubles';
@@ -62,7 +62,7 @@ const DEX_TIERS: Record<DexId, Record<BattleId, TierEntry[]>> = {
   },
   nolimits: { singles: [{ formatId: 'all', tier: '' }], doubles: [] },
 };
-export const DEX_IDS: DexId[] = ['gen9', 'natdex', 'nolimits'];
+const DEX_IDS: DexId[] = ['gen9', 'natdex', 'nolimits'];
 
 const entryOf = (formatId: FormatId): { dex: DexId; battle: BattleId; tier: string } => {
   for (const dex of DEX_IDS) for (const battle of BATTLE_IDS) {
@@ -141,7 +141,7 @@ export function bannedParts(set: { moves: string[]; ability: string; item: strin
 }
 
 /** Perché un Pokémon non è legale nel formato (null se lo è): per spiegarlo invece di dire solo "non legale". */
-export type IllegalReason = { kind: 'notSelectable' } | { kind: 'notInPokedex' } | { kind: 'tier'; tier: string } | { kind: 'banned' };
+type IllegalReason = { kind: 'notSelectable' } | { kind: 'notInPokedex' } | { kind: 'tier'; tier: string } | { kind: 'banned' };
 export function illegalReason(species: Species, format: Format): IllegalReason | null {
   if (!isSelectable(species)) return { kind: 'notSelectable' };
   if (!speciesInPokedex(species, format)) return { kind: 'notInPokedex' };

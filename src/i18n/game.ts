@@ -11,7 +11,7 @@ export interface GameNames {
   types: Record<string, string>;
   natures: Record<string, string>;
 }
-export type GameKind = 'move' | 'ability' | 'item';
+type GameKind = 'move' | 'ability' | 'item';
 
 let italian: GameNames | null = null;
 let version = 0;

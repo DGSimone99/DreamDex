@@ -3,7 +3,7 @@ import { battleAbility, battleSpecies, dex, getMove, getSpecies, hasPriorityAtta
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
 import { mostCommonSet, type TeamSet } from './sets';
 import { statLines } from './statCalc';
-import { attackStyle, SPEED_ABILITIES } from './roles';
+import { attackStyle, PIVOT_MOVES, REMOVAL_MOVES, SPEED_ABILITIES } from './roles';
 import type { EngineData } from './data';
 import { usesMeta } from './analysis';
 import { orbStatus, setKey, SPREAD_TARGETS } from './damage';
@@ -50,7 +50,7 @@ export const ATTACKER_ROLES: SubRole[] = ['physicalAttacker', 'specialAttacker']
  */
 export const DOUBLES_ROLES: SubRole[] = ['protect', 'fakeOut', 'spread', 'redirector', 'firstStrike'];
 /** La mossa è un attacco che in doppio colpisce più bersagli (Earthquake, Heat Wave). */
-export const isSpreadMove = (move: { category: string; target: string } | undefined | null): boolean =>
+const isSpreadMove = (move: { category: string; target: string } | undefined | null): boolean =>
   !!move && move.category !== 'Status' && SPREAD_TARGETS.has(move.target);
 
 /** La mossa del set che dà il sotto-ruolo del doppio (la prima), o null. `priority`: gli attacchi con priorità del membro nel suo team. */
@@ -72,7 +72,7 @@ export const hasDoublesRole = (set: TeamSet, role: 'fakeOut' | 'redirector'): bo
 /** Valori 0-1 per sotto-ruolo; solo le voci > 0. */
 export type SubRoleValues = Partial<Record<SubRole, number>>;
 
-export interface StatusSource {
+interface StatusSource {
   move: string;
   dot: number;
   disruptor: number;
@@ -89,7 +89,7 @@ export const rolesList = (v: SubRoleValues, min = 0.5): SubRole[] => ORDER.filte
  * Out, Redirector, mossa a più bersagli, priorità, pivot, hazard) e Protect per ultimo (lo ha quasi metà dei Pokémon).
  * Rimozione, recupero, schermi, stati e gli altri ruoli del singolo in doppio non si mostrano: il voto non li chiede.
  */
-export const DOUBLES_LIST: SubRole[] = [
+const DOUBLES_LIST: SubRole[] = [
   'physicalSweeper', 'specialSweeper', 'physicalBreaker', 'specialBreaker', 'physicalAttacker', 'specialAttacker',
   'physicalWall', 'specialWall', 'fakeOut', 'redirector', 'spread', 'firstStrike', 'pivot', 'hazards', 'protect',
 ];
@@ -109,8 +109,8 @@ export const rolesListFor = (v: SubRoleValues, rules: FormatRules, min = 0.5): S
  * Speciale" colpiva team da torneo che lo avevano (2026-11-28). La soglia non scende per tutti: a 88 mila entrerebbero
  * attaccanti robusti di natura (Volcarona, Tapu Lele, Raging Bolt).
  */
-export const INVESTED_SPECIAL_WALL = 88 / 95;
-export const SPECIAL_WALL_EVS = 128;
+const INVESTED_SPECIAL_WALL = 88 / 95;
+const SPECIAL_WALL_EVS = 128;
 /** La soglia del muro speciale per questo set: quella del formato, più bassa se investe nella Difesa Speciale. */
 export function specialWallBar(set: TeamSet, rules: FormatRules): number {
   const invests = dex.natures.get(set.nature ?? '').plus === 'spd' && (set.evs?.spd ?? 0) >= SPECIAL_WALL_EVS;
@@ -190,8 +190,6 @@ const RECOVERY: Record<string, number> = {
   shoreup: 1, strengthsap: 1, wish: 1, rest: 0.5, painsplit: 0.5, leechseed: 0.25,
 };
 const HAZARDS: Record<string, number> = { stealthrock: 1, spikes: 1, stoneaxe: 1, ceaselessedge: 1, stickyweb: 1, toxicspikes: 0.75 };
-const REMOVAL = new Set(['defog', 'rapidspin', 'mortalspin', 'tidyup', 'courtchange']);
-const PIVOT = new Set(['uturn', 'voltswitch', 'flipturn', 'partingshot', 'teleport', 'shedtail', 'chillyreception']);
 const PHAZER = new Set(['haze', 'clearsmog', 'whirlwind', 'roar', 'dragontail', 'circlethrow']);
 /** Supporto ai compagni: cure passate (Wish, Healing Wish, Lunar Dance, Revival Blessing) 1, cura degli stati (Heal Bell, Aromatherapy) 0,75. */
 const SUPPORT: Record<string, number> = { wish: 1, healingwish: 1, lunardance: 1, revivalblessing: 1, healbell: 0.75, aromatherapy: 0.75 };
@@ -258,9 +256,9 @@ function computeSetSubRoles(set: TeamSet, rules: FormatRules): SubRoleValues {
   // Campo
   ids.forEach(id => put('hazards', HAZARDS[id] ?? 0));
   if (ids.some(id => SPEED_CONTROL.has(id))) put('speedControl', 1);
-  if (ids.some(id => REMOVAL.has(id))) put('removal', 1);
+  if (ids.some(id => REMOVAL_MOVES.has(id))) put('removal', 1);
   else if (ability === 'magicbounce') put('removal', BOUNCE_REMOVAL);
-  if (ids.some(id => PIVOT.has(id))) put('pivot', 1);
+  if (ids.some(id => PIVOT_MOVES.has(id))) put('pivot', 1);
   ids.forEach(id => put('support', SUPPORT[id] ?? 0));
   const clay = item === 'lightclay' ? 1 : 0.75;
   const veil = ids.includes('auroraveil');
@@ -376,8 +374,8 @@ function setSource(role: SubRole, ids: string[], ability: string, item: string):
     if (ability === 'regenerator' && !(id && RECOVERY[id] === 1)) return 'Regenerator';
   }
   if (role === 'hazards') id = best(HAZARDS);
-  if (role === 'removal') { id = first(REMOVAL); if (!id && ability === 'magicbounce') return 'Magic Bounce'; }
-  if (role === 'pivot') id = first(PIVOT);
+  if (role === 'removal') { id = first(REMOVAL_MOVES); if (!id && ability === 'magicbounce') return 'Magic Bounce'; }
+  if (role === 'pivot') id = first(PIVOT_MOVES);
   if (role === 'support') id = best(SUPPORT);
   if (role === 'speedControl') id = first(SPEED_CONTROL);
   if (role === 'phazer') { id = first(PHAZER); if (!id && ability === 'unaware') return 'Unaware'; }
@@ -425,7 +423,7 @@ export function uninvestedWall(set: TeamSet, side: 'physical' | 'special', bestM
 }
 
 /** Mosse d'attacco che servono solo a cambiare: non contano fra i due attacchi di "Attaccante fisico/speciale". */
-const PIVOT_ATTACKS = new Set(['uturn', 'voltswitch', 'flipturn']);
+export const PIVOT_ATTACKS = new Set(['uturn', 'voltswitch', 'flipturn']);
 /** Attacchi di un lato (senza i pivot) che fanno di un membro un "Attaccante fisico/speciale", con Offesa almeno SWEEPER_OFFENSE. */
 const ATTACKER_MOVES = 2;
 
@@ -572,7 +570,7 @@ const DEFENSE_EVS = 252;
  * Il verdetto del solo set, dagli EV: attacco con EV offensivi e almeno 3 attacchi, muro con EV difensivi e recupero
  * o un'utilità (Campo o Disturbo ≥ 0,5). Null se il set non ha EV o non decide.
  */
-export function setPrimary(set: TeamSet, values: SubRoleValues): PrimaryFamily | null {
+function setPrimary(set: TeamSet, values: SubRoleValues): PrimaryFamily | null {
   const lines = statLines(set);
   if (!lines.some(l => l.ev > 0)) return null;
   const line = (id: string) => lines.find(l => l.stat === id);

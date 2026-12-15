@@ -21,7 +21,7 @@ const ATTACK_ROLES: string[] = FAMILIES.attack;
 const SCREEN_MOVES = ['reflect', 'lightscreen', 'auroraveil', 'tailwind'];
 
 /** Chi approfitta di una condizione; via: abilità o mossa (inglese) con cui la sfrutta, se c'è (gli schermi non l'hanno). */
-export interface ConditionUser { name: string; via?: string }
+interface ConditionUser { name: string; via?: string }
 /** Una condizione portata da un membro; key: id della condizione o della mossa di schermo; label già nella lingua dell'interfaccia. */
 /**
  * Meteo, campo, Trick Room o schermo portato da un membro. `via`: l'abilità o la mossa (nome inglese) che lo porta;

@@ -15,7 +15,7 @@ export function resistPoints(multiplier: number): number {
 export const BALANCE_SPAN = 2;
 
 /** Punti di un membro contro un tipo contando solo chi: +1 se resiste o è immune, −1 se è debole, a qualunque moltiplicatore. */
-export function memberPoints(multiplier: number): number {
+function memberPoints(multiplier: number): number {
   return multiplier < 1 ? 1 : multiplier > 1 ? -1 : 0;
 }
 

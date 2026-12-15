@@ -1,3 +1,4 @@
+import { pairPick } from '../../engine/pairBreak';
 import { LOST_FOR_ZERO, type BreakRow, type ThreatRoles } from '../../engine/breakthrough';
 import { battleSpecies, toID } from '../../engine/dex';
 import type { TeamSet } from '../../engine/sets';
@@ -50,15 +51,20 @@ export interface MemberSummary {
  * Pokémon due volte conta il primo posto. `roles` null (ancora da calcolare): solo le chiusure.
  */
 /**
- * Doppio (2026-12-06): le minacce contro cui il membro (posto fra i membri conosciuti) fa parte della coppia migliore del
- * team, quella che la ferma perdendo meno, contro il suo compagno più frequente. ("La ferma in almeno una coppia" non
- * diceva niente: su un team vero ogni membro arrivava a tutte le minacce.)
+ * Doppio (critique 2026-12-15): le minacce contro cui il membro è nella coppia migliore (`first`) e nella seconda coppia
+ * (`second`), contro il compagno più frequente della minaccia: le stesse due coppie delle carte della Matchup (pairPick).
  */
-export function bestPairThreats(rows: BreakRow[], member: number): string[] {
-  return rows.filter(row => {
-    const best = row.pairs?.[0]?.pairs[0];
-    return !!best && best.lost < LOST_FOR_ZERO && (best.a === member || best.b === member);
-  }).map(row => row.species);
+export function pairThreats(rows: BreakRow[], member: number): { first: string[]; second: string[] } {
+  const first: string[] = [], second: string[] = [];
+  for (const row of rows) {
+    const plays = row.pairs?.[0]?.pairs;
+    if (!plays?.length) continue;
+    const pick = pairPick(plays);
+    const has = (p: { a: number; b: number } | null) => !!p && (p.a === member || p.b === member);
+    if (has(pick.first)) first.push(row.species);
+    else if (has(pick.second)) second.push(row.species);
+  }
+  return { first, second };
 }
 
 export function memberSummaries(team: TeamSet[], rows: BreakRow[], roles: ThreatRoles[] | null): MemberSummary[] {

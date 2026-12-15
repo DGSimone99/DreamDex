@@ -18,6 +18,7 @@
 .pb-seg button:not([aria-pressed="true"]) .pb-ico { opacity: .85; }
 .pb-nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-w { flex: none; margin-right: var(--sp-2); font: 500 var(--fs-caption)/1 var(--ui); color: var(--faint); font-variant-numeric: tabular-nums; }
+.pb-w-t { font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); }
 .pb-v { flex: none; min-width: 22px; font: 800 italic var(--fs-body)/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
 .pb-v.tone-good { color: var(--good); } .pb-v.tone-warn { color: var(--warn); } .pb-v.tone-bad { color: var(--bad); }
 

@@ -19,7 +19,7 @@ import { isTank } from './tank';
  * 50,2 / 50,1 / 50,1 / 50,0%; voti +1 circa con metà. Con 0 la Velocità media dei Balance da torneo arrivava a quella
  * degli HO (74): troppo. Un team di soli tank torna alla media normale.
  */
-export const TANK_SPEED_WEIGHT = 0.5;
+const TANK_SPEED_WEIGHT = 0.5;
 
 export { isWebImmune };
 
@@ -91,13 +91,13 @@ export const SPEED_RANK_WEIGHTS = [1, 1, 1, 1, 1, 1];
 export const CONDITION_QUOTA: Record<SpeedCondition, number> = { setup: 0.5, weather: 0.5, booster: 0.5, unburden: 0.5, priority: 0.25, web: 0.25, trickroom: 0.25, tailwind: 0.125, slow: 0.125 };
 
 /** Doppio (2026-11-21): Tailwind vale un quarto, come Trick Room (un compagno lo mette mentre l'altro attacca). */
-export const DOUBLES_TAILWIND_QUOTA = 0.25;
+const DOUBLES_TAILWIND_QUOTA = 0.25;
 
 /** La quota della condizione nel formato: quelle di CONDITION_QUOTA, con Tailwind a un quarto in doppio. */
 export const conditionQuota = (condition: SpeedCondition, rules: FormatRules): number =>
   (condition === 'tailwind' && isOneType(rules) ? DOUBLES_TAILWIND_QUOTA : CONDITION_QUOTA[condition]);
 
-export interface SpeedGain {
+interface SpeedGain {
   condition: SpeedCondition;
   /** La mossa o l'abilità che la dà ("Dragon Dance", "Swift Swim", "Sticky Web"…). */
   source: string;
@@ -464,7 +464,7 @@ function controlConditionOf(id: string): SpeedCondition | null {
 }
 
 /** Metà PS tolti con una mossa prioritaria valgono il colpo pieno: basta a finire un avversario indebolito. */
-export const PRIORITY_FULL = 0.5;
+const PRIORITY_FULL = 0.5;
 
 /** Il set di un avversario del gruppo: col meta il più comune, senza un set neutro. */
 export function rivalSet(species: string, data: EngineData): TeamSet {
@@ -480,7 +480,7 @@ export function rivalSet(species: string, data: EngineData): TeamSet {
 }
 
 /** Un rivale del gruppo visto dal team: quanti membri lo superano da soli e quanti lo raggiungono con le condizioni. */
-export interface SpeedThreat {
+interface SpeedThreat {
   /** Posizione nel gruppo (speedPool) e nelle celle dei membri. */
   index: number;
   species: string;
@@ -507,7 +507,7 @@ export interface TeamSpeed {
   threats: SpeedThreat[];
 }
 
-export interface ControlSource {
+interface ControlSource {
   condition: SpeedCondition;
   move: string;
   by: string[];

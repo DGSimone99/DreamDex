@@ -1,7 +1,7 @@
 import { IF_ATTACKED, type FieldCondition, type Target } from './damage';
 import type { EngineData } from './data';
 import { statsEntry } from './stats';
-import { effectiveness } from './types';
+import { effectiveness, MOLD_BREAKERS } from './types';
 import { attackSelfLoss, sustainParts } from './defense';
 import { battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
@@ -119,7 +119,7 @@ export const REDIRECT_MOVES = new Set(['followme', 'ragepowder']);
 export const NO_STATUS = new Set(['goodasgold', 'magicbounce', 'purifyingsalt', 'comatose', 'guts', 'quickfeet', 'marvelscale', 'poisonheal', 'naturalcure', 'shedskin']);
 
 /** Chi riceve uno stato: tipi, abilità, strumento, e se è immune agli stati in blocco. */
-export interface StatusTarget { types: string[]; ability: string; item: string; noStatus: boolean; earth: boolean }
+interface StatusTarget { types: string[]; ability: string; item: string; noStatus: boolean; earth: boolean }
 /** Con che forza attecchisce lo stato sul bersaglio (0 = immune; sotto 1 la precisione della mossa). */
 export function statusLands(target: StatusTarget, moveId: string, kind: StatusKind, userTypes: string[], field: FieldCondition[] = []): number {
   const types = target.types;
@@ -150,7 +150,7 @@ export const parSpeed = (par: number): number => (par >= 0.85 ? 0.5 : 1);
  * quello che recupera o perde a fine turno (Leftovers, Black Sludge, Grassy Terrain, sabbia, Flame Orb…), quanto costa
  * ogni attacco (Life Orb) e quanto ridà lo strumento (perso con Knock Off). `conditions`: il meteo e il campo accesi.
  */
-export interface Sustain { heal: number; healMove: string; passive: number; passiveSources: string[]; attackLoss: number; itemHeal: number }
+interface Sustain { heal: number; healMove: string; passive: number; passiveSources: string[]; attackLoss: number; itemHeal: number }
 export function sustainOf(set: TeamSet, conditions: FieldCondition[]): Sustain {
   const parts = sustainParts(set, 1, null, conditions);
   let heal = 0, passive = 0, attackLoss = 0, healMove = '';
@@ -238,7 +238,6 @@ export function transformedSet(ditto: TeamSet, threat: TeamSet): Target {
 }
 
 /** Abilità che ignorano Wonder Guard, e il meteo che fa danno a ogni turno. */
-const IGNORES_ABILITY = new Set(['moldbreaker', 'teravolt', 'turboblaze']);
 /**
  * Wonder Guard (Shedinja) contro una minaccia: il set più usato spesso non ha la mossa che lo tocca, ma altri set sì
  * (Knock Off su Great Tusk, Shadow Ball su Tapu Lele). Il colpo vale la quota di set della minaccia che hanno almeno una
@@ -255,7 +254,7 @@ export const wonderOf = (data: EngineData) => {
 
 export function wonderReach(threatSet: TeamSet, memberTypes: string[], data: EngineData): number {
   const ability = toID(battleAbility(threatSet));
-  if (IGNORES_ABILITY.has(ability) || ability === 'sandstream') return 1;
+  if (MOLD_BREAKERS.has(ability) || ability === 'sandstream') return 1;
   const moves = statsEntry(data.stats ?? null, threatSet.species)?.moves ?? {};
   let reach = 0;
   for (const [id, usage] of Object.entries(moves) as [string, number][]) {

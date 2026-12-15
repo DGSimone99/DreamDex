@@ -105,7 +105,7 @@ export function MemberKit({ set, was }: { set: TeamSet; was?: TeamSet }) {
  * Le statistiche finali a esagono e le quattro mosse come pillole (le mosse nuove rispetto a `was` col punto azzurro).
  * `movesLabel`: fuori dal tooltip (nel dettaglio) le mosse sono una lista con quel nome, per i lettori di schermo.
  */
-export function MemberStatsMoves({ set, was, movesLabel }: { set: TeamSet; was?: TeamSet; movesLabel?: string }) {
+function MemberStatsMoves({ set, was, movesLabel }: { set: TeamSet; was?: TeamSet; movesLabel?: string }) {
   return (
     <div className="mcard-body">
       <StatHex set={set} />
@@ -133,7 +133,7 @@ export function MemberMoves({ set, was, movesLabel, className = '' }: { set: Tea
  * dal Coaching): le parti diverse (strumento, abilità, natura, EV, mosse nuove) si accendono in azzurro.
  */
 /** Un problema del membro (rosso non legale, giallo da controllare), detto nella carta: nel team compresso non c'è il triangolo. */
-export interface MemberAlert { level: 'danger' | 'warn'; text: string }
+interface MemberAlert { level: 'danger' | 'warn'; text: string }
 
 /**
  * I ruoli del set in una riga semplice, in fondo alla carta: prima il principale (lo stesso delle carte del team), poi gli

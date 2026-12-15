@@ -8,7 +8,7 @@ import { duelTips, type DuelTipsResult } from '../engine/duelTips';
 import type { TeamSet } from '../engine/sets';
 import { defaultChoice, fillProposals, formeId, type FillChoice, type FillEnd, type Proposal } from '../engine/fillProposals';
 import type { Format } from '../engine/format';
-import type { GainJob } from '../engine/teamGain';
+import { exactFirst, EXACT_FIRST, type GainJob } from '../engine/teamGain';
 import { currentGameNames, gameNamesVersion } from '../i18n/game';
 import { pairMetaPending, pairMetaThreatCount, primePairMeta, type BreakRow } from '../engine/breakthrough';
 
@@ -16,7 +16,7 @@ import { pairMetaPending, pairMetaThreatCount, primePairMeta, type BreakRow } fr
  * Quello che decide la lista: i parametri e i dati del formato. `source` è la parte che cambia col team (senza worker
  * si calcola dopo il resto della pagina), `query` ricerca, filtri e lingua (senza worker subito, come prima).
  */
-export interface RankingInput {
+interface RankingInput {
   source: Omit<RankingParams, 'applied' | 'filtering' | 'lang'> & { data: EngineData };
   query: Pick<RankingParams, 'applied' | 'filtering' | 'lang'>;
 }
@@ -24,7 +24,7 @@ export interface RankingInput {
 const paramsOf = ({ source: { data: _data, ...rest }, query }: RankingInput): RankingParams => ({ ...rest, ...query });
 const rank = (input: RankingInput) => rankCandidates(paramsOf(input), input.source.data);
 
-export interface Ranking {
+interface Ranking {
   result: RankingResult;
   /** La lista non è ancora quella dell'ultimo input (si sta calcolando): si mostra attenuata. */
   pending: boolean;
@@ -34,6 +34,16 @@ export interface Ranking {
 
 type Call = Exclude<WorkerRequest, { kind: 'parts' | 'names' }>;
 type Answer<K extends Call['kind']> = Extract<WorkerResponse, { kind: K }>;
+
+/** Una lista o dei consigli non più chiesti (il team è cambiato): i voti che mancavano non si calcolano. */
+class Cancelled extends Error {}
+/**
+ * Quanti voti per messaggio a un calcolo (2026-12-15): a pezzi piccoli, così una richiesta vecchia si ferma al pezzo
+ * dopo invece di tenere occupati i calcoli fino alla fine (nel doppio decine di secondi).
+ */
+const GAIN_CHUNK = 2;
+/** Quanti voti già arrivati si tengono (RankingClient.saved). */
+const SAVED_LIMIT = 5000;
 
 /** Un calcolo in sottofondo (ranking.worker.ts), con le parti dei dati che ha già ricevuto. */
 class EngineWorker {
@@ -97,6 +107,39 @@ class RankingClient {
   private lists = 0;
   /** Completa team in corso sull'ultimo calcolo: intanto i voti della lista vanno agli altri. */
   private fills = 0;
+  /** Conta le liste chieste: una lista (e la sua correzione in sottofondo) si ferma appena ne arriva un'altra. */
+  private run = 0;
+  /** Lo stesso per i consigli del Coaching. */
+  private adviceRun = 0;
+  /**
+   * I voti già arrivati, per chiave (veri e del conto veloce a parte): una richiesta fermata non butta quelli fatti, e la
+   * richiesta dopo (lo stesso team con un filtro diverso, il Coaching riaperto) non li rifà.
+   */
+  private saved = [new Map<string, GainValue>(), new Map<string, GainValue>()];
+
+  /** Liste in calcolo (con la loro correzione in sottofondo): il Coaching preparato in anticipo aspetta che finiscano. */
+  private listsActive = 0;
+  private listWaiters: (() => void)[] = [];
+  private listDone() {
+    if (--this.listsActive > 0) return;
+    this.wakeAdvice();
+  }
+  /** Sveglia il Coaching in attesa (le liste sono finite, o il Coaching è stato aperto e non aspetta più). */
+  wakeAdvice(): void {
+    const waiters = this.listWaiters;
+    this.listWaiters = [];
+    for (const wake of waiters) wake();
+  }
+  /** Prima di ogni pezzo di voti del Coaching preparato in anticipo: se una lista si sta calcolando, aspetta. */
+  private afterLists(background: () => boolean): Promise<void> {
+    if (!background() || this.listsActive === 0) return Promise.resolve();
+    return new Promise<void>(resolve => this.listWaiters.push(resolve)).then(() => this.afterLists(background));
+  }
+
+  /** La lista in corso non serve più: si ferma al prossimo pezzo di voti (la sua richiesta dà null). */
+  cancelList(): void { this.run++; }
+  /** I consigli in corso non servono più (Coaching chiuso, team cambiato): si fermano al prossimo pezzo di voti. */
+  cancelAdvice(): void { this.adviceRun++; }
 
   /**
    * I calcoli solo per il Meta del doppio del team (2026-12-14): non fanno la fila dietro la lista dei candidati, che in
@@ -146,25 +189,70 @@ class RankingClient {
     return wire;
   }
 
-  async request(input: RankingInput): Promise<RankingResult> {
+  /**
+   * La lista per l'input. Nel doppio, con tanti candidati (2026-12-15, utente): prima il conto veloce per tutti, poi il
+   * voto vero dei primi EXACT_FIRST; la lista arriva così, con gli altri stimati in fondo, e `onUpdate` riceve la lista
+   * di nuovo man mano che i voti veri degli altri arrivano in sottofondo (finché non si chiede un'altra lista).
+   * null se nel frattempo è stata fermata (cancelList o un'altra lista).
+   */
+  async request(input: RankingInput, onUpdate?: (result: RankingResult) => void): Promise<RankingResult | null> {
     if (this.broken) return rank(input);
+    const run = ++this.run;
+    const live = () => run === this.run;
+    this.listsActive++;
+    let refining = false;
     try {
       const params = paramsOf(input);
       await this.pairMeta(params.team, input.source.data).catch(() => undefined);
       const data = this.wire(input.source.data);
       const [first] = this.workers;
       let primed: [string, GainValue][] = [];
+      let later: GainJob[] = [];
       if (this.workers.length > 1) {
         this.warm(params.team, params.lang, data);
         const { jobs } = await first.call<'plan'>({ kind: 'plan', params, data });
-        primed = await this.gains(jobs, params.lang, params.archetype, data);
+        const candidates = new Set(jobs.map(job => JSON.stringify(job.set))).size;
+        if (pairMetaThreatCount(input.source.data) > 0 && candidates > EXACT_FIRST) {
+          const rough = await this.gains(jobs, params.lang, params.archetype, data, live, true);
+          const pick = exactFirst(jobs, rough.map(([, value]) => value));
+          const exact = await this.gains(pick.now.map(i => jobs[i]), params.lang, params.archetype, data, live);
+          primed = [...pick.later.map(i => rough[i]), ...exact];
+          later = pick.later.map(i => jobs[i]);
+        } else {
+          primed = await this.gains(jobs, params.lang, params.archetype, data, live);
+        }
       }
+      if (!live()) return null;
       const { result } = await first.call<'rank'>({ kind: 'rank', params, data, primed });
+      if (later.length && onUpdate) {
+        refining = true;
+        void this.refine(run, later, params, data, onUpdate).finally(() => this.listDone());
+      }
       return result;
-    } catch {
+    } catch (error) {
+      if (error instanceof Cancelled) return null;
       this.broken = true;
       return rank(input);
+    } finally {
+      if (!refining) this.listDone();
     }
+  }
+
+  /**
+   * I voti veri dei candidati stimati, pochi alla volta (uno per calcolo), dal migliore per il conto veloce: dopo ogni
+   * giro la lista di nuovo. Si ferma se si chiede un'altra lista; un errore lascia le stime.
+   */
+  private async refine(run: number, jobs: GainJob[], params: RankingParams, data: WorkerData, onUpdate: (result: RankingResult) => void) {
+    const [first] = this.workers;
+    const step = this.workers.length;
+    try {
+      for (let at = 0; at < jobs.length && run === this.run; at += step) {
+        const primed = await this.gains(jobs.slice(at, at + step), params.lang, params.archetype, data, () => run === this.run);
+        if (run !== this.run) return;
+        const { result } = await first.call<'rank'>({ kind: 'rank', params, data, primed });
+        if (run === this.run) onUpdate(result);
+      }
+    } catch { /* restano le stime */ }
   }
 
   /**
@@ -180,13 +268,39 @@ class RankingClient {
    * I voti richiesti, divisi fra i calcoli in parallelo, come coppie chiave → voto da mettere in cache. Con Completa
    * team in corso (e almeno tre calcoli) l'ultimo è occupato: i voti vanno agli altri, senza aspettare dietro di lui.
    */
-  private async gains(jobs: GainJob[], lang: RankingParams['lang'], archetype: RankingParams['archetype'], data: WorkerData): Promise<[string, GainValue][]> {
+  private async gains(jobs: GainJob[], lang: RankingParams['lang'], archetype: RankingParams['archetype'], data: WorkerData,
+    live: () => boolean, quick = false, background?: () => boolean): Promise<[string, GainValue][]> {
+    const saved = this.saved[quick ? 1 : 0];
     const last = this.workers.length - 1;
-    const groups = splitJobs(jobs, this.workers.length, this.fills > 0 && this.workers.length > 2 ? last : undefined);
-    const answers = await Promise.all(groups.map((group, i) => (group.length
-      ? this.workers[i].call<'gains'>({ kind: 'gains', jobs: group, lang, archetype, data })
-      : Promise.resolve({ values: [] as GainValue[] }))));
-    return groups.flatMap((group, i) => group.map((job, j) => [job.key, answers[i].values[j]] as [string, GainValue]));
+    const todo = jobs.filter(job => !saved.has(job.key));
+    const busy = this.fills > 0 && this.workers.length > 2 ? last : undefined;
+    const groups = splitJobs(todo, this.workers.length, busy);
+    // Ogni calcolo fa la sua parte a pezzi di GAIN_CHUNK: fra un pezzo e l'altro, se la richiesta non serve più, si ferma.
+    // Chi finisce la sua parte prende i pezzi in fondo a quella di chi è più indietro (2026-12-15): un calcolo occupato
+    // (Completa team in anticipo, un voto lento) non fa aspettare gli altri fermi
+    const queues = groups.map(group => group.slice());
+    const next = (i: number): GainJob[] => {
+      if (queues[i].length) return queues[i].splice(0, GAIN_CHUNK);
+      const from = queues.reduce((best, queue, k) => (queue.length > queues[best].length ? k : best), i);
+      return queues[from].length > GAIN_CHUNK ? queues[from].splice(queues[from].length - GAIN_CHUNK, GAIN_CHUNK) : queues[from].splice(0, GAIN_CHUNK);
+    };
+    await Promise.all(this.workers.map(async (worker, i) => {
+      if (i === busy) return;
+      // Se intanto parte Completa team sull'ultimo calcolo, lui smette di prendere pezzi: li fanno gli altri
+      const free = () => !(i === last && this.fills > 0 && this.workers.length > 2);
+      for (let part = free() ? next(i) : []; part.length; part = free() ? next(i) : []) {
+        if (background) await this.afterLists(background);
+        if (!live()) throw new Cancelled();
+        const answer = await worker.call<'gains'>({ kind: 'gains', jobs: part, lang, archetype, data, ...(quick ? { quick } : {}) });
+        if (saved.size >= SAVED_LIMIT) saved.clear();
+        part.forEach((job, j) => saved.set(job.key, answer.values[j]));
+      }
+    }));
+    if (!live()) throw new Cancelled();
+    // Un voto appena salvato può essere sparito solo svuotando la memoria piena: in quel caso si rifà
+    const missing = jobs.filter(job => !saved.has(job.key));
+    if (missing.length) return [...jobs.filter(job => saved.has(job.key)).map(job => [job.key, saved.get(job.key)!] as [string, GainValue]), ...await this.gains(missing, lang, archetype, data, live, quick, background)];
+    return jobs.map(job => [job.key, saved.get(job.key)!] as [string, GainValue]);
   }
 
   /**
@@ -274,12 +388,17 @@ class RankingClient {
     return { done: result.then(r => r.exhausted), cancel };
   }
 
-  /** I consigli del Coaching in sottofondo: stessi tre passi della lista (voti raccolti, in parallelo, poi i consigli). */
-  async advise(params: AdviceParams, given: EngineData): Promise<CoachAdvice> {
+  /**
+   * I consigli del Coaching in sottofondo: stessi tre passi della lista (voti raccolti, in parallelo, poi i consigli).
+   * null se nel frattempo sono stati fermati (cancelAdvice o altri consigli chiesti).
+   */
+  async advise(params: AdviceParams, given: EngineData, background?: () => boolean): Promise<CoachAdvice | null> {
     // I dati col formato scelto (come fa coachAdvice): così i voti calcolati a parte usano le stesse regole del formato
     const engine = given.formatId === params.format.formatId ? given : { ...given, formatId: params.format.formatId };
     const direct = () => coachAdvice(params.team, params.format, engine, params.problems, params.lang);
     if (this.broken) return direct();
+    const run = ++this.adviceRun;
+    const live = () => run === this.adviceRun;
     try {
       await this.pairMeta(params.team, engine).catch(() => undefined);
       const data = this.wire(engine);
@@ -288,11 +407,13 @@ class RankingClient {
       if (this.workers.length > 1) {
         this.warm(params.team, params.lang, data);
         const { jobs } = await first.call<'advicePlan'>({ kind: 'advicePlan', params, data });
-        primed = await this.gains(jobs, params.lang, undefined, data);
+        primed = await this.gains(jobs, params.lang, undefined, data, live, false, background);
       }
+      if (!live()) return null;
       const { advice } = await first.call<'advice'>({ kind: 'advice', params, data, primed });
       return advice;
-    } catch {
+    } catch (error) {
+      if (error instanceof Cancelled) return null;
       this.broken = true;
       return direct();
     }
@@ -359,14 +480,17 @@ function useWorkerRanking(input: RankingInput): Ranking {
     return () => { alive.current = false; };
   }, []);
   useEffect(() => {
-    if (busy.current) return;
+    // Mentre si calcola una lista vecchia: la si ferma (i voti già fatti restano), poi parte l'ultima
+    if (busy.current) { worker.cancelList(); return; }
     const run = (next: RankingInput) => {
       busy.current = true;
-      void worker.request(next).then(result => {
+      // Le correzioni in sottofondo (doppio): solo se nel frattempo non si è chiesta un'altra lista
+      const update = (result: RankingResult) => { if (alive.current && latest.current === next) setShown({ input: next, result }); };
+      void worker.request(next, update).then(result => {
         busy.current = false;
         if (!alive.current) return;
-        setShown({ input: next, result });
-        if (latest.current !== next) run(latest.current);
+        if (result) setShown({ input: next, result });
+        if (!result || latest.current !== next) run(latest.current);
       });
     };
     run(input);
@@ -386,23 +510,28 @@ function useSyncRanking(input: RankingInput): Ranking {
 export const useRanking: (input: RankingInput) => Ranking = rankingClient() ? useWorkerRanking : useSyncRanking;
 
 /** Cosa decide i consigli del Coaching: il team (col formato e i dati) e i suoi problemi. */
-export interface AdviceInput { source: { team: AdviceParams['team']; format: AdviceParams['format']; data: EngineData; lang: AdviceParams['lang'] }; problems: AdviceParams['problems'] }
+interface AdviceInput { source: { team: AdviceParams['team']; format: AdviceParams['format']; data: EngineData; lang: AdviceParams['lang'] }; problems: AdviceParams['problems'] }
 
 /**
  * I consigli del Coaching per l'input dato (null: Coaching chiuso). Col worker si calcolano in sottofondo e finché non
  * arrivano si mostra null ("si stanno calcolando"); senza, come prima, dopo il resto della pagina.
  */
-function useWorkerAdvice(input: AdviceInput | null): CoachAdvice | null {
+function useWorkerAdvice(input: AdviceInput | null, background = false): CoachAdvice | null {
   const worker = rankingClient()!;
   const [shown, setShown] = useState<{ input: AdviceInput; advice: CoachAdvice } | null>(null);
+  // Preparato in anticipo (Coaching chiuso): i voti aspettano le liste; aperto, non aspetta più
+  const behind = useRef(background);
+  behind.current = background;
+  useEffect(() => { if (!background) worker.wakeAdvice(); }, [background, worker]);
   useEffect(() => {
     if (!input) return;
     let live = true;
     const { source, problems } = input;
-    void worker.advise({ team: source.team, format: source.format, problems, lang: source.lang }, source.data).then(advice => {
-      if (live) setShown({ input, advice });
+    void worker.advise({ team: source.team, format: source.format, problems, lang: source.lang }, source.data, () => behind.current).then(advice => {
+      if (live && advice) setShown({ input, advice });
     });
-    return () => { live = false; };
+    // Coaching chiuso o team cambiato: i consigli vecchi si fermano (i voti già fatti restano)
+    return () => { live = false; worker.cancelAdvice(); };
   }, [input, worker]);
   return shown && shown.input === input ? shown.advice : null;
 }
@@ -413,7 +542,7 @@ function useSyncAdvice(input: AdviceInput | null): CoachAdvice | null {
   return deferred === input ? advice : null;
 }
 
-export const useAdvice: (input: AdviceInput | null) => CoachAdvice | null = rankingClient() ? useWorkerAdvice : useSyncAdvice;
+export const useAdvice: (input: AdviceInput | null, background?: boolean) => CoachAdvice | null = rankingClient() ? useWorkerAdvice : useSyncAdvice;
 
 /**
  * Migliora i set senza fermare la pagina: col worker in sottofondo; senza (test, browser vecchi) qui, dopo un attimo,
@@ -461,7 +590,7 @@ export function pairMetaLater(team: TeamSet[], data: EngineData): Promise<void> 
 }
 
 /** Come è finita una richiesta di Completa team. */
-export interface FillDone {
+interface FillDone {
   /** La storia delle proposte mostrate (le forme dei nuovi di ognuna), con quelle consegnate: per "Altre proposte". */
   shown: string[][];
   /** true se il calcolo si è rotto (errore, già scritto in console): "nessuna proposta" non vuol dire "tipo vuoto". */

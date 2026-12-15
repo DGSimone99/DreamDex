@@ -27,7 +27,7 @@ export function withGame(format: Format, game: GameId | null): Format {
 export const gameOf = (format: Format): GameId | null => format.game ?? null;
 
 /** Dati del gioco scritti a mano: starter evoluti, esclusive di una versione (id specie), forme di altre regioni catturabili. */
-export interface GameInfo { starters: string[]; exclusives: Record<string, 'scarlet' | 'violet'>; extraFormes: string[] }
+interface GameInfo { starters: string[]; exclusives: Record<string, 'scarlet' | 'violet'>; extraFormes: string[] }
 
 const family = (version: 'scarlet' | 'violet', ...ids: string[]) => Object.fromEntries(ids.map(id => [id, version]));
 

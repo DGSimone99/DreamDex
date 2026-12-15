@@ -23,9 +23,9 @@ import { FormeName } from './candidateParts';
 import type { ListUndo } from './UndoToast';
 import { DETAIL_SHEET, useBackClose } from './useBackClose';
 import { TOUCH_QUERY } from './TouchTips';
-import { useMediaQuery, reducedMotion } from './useMediaQuery';
+import { useMediaQuery } from './useMediaQuery';
 import { useRoving } from './useRoving';
-import { useSheet } from './useSheet';
+import { useLeavingSheet, useSheet } from './useSheet';
 
 interface Props {
   lists: UserLists;
@@ -54,8 +54,6 @@ const DEX_WIDE = 1100;
 const CARD_H = 104;
 const CARD_GAP = 8;
 const DEX_PAGE = 60;
-/** Telefono e tablet: chiudendo, il foglio di una lista esce com'è entrato (come il dettaglio della lista Pokémon). */
-const SHEET_OUT_MS = 220;
 /** Sul pulsante di una lista (tablet): le prime icone, per riconoscerla a colpo d'occhio. */
 const PEEK = 6;
 /** Vista grande: carte per pagina con le due liste affiancate o con una sola. */
@@ -353,20 +351,10 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
   const usageLabel = tr('lists.order.usage', { format: formatLabel(format, lang) });
 
   // ── Telefono e tablet: il foglio di una lista (dal basso sul telefono, da destra sul tablet) ──
-  const [sheet, setSheet] = useState<ListKind | null>(null);
-  const [sheetClosing, setSheetClosing] = useState(false);
-  const closeTimer = useRef<number | undefined>(undefined);
-  const finishClose = () => {
-    window.clearTimeout(closeTimer.current);
-    const still = reducedMotion(true);
-    if (still) { setSheet(null); return; }
-    setSheetClosing(true);
-    closeTimer.current = window.setTimeout(() => { setSheetClosing(false); setSheet(null); }, SHEET_OUT_MS);
-  };
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  const leaving = useLeavingSheet<ListKind>();
+  const sheet = leaving.value, sheetClosing = leaving.closing, openSheet = leaving.open;
   const sheetOn = small && sheet !== null;
-  const closeSheet = useBackClose(sheetOn, finishClose, DETAIL_SHEET);
-  const openSheet = (kind: ListKind) => { window.clearTimeout(closeTimer.current); setSheetClosing(false); setSheet(kind); };
+  const closeSheet = useBackClose(sheetOn, leaving.close, DETAIL_SHEET);
   useSheet(sheetOn, panelRef, '.lists-sheet-scrim, .lists-sheet-back, .lists-sheet', closeSheet);
 
   const picker = <ListsPicker lists={lists} format={format} context={context} shown={editing} onChange={onChange} onShow={scope => setPicked({ context, scope })} />;

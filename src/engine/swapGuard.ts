@@ -31,7 +31,7 @@ export function lostRoles(before: TeamNeeds, after: TeamNeeds): LostRole[] {
  * togliere Toxic per un +1 in un team da torneo su quattro (9 su 40 fra Bulky Offense e Balance). Attaccanti, muri,
  * recupero e schermi restano fuori: li misurano già Attacco e Difesa.
  */
-export const HELPER_ROLES: LevelKey[] = ['dot', 'disruptor', 'itemRemoval', 'pivot', 'phazer', 'support'];
+const HELPER_ROLES: LevelKey[] = ['dot', 'disruptor', 'itemRemoval', 'pivot', 'phazer', 'support'];
 /** In doppio (2026-12-05) i ruoli d'aiuto sono i minori della sua lista (roleLevels.ts): Redirector, pivot e hazard. */
 export const DOUBLES_HELPER_ROLES: LevelKey[] = ['redirector', 'pivot', 'hazards'];
 

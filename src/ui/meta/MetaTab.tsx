@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { EngineData } from '../../engine/data';
 import { getSpecies, toID } from '../../engine/dex';
 import { metaBoard, metaProfile, META_BOARD_SIZE } from '../../engine/metaBoard';
@@ -11,13 +11,10 @@ import { Icon } from '../icons';
 import { hint } from '../MoveTip';
 import { Sprite, typePair } from '../Sprite';
 import { DETAIL_SHEET, useBackClose } from '../useBackClose';
-import { useMediaQuery, reducedMotion } from '../useMediaQuery';
-import { useSheet } from '../useSheet';
+import { useMediaQuery } from '../useMediaQuery';
+import { useLeavingSheet, useSheet } from '../useSheet';
 import { MetaCard } from './MetaCard';
 import { MetaProfileCard } from './MetaProfileCard';
-
-/** Chiudendo, la scheda esce com'è entrata (come il dettaglio della lista Pokémon), poi sparisce. */
-const SHEET_OUT_MS = 220;
 
 /**
  * Scheda Meta, solo informativa (il voto non la usa): in alto il tuo team con la posizione e l'uso di ogni membro (sei
@@ -48,24 +45,13 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
 
   // Telefono e tablet: la scheda come finestra sopra la griglia
   const small = useMediaQuery(DETAIL_SHEET);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetClosing, setSheetClosing] = useState(false);
-  const closeTimer = useRef<number | undefined>(undefined);
-  const finishClose = () => {
-    window.clearTimeout(closeTimer.current);
-    const still = reducedMotion(true);
-    if (still) { setSheetOpen(false); return; }
-    setSheetClosing(true);
-    closeTimer.current = window.setTimeout(() => { setSheetClosing(false); setSheetOpen(false); }, SHEET_OUT_MS);
-  };
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  const closeSheet = useBackClose(sheetOpen, finishClose, DETAIL_SHEET);
+  const sheet = useLeavingSheet<true>();
+  const sheetOpen = sheet.value !== null;
+  const closeSheet = useBackClose(sheetOpen, sheet.close, DETAIL_SHEET);
   const choose = (name: string) => {
-    window.clearTimeout(closeTimer.current);
-    setSheetClosing(false);
     setPicked(name);
     // Sul PC la scheda è sempre a destra: niente finestra (se no, stringendo la finestra, comparirebbe da sola)
-    if (small) setSheetOpen(true);
+    if (small) sheet.open(true);
   };
 
   // La scelta vale finché è nella classifica o nel team con le statistiche; se no torna al #1
@@ -84,12 +70,12 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
   useSheet(sheetModal, section, '.sheet-scrim, .meta-back, .meta-profile', closeSheet);
   // Dalla scheda alla Coverage meta: la finestra si chiude subito (la sezione cambia)
   const toCoverage = onCoverage && ((side: 'defense' | 'offense', species: string) => {
-    if (sheetModal) { window.clearTimeout(closeTimer.current); setSheetClosing(false); setSheetOpen(false); }
+    if (sheetModal) sheet.drop();
     onCoverage(side, species);
   });
   // Col Meta a sé la Coverage meta non c'è più in Offesa e Difesa: il link va alla scheda Meta dell'Analisi
   const toMeta = rating?.breakthrough && onMetaThreat ? ((species: string) => {
-    if (sheetModal) { window.clearTimeout(closeTimer.current); setSheetClosing(false); setSheetOpen(false); }
+    if (sheetModal) sheet.drop();
     onMetaThreat(species);
   }) : undefined;
 
@@ -97,7 +83,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
   if (data?.ignoreMeta) return <section aria-label={t('tabs.meta')} className="meta-tab"><p className="note">{t('meta.off')}</p></section>;
   if (!data?.stats) return <section aria-label={t('tabs.meta')} className="meta-tab"><p className="note">{t('meta.missingStats')}</p></section>;
   const open = sheetOpen && !!profile;
-  const className = ['meta-tab', open && 'sheet-open', open && sheetClosing && 'sheet-closing'].filter(Boolean).join(' ');
+  const className = ['meta-tab', open && 'sheet-open', open && sheet.closing && 'sheet-closing'].filter(Boolean).join(' ');
   return (
     <section ref={section} aria-label={t('tabs.meta')} className={className}>
       <div className="meta-main">

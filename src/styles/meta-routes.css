@@ -175,7 +175,8 @@ button.rc-main[aria-expanded="true"] .rc-node.on .icon { rotate: 90deg; }
 @media (prefers-reduced-motion: reduce) { .rc-dim, .rc-tray { animation: none; } }
 
 /* ===== La finestra dei turni: la prova di prima (carte del piano e turni) ===== */
-.ma-turns-dialog { width: min(720px, 100%); height: min(780px, calc(100vh - 48px)); max-height: min(780px, calc(100vh - 48px)); }
+/* Alta quasi tutto lo schermo, meno il 5% (2026-12-15, utente): sotto il campo entrano più turni */
+.ma-turns-dialog { width: min(720px, 100%); height: 95vh; height: 95dvh; max-height: 95vh; max-height: 95dvh; }
 .ma-turns { --pill-h: 22px; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: var(--sp-6) var(--sp-9) var(--sp-8); }
 
 /* ===== Nel foglio della minaccia, telefono e tablet (2026-12-05, utente, mockup strade-telefono "B alta") =====

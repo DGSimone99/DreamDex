@@ -12,16 +12,7 @@ import { pairMetaInBackground, pairMetaLater } from '../ui/useRanking';
  * il voto si fa sulla pagina come prima. `tick` cambia quando arriva un risultato: i calcoli che lo usano si rifanno.
  */
 export function usePairMeta(team: TeamSet[], data: EngineData, on: boolean): { waiting: (team: TeamSet[], data: EngineData) => boolean; tick: number } {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!on) return;
-    const run = pairMetaLater(team, data);
-    if (!run) return;
-    let live = true;
-    const done = () => { if (live) setTick(t => t + 1); };
-    run.then(done, done);
-    return () => { live = false; };
-  }, [team, data, on]);
+  const tick = useMetaArrival(on ? team : null, data);
   // Un team aspetta se la sua prova del doppio non è ancora in memoria e c'è chi la fa in sottofondo
   const waiting = (t: TeamSet[], d: EngineData) => on && pairMetaInBackground() && pairMetaPending(t, d);
   return { waiting, tick };
@@ -32,19 +23,24 @@ export function usePairMeta(team: TeamSet[], data: EngineData, on: boolean): { w
  * qui (veloce, il Meta è già in memoria). null mentre aspetta, o senza team. Senza calcoli in sottofondo, subito.
  */
 export function useRatingLater(team: TeamSet[] | null, data: EngineData, lang: Lang): TeamRating | null {
-  const [tick, setTick] = useState(0);
   const waits = !!team && pairMetaInBackground() && pairMetaPending(team, data);
+  const tick = useMetaArrival(waits ? team : null, data);
+  // tick: è arrivato il Meta del doppio, il voto si rifà
+  return useMemo(() => (team && !waits ? rateTeam(team, data, lang) : null), [team, data, lang, waits, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** Fa partire il Meta del doppio di `team` in sottofondo (se serve): il numero cambia quando arriva. null: niente. */
+function useMetaArrival(team: TeamSet[] | null, data: EngineData): number {
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!team || !waits) return;
-    const run = pairMetaLater(team, data);
+    const run = team && pairMetaLater(team, data);
     if (!run) return;
     let live = true;
     const done = () => { if (live) setTick(t => t + 1); };
     run.then(done, done);
     return () => { live = false; };
-  }, [team, data, waits]);
-  // tick: è arrivato il Meta del doppio, il voto si rifà
-  return useMemo(() => (team && !waits ? rateTeam(team, data, lang) : null), [team, data, lang, waits, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [team, data]);
+  return tick;
 }
 
 /** Prima del voto di `team`, il suo Meta del doppio in sottofondo (subito se non serve). */

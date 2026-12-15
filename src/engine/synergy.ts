@@ -85,7 +85,7 @@ const RULES: Record<Condition, Rule> = {
 export const CONDITIONS = Object.keys(RULES) as Condition[];
 
 /** Attaccanti con velocità base fino a questa soglia beneficiano di Trick Room. */
-export const TRICK_ROOM_SPEED = 50;
+const TRICK_ROOM_SPEED = 50;
 const SLOW = 'Velocità bassa';
 
 /** Come si attiva o si sfrutta una condizione, nella lingua data: abilità, mossa o "velocità bassa". */
@@ -94,7 +94,7 @@ export const viaName = (via: string, lang: Lang = 'it'): string => (via === SLOW
 /** Mosse che sfruttano qualunque meteo o campo: non bastano da sole a dire "manca la condizione". */
 const GENERIC_MOVES = new Set(['weatherball', 'terrainpulse']);
 /** Abilità Paradox: il meteo/campo è un bonus, funzionano anche senza (Booster Energy o nessun boost). */
-const PARADOX = new Set(['protosynthesis', 'quarkdrive']);
+export const PARADOX = new Set(['protosynthesis', 'quarkdrive']);
 /** Abilità passive che il meteo accende ma di cui il Pokémon non ha bisogno (Manaphy con Hydration): sinergia sì, dipendenza no. */
 const PASSIVE_ABILITIES = new Set(['hydration', 'raindish', 'dryskin', 'icebody', 'harvest']);
 /** Mosse a due turni che la Power Herb fa partire subito: con lo strumento non dipendono dal sole. */
@@ -106,7 +106,7 @@ const OPTIONAL_MOVES = new Set(['hurricane', 'thunder', 'electroshot', 'blizzard
 /** Meteo che fa danno agli avversari a ogni turno: è sempre sfruttato. */
 const CHIP: Condition[] = ['sand'];
 /** Meteo primordiale: dura solo finché chi lo porta è in campo (non tocca i compagni, che entrano dopo). */
-const PRIMAL = new Set(['desolateland', 'primordialsea']);
+export const PRIMAL = new Set(['desolateland', 'primordialsea']);
 /** Abilitatori "di passaggio": la condizione è un effetto secondario (Chilly Reception serve a cambiare). */
 const INCIDENTAL = new Set(['chillyreception']);
 const isPrimal = (link: ConditionLink) => PRIMAL.has(toID(link.via));
@@ -118,7 +118,7 @@ const isIncidental = (link: ConditionLink) => INCIDENTAL.has(toID(link.via));
 const isTerrainAbility = (link: ConditionLink) =>
   link.condition.endsWith('terrain') && dex.abilities.get(link.via).exists;
 
-export interface ConditionLink {
+interface ConditionLink {
   condition: Condition;
   via: string;
 }
@@ -182,7 +182,7 @@ export function benefits(set: TeamSet): ConditionLink[] {
   return links;
 }
 
-export interface MechanicalLink {
+interface MechanicalLink {
   text: string;
   /** "Abilita Venusaur", "Abilitato da Ninetales": la forma breve. */
   short: string;
@@ -223,7 +223,7 @@ export function mechanicalLinks(candidate: TeamSet, team: TeamSet[], lang: Lang 
   return links;
 }
 
-export interface TeamConditionIssue {
+interface TeamConditionIssue {
   member: string;
   condition: Condition;
   via: string;
@@ -359,7 +359,7 @@ export function weatherMitigations(team: TeamSet[]): WeatherMitigation[] {
 const WEATHERS: Condition[] = ['sun', 'rain', 'sand', 'snow'];
 const TERRAINS: Condition[] = ['electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain'];
 
-export interface ConditionConflict {
+interface ConditionConflict {
   kind: 'meteo' | 'campi';
   /** Chi porta le condizioni in conflitto, es. "Ninetales (Drought)". */
   setters: string[];
@@ -388,7 +388,7 @@ export function conditionConflicts(team: TeamSet[], lang: Lang = 'it'): Conditio
 /** Il sole dimezza le mosse Water, la pioggia le Fire (Hydro Steam fa eccezione). */
 const WEAKENED_TYPE: Partial<Record<Condition, TypeName>> = { sun: 'Water', rain: 'Fire' };
 
-export interface WeakenedMove {
+interface WeakenedMove {
   condition: Condition;
   setter: string;
   member: string;
@@ -454,7 +454,7 @@ function weakenedBy(team: TeamSet[], hit: (member: TeamSet, type: TypeName) => b
   return result;
 }
 
-export interface NeededCondition {
+interface NeededCondition {
   condition: Condition;
   beneficiaries: { species: string; via: string }[];
 }

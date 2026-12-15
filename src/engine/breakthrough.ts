@@ -3,7 +3,7 @@ import { setKey, type FieldCondition } from './damage';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf } from './formatRules';
-import { teamPairBreakthrough, type PairRow } from './pairBreak';
+import { isQuickMeta, teamPairBreakthrough, type PairRow } from './pairBreak';
 import { singleBreakthrough, singleDuelLog, singleRoleFacts, singleRollRisk } from './singleBreak';
 import { LOST_FOR_ZERO, LOST_FREE, type StatusKind } from './clashRules';
 export { LOST_FOR_ZERO, LOST_FREE, STALL_COST } from './clashRules';
@@ -114,7 +114,8 @@ export interface BreakRow {
   partner?: string;
   pairs?: PairRow[];
 }
-export interface BreakRoute { member: number; species: string; lost: number; steps: BreakStep[]; options: RouteOption[] }
+/** `shown` (doppio): i membri persi davvero, da mostrare; `lost` è quello del voto (il danno del compagno della minaccia pesa metà). */
+export interface BreakRoute { member: number; species: string; lost: number; shown?: number; steps: BreakStep[]; options: RouteOption[] }
 /**
  * Come entra chi la chiude (2026-12-01, utente: "chi c'era prima"): 'direct' nessuno prima (entra sotto il colpo o è già
  * in campo), 'pivot' dopo chi esce col pivot, 'field' dopo chi porta il campo, 'sacrifice' dopo chi cade (col suo danno),
@@ -140,7 +141,7 @@ export interface TeamBreakthrough {
 const TEAM_LIMIT = 300;
 const teamCache = new Map<string, { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough }>();
 /** La chiave di un team per le memorie (teamCache, roleCache): il formato e i set dei membri conosciuti. */
-const teamKey = (known: TeamSet[], data: EngineData) => `${data.formatId ?? 'ou'}|${known.map(set => setKey(set)).join('|')}`;
+const teamKey = (known: TeamSet[], data: EngineData) => `${data.formatId ?? 'ou'}|${known.map(set => setKey(set)).join('|')}${isQuickMeta() ? '|quick' : ''}`;
 
 /** La prova di sfondamento del team contro le minacce del meta; null senza meta o senza membri conosciuti. */
 export function teamBreakthrough(team: TeamSet[], data: EngineData): TeamBreakthrough | null {
@@ -212,7 +213,7 @@ export type MemberRole = 'counter' | 'wall' | 'revenge' | 'check' | 'avoid' | 'i
 /** Come finisce uno scambio da solo: cade, la manda KO, vita rimasta al membro (0–1), vita tolta alla minaccia coi colpi. */
 export interface DuelFacts { dies: boolean; kills: boolean; hp: number; dealt: number }
 /** I due scambi del ruolo (s = sotto il colpo, g = gratis), e se il membro è più veloce o ha la priorità. */
-export interface RoleFacts { onHit: DuelFacts; free: DuelFacts; faster: boolean; priority: boolean }
+interface RoleFacts { onHit: DuelFacts; free: DuelFacts; faster: boolean; priority: boolean }
 export interface MemberRoleRow {
   species: string;
   /** Il posto del membro nel team. */
@@ -228,7 +229,7 @@ export interface MemberRoleRow {
 }
 
 /** Sotto questa vita in più per chi viene dopo, il danno di chi cade non conta: poteva cadere chiunque. */
-export const CHIP_MIN = 0.05;
+const CHIP_MIN = 0.05;
 /**
  * Chip damage (2026-12-01, utente): il danno di chi cade (`step`) serve a chi viene subito dopo (`next`, che la chiude o
  * la ferma): da solo, entrando gratis contro la minaccia intatta, non ce la farebbe, o ce la fa ma ne esce con almeno

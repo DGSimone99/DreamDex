@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { getMove, toID } from '../../engine/dex';
+import { PIVOT_ATTACKS } from '../../engine/subRoles';
 import type { TypeName } from '../../engine/types';
 import { gameName, typeName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
@@ -10,7 +11,6 @@ import { TipHead, TipSec, TipTypeIcon } from '../TipHead';
 import { Target, type KoTarget } from './KoBadges';
 
 /** Mosse che servono ad altro che al danno: a 0 bersagli non sono "inutili", lo dice l'etichetta. */
-const PIVOT = new Set(['uturn', 'voltswitch', 'flipturn']);
 const HAZARDS = new Set(['rapidspin', 'mortalspin']);
 
 /** Una mossa d'attacco del membro coi bersagli (fra quelli mandati KO in due colpi) su cui è la sua mossa migliore. */
@@ -49,7 +49,7 @@ export function MoveChips({ shares, of, total }: { shares: MoveShare[]; of: stri
   const why = (name: string) => {
     const move = getMove(name);
     const id = toID(name);
-    return move && move.priority > 0 ? t('kob.whyPriority') : PIVOT.has(id) ? t('kob.whyPivot') : HAZARDS.has(id) ? t('kob.whyHazards') : null;
+    return move && move.priority > 0 ? t('kob.whyPriority') : PIVOT_ATTACKS.has(id) ? t('kob.whyPivot') : HAZARDS.has(id) ? t('kob.whyHazards') : null;
   };
   return (
     <span className="mcs">

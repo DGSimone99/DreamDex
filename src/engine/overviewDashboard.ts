@@ -54,13 +54,13 @@ export function laneNear(near: { faster: SpeedRival[]; slower: SpeedRival[]; tie
 export function speedItem(set: TeamSet): string | undefined {
   return set.item === 'Choice Scarf' || set.item === 'Booster Energy' ? set.item : undefined;
 }
-export interface ThreatPod { species: string; usage: number }
+interface ThreatPod { species: string; usage: number }
 
 /**
  * Perché una minaccia del meta è gestita male, da un lato: `side` dice dove (Difesa: chi la regge, Offesa: chi la manda
  * KO in due colpi), `by` chi lo fa (vuoto: nessuno; uno solo: lo fa solo lui).
  */
-export interface ThreatReason { side: 'defense' | 'offense'; by: string[] }
+interface ThreatReason { side: 'defense' | 'offense'; by: string[] }
 /**
  * Una minaccia della carta "Minacce del meta" della Panoramica. `status`: 'open' (scoperta: nessuno la regge o nessuno la
  * manda KO in due colpi) o 'thin' (a fatica: lo fa un membro solo). `reasons`: i lati che la rendono tale, dal peggiore;
@@ -69,10 +69,10 @@ export interface ThreatReason { side: 'defense' | 'offense'; by: string[] }
 export interface MetaThreat { species: string; usage: number; status: 'open' | 'thin'; side: 'defense' | 'offense'; reasons: ThreatReason[] }
 
 /** Difesa: chi regge del tutto il colpo migliore della minaccia (la regola di metaThreats e del Coaching). */
-export const defenseHandlers = (row: { heldBy: { species: string; partial: boolean }[] }): string[] =>
+const defenseHandlers = (row: { heldBy: { species: string; partial: boolean }[] }): string[] =>
   row.heldBy.filter(h => !h.partial).map(h => h.species);
 /** Offesa: chi manda il Pokémon del meta KO in due colpi (la regola di metaThreats). */
-export const offenseHandlers = (row: { coveredBy: { species: string }[] }): string[] =>
+const offenseHandlers = (row: { coveredBy: { species: string }[] }): string[] =>
   [...new Set(row.coveredBy.map(c => c.species))];
 
 /**

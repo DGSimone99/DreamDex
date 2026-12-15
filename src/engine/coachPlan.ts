@@ -9,7 +9,7 @@ import { withCandidate } from './teamGain';
 /** I passi del piano al più. */
 export const PLAN_STEPS = 3;
 /** Le proposte provate al più (ognuna è un voto da rifare). */
-export const PLAN_TRIES = 8;
+const PLAN_TRIES = 8;
 
 /** Un passo del piano: la proposta (la riga della classifica, con l'alternativa scelta) e il voto vero dopo di lei e quelle prima. */
 export interface PlanStep {

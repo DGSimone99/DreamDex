@@ -15,7 +15,7 @@ export type KoBadgeBand = HoldBand | 'held';
 export const KO_TAG: Record<KoBadgeBand, string> = { ohko: 'OHKO', two: '2HKO', three: '3HKO', four: '4HKO+', held: '3HKO+' };
 
 /** La fascia di un numero di colpi per il KO (1 OHKO, 2 2HKO, 3 3HKO, da 4 4HKO+); senza colpi (nessun danno) niente. */
-export const bandOfHits = (n: number): HoldBand | null =>
+const bandOfHits = (n: number): HoldBand | null =>
   (!Number.isFinite(n) || n <= 0 ? null : n <= 1 ? 'ohko' : n === 2 ? 'two' : n === 3 ? 'three' : 'four');
 
 /**

@@ -3,7 +3,7 @@ import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { rateTeam } from '../../src/engine/rating';
 import { suggest } from '../../src/engine/scoring';
 import { emptySet } from '../../src/engine/sets';
-import { areaDrops, bestSwaps, collectGainJobs, DOUBLES_SWAPS_PER_MEMBER, extrasDelta, rankByTeamGain, rolesDelta, SWAPS_PER_MEMBER, swapsPerMember, withCandidate } from '../../src/engine/teamGain';
+import { areaDrops, bestSwaps, collectGainJobs, DOUBLES_SWAPS_PER_MEMBER, exactFirst, extrasDelta, primeGains, rankByTeamGain, rolesDelta, SWAPS_PER_MEMBER, swapsPerMember, withCandidate, type GainJob, type TeamGain } from '../../src/engine/teamGain';
 import { formatRules } from '../../src/engine/formatRules';
 import { getSpecies } from '../../src/engine/dex';
 import { improveReplacements } from '../../src/engine/replace';
@@ -141,5 +141,34 @@ describe('quanti sostituti per membro si valutano col voto', () => {
     };
     expect(count('ou')).toEqual([15, 15, 15]);
     expect(count('natdexdoubles')).toEqual([DOUBLES_SWAPS_PER_MEMBER, DOUBLES_SWAPS_PER_MEMBER, DOUBLES_SWAPS_PER_MEMBER]);
+  });
+});
+
+describe('liste del doppio: conto veloce, poi il voto vero dei primi', () => {
+  const gainOf = (overall: number, extra: Partial<TeamGain> = {}): TeamGain => ({ grade: 'B', overall, gain: overall - 70, ...extra });
+  const job = (species: string, replaceIndex: number | null = null): GainJob => ({ key: `${species}|${replaceIndex}`, team: [], replaceIndex, set: emptySet(species) });
+
+  it('sceglie i primi candidati per il conto veloce (prima chi arriva al tipo); gli altri dopo, nello stesso ordine', () => {
+    const jobs = [job('A'), job('B'), job('C'), job('D')];
+    const values = [gainOf(70), gainOf(80), gainOf(60, { reaches: true }), gainOf(75)];
+    expect(exactFirst(jobs, values, 2)).toEqual({ now: [2, 1], later: [3, 0] });
+  });
+
+  it('nel Sostituto tutte le richieste di un candidato scelto si rifanno', () => {
+    const jobs = [job('A', 0), job('B', 0), job('A', 1), job('C', 1)];
+    const values = [gainOf(90), gainOf(80), gainOf(60), gainOf(85)];
+    expect(exactFirst(jobs, values, 2)).toEqual({ now: [0, 3, 2], later: [1] });
+  });
+
+  it('le stime vanno in fondo alla lista, sotto i voti veri', () => {
+    const team = [{ ...emptySet('Great Tusk'), ability: 'Protosynthesis', moves: ['Headlong Rush', 'Rapid Spin'] }];
+    const items = suggest(team, DEFAULT_FORMAT, fixtureData, 6);
+    const jobs = collectGainJobs(() => { rankByTeamGain(items, team, null, fixtureData, 'it'); });
+    // Il primo candidato con una stima altissima: resta sotto tutti quelli col voto vero
+    primeGains(jobs.map((j, i) => [j.key, i === 0 ? gainOf(99, { rough: true }) : gainOf(50 + i)]));
+    const ranked = rankByTeamGain(items, team, null, fixtureData, 'it');
+    expect(ranked[ranked.length - 1].set.species).toBe(jobs[0].set.species);
+    // Raccogliendo di nuovo i voti, la stima si chiede ancora (il voto vero non c'è); gli altri no
+    expect(collectGainJobs(() => { rankByTeamGain(items, team, null, fixtureData, 'it'); }).map(j => j.key)).toEqual([jobs[0].key]);
   });
 });

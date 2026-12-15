@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hitQuality, memberPower, teamPower } from '../../src/engine/power';
+import { memberPower, teamPower } from '../../src/engine/power';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 
 const set = (species: string, item = ''): TeamSet => ({ ...emptySet(species), item });
@@ -69,23 +69,6 @@ describe('forza dal tipo di attacchi del set', () => {
   it('senza attacchi o con set misto conta la migliore delle due', () => {
     expect(memberPower(withMoves('Alakazam', ['Recover'])))
       .toEqual(memberPower(withMoves('Alakazam', ['Psychic', 'Close Combat'])));
-  });
-});
-
-describe('qualità di un colpo', () => {
-  const withMoves = (species: string, moves: string[]): TeamSet => ({ ...emptySet(species), moves });
-  const q = (species: string, move: string) => hitQuality(withMoves(species, [move]), move);
-
-  it('piena per chi ha la statistica giusta, ridotta (mai sotto 0,4) per chi non ce l\'ha', () => {
-    expect(q('Great Tusk', 'Close Combat')).toBe(1);
-    expect(q('Alakazam', 'Close Combat')).toBeLessThan(1);
-    expect(q('Alakazam', 'Close Combat')).toBeGreaterThanOrEqual(0.4);
-  });
-
-  it('Body Press usa la Difesa, Seismic Toss e Foul Play hanno valori fissi', () => {
-    expect(q('Corviknight', 'Body Press')).toBe(1);
-    expect(q('Blissey', 'Seismic Toss')).toBe(0.6);
-    expect(q('Mandibuzz', 'Foul Play')).toBe(0.7);
   });
 });
 

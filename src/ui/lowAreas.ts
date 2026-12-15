@@ -1,10 +1,10 @@
 import { GRADES, type TeamRating } from '../engine/rating';
 import { t as translate, type Lang } from '../i18n';
 
-export type LowKey = 'strength' | 'defense' | 'speed';
+type LowKey = 'strength' | 'defense' | 'speed';
 
 /** Un'area del voto bassa (C o D) a team completo. `light`: nel tipo del team pesa meno della sua parte uguale del voto. */
-export interface LowArea { key: LowKey; label: string; grade: 'C' | 'D'; light: boolean }
+interface LowArea { key: LowKey; label: string; grade: 'C' | 'D'; light: boolean }
 
 /**
  * Un'area pesa poco quando nel tipo del team vale meno della sua parte uguale del voto (un terzo; un quarto col Meta) (la Velocità in un Balance o in uno Stall,

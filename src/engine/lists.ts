@@ -18,13 +18,13 @@ export type ListContext = FormatId | GameId;
  */
 export type ListScope = 'universal' | ListContext | `custom:${string}`;
 
-export interface ListPair {
+interface ListPair {
   favorites: string[];
   bans: string[];
 }
 
 /** Raccolta creata dall'utente, col suo nome: scelta, vale al posto di quella del formato (l'Universale resta sotto). */
-export interface CustomList extends ListPair {
+interface CustomList extends ListPair {
   id: string;
   name: string;
 }

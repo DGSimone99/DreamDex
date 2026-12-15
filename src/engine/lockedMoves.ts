@@ -2,9 +2,9 @@ import { getMove, toID } from './dex';
 import type { TeamSet } from './sets';
 
 /** Gli strumenti Choice: bloccano su una mossa finché il membro non esce. */
-const CHOICE_ITEMS = new Set(['choiceband', 'choicespecs', 'choicescarf']);
+export const CHOICE_ITEMS = new Set(['choiceband', 'choicespecs', 'choicescarf']);
 /** Con Trick o Switcheroo la Choice passa all'avversario: dopo, tutte le mosse si usano. */
-const TRICK_MOVES = new Set(['trick', 'switcheroo']);
+export const TRICK_MOVES = new Set(['trick', 'switcheroo']);
 /** Potenziamenti che i dati non descrivono come aumenti (`boosts`). */
 const EXTRA_SETUP = new Set(['bellydrum', 'stockpile', 'curse']);
 

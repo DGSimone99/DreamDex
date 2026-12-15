@@ -32,7 +32,7 @@ import { duplicateSpecies, missingFormeItem, voteTeam } from './legalTeam';
 import { EV_TOTAL, evTotal } from './statCalc';
 
 export const MIN_COVERAGE_WEIGHT = 0.05;
-export const STRONG_COVERAGE = 15;
+const STRONG_COVERAGE = 15;
 /**
  * Un tipo del pacchetto dell'Offesa è coperto dal livello 60: un membro all'87% circa, o due al 67% circa (il KO di uno solo fa 70).
  * Era 40 col credito dal 33% e i pesi 50/30/20: stesso significato coi crediti uguali al danno e il 70/20/10 (2026-11-15).
@@ -327,7 +327,7 @@ export const describeDiff = (diff: Diff, lang: Lang = 'it') => ({
 });
 
 /** Un pro o un contro con i punti di voto che vale (negativi per i contro). */
-export interface WeightedChange {
+interface WeightedChange {
   text: string;
   points: number;
   /** L'area del voto che la voce muove. */
@@ -344,7 +344,7 @@ export interface WeightedChange {
  * Ordinati dal più pesante; a parità resta l'ordine di describeDiff.
  */
 /** Di quanto deve muoversi la riga di un tipo nel voto perché "Forte contro X" o "Resiste a X" restino fra pro e contro. */
-export const TYPE_LINE_MIN = 5;
+const TYPE_LINE_MIN = 5;
 
 /**
  * Le voci di tipo del cambio (dalla tabella dei tipi) che il voto conferma coi danni veri: "Forte contro X" se l'Offesa

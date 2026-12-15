@@ -86,11 +86,36 @@ export type FillEnd = 'complete' | 'stopped' | 'exhausted';
  */
 export const MIN_OVERALL = 68;
 /** Candidati per slot, dopo le restrizioni di tipo, stile e Mega. */
-export const CANDIDATES = 25;
-/** Candidati per slot su cui si calcola il voto del team. */
-export const RATE_TOP = 10;
+const CANDIDATES = 25;
+/** Candidati per slot fra cui si sceglie (in ordine di punteggio veloce); all'ultimo, quanti se ne votano al massimo. */
+const RATE_TOP = 10;
+/**
+ * Le fasce del voto (2026-12-15, utente: "prima tutti gli S, poi gli A, poi i B"): si cerca il primo team che arriva alla
+ * fascia, non il migliore. Dentro una fascia l'ordine non conta: il voto si calcola solo all'ultimo posto, un candidato
+ * alla volta, e ci si ferma al primo che ci arriva. L'ultima fascia è il voto minimo (MIN_OVERALL o quello dato).
+ */
+const BANDS = [90, 80, 70];
+/** Tentativi a vuoto in una fascia prima di scendere alla successiva. */
+const BAND_MISSES = 2;
+/** Le pause in più di un giro per la ricerca delle fasce (un passo a vuoto per ogni fascia mancata), oltre ai tentativi. */
+export const MAX_BAND_MISSES = BANDS.length * BAND_MISSES;
+/**
+ * I candidati si ordinano col punteggio veloce, non col voto: fra i primi i suoi scarti sono circa il doppio di quelli
+ * del voto. Diviso per QUICK_SCALE torna in punti di voto, così precedenze e penalità (WEATHER_BONUS, COHERENCE_BONUS,
+ * REPEAT_PENALTY, i preferiti) pesano come prima (2026-12-15: senza, le "Altre proposte" ripetevano 5 Pokémon su 6).
+ */
+const QUICK_SCALE = 2;
+/**
+ * Quanti candidati si votano al massimo all'ultimo posto per tentativo, per fascia (2026-12-15, utente): 5 per la S (rara,
+ * non vale tanta attesa), 10 per la A, 20 per la B; nell'ultima (sotto i 70) RATE_TOP.
+ */
+const BAND_TRIES: Record<number, number> = { 90: 5, 80: 10, 70: 20 };
+/** I candidati dell'ultimo posto fra cui si sceglie: tanti quanti la fascia che ne vota di più. */
+const LAST_TOP = Math.max(RATE_TOP, ...Object.values(BAND_TRIES));
+/** Si scende subito se il team migliore trovato nella fascia ne resta sotto di più. */
+const BAND_FAR = 5;
 /** Alternative provate al penultimo slot quando l'ultimo non trova un team del tipo chiesto. */
-export const BACKTRACK_ALTERNATIVES = 3;
+const BACKTRACK_ALTERNATIVES = 3;
 /**
  * Tentativi a vuoto, in tutto il giro, prima di arrendersi: ogni tentativo scarta una strada e ne prova un'altra, così
  * un giro difficile (es. Hyper Offense da zero) arriva più spesso a PROPOSALS_PER_ROUND.
@@ -99,17 +124,17 @@ export const MAX_ATTEMPTS = 32;
 /** Tentativi a vuoto di fila, dall'ultima proposta: un giro che non trova più strade si ferma prima di MAX_ATTEMPTS. */
 export const MAX_MISSES = 16;
 /** Pokémon fuori dal meta valutati per slot quando serve chi porta o sfrutta lo stile. */
-export const STYLE_POOL = 20;
+const STYLE_POOL = 20;
 /** Membri che sfruttano il meteo, oltre a chi lo porta (se ce ne sono abbastanza). */
-export const WEATHER_USERS = 2;
+const WEATHER_USERS = 2;
 /** Precedenza, in punti di voto, per chi sfrutta il meteo negli altri slot: vince con fino a 3 punti in meno, non oltre. */
-export const WEATHER_BONUS = 3;
+const WEATHER_BONUS = 3;
 /** Quanti tra chi sfrutta il meteo si aggiungono ai candidati valutati in uno slot libero. */
-export const WEATHER_EXTRA = 3;
+const WEATHER_EXTRA = 3;
 /** Negli slot prima dell'ultimo, precedenza in punti di voto per chi porta un ruolo che manca (trappole, chi le toglie). */
-export const COHERENCE_BONUS = 3;
+const COHERENCE_BONUS = 3;
 /** All'ultimo slot, quanti candidati senza buchi si controllano al massimo per tipo e stile prima di accettarne con buchi. */
-export const COHERENT_CHECKS = 50;
+const COHERENT_CHECKS = 50;
 /** Con 'priority', una proposta con preferiti passa davanti a una senza che ha fino a 5 punti di voto in più. */
 export const FILL_FAVORITE_MARGIN = 5;
 /**
@@ -118,7 +143,7 @@ export const FILL_FAVORITE_MARGIN = 5;
  */
 export const REPEAT_PENALTY = 3;
 /** Dalla pagina 2, quanti già mostrati si valutano per slot oltre ai nuovi (i migliori per punteggio). */
-export const REPEAT_EXTRA = 4;
+const REPEAT_EXTRA = 4;
 /**
  * Dalla pagina 2, quanti dei nuovi di una proposta possono essere gli stessi di una proposta già mostrata: al massimo
  * metà, per difetto (4 nuovi: 2; 5: 2; 1: nessuno). Chi porta lo stile non conta (può tornare).
@@ -196,6 +221,7 @@ export function* fillProposals(
   const roleGaps: readonly (typeof ROLE_GAPS)[number][] = isOneType(rules) ? [] : ROLE_GAPS;
   // Primo giro: nessuna proposta mostrata, nessun Pokémon nuovo si ripete
   const strict = shown.length === 0;
+  const minimum = minOverall ?? MIN_OVERALL;
   // Tutti i Pokémon nuovi già mostrati (anche in questo giro)
   const exclude = new Set(shown.flat());
   // Chi non può proprio entrare: al primo giro i già mostrati, dopo nessuno (decide la regola della metà)
@@ -211,8 +237,19 @@ export function* fillProposals(
   // Chi porta lo stile non conta fra i già mostrati: ha la sua eccezione
   const counts = (set: TeamSet) => !(choice.style && setsUp(set, choice.style));
   const repeated = (set: TeamSet) => counts(set) && exclude.has(formeId(set));
-  /** I nuovi `added` hanno in comune con ognuna delle proposte già mostrate al massimo `limit` Pokémon. */
-  const differs = (added: TeamSet[]) => strict || history.every(ids => added.filter(s => counts(s) && ids.has(formeId(s))).length <= limit);
+  const before = history.length;
+  /**
+   * Gli stessi Pokémon nuovi di una proposta già fatta, cioè lo stesso team: mai (2026-12-15). Senza, con un meteo e due
+   * posti liberi (chi lo porta non conta per la metà) tornava identico a ogni giro.
+   */
+  const same = (added: TeamSet[], ids: Set<string>) => added.length === ids.size && added.every(s => ids.has(formeId(s)));
+  /**
+   * I nuovi `added` hanno in comune con ognuna delle proposte già mostrate al massimo `limit` Pokémon; con quelle di
+   * questo giro anche chi porta lo stile conta (con le fasce si prende il primo team che ci arriva: senza, il tentativo
+   * dopo rifaceva la stessa strada e cambiava solo l'ultimo posto).
+   */
+  const differs = (added: TeamSet[]) => history.every((ids, k) => !same(added, ids) && ((strict && k < before)
+    || added.filter(s => (k >= before || counts(s)) && ids.has(formeId(s))).length <= limit));
   /** Dalla pagina 2: i primi `size` mai mostrati, più i migliori già mostrati (almeno REPEAT_EXTRA, o fino a `size`). */
   const preferFresh = (sets: TeamSet[], size: number) => {
     if (strict) return sets.slice(0, size);
@@ -252,6 +289,8 @@ export function* fillProposals(
   };
   // Strade che non hanno portato a nulla: si saltano nei tentativi successivi del giro (non diventano esclusioni mostrate)
   const deadEnds = new Set<string>();
+  // Primi Pokémon già provati nella fascia di adesso senza arrivarci: si salta solo finché si cerca lei
+  const bandSkip = new Set<string>();
   // Portatori dello stile già usati in questo giro: tornando, si alternano invece di ripetere sempre il primo
   const setterUses = new Map<string, number>();
   const byRotation = (source: Suggestion[]) => {
@@ -280,7 +319,7 @@ export function* fillProposals(
     // Dalla pagina 2, solo chi lascia la proposta abbastanza diversa da ognuna delle già mostrate
     const added = current.slice(team.length);
     const all: Suggestion[] = sensibleAll(suggest(current, { ...format, allowMultipleMegas: true }, data, Infinity, 'en')
-      .filter(s => !taken.has(formeId(s.set)) && !deadEnds.has(formeId(s.set)) && !(style && opposes(s.set, style)) && allowed(s.set)
+      .filter(s => !taken.has(formeId(s.set)) && !deadEnds.has(formeId(s.set)) && !bandSkip.has(formeId(s.set)) && !(style && opposes(s.set, style)) && allowed(s.set)
         && differs([...added, s.set])));
     const pool = all.filter(s => !hard.has(formeId(s.set)));
     const narrow = (list: Suggestion[], keep: (set: TeamSet) => boolean) => {
@@ -321,7 +360,7 @@ export function* fillProposals(
         // (per chi lo porta, a parte, anche quelli già mostrati, che possono tornare)
         const inMeta = new Set(all.map(s => formeId(s.set)));
         const usable = stylePool(current, style, format, data)
-          .filter(set => !inMeta.has(formeId(set)) && !taken.has(formeId(set)) && !deadEnds.has(formeId(set))
+          .filter(set => !inMeta.has(formeId(set)) && !taken.has(formeId(set)) && !deadEnds.has(formeId(set)) && !bandSkip.has(formeId(set))
             && !opposes(set, style) && allowed(set) && differs([...added, set]) && adapt(set, style, format.genLimit) !== null);
         const seen = (set: TeamSet) => exclude.has(formeId(set));
         // Per sfruttarlo, dalla pagina 2 anche i già mostrati, dopo i mai mostrati
@@ -389,7 +428,7 @@ export function* fillProposals(
         chosen = fitting.filter(set => gapCount(set) === least);
       }
       const megas = !hasMega && megasAllowed ? chosen.filter(isMega) : [];
-      top = preferFresh(megas.length ? megas : chosen, RATE_TOP);
+      top = preferFresh(megas.length ? megas : chosen, LAST_TOP);
     }
     // Negli slot liberi chi sfrutta il meteo ha una piccola precedenza (vale WEATHER_BONUS punti di voto): coverage ed equilibrio restano prima
     const bonus = (set: TeamSet) => (style && style !== 'trickroom' && !setsUp(set, style) && uses(set, style) ? WEATHER_BONUS : 0);
@@ -398,7 +437,9 @@ export function* fillProposals(
     const coherence = (set: TeamSet) => (!last && brings(set) ? COHERENCE_BONUS : 0);
     // Dalla pagina 2 chi è già comparso parte con REPEAT_PENALTY punti in meno
     const penalty = (set: TeamSet) => (!strict && repeated(set) ? REPEAT_PENALTY : 0);
-    const scored = top.map((set, i) => ({ set, i, rank: overallOf([...current, set]) + bonus(set) + coherence(set) - penalty(set) }))
+    // Il punteggio veloce del candidato col team di adesso (suggest), non il voto: il voto si fa solo a team completo
+    const quick = new Map(list.map(s => [s.set, s.score]));
+    const scored = top.map((set, i) => ({ set, i, rank: (quick.get(set) ?? 0) / QUICK_SCALE + bonus(set) + coherence(set) - penalty(set) }))
       .sort((a, b) => b.rank - a.rank || a.i - b.i);
     // Con 'priority', a voto quasi pari (FAVORITE_MARGIN) i preferiti dell'utente passano davanti
     return (favoriteMode === 'priority' ? applyFavorites(scored, s => favorite(s.set), s => s.rank) : scored).map(s => s.set);
@@ -436,19 +477,49 @@ export function* fillProposals(
    * Riempie gli slot che mancano; al penultimo slot prova qualche alternativa se l'ultimo non quadra o lascia buchi
    * che si potevano chiudere (tra i team con buchi, quello con meno).
    */
-  const build = (current: TeamSet[], taken: Set<string>, first: TeamSet[]): TeamSet[] | null => {
+  /**
+   * All'ultimo posto i candidati si votano uno alla volta: il primo team che arriva a `need` è quello; gli altri votati
+   * (sopra il voto minimo) restano da parte per le fasce sotto (`reserve`), e `missed` dice che la fascia non si è raggiunta.
+   */
+  const reserve: { full: TeamSet[]; value: number }[] = [];
+  let missed = false;
+  let bandBest = -Infinity;
+  const build = (current: TeamSet[], taken: Set<string>, first: TeamSet[], need: number, tries: number): TeamSet[] | null => {
     const left = 6 - current.length;
     const options = current.length === team.length ? first : candidates(current, taken, left === 1);
-    if (left === 1) return options.length ? [...current, options[0]] : null;
-    const tries = left === 2 ? 1 + BACKTRACK_ALTERNATIVES : 1;
+    if (left === 1) {
+      for (const set of options.slice(0, tries)) {
+        const full = [...current, set];
+        const value = overallOf(full);
+        if (value >= need) return full;
+        bandBest = Math.max(bandBest, value);
+        if (value >= minimum) reserve.push({ full, value });
+      }
+      if (options.length) missed = true;
+      return null;
+    }
+    const paths = left === 2 ? 1 + BACKTRACK_ALTERNATIVES : 1;
     let best: TeamSet[] | null = null;
-    for (const set of options.slice(0, tries)) {
-      const done = build([...current, set], new Set([...taken, formeId(set)]), first);
-      if (!done) continue;
+    for (const set of options.slice(0, paths)) {
+      const done = build([...current, set], new Set([...taken, formeId(set)]), first, need, tries);
+      // Le alternative servono a chiudere un buco, non a cercare la fascia: mancata la fascia, si prova un'altra strada
+      if (!done) { if (missed) break; continue; }
       if (!avoidable(done).length) return done;
       if (!best || coherenceGaps(done, rules).length < coherenceGaps(best, rules).length) best = done;
     }
     return best;
+  };
+  /** Un team da parte che arriva a `need` e si può ancora proporre (i nuovi non già mostrati, la regola della metà). */
+  const fromReserve = (need: number): TeamSet[] | null => {
+    for (let k = 0; k < reserve.length; k++) {
+      const { full, value } = reserve[k];
+      if (value < need) continue;
+      const added = full.slice(team.length);
+      if ((strict && added.some(s => exclude.has(formeId(s)))) || !differs(added) || added.some(s => deadEnds.has(formeId(s)))) continue;
+      reserve.splice(k, 1);
+      return full;
+    }
+    return null;
   };
 
   /** Il membro nuovo da saltare nei tentativi dopo: il più debole (statistiche base) tra `among`, mai chi porta lo stile. */
@@ -463,11 +534,31 @@ export function* fillProposals(
   let misses = 0;
   // Nessun candidato per il primo posto senza strade scartate in questo giro: i Pokémon nuovi sono davvero finiti
   let empty = false;
+  // La fascia cercata (indice in `levels`) e i tentativi a vuoto in lei
+  const levels = [...BANDS.filter(b => b > minimum), minimum];
+  let band = 0, bandMisses = 0;
+  /** Si scende di fascia: i team da parte che ci arrivano diventano proposte per primi. */
+  const lower = () => { band++; bandMisses = 0; bandBest = -Infinity; bandSkip.clear(); };
   while (produced < PROPOSALS_PER_ROUND && misses < MAX_MISSES && attempts < MAX_ATTEMPTS) {
-    const first = candidates(team, new Set(), team.length === 5);
-    if (!first.length) { empty = !deadEnds.size; break; }
-    const full = build(team, new Set(), first);
+    const need = levels[band];
+    const kept = fromReserve(need);
+    const first = kept ? [] : candidates(team, new Set(), team.length === 5);
+    if (!kept && !first.length) {
+      // Finiti i primi Pokémon da provare per questa fascia: si scende
+      if (bandSkip.size && band < levels.length - 1) { lower(); continue; }
+      empty = !deadEnds.size;
+      break;
+    }
+    missed = false;
+    const full = kept ?? build(team, new Set(), first, need, BAND_TRIES[need] ?? RATE_TOP);
     if (!full) {
+      // Fascia mancata: dopo BAND_MISSES (o se il migliore trovato ne è lontano) si scende, senza scartare nessuno
+      if (missed && band < levels.length - 1) {
+        if (++bandMisses >= BAND_MISSES || bandBest < need - BAND_FAR) lower();
+        else bandSkip.add(formeId(first[0]));
+        yield null;
+        continue;
+      }
       // Cambia strada: il primo candidato di questo giro non porta a un team valido
       deadEnds.add(formeId(first[0]));
       attempts++;
@@ -496,7 +587,7 @@ export function* fillProposals(
     const added = final.slice(team.length);
     const rating = rateTeam(final, data, 'en');
     const found = teamArchetype(final, rules);
-    if (!rating || !found || rating.overall < (minOverall ?? MIN_OVERALL)) {
+    if (!rating || !found || rating.overall < minimum) {
       // Sotto il voto minimo non si mostra: si scarta il membro più debole e si riprova
       deadEnds.add(formeId(weakestOf(added, added)));
       attempts++;

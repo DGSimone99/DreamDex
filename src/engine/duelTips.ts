@@ -36,7 +36,7 @@ export function evSources(set: TeamSet, add: EvMap): { set: TeamSet; taken: EvMa
   }));
 }
 
-export type MetaEffectKind = 'takeMore' | 'takeLess' | 'dealMore' | 'dealLess';
+type MetaEffectKind = 'takeMore' | 'takeLess' | 'dealMore' | 'dealLess';
 export interface MetaShift { species: string; before: number; after: number }
 export interface MetaEffect { kind: MetaEffectKind; shifts: MetaShift[]; type?: string }
 

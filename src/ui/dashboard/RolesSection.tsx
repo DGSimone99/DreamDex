@@ -13,6 +13,7 @@ import { SPRITE_TIP_ROW } from '../spriteSizes';
 import { TipGlyph, TipHead, TipRow, TipRows, TipSec } from '../TipHead';
 import { DashCard } from './DashCard';
 import { useFit } from './useFit';
+import { watchSize } from '../watchSize';
 
 const LEVELS = ['essential', 'important'] as const;
 
@@ -207,7 +208,7 @@ function RoleTable({ roles, titles }: { roles: DashboardData['roles']; titles: R
  * Altezza che la tabella dell'ampio chiede (px): testata con le sprite, una riga d'intestazione per fascia e una per ruolo
  * (come in CSS: 22px le intestazioni, 24px le righe), più la testata e i margini della card.
  */
-export const roleTableNeed = (roles: DashboardData['roles']) => {
+const roleTableNeed = (roles: DashboardData['roles']) => {
   const levels = LEVELS.filter(level => roles.chips.some(c => c.level === level)).length;
   return 52 + 22 * levels + 24 * roles.chips.length + 50;
 };
@@ -249,10 +250,7 @@ export function RolesSection({ roles: given, density, gentle = false, onView }: 
     const el = card.current?.closest('.dash-roles');
     if (!el || typeof ResizeObserver === 'undefined') return;
     const apply = () => { if (el.clientHeight > 0) setHeight(el.clientHeight); };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return watchSize(el, apply);
   }, []);
   const table = density === 'roomy' && (!height || height >= roleTableNeed(roles));
   return (

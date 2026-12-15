@@ -7,8 +7,8 @@ export const META_BOARD_SIZE = 40;
 /** Un Pokémon della classifica del meta. */
 export interface MetaEntry { name: string; rank: number; usage: number; types: string[] }
 /** Un membro del team: posizione (null = fuori dalla classifica mostrata) e uso (null = non nelle statistiche). */
-export interface TeamUsage { name: string; rank: number | null; usage: number | null }
-export interface MetaBoard { top: MetaEntry[]; team: TeamUsage[]; average: number | null }
+interface TeamUsage { name: string; rank: number | null; usage: number | null }
+interface MetaBoard { top: MetaEntry[]; team: TeamUsage[]; average: number | null }
 /** Il set più usato di un Pokémon del meta (nomi inglesi: li traduce la UI). */
 export interface MetaProfile {
   name: string; rank: number; usage: number; types: string[];

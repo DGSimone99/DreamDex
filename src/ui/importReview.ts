@@ -7,7 +7,7 @@ import { t, type Lang } from '../i18n';
 import { gameName } from '../i18n/game';
 
 /** Un Pokémon importato e le sue mosse/abilità che non può avere (o che non esistono). */
-export interface ImportLine {
+interface ImportLine {
   /** Posizione del set tra quelli importati */
   index: number;
   text: string;

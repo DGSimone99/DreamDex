@@ -27,10 +27,10 @@ export interface UndoAction {
 
 /** Quanto resta l'avviso, se non ci passi sopra: 3 secondi per un membro solo, 6 quando cambia tutto il team (o una lista
  *  intera). Sta al centro dello schermo: dura poco, e passandoci sopra si ferma (scelta dell'utente, 2026-11-14). */
-export const UNDO_MS = 3000;
-export const UNDO_BIG_MS = 6000;
+const UNDO_MS = 3000;
+const UNDO_BIG_MS = 6000;
 const BIG: UndoAction['kind'][] = ['clear', 'load', 'import', 'loadSaved', 'presets', 'tournament', 'plan', 'clearList', 'listReplace', 'savedDelete'];
-export const undoDuration = (kind: UndoAction['kind']) => (BIG.includes(kind) ? UNDO_BIG_MS : UNDO_MS);
+const undoDuration = (kind: UndoAction['kind']) => (BIG.includes(kind) ? UNDO_BIG_MS : UNDO_MS);
 
 /**
  * Il tempo di un avviso: `duration` ms dall'arrivo (o da quando cambia `id`), poi `onClose`; fermo finché ci sei sopra col

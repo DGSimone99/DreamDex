@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { reducedMotion } from './useMediaQuery';
 
 /**
  * Scheda a tutto schermo sul telefono (es. il dettaglio del candidato): finché è aperta si comporta come una finestra.
@@ -47,4 +48,27 @@ export function useSheet(active: boolean, container: RefObject<HTMLElement | nul
       if (back?.isConnected) back.focus({ preventScroll: true });
     };
   }, [active, container, parts]);
+}
+
+/** Chiudendo, il foglio esce com'è entrato (come il dettaglio della lista Pokémon), poi sparisce. */
+const SHEET_OUT_MS = 220;
+
+/**
+ * Il foglio di telefono e tablet che esce com'è entrato: `value` (cosa mostra) resta finché dura l'uscita (`closing`),
+ * poi torna null. Senza animazioni (o se il browser non lo sa dire) si chiude subito; `drop` chiude subito sempre.
+ */
+export function useLeavingSheet<V>() {
+  const [value, setValue] = useState<V | null>(null);
+  const [closing, setClosing] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const open = (next: V) => { window.clearTimeout(timer.current); setClosing(false); setValue(next); };
+  const drop = () => { window.clearTimeout(timer.current); setClosing(false); setValue(null); };
+  const close = () => {
+    window.clearTimeout(timer.current);
+    if (reducedMotion(true)) { setValue(null); return; }
+    setClosing(true);
+    timer.current = window.setTimeout(() => { setClosing(false); setValue(null); }, SHEET_OUT_MS);
+  };
+  return { value, closing, open, close, drop };
 }

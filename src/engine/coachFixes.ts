@@ -3,14 +3,14 @@ import { analyzeTeam } from './analysis';
 import type { Archetype } from './archetype';
 import { findProblems, type CoachProblem } from './coach';
 import type { EngineData } from './data';
-import { battleName, battleSpecies } from './dex';
+import { battleName } from './dex';
 import type { Format } from './format';
 import { improveReplacements, type Replacement } from './replace';
 import { suggest, type Suggestion } from './scoring';
 import type { TeamSet } from './sets';
 import { rulesOf } from './formatRules';
 import type { LevelKey } from './roleLevels';
-import { dataKey, idOf, isCollectingGains, netGain, rankByTeamGain, swapsPerMember, withCandidate, type AreaSnapshot, type SwapReport, type TeamGain } from './teamGain';
+import { dataKey, freshFor, idOf, isCollectingGains, netGain, rankByTeamGain, swapsPerMember, withCandidate, type AreaSnapshot, type SwapReport, type TeamGain } from './teamGain';
 
 /** Un cambio proposto dal Coaching: sostituzione di un membro o aggiunta a un team incompleto. */
 export interface CoachFix {
@@ -80,9 +80,9 @@ export function rankedAdditions(team: TeamSet[], format: Format, data: EngineDat
 /** Candidati per le aggiunte, come la modalità Aggiungi della scheda Pokémon. */
 const ADD_POOL = 100;
 /** Si tengono (e si rianalizzano) solo i cambi più forti: per membro sostituito… */
-export const FIXES_PER_MEMBER = 5;
+const FIXES_PER_MEMBER = 5;
 /** …e fra le aggiunte. */
-export const MAX_ADDS = 15;
+const MAX_ADDS = 15;
 
 /** Cambi a pari voto rianalizzati al massimo per membro (e fra le aggiunte): ognuno costa una ricerca dei problemi. */
 export const ZERO_GAIN_SWAPS = 3;
@@ -139,8 +139,6 @@ export function coachFixes(team: TeamSet[], format: Format, data: EngineData, pr
   if (!data.stats || team.length < 2) return [];
   // Tipo di team Qualunque, come l'impostazione predefinita del pannello: il voto vero del team
   const archetype: Archetype | undefined = undefined;
-  const base = (set: TeamSet) => battleSpecies(set)?.baseSpecies ?? set.species;
-  const forme = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
   const changes = problemChanges(format, data, problems, lang);
 
   // Membri con un problema di regole (specie, Mega, strumento… non legali nel formato)
@@ -150,10 +148,10 @@ export function coachFixes(team: TeamSet[], format: Format, data: EngineData, pr
   const fixes: CoachFix[] = [];
   team.forEach((member, index) => {
     // I preferiti non si propongono come membri da sostituire; niente doppioni (stesse regole di bestSwaps)
-    if (member.favorite) return;
-    const others = new Set(team.filter((_, i) => i !== index).map(base));
+    const fresh = freshFor(team, index);
+    if (!fresh) return;
     const ranked = rankedReplacements(team, index, format, data, swapsPerMember(rulesOf(data)), lang, archetype)
-      .filter(c => !others.has(base(c.set)) && forme(c.set) !== forme(member));
+      .filter(c => fresh(c.set));
     const delta = (x: (typeof ranked)[number]) => changes(withCandidate(team, x.set, index));
     const kept = keepSwaps(ranked, delta, FIXES_PER_MEMBER);
     // Un membro illegale va sostituito comunque: se nessun cambio tenuto risolve le regole, il migliore che lo fa, anche a voto pari o più basso

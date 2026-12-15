@@ -23,7 +23,7 @@ import { useFlash } from './useFlash';
 import { lowAreas, lowAreasLine } from './lowAreas';
 
 /** Quanto resta accesa la riga aperta dalla testata di un'area. */
-export const FLASH_MS = 2000;
+const FLASH_MS = 2000;
 
 
 /**

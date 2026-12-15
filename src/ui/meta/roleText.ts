@@ -4,11 +4,6 @@ import type { T } from '../AreaDetail';
 import { threatBand } from './metaBands';
 import { hint } from '../MoveTip';
 
-/** Sotto il 5% di vita tolta la minaccia non perde niente che conti: "non le toglie vita". */
-const DEALT_MIN = 0.05;
-
-const pct = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
-
 /**
  * L'italiano elide l'articolo davanti ai numeri che cominciano per vocale: "all'1%", "l'8%", "l'11%", "l'83%" (in
  * inglese le righe non hanno "al"/"il" davanti a un numero: non cambia niente). Anche le carte della giocata: "gli resta l'83%".
@@ -18,63 +13,6 @@ export const elide = (text: string) => text.replace(/\b(al|il) (\d+)%/g, (match,
   const vowel = v === 1 || v === 8 || v === 11 || (v >= 80 && v <= 89);
   return vowel ? `${art === 'al' ? 'all' : 'l'}'${n}%` : match;
 });
-
-/** I nomi in fila: "A", "A e B", "A, B e C". */
-const names = (list: string[], t: T) => (list.length < 2 ? list.join('')
-  : t('meta.listAnd', { list: list.slice(0, -1).join(', '), last: list[list.length - 1] }));
-
-/** Quanto le toglie da solo, nel migliore dei due modi (lo stesso numero della riga "cade, ma le toglie"). */
-const dealtOf = (row: MemberRoleRow) => Math.max(row.facts.onHit.dealt, row.facts.free.dealt);
-
-/**
- * La riga che spiega il ruolo di un membro contro una minaccia (tessere della scheda Meta), dai numeri dello scambio da
- * solo. `steps`: la giocata della minaccia; con questa "Nella giocata" nomina solo chi è caduto prima di lui (chi l'ha
- * indebolita), non chi ha portato il campo. Senza, nomina tutti quelli di `after`.
- */
-export function roleLine(row: MemberRoleRow, t: T, steps?: BreakStep[], anon = false): string {
-  const { onHit, free, faster, priority } = row.facts;
-  let line: string;
-  switch (row.role) {
-    case 'counter': line = t('meta.line.beats', { hp: pct(onHit.hp) }); break;
-    case 'wall':
-      line = onHit.dies ? t('meta.line.wallFree')
-        : onHit.dealt < DEALT_MIN ? t('meta.line.wallSoft') : t('meta.line.wall', { dealt: pct(onHit.dealt) });
-      break;
-    // Più veloce, o con la priorità se non lo è; né l'uno né l'altro (la manda KO prima che lei colpisca per altre vie): neutra
-    case 'revenge': line = t(faster ? 'meta.line.revenge' : priority ? 'meta.line.revengePriority' : 'meta.line.revengeClean'); break;
-    case 'check':
-      // Destiny Bond (2026-12-03): la batte solo cadendo con lei
-      line = !onHit.dies && onHit.kills ? t('meta.line.beats', { hp: pct(onHit.hp) })
-        : !free.dies && free.kills ? t('meta.line.checkFree', { hp: pct(free.hp) }) : t('meta.line.bond');
-      break;
-    // Chip damage: da solo va KO come chi è da non mandare; la riga in più (sotto) dice che nella giocata la indebolisce
-    case 'chip':
-    case 'avoid': {
-      const dealt = Math.max(onHit.dealt, free.dealt);
-      line = dealt < DEALT_MIN ? t('meta.line.avoid') : t('meta.line.avoidDealt', { dealt: pct(dealt) });
-      break;
-    }
-    case 'inPlay': {
-      const result = row.step?.result ?? 'closes';
-      // Chi porta il campo non la indebolisce dopo nessuno: lo dice e basta
-      if (result === 'sets' || result === 'ko') return elide(t('meta.line.inPlayAlone', { result: t('meta.result.sets') }));
-      // Chi esce col pivot fa entrare il compagno: lo dice e basta
-      if (result === 'pivot') return elide(t('meta.line.inPlayAlone', { result: t('meta.result.pivot') }));
-      const verb = t(`meta.result.${result}`);
-      const fallen = steps ? row.after.filter(name => steps.some(s => s.species === name && s.result === 'ko')) : row.after;
-      line = !fallen.length ? t('meta.line.inPlayAlone', { result: verb })
-        : t(fallen.length > 1 ? 'meta.line.inPlayMany' : 'meta.line.inPlay', { result: verb, after: names(fallen, t) });
-      break;
-    }
-  }
-  // Chi nella giocata cade: perché c'è, se le toglie vita o se porta il campo
-  // `anon`: è il sacrificio senza nome (anonSacrifice), chiunque poteva cadere al suo posto: niente "entra per indebolirla"
-  if (row.step?.result === 'ko' && row.role !== 'inPlay' && !anon) {
-    if (row.step.carrier) line += ` · ${t('meta.line.carries')}`;
-    else if (dealtOf(row) >= DEALT_MIN) line += ` · ${t('meta.line.weakens')}`;
-  }
-  return elide(line);
-}
 
 /**
  * Il sacrificio senza nome (2026-12-01, utente): il primo passo cade entrando sotto il colpo (non porta il campo) e chi

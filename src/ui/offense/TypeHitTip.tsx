@@ -20,7 +20,7 @@ const bandOf = (pct: number): HoldBand => holdBand(pct / 100);
 const RANK: Record<HoldBand, number> = { ohko: 3, two: 2, three: 1, four: 0 };
 
 /** Il colpo di un membro su un bersaglio, quanto serve al tooltip (Coverage tipi: un `TargetHit`; Coverage meta: la casella). */
-export type CellHit = Pick<TargetHit, 'move' | 'plainPct' | 'setupPct' | 'oncePct' | 'teamPct' | 'teamVia' | 'teamMove' | 'comboPct' | 'comboMove'>
+type CellHit = Pick<TargetHit, 'move' | 'plainPct' | 'setupPct' | 'oncePct' | 'teamPct' | 'teamVia' | 'teamMove' | 'comboPct' | 'comboMove'>
   & Partial<Pick<TargetHit, 'plainRange' | 'setupRange' | 'onceRange' | 'teamRange' | 'comboRange'>>;
 
 /** La mossa di una riga, con lo stesso aspetto in ogni riga: la pillola nel colore del tipo, intera (mai tagliata). */

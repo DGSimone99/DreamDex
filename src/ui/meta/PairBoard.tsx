@@ -1,16 +1,16 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import type { BreakRow } from '../../engine/breakthrough';
-import { battleSpecies } from '../../engine/dex';
-import { closerSeat, pairPick, pairScore, seatsOf, type PairPlay, type PairSeat } from '../../engine/pairBreak';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { breakScore, type BreakRow } from '../../engine/breakthrough';
+import { closerSeat, pairPick, seatsOf, type PairPlay, type PairSeat } from '../../engine/pairBreak';
 import type { ClashResult, PairLog } from '../../engine/pairClash';
 import type { TeamSet } from '../../engine/sets';
 import { useT } from '../../i18n/react';
 import { Icon } from '../icons';
 import { hint } from '../MoveTip';
-import { Sprite, TypeChip, typeColor } from '../Sprite';
+import { Sprite } from '../Sprite';
 import { PokemonIcon } from '../PokemonName';
 import { BAND_OK } from './metaBands';
 import { PairTurnsModal } from './PairTurns';
+import { ThreatBanner } from './ThreatBanner';
 
 const pct = (hp: number) => Math.round(Math.max(0, Math.min(1, hp)) * 100);
 const cap = (text: string) => text.replace(/^./, c => c.toLocaleUpperCase());
@@ -56,20 +56,17 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   const pick = mate ? pairPick(mate.pairs) : { first: null, second: null, score: 0 };
   const found = [pick.first, pick.second].filter((p): p is PairPlay => !!p);
   // La coppia migliore la ferma, ma perdendo quasi tutto (voto sotto BARELY): "1 coppia" farebbe pensare a una risposta vera
-  const barely = !!pick.first && pairScore(pick.first.lost) < BARELY;
-  const typeList = battleSpecies(row.set)?.types ?? [];
-  const plate = { '--t1': typeColor(typeList[0] ?? ''), '--t2': typeColor(typeList[1] ?? typeList[0] ?? '') } as CSSProperties;
+  const barely = !!pick.first && breakScore(pick.first.lost) < BARELY;
   // I due posti in campo: quello di chi la manda KO prima (riga chiara), l'altro sotto. I nomi della coppia sono di chi parte
   const rowsOf = (p: PairPlay): [PairSeat, PairSeat] => { const seats = seatsOf(p), at = closerSeat(p); return [seats[at], seats[1 - at]]; };
   const firstOf = (p: PairPlay) => names[rowsOf(p)[0].start];
   const secondOf = (p: PairPlay) => names[rowsOf(p)[1].start];
-  const sum = (
-    <div className={sheet ? 'rc-psum' : 'rc-sum'}>
+  const sum = (cls: string) => (
+    <div className={cls}>
       <b>{found.length === 0 ? t('meta.pairs.none') : barely ? t('meta.pairs.barely') : found.length === 1 ? t('meta.pairs.one') : t('meta.pairs.two')}</b>
       {(was || pick.first) && <span>{[was, pick.first ? t('meta.banner.bestPair', { a: firstOf(pick.first), b: secondOf(pick.first) }) : ''].filter(Boolean).join(' · ')}</span>}
     </div>
   );
-  const stopBtn = stop && <button type="button" className="ma-stop" onClick={stop}>{t('meta.stop')}</button>;
   const mon = (species: string, size: number) => <Sprite species={setOf(species)?.species ?? species} item={setOf(species)?.item} size={size} />;
   /** Come finisce chi è nel posto alla fine: la manda KO (con la vita che gli resta), cade, o resta in campo. */
   const outcome = (seat: PairSeat, closes: boolean) => {
@@ -126,7 +123,7 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
     const label = [seatText(top, true), seatText(other, false)].join('. ');
     return (
       <li key={k}>
-        <div className={`rc pb-card${k === 0 ? ' best' : ''}`} role="group" aria-label={`${k === 0 ? t('meta.card.best') : t('meta.pairs.second')}. ${label}`}>
+        <div className={`rc pb-card${k === 0 ? ' best' : ''}`} role="group" aria-label={`${k === 0 ? t('meta.gen.inPair') : t('meta.pairs.second')}. ${label}`}>
           {slot(top, true)}
           {slot(other, false)}
           {turnsOf && (
@@ -136,25 +133,14 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
               <span className="rc-turns-t" aria-hidden="true">{t('meta.card.turnsWord')}</span>
             </button>
           )}
-          <span className={`rc-flag${k === 0 ? '' : ' pb-flag2'}`} aria-hidden="true">{k === 0 ? t('meta.card.best') : t('meta.pairs.second')}</span>
+          <span className={`rc-flag${k === 0 ? '' : ' pb-flag2'}`} aria-hidden="true">{k === 0 ? t('meta.gen.inPair') : t('meta.pairs.second')}</span>
         </div>
       </li>
     );
   };
   return (
     <div className={`ma-part rc-board pb-board${sheet ? ' in-sheet' : ''}`}>
-      {back && <p className="ma-back-line" role="status"><Icon name="check" />{back.line}</p>}
-      <div className="rc-banner">
-        <div className="rc-plate" style={plate}>{lead}<span className="rc-vs" aria-hidden="true">VS</span></div>
-        <div className="rc-id">
-          {sheet ? <p className="rc-name" aria-hidden="true">{row.species}</p> : <h5 className="rc-name">{row.species}</h5>}
-          <span className="rc-types">{typeList.map(type => <TypeChip key={type} type={type} />)}</span>
-        </div>
-        {!sheet && sum}
-        <div className="rc-grade">{score}<span className={`rc-level tone-${levelTone}`}>{level}</span></div>
-        {!sheet && stopBtn}
-      </div>
-      {sheet && <div className="rc-pline">{sum}{stopBtn}</div>}
+      <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sum} stop={stop} back={back} sheet={sheet} />
       {mates.length > 0 && (
         <div className="pb-mates">
           <span className="pb-mates-t" id={id}>{t('meta.pairs.with')}</span>
@@ -164,7 +150,7 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
                 aria-label={t('meta.pairs.tab', { name: m.partner ?? '', w: Math.round(m.weight * 100), score: Math.round(m.score) })}>
                 {m.partner && <span className="pb-ico"><PokemonIcon name={m.partner} /></span>}
                 <span className="pb-nm">{m.partner}</span>
-                <span className="pb-w">{Math.round(m.weight * 100)}%</span>
+                <span className="pb-w"><span className="pb-w-t">{t('meta.pairs.usage')}</span> {Math.round(m.weight * 100)}%</span>
                 <span className={`pb-v tone-${toneOf(m.score)}`}>{Math.round(m.score)}</span>
               </button>
             ))}

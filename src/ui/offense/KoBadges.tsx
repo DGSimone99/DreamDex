@@ -12,7 +12,7 @@ import { TipGlyph, TipHead, TipSec } from '../TipHead';
 import { TypeTile } from '../typeIcons';
 
 /** Le due fasce che contano per la Coverage: KO in un colpo e in due (il 3HKO quasi non conta: ignorato). */
-export type KoBand = 'ohko' | 'two';
+type KoBand = 'ohko' | 'two';
 const bandOf = (pct: number): KoBand | null => (pct >= 100 ? 'ohko' : pct >= 50 ? 'two' : null);
 
 /** Un bersaglio (tipo o minaccia del meta) col danno del colpo semplice, dopo una danza e con Tera/Z (null se non c'è). */

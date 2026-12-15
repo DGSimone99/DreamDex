@@ -2,8 +2,8 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { reducedMotion } from './useMediaQuery';
 
 /** Quanto deve correre il dito in orizzontale per cambiare scheda, e la fascia ai bordi lasciata al gesto "indietro". */
-export const SWIPE_MIN = 56;
-export const SWIPE_EDGE = 24;
+const SWIPE_MIN = 56;
+const SWIPE_EDGE = 24;
 /** Una strisciata veloce (un colpo di dito) basta anche se corta: almeno 24 px a 0,4 px/ms. */
 const FLICK_MIN = 24;
 const FLICK_SPEED = 0.4;

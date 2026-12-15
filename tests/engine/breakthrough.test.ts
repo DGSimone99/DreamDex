@@ -501,7 +501,7 @@ describe('Destiny Bond (2026-12-03)', () => {
     expect(events.some(e => e.kind === 'bond' && e.both)).toBe(true);
   });
   it('i team senza Destiny Bond né Imposter: il Meta non cambia', () => {
-    const before = [74.77623120043636, 65.89273961845753, 83.38746163287654, 80.24448335664269, 79.41641296640223, 85.12219593876974, 79.72091899231363, 79.87429720572052];
+    const before = [74.77623120043636, 66.05878386510356, 83.38746163287654, 79.90283436839204, 78.41984492277948, 85.04776150744873, 80.03424338674904, 80.21228452007696];
     SAMPLE_TEAMS.forEach((t, i) => {
       if (t.team.some(s => s.moves.includes('Destiny Bond') || s.ability === 'Imposter')) return;
       expect(teamBreakthrough(t.team, fixtureData)!.value).toBe(before[i]);

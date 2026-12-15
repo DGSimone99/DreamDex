@@ -13,7 +13,7 @@ export type Role = SubRole;
  * Ruoli "legacy" (gli 11 di prima): restano solo per riconoscere gli archetipi (passivi, stall, adatti a un archetipo)
  * e i difensori del formato, che non devono cambiare. Non vanno mostrati né usati per il voto.
  */
-export type LegacyRole =
+type LegacyRole =
   | 'hazards' | 'removal' | 'pivot' | 'priority' | 'speed'
   | 'setup' | 'wallbreaker' | 'physicalSweeper' | 'specialSweeper' | 'physicalWall' | 'specialWall';
 
@@ -57,7 +57,7 @@ const RECOVERY_MOVES = new Set([
   'recover', 'roost', 'softboiled', 'slackoff', 'wish', 'rest', 'moonlight', 'synthesis', 'morningsun',
   'strengthsap', 'shoreup', 'milkdrink', 'leechseed', 'painsplit',
 ]);
-const RECOVERY_ABILITIES = new Set(['poisonheal', 'regenerator']);
+export const RECOVERY_ABILITIES = new Set(['poisonheal', 'regenerator']);
 const SWEEPERS: LegacyRole[] = ['physicalSweeper', 'specialSweeper'];
 
 /** Sweeper veloce con mossa di setup (Volcarona con Quiver Dance, Garchomp con Swords Dance): vince attaccando. */
@@ -89,7 +89,7 @@ const PASSIVE_LOW_OFFENSE = 35;
 const PASSIVE_MIN_BULK = 60;
 
 /** Membri passivi di uno stall: tutti e 6. Con una o due minacce offensive il team è un semi-stall. */
-export const STALL_PASSIVE = 6;
+const STALL_PASSIVE = 6;
 
 /** Stall: tutti e 6 i membri passivi. */
 export function isStall(team: TeamSet[], rules: FormatRules): boolean {
@@ -154,7 +154,7 @@ export const legacyRoles = memoBySet((set: TeamSet, rules: FormatRules): LegacyR
   return LEGACY_ORDER.filter(role => roles.has(role));
 });
 
-export type AttackStyle = 'physical' | 'special' | 'mixed' | 'none';
+type AttackStyle = 'physical' | 'special' | 'mixed' | 'none';
 
 export function attackStyle(set: TeamSet): AttackStyle {
   const moves = set.moves.map(getMove).filter(isDefined);

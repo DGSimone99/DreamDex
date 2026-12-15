@@ -36,6 +36,7 @@ import { useDismissMenus } from './ui/useDismissMenus';
 import { TouchTips } from './ui/TouchTips';
 import { TipHost } from './ui/MoveTip';
 import { useAdvice } from './ui/useRanking';
+import { useMediaQuery } from './ui/useMediaQuery';
 import { usePairMeta } from './app/usePairMeta';
 import { EeveeMoment } from './ui/EeveeMoment';
 import { AutoBand } from './ui/AutoBand';
@@ -46,6 +47,8 @@ import { teamEdits, useTeamState } from './app/teamEdits';
 import { railTabs } from './app/railTabs';
 
 /** Il Coaching mentre il voto si calcola: niente problemi, niente consigli (la riga Da sistemare resta vuota un attimo). */
+/** Quanto deve restare fermo il team prima che il Coaching si prepari da chiuso (solo sul computer). */
+const ADVICE_EARLY_MS = 3000;
 const COACHING_WAIT: Coaching = { verdict: '', teamType: null, strengths: [], problems: [], threatFixes: {} };
 
 interface AppProps {
@@ -191,10 +194,21 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   // I consigli (candidati e prima mossa) sono lenti: solo col Coaching aperto, o con la Panoramica (la riga Da sistemare
   // mostra solo ciò che il Coaching risolve), e dopo che la scheda si è disegnata
   const coachingOpen = shownTab === 'analysis' && (analysisView === 'coaching' || (analysisView === 'overview' && team.length >= 2));
-  const adviceInput = useMemo(() => (coachingOpen && booted ? { source: coachSource, problems: coaching.problems } : null), [coachingOpen, booted, coachSource, coaching]);
+  // Sul computer (mouse) il Coaching si prepara anche chiuso (2026-12-15, utente): col team fermo da ADVICE_EARLY_MS, coi
+  // voti in coda dietro la lista dei candidati; aprendolo i consigli sono già pronti. Sul telefono no (batteria)
+  const desktop = useMediaQuery('(hover: hover) and (pointer: fine)');
+  const [stillSource, setStillSource] = useState<typeof coachSource | null>(null);
+  useEffect(() => {
+    if (!desktop || !booted) return;
+    const timer = setTimeout(() => setStillSource(coachSource), ADVICE_EARLY_MS);
+    return () => clearTimeout(timer);
+  }, [desktop, booted, coachSource]);
+  const adviceEarly = desktop && stillSource === coachSource && coaching !== COACHING_WAIT && coachSource.team.length >= 2;
+  const adviceOn = booted && (coachingOpen || adviceEarly);
+  const adviceInput = useMemo(() => (adviceOn ? { source: coachSource, problems: coaching.problems } : null), [adviceOn, coachSource, coaching]);
   // In sottofondo (useAdvice): aprire il Coaching non blocca più l'app
   // Consigli di un team precedente: non si mostrano, si dice che si stanno calcolando
-  const advice = useAdvice(adviceInput);
+  const advice = useAdvice(adviceInput, !coachingOpen);
 
   const edits = teamEdits(teamState, { format, data, lang, rating, choice, setChoice });
   const { changeTeam } = teamState;

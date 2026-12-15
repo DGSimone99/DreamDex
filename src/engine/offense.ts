@@ -20,24 +20,24 @@ import { enables } from './synergy';
 /** Solo per i Ruoli: il riferimento di riserva della loro Potenza (bersagli della Coverage). */
 const ROLES_POWER_FULL = 0.6;
 /** Soglie del colpo migliore contro un difensore: 3HKO e 2HKO (il difensore non può entrare due volte). */
-export const THREE_HIT = 1 / 3;
-export const TWO_HIT = 0.5;
+const THREE_HIT = 1 / 3;
+const TWO_HIT = 0.5;
 /** Valore di un difensore: 3HKO 0,5, 2HKO 1, OHKO sicuro 1,5. */
-export const STEP_3HKO = 0.5;
-export const STEP_2HKO = 1;
-export const STEP_OHKO = 1.5;
+const STEP_3HKO = 0.5;
+const STEP_2HKO = 1;
+const STEP_OHKO = 1.5;
 /** Riferimento di riserva: media dei valori che vale Wallbreaking 100 (misura dei Ruoli). */
-export const STEP_FULL = 1.25;
+const STEP_FULL = 1.25;
 /** Il 100 dei Ruoli (Potenza e Wallbreaking della misura dei Ruoli): il 3° miglior attaccante fra i più usati del formato. */
-export const REFERENCE_RANK = 3;
+const REFERENCE_RANK = 3;
 /** Quanti Pokémon del meta, dal più usato, si scorrono per trovare gli attaccanti di riferimento dei Ruoli. */
 const REFERENCE_SCAN = 40;
 /** Band, Specs e Scarf: il membro resta sulla mossa che sceglie. */
-export const isChoiceItem = (item: string | undefined): boolean => toID(item ?? '').startsWith('choice');
+const isChoiceItem = (item: string | undefined): boolean => toID(item ?? '').startsWith('choice');
 /** Resta su una mossa: uno strumento Scelta o Gorilla Tactics. */
-export const isLocked = (set: TeamSet): boolean => isChoiceItem(set.item) || toID(battleAbility(set)) === 'gorillatactics';
+const isLocked = (set: TeamSet): boolean => isChoiceItem(set.item) || toID(battleAbility(set)) === 'gorillatactics';
 /** Una mossa che chiede di uscire e rientrare costa un turno in più: il danno x (un KO è un KO, al massimo 1) vale x / (1 + x). */
-export const afterSwitch = (x: number): number => { const hit = Math.min(1, Math.max(0, x)); return hit / (1 + hit); };
+const afterSwitch = (x: number): number => { const hit = Math.min(1, Math.max(0, x)); return hit / (1 + hit); };
 /** Solo per i Ruoli (wallbreaker, sweeper): il vecchio valore del membro, Potenza e Wallbreaking 50 e 35. */
 const ROLES_WEIGHTS = { power: 0.5, wallbreaking: 0.35 };
 
@@ -75,7 +75,7 @@ export const ROLES_SETUP_SHARE = 0.75;
  * Pesi per posizione per il Recupero della Difesa: tutti uguali, una media semplice (scelta dell'utente 2026-11-03).
  * L'Offesa non li usa più: il pacchetto pesa i membri per bersaglio (OFFENSE_DEPTH).
  */
-export const RANK_WEIGHTS = [1, 1, 1, 1, 1, 1].map(w => w / 6);
+const RANK_WEIGHTS = [1, 1, 1, 1, 1, 1].map(w => w / 6);
 /** Tera e mosse Z si usano una volta a partita: nel voto entra un quarto di quello che aggiungono. */
 export const ONE_USE_SHARE = 0.25;
 
@@ -176,14 +176,14 @@ export interface MemberOffense {
 }
 
 /** Un tipo del pacchetto: il livello del team (0–100) e i migliori tre membri che lo mandano KO in due colpi (dal 50%). */
-export interface TypeRow {
+interface TypeRow {
   label: string;
   level: number;
   /** `range`: la forbice dei tiri dietro `pct` (TargetHit.range), null quando `pct` è una media col setup o Tera/Z a quota. */
   best: { species: string; move: string | null; pct: number; credit: number; range: PctRange | null }[];
 }
 
-export interface CoverageDetail {
+interface CoverageDetail {
   value: number;
   /** Bersagli che nessuno manda KO in due colpi. */
   holes: string[];
@@ -485,7 +485,7 @@ function wearOf(set: TeamSet, data: EngineData): number[] {
 }
 const meanScore = (credits: number[]) => Math.round(100 * mean(credits));
 
-export interface OffenseReference {
+interface OffenseReference {
   /** Solo per i Ruoli: danno medio contro i bersagli della Coverage e valore medio dei colpi sui muri che valgono 100. */
   rolesPower: number;
   step: number;
@@ -499,7 +499,7 @@ const references = new Map<string, OffenseReference>();
  * Il 100 della misura dei Ruoli: il 3° miglior attaccante fra i più usati del formato (set più comune), per danno medio
  * e per Wallbreaking. Senza statistiche: i valori fissi di riserva. Il voto dell'Offesa non usa riferimenti.
  */
-export function offenseReference(data: EngineData): OffenseReference {
+function offenseReference(data: EngineData): OffenseReference {
   // Anche senza meta il riferimento usa le statistiche, se ci sono: mentre si caricano non devono restare quelle di riserva
   const key = `${data.formatId ?? 'ou'}|${usesMeta(data)}|${!!data.stats}`;
   let reference = references.get(key);
@@ -570,7 +570,7 @@ export function memberOffense(set: TeamSet, team: TeamSet[], data: EngineData): 
 }
 
 /** La vecchia Offesa del membro, solo per i Ruoli (wallbreaker e sweeper): non entra nel voto e non si mostra. */
-export interface RolesMemberOffense {
+interface RolesMemberOffense {
   wallbreaking: number;
   wallbreakingGain: number;
   value: number;

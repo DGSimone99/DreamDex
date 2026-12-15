@@ -16,7 +16,7 @@ export type Level = 'essential' | 'important' | 'minor' | 'ignored';
  * Doppio: "anyWall" = un muro fisico o speciale; "secondProtect" = almeno due membri con Protect o simili;
  * "secondFirstStrike" = almeno due membri con Fake Out o un attacco con priorità.
  */
-export type GroupKey = 'anySweeper' | 'anyBreaker' | 'sweeperOrBreaker' | 'anyPhysical' | 'anySpecial' | 'anyAttacker' | 'secondAttacker'
+type GroupKey = 'anySweeper' | 'anyBreaker' | 'sweeperOrBreaker' | 'anyPhysical' | 'anySpecial' | 'anyAttacker' | 'secondAttacker'
   | 'anyWall' | 'secondProtect' | 'secondFirstStrike';
 const ATTACKERS: SubRole[] = ['physicalSweeper', 'specialSweeper', 'physicalBreaker', 'specialBreaker', 'physicalAttacker', 'specialAttacker'];
 export type LevelKey = SubRole | GroupKey;
@@ -55,7 +55,7 @@ export const LEVEL_KEYS: LevelKey[] = [
  * Spento per scelta (utente, 2026-10-25): un effetto, un posto; distacco torneo − medio 7,7 → 8,4, replay nel rumore.
  * Non va cambiato a runtime nell'interfaccia (le cache non dipendono da lui): solo test e bench.
  */
-export let ROLES_COUNT_MEASURED = false;
+let ROLES_COUNT_MEASURED = false;
 /** Per test e bench. */
 export function setRolesCountMeasured(v: boolean): void {
   ROLES_COUNT_MEASURED = v;

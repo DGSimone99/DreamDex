@@ -36,8 +36,8 @@ export function weatherRecovery(id: string, conditions: FieldCondition[]): numbe
  * il contraccolpo (1/3 del danno fatto, come Life Orb: −10%; 1/2 −15%; 1/4 −7,5%) e le mosse che tolgono metà dei PS
  * (Steel Beam, Mind Blown, Chloroblast: −50%). Rock Head toglie il contraccolpo, Magic Guard tutto.
  */
-export const RECOIL_LOSS_PER_SHARE = 0.3;
-export const HALF_HP_LOSS = 0.5;
+const RECOIL_LOSS_PER_SHARE = 0.3;
+const HALF_HP_LOSS = 0.5;
 const HALF_HP_MOVES = new Set(['steelbeam', 'mindblown', 'chloroblast']);
 function selfDamage(set: TeamSet, ability: string): number {
   if (ability === 'magicguard') return 0;
@@ -94,7 +94,7 @@ const ITEM_LOSSES: Record<string, number> = { lifeorb: 0.1, flameorb: 0.0625, to
  * Recover non è un muro se non regge i colpi. Con l'attaccante forte i muri veri stanno sopra (Toxapex 64%, Slowbro 43%,
  * Blissey 51%), gli attaccanti sotto (Garchomp 22%, Alakazam 3%).
  */
-export const RECOVERY_HOLD = 0.35;
+const RECOVERY_HOLD = 0.35;
 /** Recupero netto per turno che vale 100 nella sottoscheda Recupero. */
 export const SUSTAIN_FULL = 0.5;
 
@@ -196,7 +196,7 @@ export function sustainParts(set: TeamSet, holdShare: number, remover: string | 
  * Recupero arriva a 50 (si cura e torna a PS pieni), altrimenti un quarto. Il Recupero qui non si dimezza per
  * chi regge pochi colpi (servirebbero i colpi, che dipendono da questa quota).
  */
-export const FIRST_HIT_SUSTAIN = 50;
+const FIRST_HIT_SUSTAIN = 50;
 export function firstHitShare(set: TeamSet, team: TeamSet[] = [set]): number {
   const parts = sustainParts(set, 1, hazardRemover(team), teamConditions(team));
   const sustain = softScore(Math.max(0, parts.recovery - parts.rocks - parts.itemLoss) / SUSTAIN_FULL);
@@ -234,7 +234,7 @@ export function defensiveSetup(set: TeamSet): { move: string; boosts: { def: num
   return best;
 }
 
-export interface MemberDefense {
+interface MemberDefense {
   species: string;
   /** Mossa di setup difensivo e quanto alza il valore (tre quarti del guadagno, già dentro fisica, speciale e valore). */
   setupMove: string | null;
@@ -293,7 +293,7 @@ export function dummyStats(formatId: EngineData['formatId'], type: string): { at
  * La danza difensiva (Iron Defense, Calm Mind, Bulk Up…) conta per tre quarti del guadagno: aiuta già dal primo turno,
  * a differenza del setup offensivo dell'Offesa (un terzo). Scelta dell'utente 2026-11-04.
  */
-export const DEFENSE_SETUP_SHARE = 0.75;
+const DEFENSE_SETUP_SHARE = 0.75;
 /**
  * Gli schermi del team (2026-11-13): Reflect dimezza i colpi fisici, Light Screen gli speciali, Aurora Veil tutti e due
  * (solo se il team porta la neve). Durano 5 turni, 8 con Light Clay, e una partita National Dex OU ne dura in media 27
@@ -305,7 +305,7 @@ export const SCREEN_SHARE_CLAY = 8 / 27;
 /** Quanto toglie uno schermo attivo al colpo: la metà. */
 const SCREEN_CUT = 0.5;
 const SNOW_MOVES = new Set(['snowscape', 'chillyreception']);
-export interface TeamScreens { physical: number; special: number }
+interface TeamScreens { physical: number; special: number }
 /** La quota di partita in cui i colpi fisici e speciali arrivano dimezzati: lo schermo migliore che il team porta. */
 export function teamScreens(team: TeamSet[]): TeamScreens {
   const snow = team.some(set => toID(battleAbility(set)) === 'snowwarning' || set.moves.some(m => SNOW_MOVES.has(toID(m))));
@@ -403,7 +403,7 @@ export const defenseSharesOf = (data: EngineData): { types: number; meta: number
  * (partite lunghe, tanti cambi, Stealth Rock a ogni entrata) e in doppio toglieva ~23 punti a tutti: sui banchi da torneo
  * non distingueva i team veri (0 / +0,3), ma teneva bassi i voti (Gen 9 Doubles OU: A da 23 a 52 su 126 senza).
  */
-export const DEFENSE_SHARES_DOUBLES = { types: 1, meta: 0, sustain: 0 };
+const DEFENSE_SHARES_DOUBLES = { types: 1, meta: 0, sustain: 0 };
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 /** Quota (0–1) dei colpi che il membro regge: pieno 1, a metà 0,5. `side` 0 i fisici, 1 gli speciali, assente tutti. */
@@ -482,7 +482,7 @@ export interface ThreatRow {
 export type HoldBand = 'ohko' | 'two' | 'three' | 'four';
 export const holdBand = (x: number): HoldBand => (x >= 1 ? 'ohko' : x >= 1 / 2 ? 'two' : x >= 1 / 3 ? 'three' : 'four');
 
-export interface TypeHoldRow {
+interface TypeHoldRow {
   type: string;
   /** Copertura del tipo (0–100): la media delle profondità dei due lati. */
   level: number;
@@ -543,7 +543,7 @@ function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField
  */
 const threatCache = new Map<string, (Hit | null)[]>();
 /** `fieldShare`: quanto conta il campo dei compagni (metà; 1 = acceso davvero); `screens: false`: senza gli schermi a quota di partita. */
-export interface ThreatHitOptions { fieldShare?: number; screens?: boolean; fieldWins?: boolean }
+interface ThreatHitOptions { fieldShare?: number; screens?: boolean; fieldWins?: boolean }
 export function threatHitsOf(member: TeamSet, data: EngineData, team: TeamSet[] = [member], options: ThreatHitOptions = {}): (Hit | null)[] {
   const teamField = conditionsOf(member, team).all;
   // Le mosse non contano, salvo per la quota del primo colpo (con un recupero metà invece di un quarto)

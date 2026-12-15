@@ -27,7 +27,7 @@
   border-radius: var(--alt-r); background: linear-gradient(90deg, color-mix(in srgb, var(--good) 9%, var(--band)), var(--band)); box-shadow: inset 0 0 0 1px var(--line); }
 .ma-v-score { grid-column: 1; grid-row: 1 / 3; }
 .ma-v-say, .ma-v-sub { grid-column: 2; }
-.ma-v-score .ma-top-score { font: 800 italic 24px/1 var(--display); }
+.ma-v-score .ma-top-score { font: 800 italic var(--fs-headline-l)/1 var(--display); }
 .ma-v-score .ma-top-line { font-size: var(--fs-body); }
 .ma-v-say { min-width: 0; margin: 0; font: 700 var(--fs-section)/1.3 var(--ui); color: var(--text); }
 .ma-v-lost { color: var(--bad); }
@@ -261,7 +261,6 @@
 @media (pointer: coarse) {
   /* Il "+N" sul bordo della carta resta piccolo a vedersi, ma il tocco prende 44 px */
   .bt-plus:not(.wide)::before { content: ''; position: absolute; inset: -12px -6px; }
-  .ma-other-btn { height: 44px; }
   .bt-opt { min-height: 44px; }
   /* "Chi la ferma?" resta come si vede, il tocco prende 44 px d'altezza */
   .ma-stop { position: relative; }

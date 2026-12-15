@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { BreakRow } from '../../src/engine/breakthrough';
 import type { PairPlay, PairRow } from '../../src/engine/pairBreak';
@@ -33,7 +33,7 @@ describe('PairBoard: la scheda Matchup del doppio', () => {
     board();
     const list = screen.getByRole('list', { name: 'Chi ferma Raging Bolt' });
     expect(within(list).getAllByRole('group')).toHaveLength(1);
-    expect(within(list).getByRole('group')).toHaveAccessibleName('Migliore. Rillaboom: la manda KO, resta al 90%. Landorus-Therian: In campo, resta al 15%');
+    expect(within(list).getByRole('group')).toHaveAccessibleName('Coppia migliore. Rillaboom: la manda KO, resta al 90%. Landorus-Therian: In campo, resta al 15%');
     expect(list).toHaveTextContent("Nessun'altra coppia la ferma");
     expect(list).toHaveTextContent('Senza Rillaboom e Landorus-Therian perdi entrambi i membri');
     expect(document.body).toHaveTextContent('1 coppia per fermarla');
@@ -50,7 +50,7 @@ describe('PairBoard: la scheda Matchup del doppio', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Con Ogerpon-Wellspring/ }));
     const groups = within(screen.getByRole('list', { name: 'Chi ferma Raging Bolt' })).getAllByRole('group');
     expect(groups.map(g => g.getAttribute('aria-label'))).toEqual([
-      'Migliore. Rillaboom: la manda KO, resta al 53%. Iron Hands: cade',
+      'Coppia migliore. Rillaboom: la manda KO, resta al 53%. Iron Hands: cade',
       'Seconda coppia. Landorus-Therian: la manda KO, resta al 44%. Incineroar: In campo, resta al 100%',
     ]);
     expect(document.body).toHaveTextContent('2 coppie per fermarla');
@@ -68,19 +68,19 @@ describe('PairBoard: la scheda Matchup del doppio', () => {
     const swapped: PairPlay = { ...play(0, 1, 1.95, 1, [0.45, 0.29]), enter: [{ member: 2, turn: 2, ko: true, out: 1 }, null] };
     board(row([mate('Incineroar', 1, 2, [swapped])]));
     const card = within(screen.getByRole('list', { name: 'Chi ferma Raging Bolt' })).getByRole('group');
-    expect(card).toHaveAccessibleName('Migliore. Rillaboom: la manda KO, resta al 29%. Incineroar: cade al turno 1; Iron Hands: entra al turno 2, In campo, resta al 45%');
+    expect(card).toHaveAccessibleName('Coppia migliore. Rillaboom: la manda KO, resta al 29%. Incineroar: cade al turno 1; Iron Hands: entra al turno 2, In campo, resta al 45%');
     expect(card).toHaveTextContent('Cade al turno 1');
     expect(card).toHaveTextContent('Entra al turno 2');
     // Il riassunto nomina la coppia che parte
     expect(document.body).toHaveTextContent('La coppia migliore: Rillaboom e Incineroar');
   });
 
-  it('il bottone Turni sulla carta rigioca la coppia giusta col compagno scelto', () => {
+  it('il bottone Turni sulla carta rigioca la coppia giusta col compagno scelto', async () => {
     const asked: unknown[] = [];
     renderIt(<PairBoard row={ROW} names={names} setOf={s => set(s)} lead={null} score={<b>41</b>} level="Difficile" levelTone="bad"
       turnsOf={(partner, a, b) => { asked.push([partner, a, b]); return null; }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Vedi i turni: come la fermano Rillaboom e Landorus-Therian' }));
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Come la fermano Rillaboom e Landorus-Therian');
-    return new Promise<void>(done => requestAnimationFrame(() => { expect(asked).toEqual([['Incineroar', 1, 3]]); done(); }));
+    await waitFor(() => expect(asked).toEqual([['Incineroar', 1, 3]]));
   });
 });

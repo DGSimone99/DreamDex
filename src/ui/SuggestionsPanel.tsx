@@ -10,9 +10,9 @@ import { rankKey } from '../engine/teamGain';
 import { MAX } from '../engine/candidateRanking';
 import { useRanking } from './useRanking';
 import { DETAIL_SHEET, useBackClose } from './useBackClose';
-import { useMediaQuery, reducedMotion } from './useMediaQuery';
+import { useMediaQuery } from './useMediaQuery';
 import { hint } from './MoveTip';
-import { useSheet } from './useSheet';
+import { useLeavingSheet, useSheet } from './useSheet';
 import { battleName } from '../engine/dex';
 import { statsEntry } from '../engine/stats';
 import { getSpecies } from '../engine/dex';
@@ -35,8 +35,6 @@ import { PAGE, usePerPage } from './usePerPage';
 import { useFitCount } from './useFit';
 import { ModeSwitch } from './ModeSwitch';
 
-/** Quanto dura l'uscita della scheda del candidato (phone.css, sheet-out). */
-const SHEET_OUT_MS = 220;
 
 /** Candidati in tutto: MAX (candidateRanking.ts). Per pagina: misurato (PAGE senza misura). */
 export { MAX };
@@ -82,7 +80,7 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced;
 }
 
-export const SEARCH_DELAY = 200;
+const SEARCH_DELAY = 200;
 
 /** I tipi di team che si possono scegliere per giudicare i cambi, dopo Nessuno. */
 const TEAM_TYPES: Archetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'semiStall', 'stall'];
@@ -311,7 +309,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
     if (item.replaces !== undefined) onReplaceWith(item.replaces, item.set);
     else if (replacing) onReplaceWith(replaceIndex, item.set);
     else onAdd(item.set);
-    setSheetOpen(false);
+    sheet.drop();
     // Il nome cercato ha fatto il suo lavoro: la ricerca riparte vuota (i filtri restano)
     setFilters(f => ({ ...f, query: '' }));
   };
@@ -335,21 +333,12 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   };
   // Telefono e tablet: la scheda si apre solo toccando un candidato (a tutto schermo sul telefono, da destra sul tablet);
   // Indietro (o il gesto, o un tocco fuori sul tablet) la chiude
-  const [sheetOpen, setSheetOpen] = useState(false);
   // Chiudendo, la scheda esce com'è entrata (verso destra sul tablet, verso il basso sul telefono), poi sparisce
-  const [sheetClosing, setSheetClosing] = useState(false);
-  const closeTimer = useRef<number | undefined>(undefined);
-  const finishClose = () => {
-    window.clearTimeout(closeTimer.current);
-    const still = reducedMotion();
-    if (still || typeof window.matchMedia !== 'function') { setSheetOpen(false); return; }
-    setSheetClosing(true);
-    closeTimer.current = window.setTimeout(() => { setSheetClosing(false); setSheetOpen(false); }, SHEET_OUT_MS);
-  };
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-  const closeSheet = useBackClose(sheetOpen, finishClose, DETAIL_SHEET);
+  const sheet = useLeavingSheet<true>();
+  const sheetOpen = sheet.value !== null, sheetClosing = sheet.closing;
+  const closeSheet = useBackClose(sheetOpen, sheet.close, DETAIL_SHEET);
   /** Apre il candidato nel dettaglio. */
-  const select = (item: Item) => { window.clearTimeout(closeTimer.current); setSheetClosing(false); setSelectedName(item.species); setSheetOpen(true); };
+  const select = (item: Item) => { setSelectedName(item.species); sheet.open(true); };
   // Sul telefono e sul tablet la scheda è una finestra: il fuoco ci entra, Esc la chiude, la lista sotto non si raggiunge
   const phone = useMediaQuery(DETAIL_SHEET);
 

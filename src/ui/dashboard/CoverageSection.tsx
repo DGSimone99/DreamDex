@@ -20,6 +20,7 @@ import { DashCard, DashLink } from './DashCard';
 import { ThreatTip } from './ThreatTip';
 import { useReasonText } from './threatText';
 import { tabStep } from '../tabStep';
+import { watchSize } from '../watchSize';
 
 /** Prima lettera minuscola: il dettaglio segue "Terra, colpisce:". */
 const lower = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
@@ -122,11 +123,7 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
     const el = panel.current;
     if (!el) return;
     const apply = () => { if (el.clientWidth > 0) setWidth(el.clientWidth); };
-    apply();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return watchSize(el, apply);
   }, []);
   const fits = (room: number) => Math.max(2, Math.floor((room + TILE_GAP) / (TILE_MIN + TILE_GAP)));
   const slots = width > 0 ? Math.max(3, fits(width)) : TILES_DEFAULT;

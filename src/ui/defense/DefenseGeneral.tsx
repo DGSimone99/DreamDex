@@ -41,7 +41,7 @@ export const sourceName = (source: string, lang: Lang): string => source.split('
 const hp = (x: number) => Math.round(100 * x);
 
 /** Una riga del recupero: la frase intera (per lo screen reader), e per il tooltip il nome, i PS su 100 col segno e la nota. */
-export interface SustainWord { text: string; tone: 'gain' | 'loss' | 'none'; label: string; value?: string; note?: string; n?: number }
+interface SustainWord { text: string; tone: 'gain' | 'loss' | 'none'; label: string; value?: string; note?: string; n?: number }
 
 /**
  * La nota di Levitoroccia a metà danno, in una frase intera: "Metà danno: Rapigiro di Great Tusk toglie gli hazard" (la
@@ -87,7 +87,7 @@ function useSustainWords() {
 }
 
 /** Il netto dei PS su 100 delle righe del recupero (la somma dei numeri che si leggono), null senza righe con un numero. */
-export const sustainNet = (words: SustainWord[]): number | null =>
+const sustainNet = (words: SustainWord[]): number | null =>
   (words.some(w => w.n !== undefined) ? words.reduce((a, w) => a + (w.n ?? 0), 0) : null);
 
 /**

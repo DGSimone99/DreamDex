@@ -7,7 +7,7 @@ import { CategoryIcon } from './CategoryIcon';
 import { typeIconUrl } from './typeIcons';
 
 /** La potenza da mostrare nella coda: le mosse di stato e quelle a potenza variabile hanno "—". */
-export const movePower = (name: string): number | null => {
+const movePower = (name: string): number | null => {
   const power = getMove(name)?.basePower ?? 0;
   return power > 0 ? power : null;
 };

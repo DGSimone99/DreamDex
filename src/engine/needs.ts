@@ -15,10 +15,10 @@ import { t, type Lang } from '../i18n';
 export type Need = LevelKey;
 
 /** Pesi dei livelli per i candidati: essenziale, importante, minore. */
-export const ESSENTIAL = 1;
-export const USEFUL = 0.4;
+const ESSENTIAL = 1;
+const USEFUL = 0.4;
 /** Un ruolo minore conta poco: averlo aggiunge, non averlo toglie appena. */
-export const NOT_REQUIRED = 0.15;
+const NOT_REQUIRED = 0.15;
 export const LEVEL_WEIGHT: Record<Level, number> = { essential: ESSENTIAL, important: USEFUL, minor: NOT_REQUIRED, ignored: 0 };
 
 /** Sotto il valore di team 0,5 la voce manca (stessa soglia con cui un membro "ha" un sotto-ruolo, rolesList). */
@@ -59,9 +59,9 @@ export interface TeamNeeds {
  * portano più degli altri (1,8 contro 1,3 a team): il malus scende dall'11% al 4% dei team da torneo, e resta al 20–25%
  * dei team peggiori (era 30%). Con 3 membri cambiava poco (8%).
  */
-export const HAZARD_PROOF_MEMBERS = 2;
+const HAZARD_PROOF_MEMBERS = 2;
 /** Perché il membro non soffre le trappole (lo strumento o l'abilità), o null. */
-export const hazardProofSource = (set: TeamSet): string | null =>
+const hazardProofSource = (set: TeamSet): string | null =>
   (toID(set.item) === 'heavydutyboots' ? 'Heavy-Duty Boots' : toID(battleAbility(set)) === 'magicguard' ? 'Magic Guard' : null);
 /** I membri che coprono il Controllo Hazard al posto di chi toglie le trappole: solo team di 6 con almeno HAZARD_PROOF_MEMBERS. */
 /**
@@ -69,7 +69,7 @@ export const hazardProofSource = (set: TeamSet): string | null =>
  * Chi lo porta (Psychic Surge o la mossa Psychic Terrain) copre la voce Fake Out: sul banco Gen 9 Doubles OU +0,2,
  * su National Dex Doubles +0,5 (Indeedee-F, Tapu Lele, Hatterene in Trick Room non usano Fake Out).
  */
-export function psychicTerrainSetters(team: TeamSet[]): TeamNeeds['psychicTerrain'] {
+function psychicTerrainSetters(team: TeamSet[]): TeamNeeds['psychicTerrain'] {
   return team.flatMap(set => {
     const source = toID(battleAbility(set)) === 'psychicsurge' ? 'Psychic Surge' : set.moves.some(m => toID(m) === 'psychicterrain') ? 'Psychic Terrain' : null;
     return source ? [{ species: battleName(set), source }] : [];
