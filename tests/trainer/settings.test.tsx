@@ -91,6 +91,9 @@ describe('Impostazioni della scheda Trainer: l\'account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Elimina account' }));
     await waitFor(() => expect(calls.some(c => c.path === '/api/auth/delete-user' && c.body?.password === 'giusta123')).toBe(true));
     expect(await screen.findByRole('button', { name: /^Accedi/ })).toBeInTheDocument();
+    // La scheda Trainer si chiude: si torna alla scheda Pokémon
+    await waitFor(() => expect(location.pathname).toBe('/'));
+    expect(screen.getByRole('tab', { name: /Pokémon/, selected: true })).toBeInTheDocument();
   });
 
 

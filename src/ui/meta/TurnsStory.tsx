@@ -5,7 +5,6 @@ import { useLang, useT } from '../../i18n/react';
 import { useMemberTip } from '../MemberCard';
 import { MovePill } from '../MovePill';
 import { kitTip } from '../MoveTip';
-import { StatIcon } from '../StatIcon';
 import { shotsOf, type Shot, type ShotTurn } from './battleText';
 import type { Chapter } from './RouteBoard';
 import { useStepList } from './useStepList';

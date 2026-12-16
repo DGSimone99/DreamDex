@@ -1,21 +1,8 @@
 import { DEFENSE_DEPTH, holdCredit, type TeamDefense } from './defense';
-import { depthShares } from './offense';
+import { depthShares, roundToTotal } from './offense';
 
 /** Il credito di un membro su una minaccia del meta, come nella Coverage meta: sotto metà PS pieno, sotto il KO a metà. */
 const metaCredit = (pct: number) => (pct < 50 ? 1 : pct < 100 ? 0.5 : 0);
-
-/** Arrotonda tenendo la somma uguale a `total` (resti più grandi prima); i valori possono essere negativi. */
-function roundSigned(raw: number[], total: number): number[] {
-  const floors = raw.map(Math.floor);
-  let missing = total - floors.reduce((a, b) => a + b, 0);
-  const order = raw.map((x, k) => ({ k, rest: x - Math.floor(x) })).sort((a, b) => b.rest - a.rest);
-  const out = [...floors];
-  for (let n = 0; missing !== 0 && n < 10 * raw.length; n++) {
-    const k = order[n % raw.length].k;
-    if (missing > 0) { out[k]++; missing--; } else { out[k]--; missing++; }
-  }
-  return out;
-}
 
 /** Quanto porta un membro alla Difesa del team, e da dove: i tre pezzi sommati fanno `points`. */
 export interface DefenseShare {
@@ -62,7 +49,7 @@ export function defenseShares(defense: TeamDefense): DefenseShare[] {
   const types = scaled(typePart, defense.coverageTypes.value).map(x => shares.types * x);
   const meta = defense.coverageMeta ? scaled(metaPart, defense.coverageMeta.value).map(x => shares.meta * x) : types.map(() => 0);
   const sustain = defense.members.map(m => (shares.sustain * m.sustain) / n);
-  const points = roundSigned(defense.members.map((_, k) => types[k] + meta[k] + sustain[k]), defense.value);
+  const points = roundToTotal(defense.members.map((_, k) => types[k] + meta[k] + sustain[k]), defense.value, true);
   // I pezzi arrotondati: il Recupero e i tipi per conto loro, il meta quello che resta (così sommano a `points`)
   return points.map((p, k) => {
     const sus = Math.round(sustain[k]);

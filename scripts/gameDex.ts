@@ -5,7 +5,7 @@ import { parseCsv } from './pokeapi';
 const BASE = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/';
 
 /** Pokédex regionali di PokeAPI per ogni gioco (pokedexes.csv): Scarlatto e Violetto = Paldea, Kitakami, Mirtillo. */
-export const GAME_POKEDEXES = { sv: [31, 32, 33] } as const;
+const GAME_POKEDEXES = { sv: [31, 32, 33] } as const;
 
 /**
  * Specie dei Pokédex regionali indicati, con gli id di @pkmn, in ordine regionale: un Pokédex dopo l'altro (nell'ordine

@@ -1,4 +1,4 @@
-import { SYNC_LIMITS, type DocKind, type RejectReason, type SyncDoc, type SyncPull, type SyncPushResult, type SyncTeam } from '../../shared/sync';
+import { SYNC_LIMITS, type DocKind, type RejectReason, type SyncDoc, type SyncPull, type SyncPush, type SyncPushResult, type SyncTeam } from '../../shared/sync';
 import { sanitizeChoice } from '../engine/formatChoice';
 import { sanitizeLists, type UserLists } from '../engine/lists';
 import {
@@ -8,7 +8,7 @@ import {
 import { mergeLists, mergeMySets, mergeTeams } from './merge';
 
 /** off = nessun account; offline = niente rete (riparte da sola quando torna). */
-export type SyncStatus = 'off' | 'synced' | 'pending' | 'error' | 'offline';
+type SyncStatus = 'off' | 'synced' | 'pending' | 'error' | 'offline';
 
 export interface SyncHandle {
   readonly status: SyncStatus;
@@ -25,7 +25,7 @@ export interface SyncHandle {
   stop(): void;
 }
 
-export interface SyncOptions {
+interface SyncOptions {
   fetch?: typeof fetch;
   /** Entra un account diverso da quello a cui sono legati i dati del browser: true = copiarli nel nuovo. */
   onOtherAccount?: () => Promise<boolean>;
@@ -240,7 +240,7 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
       write(SEQ_KEY, pulled.seq);
       // A pezzi: il server accetta pochi team per invio; il resto parte subito dopo
       const all = pending();
-      const out = { teams: all.teams.slice(0, SYNC_LIMITS.pushTeams), docs: all.docs };
+      const out: SyncPush = { teams: all.teams.slice(0, SYNC_LIMITS.pushTeams), docs: all.docs };
       if (out.teams.length || out.docs.length) {
         const result = await call<SyncPushResult>('/api/sync', { method: 'POST', body: JSON.stringify(out) });
         remoteChanged = applyTeams(result.teams) || remoteChanged;

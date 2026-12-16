@@ -1,5 +1,5 @@
 import { ownConditions } from './coverage';
-import { bestHit, FIRST_HIT_ABILITIES, hasZMove, orbStatus, setKey, SPREAD_TARGETS, type FieldCondition } from './damage';
+import { bestHit, FIRST_HIT_ABILITIES, hasZMove, orbStatus, setKey, setNumbering, SPREAD_TARGETS, type FieldCondition } from './damage';
 import { ONE_USE_SHARE } from './offense';
 import { sustainParts } from './defense';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
@@ -13,7 +13,7 @@ import {
 } from './clashRules';
 import { setupBoosts } from './setupBoosts';
 import { enables, grounded } from './synergy';
-import type { DuelEvent, DuelLog, DuelSide, HitRange } from './breakthrough';
+import { rangeFrom, type DuelEvent, type DuelLog, type DuelSide, type HitRange } from './breakthrough';
 
 /**
  * Lo scontro due contro due della prova del Meta in doppio (2026-12-06, utente). Una coppia del team contro una minaccia
@@ -664,15 +664,7 @@ interface PairInfo { type: string; superEffective: boolean }
 interface SharedPair { table: Float64Array; infos: PairInfo[] }
 const TABLE_LIMIT = 200_000;
 /** Ogni set col suo numero (dal contenuto): le chiavi delle tabelle restano corte. */
-const setNums = new Map<string, number>();
-let setNumNext = 0;
-const setNum = (set: TeamSet): number => {
-  const key = setKey(set);
-  let id = setNums.get(key);
-  // I numeri non si riusano: svuotare l'elenco non confonde le tabelle già in memoria
-  if (id === undefined) { if (setNums.size >= 50_000) setNums.clear(); id = setNumNext++; setNums.set(key, id); }
-  return id;
-};
+const setNum = setNumbering(50_000);
 const wonderIds = new WeakMap<object, number>();
 let wonderNext = 1;
 const wonderId = (w: ClashSetup['wonder']) => {
@@ -881,8 +873,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     if (damage <= 0) return {};
     // La mossa Z (come zdmg): la migliore del set, che non manca mai
     const raw = z ? bestHit(F[at]!.set, F[t]!.set, { conditions: field, z: true }) : bestHit(oneMove(F[at]!.set, move), F[t]!.set, { conditions: field });
-    if (!raw || raw.expected <= 0 || raw.max <= 0) return {};
-    return { min: damage * raw.min / raw.expected, max: damage * raw.max / raw.expected, ...(raw.accuracy ? { acc: raw.accuracy } : {}) };
+    return rangeFrom(raw, damage);
   };
   /** Chi ferisce chi lo tocca: Rocky Helmet o l'abilità (Rough Skin, Iron Barbs). */
   const touchName = (t: number) => (F[t]!.item === 'rockyhelmet' ? 'Rocky Helmet' : battleAbility(F[t]!.set));

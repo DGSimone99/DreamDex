@@ -490,7 +490,7 @@ export function bestSwaps<T extends { species: string; set: TeamSet; score: numb
     storeGain(key, value);
     return value;
   };
-  team.forEach((member, index) => {
+  team.forEach((_member, index) => {
     const fresh = freshFor(team, index);
     if (!fresh) return;
     const candidates = candidatesFor(index)

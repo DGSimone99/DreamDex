@@ -1,6 +1,7 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { getMove, speciesNames } from '../engine/dex';
 import { TYPES, type TypeName } from '../engine/types';
+import { hexToRgb, luminance } from './color';
 import { TYPE_COLORS } from './Sprite';
 import { TypeDot } from './PokemonName';
 import { TipType } from './TipHead';
@@ -10,13 +11,6 @@ import { useLang } from '../i18n/react';
 
 // Il fondo dei pannelli (--panel in tokens.css): il testo dei tipi ci si legge con contrasto ≥ 6
 const PANEL = '#1a1d2a';
-
-export function luminance(rgb: number[]): number {
-  const [r, g, b] = rgb.map(c => c / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-const hexToRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
 /** Il colore del tipo, schiarito quanto basta per leggersi come testo sul fondo scuro (contrasto ≥ 6, uniforme tra i tipi). */
 function readable(hex: string): string {

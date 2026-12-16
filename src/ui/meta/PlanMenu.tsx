@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useT } from '../../i18n/react';
 import { supportsPopover, useAnchoredPop } from '../useAnchoredPop';
 import { mediaMatches } from '../useMediaQuery';
+import { menuStep } from '../tabStep';
 
 /** Una scelta della tendina: un piano intero (chi entra prima, o chi la chiude). */
 export interface PlanItem {
@@ -88,10 +89,10 @@ export function PlanList({ plus, items, title, peek, onClose, onPeek, onPick }: 
     const at = list.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
     if (e.key === 'Tab') { close(false); return; }
-    const next = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null;
+    const next = menuStep(e.key, at, list.length);
     if (next === null) return;
     e.preventDefault();
-    list[(next + list.length) % list.length]?.focus();
+    list[next]?.focus();
   };
   return (
     <div ref={pop} id={`${plus}-list`} className="bt-menu" role="listbox" aria-label={title} popover={supportsPopover ? 'manual' : undefined}

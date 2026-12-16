@@ -1161,7 +1161,6 @@
 /* La guida del Coaching: se è più lunga della finestra scorre, con una sfumatura in fondo che dice che c'è altro (il
    margine sotto fa uscire l'ultima riga dalla sfumatura quando si arriva in fondo) */
 .help-dialog.coach-help .help-panel { padding-bottom: 36px; mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent); }
-.coach-note.coach-top { margin: 0 0 var(--sp-2); }
 .coach-main > .coach-note { flex: none; }
 
 /* Larghe: le mosse del set in una riga sola */

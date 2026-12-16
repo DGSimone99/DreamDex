@@ -1,7 +1,7 @@
 import type { AuthView } from './AuthDialog';
 
 /** Cosa fare tornando sul sito da un link dell'account (email, Google, Discord). */
-export interface AccountLink {
+interface AccountLink {
   /** La finestra da aprire (null = nessuna). */
   view: AuthView | null;
   /** Un avviso breve: email confermata o cambiata, link scaduto. */

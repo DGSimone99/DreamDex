@@ -31,7 +31,7 @@ export interface GameNames {
   types: Record<string, string>;
   natures: Record<string, string>;
 }
-export interface PokeApiCsv {
+interface PokeApiCsv {
   moves: string; abilities: string; items: string; types: string; natures: string;
   moveNames: string; abilityNames: string; itemNames: string; typeNames: string; natureNames: string;
   moveFlavor: string; abilityFlavor: string; itemFlavor: string;

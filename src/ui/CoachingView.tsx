@@ -35,7 +35,7 @@ const FLASH_MS = 2000;
  * problemi e Migliora i set. `advice` null: i consigli si stanno calcolando (lo scheletro). `focus`: un problema scelto
  * nella testata di un'area (`nonce` cambia a ogni clic): la lista si filtra su quel problema e la carta grande si accende.
  */
-export function CoachingView({ coaching, advice, members, rating, team, data, onFix, onMoveFix, onApplyFix, onApplyMove, onApplyPlan, onExport, onImproveSets, onOverview, focus = null, threat = null, onBack, onClearThreat }: {
+export function CoachingView({ coaching, advice, members, rating, team, data, onFix, onMoveFix, onApplyFix, onApplyMove, onApplyPlan, onExport, onImproveSets, onOverview, onAdd, focus = null, threat = null, onBack, onClearThreat }: {
   coaching: Coaching; advice: CoachAdvice | null; members: number; rating: TeamRating | null;
   /** Il team e i dati del voto: servono al Piano (il voto vero coi cambi fatti insieme); senza, niente Piano. */
   team?: TeamSet[]; data?: EngineData;
@@ -46,6 +46,8 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
   onImproveSets?: () => void;
   /** Nessun problema: apre la Panoramica. */
   onOverview?: () => void;
+  /** Con un membro solo: il pulsante che apre la lista dei Pokémon. */
+  onAdd?: () => void;
   /**
    * "Chi la ferma?" del Matchup (2026-12-04): solo i cambi che sistemano questa minaccia del Meta (ThreatFocus), anche
    * senza problemi. Se i consigli non hanno più la minaccia (non è più difficile) torna il Coaching di sempre.
@@ -134,7 +136,24 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
   const wasGrade = justApplied && rating && applied!.from.overall !== rating.overall ? applied!.from : null;
 
   // Sotto i 2 membri il coach non cerca problemi: l'invito ad aggiungere, non "nessun problema"
-  if (members < 2) return <div className="coaching"><p className="coach-note coach-top">{tr('coach.addTwo')}</p></div>;
+  if (members < 2) {
+    return (
+      <div className="coaching">
+        <div className="coach-empty is-alone">
+          <EeveeMoment pose="wave" />
+          <div className="coach-empty-text">
+            <h3>{tr('coach.alone.title')}</h3>
+            <p>{tr('coach.alone.text')}</p>
+            {onAdd && (
+              <div className="coach-empty-actions">
+                <button type="button" className="primary" onClick={onAdd}><Icon name="plus" />{tr('coach.alone.add')}</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (threat && (!advice || advice.threats?.[threat.species])) {
     return (

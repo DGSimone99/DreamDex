@@ -67,7 +67,7 @@ export function resolveBans(name: string, rules: Rule[]): { names: string[]; cla
 }
 
 /** I nostri formati e il loro nome su Showdown ("Senza limiti" non ha ban). */
-export const SHOWDOWN_FORMATS: Record<string, string> = {
+const SHOWDOWN_FORMATS: Record<string, string> = {
   ou: '[Gen 9] National Dex', ubers: '[Gen 9] National Dex Ubers', uu: '[Gen 9] National Dex UU',
   gen9ou: '[Gen 9] OU', gen9ubers: '[Gen 9] Ubers', gen9uu: '[Gen 9] UU', gen9ag: '[Gen 9] Anything Goes',
   natdexdoubles: '[Gen 9] National Dex Doubles', gen9doublesou: '[Gen 9] Doubles OU',

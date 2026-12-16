@@ -9,11 +9,12 @@ import { copyText } from '../ui/clipboard';
 import { Icon } from '../ui/icons';
 import { typePair } from '../ui/Sprite';
 import { Avatar } from './Avatar';
+import { menuStep } from '../ui/tabStep';
 
 export type Patch = (changes: { bio?: string; mons?: string[]; format?: unknown }) => Promise<boolean>;
 
 /** "dicembre 2026" / "December 2026": il mese in cui l'account è nato. */
-export const sinceLabel = (since: number, lang: string) =>
+const sinceLabel = (since: number, lang: string) =>
   new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(new Date(since));
 
 /**
@@ -124,11 +125,11 @@ function CameraMenu({ onUpload, onRemove }: { onUpload: () => void; onRemove?: (
   };
   const items = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
   const onMenuKey = (e: ReactKeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
     const list = items();
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
-    list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length]?.focus();
+    const next = menuStep(e.key, list.indexOf(document.activeElement as HTMLButtonElement), list.length);
+    if (next === null) return;
+    e.preventDefault();
+    list[next]?.focus();
   };
   return (
     <>

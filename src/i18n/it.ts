@@ -2,9 +2,6 @@ import type { en } from './en';
 
 /** Testi in italiano: stesse chiavi di `en`, stessi segnaposti. */
 export const it: Record<keyof typeof en, string> = {
-  'lang.label': 'Lingua',
-  'lang.en': 'EN',
-  'lang.it': 'IT',
   'role.physicalSweeper': "Sweeper Fisico",
   'role.specialSweeper': "Sweeper Speciale",
   'role.physicalBreaker': "Wallbreaker Fisico",
@@ -1562,6 +1559,9 @@ export const it: Record<keyof typeof en, string> = {
   'coach.hero.altOf': " · alternativa a {name}",
   'coach.plan.apply': "Applica il piano",
   'coach.plan.applyAria': "Applica il piano: {n} cambi, voto {grade}",
+  'coach.alone.title': "Manca un compagno",
+  'coach.alone.text': "Il coaching guarda come i Pokémon del team si coprono a vicenda. Aggiungine un altro e ti dirà cosa sistemare.",
+  'coach.alone.add': "Scegli un Pokémon",
   'coach.clear.title': "Il team è a posto",
   'coach.clear.text': "Nessun cambio singolo alza ancora il voto.",
   'coach.clear.textNoProblems': "Il Coaching non trova problemi da sistemare.",

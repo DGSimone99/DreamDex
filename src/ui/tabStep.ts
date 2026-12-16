@@ -10,3 +10,13 @@ export function tabStep(key: string, at: number, count: number, { horizontal = t
   if (homeEnd && key === 'End') return count - 1;
   return null;
 }
+
+/**
+ * Le frecce in un menu o in una lista a tendina (su e giù col giro, Home la prima, End l'ultima). Senza nessuna voce col
+ * fuoco (`at` −1) giù va alla prima e su all'ultima. null se il tasto non sposta niente.
+ */
+export function menuStep(key: string, at: number, count: number): number | null {
+  if (count === 0) return null;
+  if (at < 0 && (key === 'ArrowDown' || key === 'ArrowUp')) return key === 'ArrowDown' ? 0 : count - 1;
+  return tabStep(key, at, count, { horizontal: false, vertical: true });
+}

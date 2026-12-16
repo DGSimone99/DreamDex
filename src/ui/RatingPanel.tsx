@@ -16,6 +16,7 @@ import type { TabView } from './analysisView';
 import { EeveeMoment } from './EeveeMoment';
 import { bonusMalusTotals } from './BonusMalusView';
 import { useClickAway } from './useClickAway';
+import { menuStep } from './tabStep';
 
 /** Le voci di Bonus/Malus che sono un core (per il "· 2 core" della tendina del voto). */
 const CORE_KEYS = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl']);
@@ -324,11 +325,8 @@ function GradePopover({ id, button, onClose, help, children }: {
     if (!ref.current?.contains(e.target as Node)) return;
     const list = rows();
     const at = list.indexOf(document.activeElement as HTMLElement);
-    const go = (i: number) => { e.preventDefault(); list[(i + list.length) % list.length]?.focus(); };
-    if (e.key === 'ArrowDown') go(at + 1);
-    else if (e.key === 'ArrowUp') go(at < 0 ? list.length - 1 : at - 1);
-    else if (e.key === 'Home') go(0);
-    else if (e.key === 'End') go(list.length - 1);
+    const next = menuStep(e.key, at, list.length);
+    if (next !== null) { e.preventDefault(); list[next]?.focus(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(true); }
   };
   return (

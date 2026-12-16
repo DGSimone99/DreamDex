@@ -3,7 +3,7 @@ import { EMPTY_LISTS, type UserLists } from '../engine/lists';
 import type { MySet, MySets } from '../storage';
 
 /** Quale parte ha la modifica più recente (vince solo dove la stessa voce è cambiata in modo opposto). */
-export type Newer = 'local' | 'remote';
+type Newer = 'local' | 'remote';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

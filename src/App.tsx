@@ -29,7 +29,7 @@ import { SettingsDialog } from './ui/SettingsDialog';
 import { AuthDialog, type AuthView } from './account/AuthDialog';
 import { OtherAccountDialog } from './account/OtherAccountDialog';
 import { takeAccountLink } from './account/link';
-import { initAccount, useAccount } from './account/store';
+import { initAccount, onAccountDeleted, useAccount } from './account/store';
 import { CreditsDialog } from './ui/CreditsDialog';
 import { FeedbackDialog } from './ui/FeedbackDialog';
 import { t, type Lang } from './i18n';
@@ -160,6 +160,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const trainer = useTrainerRoute();
   // Una sezione della barra chiude anche la scheda Trainer, se aperta
   const navTo = (next: TabId) => { closeTrainer(); bandControl.current?.(); openTab(next); };
+  // Account eliminato: la sua scheda Trainer non c'è più, si torna alla scheda Pokémon
+  const navToRef = useRef(navTo);
+  navToRef.current = navTo;
+  useEffect(() => onAccountDeleted(() => navToRef.current('pokemon')), []);
   const mainRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useWorkspaceHeight(mainRef, workspaceRef);

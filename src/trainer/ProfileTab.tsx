@@ -35,7 +35,7 @@ export function formatOptions(): FormatChoice[] {
 }
 
 /** Una scelta salvata leggibile (un oggetto con la famiglia), altrimenti null: niente chip del formato. */
-export function readableChoice(raw: unknown): FormatChoice | null {
+function readableChoice(raw: unknown): FormatChoice | null {
   return raw && typeof raw === 'object' && 'family' in raw ? sanitizeChoice(raw) : null;
 }
 

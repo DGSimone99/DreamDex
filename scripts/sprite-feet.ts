@@ -6,8 +6,11 @@
  * Si rilancia solo quando arrivano Pokémon nuovi: npx tsx scripts/sprite-feet.ts
  */
 import { writeFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import { dex, toID } from '../src/engine/dex';
+import { decodeGifFirstFrame, decodePng, type Image } from './spriteImage';
+
+/** I pixel visibili di un'immagine: alfa oltre `min`. */
+const visible = (img: Image, min: number) => (x: number, y: number) => img.rgba[(y * img.w + x) * 4 + 3] > min;
 
 /**
  * I piedi di un PNG non interlacciato: la riga più in basso con un pixel visibile (alfa > 40) e il centro orizzontale di
@@ -15,46 +18,14 @@ import { dex, toID } from '../src/engine/dex';
  * come Metagross e Regieleki).
  */
 function feetOf(buf: Buffer): { row: number; x: number } | null {
-  let p = 8, w = 0, h = 0, depth = 8, ct = 6, interlace = 0;
-  let trns: Buffer | null = null;
-  const idat: Buffer[] = [];
-  while (p < buf.length) {
-    const len = buf.readUInt32BE(p), type = buf.toString('ascii', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + len);
-    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); depth = d[8]; ct = d[9]; interlace = d[12]; }
-    else if (type === 'tRNS') trns = d;
-    else if (type === 'IDAT') idat.push(d);
-    p += 12 + len;
-  }
-  if (interlace) throw new Error('PNG interlacciato');
-  const ch = ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 } as Record<number, number>)[ct];
-  const bpp = Math.max(1, (ch * depth) >> 3), stride = Math.ceil((w * ch * depth) / 8);
-  const raw = inflateSync(Buffer.concat(idat)), out = Buffer.alloc(stride * h);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)], o = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? out[o + x - bpp] : 0, b = y ? out[o - stride + x] : 0, c = y && x >= bpp ? out[o - stride + x - bpp] : 0;
-      let v = raw[y * (stride + 1) + 1 + x];
-      if (f === 1) v += a;
-      else if (f === 2) v += b;
-      else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      out[o + x] = v & 255;
-    }
-  }
-  const alpha = (x: number, y: number): number => {
-    if (ct === 6) return out[y * stride + x * 4 + 3];
-    if (ct === 4) return out[y * stride + x * 2 + 1];
-    if (ct === 3) {
-      const bit = x * depth, idx = (out[y * stride + (bit >> 3)] >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
-      return trns && idx < trns.length ? trns[idx] : 255;
-    }
-    return 255;
-  };
+  const img = decodePng(buf);
+  if (!img) throw new Error('PNG non leggibile (interlacciato?)');
+  const on = visible(img, 40);
   let row = -1;
-  for (let y = h - 1; y >= 0 && row < 0; y--) for (let x = 0; x < w; x++) if (alpha(x, y) > 40) { row = y; break; }
+  for (let y = img.h - 1; y >= 0 && row < 0; y--) for (let x = 0; x < img.w; x++) if (on(x, y)) { row = y; break; }
   if (row < 0) return null;
   let sum = 0, n = 0;
-  for (let y = 0; y <= row; y++) for (let x = 0; x < w; x++) if (alpha(x, y) > 40) { sum += x + 0.5; n++; }
+  for (let y = 0; y <= row; y++) for (let x = 0; x < img.w; x++) if (on(x, y)) { sum += x + 0.5; n++; }
   return { row, x: Math.round((sum / n) * 10) / 10 };
 }
 
@@ -63,50 +34,13 @@ function feetOf(buf: Buffer): { row: number; x: number } | null {
  * centro orizzontale del corpo nel fotogramma e quante righe vuote restano sotto i piedi. null se non si legge.
  */
 function gifFirstFrame(buf: Buffer): { w: number; h: number; x: number; gap: number } | null {
-  if (buf.toString('ascii', 0, 3) !== 'GIF') return null;
-  const w = buf.readUInt16LE(6), h = buf.readUInt16LE(8), flags = buf[10];
-  let p = 13 + (flags & 0x80 ? 3 * (1 << ((flags & 7) + 1)) : 0);
-  let transparent = -1;
-  while (p < buf.length) {
-    const block = buf[p];
-    if (block === 0x21) {
-      // Estensione: dal Graphic Control prende il colore trasparente
-      if (buf[p + 1] === 0xf9 && buf[p + 3] & 1) transparent = buf[p + 6];
-      p += 2;
-      while (buf[p]) p += buf[p] + 1;
-      p++;
-    } else if (block === 0x2c) {
-      const fx = buf.readUInt16LE(p + 1), fy = buf.readUInt16LE(p + 3), fw = buf.readUInt16LE(p + 5), fh = buf.readUInt16LE(p + 7), ff = buf[p + 9];
-      if (ff & 0x40) return null; // interlacciata: non capita negli sprite di Showdown
-      p += 10 + (ff & 0x80 ? 3 * (1 << ((ff & 7) + 1)) : 0);
-      const minCode = buf[p++];
-      const parts: Buffer[] = [];
-      while (buf[p]) { parts.push(buf.subarray(p + 1, p + 1 + buf[p])); p += buf[p] + 1; }
-      const data = Buffer.concat(parts);
-      // LZW
-      const clear = 1 << minCode, end = clear + 1;
-      const out = new Uint8Array(fw * fh);
-      let size = minCode + 1, dict: number[][] = [], prev: number[] | null = null, o = 0, bit = 0;
-      const reset = () => { dict = Array.from({ length: clear }, (_, i) => [i]); dict.push([], []); size = minCode + 1; prev = null; };
-      reset();
-      while (o < out.length && bit + size <= data.length * 8) {
-        let code = 0;
-        for (let i = 0; i < size; i++, bit++) code |= ((data[bit >> 3] >> (bit & 7)) & 1) << i;
-        if (code === clear) { reset(); continue; }
-        if (code === end) break;
-        const entry: number[] = code < dict.length ? dict[code] : prev ? [...prev, prev[0]] : [];
-        for (const v of entry) if (o < out.length) out[o++] = v;
-        if (prev) dict.push([...prev, entry[0]]);
-        prev = entry;
-        if (dict.length === 1 << size && size < 12) size++;
-      }
-      let sum = 0, n = 0, low = -1;
-      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (out[y * fw + x] !== transparent) { sum += fx + x + 0.5; n++; low = fy + y; }
-      if (!n) return null;
-      return { w, h, x: Math.round((sum / n) * 10) / 10, gap: h - 1 - low };
-    } else return null;
-  }
-  return null;
+  const img = decodeGifFirstFrame(buf);
+  if (!img) return null;
+  const on = visible(img, 0);
+  let sum = 0, n = 0, low = -1;
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (on(x, y)) { sum += x + 0.5; n++; low = y; }
+  if (!n) return null;
+  return { w: img.w, h: img.h, x: Math.round((sum / n) * 10) / 10, gap: img.h - 1 - low };
 }
 
 // Gli stessi id di Sprite.tsx (spriteId): "landorus-therian", "charizard-megay"

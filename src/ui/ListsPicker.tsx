@@ -11,6 +11,7 @@ import { useLang, useT } from '../i18n/react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './icons';
 import type { ListUndo } from './UndoToast';
+import { menuStep } from './tabStep';
 
 const isGame = (context: ListContext): context is GameId => (GAME_IDS as string[]).includes(context);
 
@@ -33,9 +34,7 @@ export function menuKeys(e: KeyboardEvent<HTMLElement>) {
   if ((e.key === 'Home' || e.key === 'End') && (e.target as HTMLElement).tagName === 'INPUT') return;
   e.preventDefault();
   const at = items.indexOf(document.activeElement as HTMLElement);
-  const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
-    : e.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
-  items[next].focus();
+  items[menuStep(e.key, at, items.length)!].focus();
 }
 
 /** Un menu che si apre sotto il suo pulsante: si chiude cliccando fuori o con Esc (il fuoco torna al pulsante). */

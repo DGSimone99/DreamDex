@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import puppeteer, { type Page } from 'puppeteer-core';
+import { clickText } from './pageTools';
 
 const URL = process.env.APP_URL ?? 'http://localhost:5173/';
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -131,17 +132,6 @@ const hashWith = (team: unknown[], format: Partial<typeof FORMAT>) => '#team=' +
   ...(format.meta === false ? { choice: { family: 'free', genLimit: format.genLimit ?? 9, multipleMegas: false } } : { format: { ...FORMAT, ...format } }) })).toString('base64')
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** Clic sul primo elemento visibile del selettore il cui testo o aria-label corrisponde. */
-async function clickText(page: Page, selector: string, text: RegExp): Promise<boolean> {
-  return page.evaluate((sel, src, flags) => {
-    const re = new RegExp(src, flags);
-    const el = [...document.querySelectorAll<HTMLElement>(sel)].find(e =>
-      re.test(e.getAttribute('aria-label') ?? '') || re.test(e.textContent ?? ''));
-    if (!el) return false;
-    el.click();
-    return true;
-  }, selector, text.source, text.flags);
-}
 /** Una riga delle aree del voto; col team ridotto le righe stanno nella tendina del voto, che si apre prima. */
 async function gradeRow(page: Page, text: RegExp): Promise<boolean> {
   const opened = await page.evaluate(() => {

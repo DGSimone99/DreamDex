@@ -11,7 +11,7 @@ import { teraAllowed } from './formats';
 import { conditionsOf } from './offense';
 import { openingFacts, plansOf, playClash, type ClashResult, type ClashSetup, type ClashStart, type FieldState, type FoeState, type OpeningFacts, type SidePlan } from './pairClash';
 import {
-  LOST_FOR_ZERO, openingOf, routeScore, roleOf, type BreakRoute, type BreakStep, type DuelEvent, type DuelFacts, type DuelLog, type HitRange, type MemberRole, type OpeningKind, type RollRisk, type RouteOption,
+  LOST_FOR_ZERO, openingOf, routeScore, roleOf, type BreakRoute, type BreakStep, type DuelEvent, type DuelFacts, type DuelLog, type HitRange, type MemberRole, rangeFrom, type OpeningKind, type RollRisk, type RouteOption,
 } from './breakthrough';
 import type { TeamSet } from './sets';
 
@@ -44,9 +44,7 @@ type Mode = 'hit' | 'free' | 'front';
 /** Il range di `damage` (il danno medio del diario) con la mossa `move` di `attacker` su `defender`. */
 function hitRange(attacker: TeamSet, defender: TeamSet, move: string, damage: number): HitRange {
   if (damage <= 0 || !move) return {};
-  const raw = bestHit({ ...attacker, moves: [move] }, defender, {});
-  if (!raw || raw.expected <= 0 || raw.max <= 0) return {};
-  return { min: damage * raw.min / raw.expected, max: damage * raw.max / raw.expected, ...(raw.accuracy ? { acc: raw.accuracy } : {}) };
+  return rangeFrom(bestHit({ ...attacker, moves: [move] }, defender, {}), damage);
 }
 /**
  * Chi entra a portare il campo (meteo, schermi) o a fare da pivot lento: la regia non gioca uno scontro, somma i colpi

@@ -1,8 +1,5 @@
 /** Testi dell'interfaccia in inglese. Le chiavi sono la fonte: `it.ts` deve averle tutte. */
 export const en = {
-  'lang.label': 'Language',
-  'lang.en': 'EN',
-  'lang.it': 'IT',
   'role.physicalSweeper': "Physical Sweeper",
   'role.specialSweeper': "Special Sweeper",
   'role.physicalBreaker': "Physical Wallbreaker",
@@ -1560,6 +1557,9 @@ export const en = {
   'coach.hero.altOf': " · alternative to {name}",
   'coach.plan.apply': "Apply the plan",
   'coach.plan.applyAria': "Apply the plan: {n} changes, grade {grade}",
+  'coach.alone.title': "Needs a partner",
+  'coach.alone.text': "Coaching looks at how your team members cover each other. Add another Pokémon and it will tell you what to fix.",
+  'coach.alone.add': "Choose a Pokémon",
   'coach.clear.title': "The team is in good shape",
   'coach.clear.text': "No single change raises the grade any further.",
   'coach.clear.textNoProblems': "Coaching finds no problems to fix.",

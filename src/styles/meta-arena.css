@@ -213,9 +213,6 @@
 .ts-turn-head { display: flex; align-items: center; gap: var(--sp-5); min-height: 26px; padding: 0 var(--sp-4) var(--sp-2); }
 .ts-turn-head b { font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); color: var(--muted); }
 .ts-turnbox:not(.entry) .ts-turn-head b { color: var(--text); }
-.ts-turn-why { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-small); color: var(--muted); }
-.ts-turn-why .stat-icon, .ts-turn-why svg { width: 14px; height: 14px; flex: none; }
-.ts-turn-why.first { color: color-mix(in srgb, var(--good) 80%, var(--text)); } .ts-turn-why.second { color: color-mix(in srgb, var(--bad) 80%, var(--text)); }
 .ts-beats { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
 .ts-beat { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2) var(--sp-6); width: 100%; padding: var(--sp-4) var(--sp-6) var(--sp-4) var(--sp-4);
   border: 0; border-radius: var(--alt-r-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background .15s ease-out, box-shadow .15s ease-out; }

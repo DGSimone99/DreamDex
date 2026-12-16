@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import { clickText } from './pageTools';
 
 const URL = process.env.APP_URL ?? 'http://localhost:5173/';
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -53,15 +54,6 @@ const hash = (team: unknown[]) => '#team=' + Buffer.from(JSON.stringify({ team, 
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const tab = (page: Page, id: string) => page.evaluate(i => { document.getElementById(`tab-${i}`)?.click(); }, id);
-async function clickText(page: Page, selector: string, text: RegExp): Promise<boolean> {
-  return page.evaluate((sel, src, flags) => {
-    const re = new RegExp(src, flags);
-    const el = [...document.querySelectorAll<HTMLElement>(sel)].find(e => re.test(e.getAttribute('aria-label') ?? '') || re.test(e.textContent ?? ''));
-    if (!el) return false;
-    el.click();
-    return true;
-  }, selector, text.source, text.flags);
-}
 async function gradeRow(page: Page, text: RegExp): Promise<boolean> {
   const opened = await page.evaluate(() => {
     const toggle = document.querySelector<HTMLElement>('.grade-pop-toggle');

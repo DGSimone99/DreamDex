@@ -146,6 +146,22 @@ export const setKey = (set: Target): string => {
   return key;
 };
 
+/**
+ * Un numero per ogni set (dal suo contenuto, setKey): le chiavi delle memorie dei calcoli restano corte. Ogni chiamata
+ * dà una numerazione a sé; oltre `cap` set l'elenco si svuota, ma i numeri non si riusano mai, così le memorie già
+ * piene non si confondono.
+ */
+export function setNumbering(cap: number): (set: Target) => number {
+  const ids = new Map<string, number>();
+  let next = 0;
+  return set => {
+    const key = setKey(set);
+    let id = ids.get(key);
+    if (id === undefined) { if (ids.size >= cap) ids.clear(); id = next++; ids.set(key, id); }
+    return id;
+  };
+}
+
 /** Cache limitate: oltre il limite si svuotano (i Pokémon e le mosse della libreria si riusano, il calcolo li copia). */
 const LIMIT = 20000;
 function cached<V>(cache: Map<string, V>, key: string, make: () => V): V {

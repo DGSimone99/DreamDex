@@ -34,6 +34,7 @@ import { useLang, useT } from '../i18n/react';
 import { PAGE, usePerPage } from './usePerPage';
 import { useFitCount } from './useFit';
 import { ModeSwitch } from './ModeSwitch';
+import { shortcutBlocked } from './shortcutGuard';
 
 
 /** Candidati in tutto: MAX (candidateRanking.ts). Per pagina: misurato (PAGE senza misura). */
@@ -124,11 +125,9 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   // "/" (fuori da un campo di testo e senza finestre aperte) porta il cursore nella ricerca, come in molti siti
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
-      const active = event.target as HTMLElement | null;
-      if (active?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]')) return;
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || shortcutBlocked(event)) return;
       const input = searchRef.current;
-      if (!input || input.closest('[hidden], [inert]') || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (!input || input.closest('[hidden], [inert]')) return;
       event.preventDefault();
       input.focus();
     };

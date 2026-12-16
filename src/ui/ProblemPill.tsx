@@ -14,6 +14,7 @@ import { supportsPopover, useAnchoredPop } from './useAnchoredPop';
 import { Typed } from './TypeText';
 import { ThreatTip } from './dashboard/ThreatTip';
 import { useClickAway } from './useClickAway';
+import { menuStep } from './tabStep';
 
 /** I tipi colorati; `plain`: senza colore (nella pillola l'icona del tipo è già davanti). */
 function ProblemText({ text, plain = false }: { text: string; plain?: boolean }) {
@@ -239,11 +240,8 @@ function MoreMenu({ hidden, rows, subjects, title, srText, tip, tipEl, onPick, p
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const list = [...(pop.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
     const at = list.indexOf(document.activeElement as HTMLElement);
-    const go = (i: number) => { e.preventDefault(); list[(i + list.length) % list.length]?.focus(); };
-    if (e.key === 'ArrowDown') go(at + 1);
-    else if (e.key === 'ArrowUp') go(at - 1);
-    else if (e.key === 'Home') go(0);
-    else if (e.key === 'End') go(list.length - 1);
+    const next = menuStep(e.key, at, list.length);
+    if (next !== null) { e.preventDefault(); list[next]?.focus(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
     else if (e.key === 'Tab') close(false);
   };

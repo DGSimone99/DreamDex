@@ -240,8 +240,11 @@ export function depthShares(credits: number[], depth: number[]): number[] {
   return out;
 }
 
-/** Arrotonda i punti in modo che la somma faccia esattamente `total` (si danno i punti mancanti ai resti più grandi). */
-function roundToTotal(raw: number[], total: number): number[] {
+/**
+ * Arrotonda i punti in modo che la somma faccia esattamente `total` (si danno i punti mancanti ai resti più grandi).
+ * Di base nessuno scende sotto zero togliendo i punti in più; `signed`: i valori possono essere negativi (Difesa).
+ */
+export function roundToTotal(raw: number[], total: number, signed = false): number[] {
   const floors = raw.map(Math.floor);
   let missing = total - floors.reduce((a, b) => a + b, 0);
   const byRest = raw.map((x, k) => ({ k, rest: x - Math.floor(x) })).sort((a, b) => b.rest - a.rest);
@@ -249,7 +252,7 @@ function roundToTotal(raw: number[], total: number): number[] {
   // Di solito manca o avanza un punto; il giro si ripete solo se ne mancano più dei membri
   for (let n = 0; missing !== 0 && n < 10 * raw.length; n++) {
     const k = byRest[n % raw.length].k;
-    if (missing > 0) { out[k]++; missing--; } else if (out[k] > 0) { out[k]--; missing++; }
+    if (missing > 0) { out[k]++; missing--; } else if (signed || out[k] > 0) { out[k]--; missing++; }
   }
   return out;
 }

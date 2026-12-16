@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -243,8 +243,11 @@ describe('scheda Coaching', () => {
     // Anche nella scheda Coaching, non "il team è a posto"
     await user.click(screen.getByRole('tab', { name: /^Analisi/ }));
     await user.click(within(analysis()).getByRole('tab', { name: /^Coaching/ }));
-    expect(within(analysis()).getByText('Aggiungi un altro Pokémon per ricevere il coaching')).toBeInTheDocument();
+    expect(within(analysis()).getByRole('heading', { name: 'Manca un compagno' })).toBeInTheDocument();
     expect(within(analysis()).queryByText('Il team è a posto')).toBeNull();
+    // Il pulsante porta alla lista dei Pokémon
+    await user.click(within(analysis()).getByRole('button', { name: 'Scegli un Pokémon' }));
+    expect(screen.getByRole('tab', { name: /^Pokémon/ })).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -1111,8 +1114,11 @@ describe('CoachingView', () => {
   });
 
   it('con meno di 2 membri: solo l\'invito ad aggiungere', () => {
-    view(null, { members: 1, coaching: coachingOf([]) });
-    expect(screen.getByText('Aggiungi un altro Pokémon per ricevere il coaching')).toBeInTheDocument();
+    const onAdd = vi.fn();
+    view(null, { members: 1, coaching: coachingOf([]), onAdd });
+    expect(screen.getByRole('heading', { name: 'Manca un compagno' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Scegli un Pokémon' }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Il team è a posto')).toBeNull();
   });
 

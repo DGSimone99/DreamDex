@@ -37,7 +37,7 @@ export function BattleField({ field, label, className, children }: { field: read
  * appena recuperato. `lo`/`hi` (2026-12-15, utente: "risultato più visivo"): la vita che resta col danno più alto e più
  * basso; tra le due il pezzo a strisce, il "forse".
  */
-export function HpBar({ before, now, lo, hi }: { before: number; now: number; lo?: number; hi?: number }) {
+function HpBar({ before, now, lo, hi }: { before: number; now: number; lo?: number; hi?: number }) {
   const range = lo !== undefined && hi !== undefined && pct(hi) > pct(lo) && now < before;
   const solid = range ? lo : Math.min(before, now);
   return (
@@ -100,7 +100,7 @@ export function StripLabel({ left, right }: { left: ReactNode; right?: ReactNode
 }
 
 /** Il tooltip del set (quello delle carte del team) da attaccare a uno sprite: useMemberTip().bind. */
-export type SetTip = (set: TeamSet) => object;
+type SetTip = (set: TeamSet) => object;
 
 /**
  * Un Pokémon in campo: davanti (il meta) o di spalle (il nostro), con la forma e lo strumento del set. `tip`: passandoci
@@ -115,7 +115,7 @@ export function FieldMon({ species, setOf, back = false, size, tip }: { species:
 }
 
 /** Le frecce per andare avanti e indietro, con in mezzo dove sei. */
-export function StepArrows({ className, at, count, go, prevLabel, nextLabel, children }: {
+function StepArrows({ className, at, count, go, prevLabel, nextLabel, children }: {
   className: string; at: number; count: number; go: (i: number) => void; prevLabel: string; nextLabel: string; children: ReactNode;
 }) {
   return (

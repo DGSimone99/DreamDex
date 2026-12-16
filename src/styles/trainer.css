@@ -130,8 +130,6 @@
 .tr-format b { font: 800 var(--fs-headline)/1 var(--display); font-style: italic; }
 .tr-format small { font: 600 var(--fs-caption)/1.2 var(--ui); opacity: 0.8; }
 .tr-format.sv { background: var(--stripes), linear-gradient(100deg, var(--sv-accent), color-mix(in srgb, var(--sv-accent) 70%, #fff)); color: var(--sv-on-accent); }
-.tr-fmt-note { margin: var(--sp-6) 0 0; font-size: var(--fs-small); line-height: 1.45; color: var(--muted); }
-.tr-fmt-empty { display: grid; place-items: center; gap: var(--sp-4); height: 112px; border: 2px dashed var(--line); color: var(--faint); font: 500 var(--fs-small) var(--ui); }
 
 /* Team preferiti */
 .tr-teams { display: grid; gap: var(--sp-5); margin: 0; padding: 0; list-style: none; }
@@ -141,7 +139,6 @@
 .tr-team .ttl span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); font-size: var(--fs-caption); color: var(--faint); }
 .tr-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 3px; background: var(--accent-soft); color: var(--text); font: 600 var(--fs-caption)/1 var(--ui); }
 .tr-chip.sv { background: var(--sv-accent-soft); }
-.tr-chip.dbl { background: var(--room-soft); }
 .tr-six { display: grid; grid-template-columns: repeat(6, 64px); gap: var(--sp-3); justify-content: start; }
 .tr-six .m { position: relative; display: grid; place-items: end center; width: 64px; height: 60px; }
 .tr-six .m::before { content: ''; position: absolute; left: 50%; bottom: 3px; width: 54px; height: 14px; transform: translateX(-50%); border-radius: 50%;
@@ -201,8 +198,6 @@
 .acc-links button.dim { color: var(--faint); }
 .acc-links button .err { margin-left: auto; margin-right: var(--sp-3); display: inline-flex; align-items: center; gap: 5px; color: var(--warn); font-size: var(--fs-caption); }
 .acc-links button .err svg { width: 13px; height: 13px; }
-.acc-sec .acc-plain { display: grid; gap: 1px; padding: var(--sp-2) 0; }
-.acc-sec .out-row { display: flex; justify-content: flex-end; }
 
 /* Barra: il pulsante account con l'immagine, acceso perché sei sulla tua pagina */
 .acc-rail.tr-here { border-color: var(--accent); background: var(--accent-wash); }

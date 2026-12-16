@@ -49,14 +49,6 @@ export const roleName = (role: MemberRoleRow['role'] | 'pivot' | 'checkRevenge',
 /** Il fumetto dei ruoli dal nome meno chiaro (Logoramento, In coppia): una frase semplice su cosa fa; gli altri niente. */
 export const roleHint = (role: string | null | undefined, t: T) => (role === 'chip' || role === 'inPlay' ? hint(t(`meta.hint.${role}`)) : {});
 
-/** Come threatCost, ma corta per la riga del piano: "perdi 1 membro", "perdi 1,1 membri", "non perdi nessuno". */
-export function threatCostShort(row: Pick<BreakRow, 'lost'>, t: T, lang: Lang): string {
-  if (row.lost <= LOST_FREE) return t('meta.free');
-  const round = Math.round(row.lost * 10) / 10;
-  if (round === 1) return t('meta.loseOne');
-  return t('meta.lose', { n: Number.isInteger(round) ? formatNumber(lang, round, 0) : formatNumber(lang, round, 1) });
-}
-
 /** I nomi di chi cade nel piano (chi la chiude con Destiny Bond compreso), "un membro qualsiasi" per il passo senza nome. */
 export function lostNames(steps: Pick<BreakStep, 'species' | 'result' | 'anon' | 'hp'>[], anon: boolean, t: T): string[] {
   return steps.flatMap((s, k) => (s.result !== 'ko' && !(s.result === 'closes' && s.hp <= 0) ? [] : [(anon && k === 0) || s.anon ? t('meta.loseAnyName') : s.species]));
@@ -85,12 +77,15 @@ export function closerWho(step: Pick<BreakStep, 'species' | 'result' | 'hp'> | u
  * Quanti membri perdi per fermarla: "non perdi nessuno" fino alla franchigia, "per fermarla perdi 1 membro", "… 2 membri",
  * "… 1,3 membri" (un numero tondo senza ",0").
  */
-export function threatCost(row: Pick<BreakRow, 'lost'>, t: T, lang: Lang): string {
+export function threatCost(row: Pick<BreakRow, 'lost'>, t: T, lang: Lang, short = false): string {
   if (row.lost <= LOST_FREE) return t('meta.free');
   const round = Math.round(row.lost * 10) / 10;
-  if (round === 1) return t('meta.costOne');
-  return t('meta.cost', { n: Number.isInteger(round) ? formatNumber(lang, round, 0) : formatNumber(lang, round, 1) });
+  if (round === 1) return t(short ? 'meta.loseOne' : 'meta.costOne');
+  return t(short ? 'meta.lose' : 'meta.cost', { n: Number.isInteger(round) ? formatNumber(lang, round, 0) : formatNumber(lang, round, 1) });
 }
+
+/** Come threatCost, ma corta per la riga del piano: "perdi 1 membro", "perdi 1,1 membri", "non perdi nessuno". */
+export const threatCostShort = (row: Pick<BreakRow, 'lost'>, t: T, lang: Lang) => threatCost(row, t, lang, true);
 
 /** Quanti membri perdi, cortissimo (le carte delle altre strade): "perdi 0", "perdi 1", "perdi 1,3". */
 export function lostTiny(lost: number, t: T, lang: Lang): string {

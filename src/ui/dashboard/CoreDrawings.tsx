@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { DefensiveCore, OffensiveCore } from '../../engine/cores';
 import type { ControlCore, SynergyCore } from '../../engine/doublesCores';
 import type { TypeName } from '../../engine/types';
@@ -76,27 +76,41 @@ const WAYS = ['M48 38 Q85 6 122 38', 'M122 92 Q85 122 48 92'] as const;
 const NUM_AT = [[85, 14], [85, 107]] as const;
 
 export function OffenseCoreArt({ core, sprite = 40 }: { core: OffensiveCore; sprite?: number }) {
-  const marker = useMarker('off');
   return (
-    <span className="core-off" aria-hidden="true">
+    <ArrowPair members={core.members} ways={WAYS} marker="off" sprite={sprite}>
+      {core.ways.map((way, i) => (
+        <span key={way.from} className="core-off-n" style={{ left: pct(NUM_AT[i][0], OW), top: pct(NUM_AT[i][1], OH) }}>
+          {way.attacks.length}/{way.stops.length}
+        </span>
+      ))}
+    </ArrowPair>
+  );
+}
+
+/**
+ * La coppia affiancata con le frecce curve (offensivo del singolo: due frecce coi numeri accanto; controllo del doppio:
+ * una freccia sola, classe `ctl`).
+ */
+function ArrowPair({ members, ways, marker: name, sprite, className = '', children }: {
+  members: readonly string[]; ways: readonly string[]; marker: string; sprite: number; className?: string; children?: ReactNode;
+}) {
+  const marker = useMarker(name);
+  return (
+    <span className={`core-off${className ? ` ${className}` : ''}`} aria-hidden="true">
       <svg className="core-off-edges" viewBox={`0 0 ${OW} ${OH}`}>
         <defs>
           <marker id={marker} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M0 0 10 5 0 10z" />
           </marker>
         </defs>
-        {WAYS.map(d => <path key={d} className="core-off-way" d={d} markerEnd={`url(#${marker})`} />)}
+        {ways.map(d => <path key={d} className="core-off-way" d={d} markerEnd={`url(#${marker})`} />)}
       </svg>
-      {core.members.map((name, i) => (
+      {members.map((name, i) => (
         <span key={name} className="sum-tri-v core-off-v" style={{ left: pct(OFF_SPOTS[i][0], OW), top: pct(OFF_SPOTS[i][1], OH) }}>
           <Sprite species={name} size={sprite} />
         </span>
       ))}
-      {core.ways.map((way, i) => (
-        <span key={way.from} className="core-off-n" style={{ left: pct(NUM_AT[i][0], OW), top: pct(NUM_AT[i][1], OH) }}>
-          {way.attacks.length}/{way.stops.length}
-        </span>
-      ))}
+      {children}
     </span>
   );
 }
@@ -111,9 +125,14 @@ export function GhostCore({ kind }: { kind: 'defense' | 'offense' }) {
       </svg>
     );
   }
+  return <GhostDuo kind="offense" lines={WAYS} />;
+}
+
+/** La coppia tratteggiata: i due posti e le linee fra loro (`kind` dà il colore, come i core). */
+function GhostDuo({ kind, lines }: { kind: 'defense' | 'offense'; lines: readonly string[] }) {
   return (
-    <svg className="core-ghost offense" viewBox={`0 0 ${OW} ${OH}`} aria-hidden="true" focusable="false">
-      {WAYS.map(d => <path key={d} d={d} />)}
+    <svg className={`core-ghost ${kind}`} viewBox={`0 0 ${OW} ${OH}`} aria-hidden="true" focusable="false">
+      {lines.map(d => <path key={d} d={d} />)}
       {OFF_SPOTS.map(([x, y]) => <g key={x}><ellipse cx={x} cy={y + 16} rx="17" ry="5" /><circle cx={x} cy={y - 4} r="13" /></g>)}
     </svg>
   );
@@ -153,32 +172,10 @@ export function SynergyCoreArt({ core, sprite = 40 }: { core: SynergyCore; sprit
 }
 
 export function ControlCoreArt({ core, sprite = 40 }: { core: ControlCore; sprite?: number }) {
-  const marker = useMarker('ctl');
-  return (
-    <span className="core-off ctl" aria-hidden="true">
-      <svg className="core-off-edges" viewBox={`0 0 ${OW} ${OH}`}>
-        <defs>
-          <marker id={marker} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M0 0 10 5 0 10z" />
-          </marker>
-        </defs>
-        <path className="core-off-way" d={WAYS[0]} markerEnd={`url(#${marker})`} />
-      </svg>
-      {core.members.map((name, i) => (
-        <span key={name} className="sum-tri-v core-off-v" style={{ left: pct(OFF_SPOTS[i][0], OW), top: pct(OFF_SPOTS[i][1], OH) }}>
-          <Sprite species={name} size={sprite} />
-        </span>
-      ))}
-    </span>
-  );
+  return <ArrowPair members={core.members} ways={WAYS.slice(0, 1)} marker="ctl" sprite={sprite} className="ctl" />;
 }
 
 /** Il posto vuoto di un core del doppio: la coppia tratteggiata, con la freccia sola per il controllo. */
 export function GhostPair({ kind }: { kind: 'synergy' | 'control' }) {
-  return (
-    <svg className={`core-ghost ${kind === 'synergy' ? 'defense' : 'offense'}`} viewBox={`0 0 ${OW} ${OH}`} aria-hidden="true" focusable="false">
-      {kind === 'synergy' ? <path d="M60 62h50" /> : <path d={WAYS[0]} />}
-      {OFF_SPOTS.map(([x, y]) => <g key={x}><ellipse cx={x} cy={y + 16} rx="17" ry="5" /><circle cx={x} cy={y - 4} r="13" /></g>)}
-    </svg>
-  );
+  return kind === 'synergy' ? <GhostDuo kind="defense" lines={['M60 62h50']} /> : <GhostDuo kind="offense" lines={WAYS.slice(0, 1)} />;
 }

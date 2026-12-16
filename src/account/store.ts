@@ -11,7 +11,7 @@ import { api, type AccountUser } from './api';
 /** Come mostrare il salvataggio: ok, in corso, errore (riprova da solo), in parte (limite), senza rete. */
 export type SaveState = 'ok' | 'busy' | 'err' | 'partial' | 'off';
 
-export interface AccountState {
+interface AccountState {
   /** loading = si sta chiedendo al server; out = nessuno; in = entrato. */
   phase: 'loading' | 'out' | 'in';
   user: AccountUser | null;
@@ -126,9 +126,17 @@ export async function signOut(): Promise<void> {
 }
 
 /** Account eliminato: come uscire (i dati restano nel browser; se poi entra un altro account, si chiede). */
+/** Chi vuole sapere che l'account è stato eliminato (l'app torna alla scheda Pokémon). */
+const deletedListeners = new Set<() => void>();
+export function onAccountDeleted(listener: () => void): () => void {
+  deletedListeners.add(listener);
+  return () => { deletedListeners.delete(listener); };
+}
+
 export function accountDeleted(): void {
   hint(false);
   resetOwnImage();
+  deletedListeners.forEach(listener => listener());
   stopSaving();
   set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
 }

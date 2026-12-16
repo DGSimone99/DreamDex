@@ -3,7 +3,7 @@ import type { TrainerProfile } from '../../shared/trainer';
 import { AuthFailure } from '../account/api';
 import { trainerApi } from './api';
 
-export type ProfileState =
+type ProfileState =
   | { kind: 'loading' }
   | { kind: 'ready'; profile: TrainerProfile }
   | { kind: 'notFound' }

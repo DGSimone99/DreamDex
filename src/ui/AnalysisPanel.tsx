@@ -156,7 +156,7 @@ export function AnalysisPanel({ team, analysis, rating, coaching, advice = null,
     );
   } else if (showCoaching && coaching) {
     // Il Coaching vince sul profilo di un membro, come le aree
-    body = <CoachingView coaching={coaching} advice={advice} members={team.length} rating={rating} team={team} data={data}
+    body = <CoachingView coaching={coaching} advice={advice} members={team.length} onAdd={onAdd} rating={rating} team={team} data={data}
       onFix={fix => onFix?.(fix)} onMoveFix={fix => onMoveFix?.(fix)}
       onApplyFix={fix => { onApplyFix?.(fix); backAfter(fix, false); }} onApplyMove={fix => { onApplyMove?.(fix); backAfter(fix, true); }} onApplyPlan={onApplyPlan} focus={coachFocus}
       threat={coachFocus?.threat ?? null}

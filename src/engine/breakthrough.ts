@@ -1,5 +1,5 @@
 import { metaThreats } from './attackers';
-import { setKey, type FieldCondition } from './damage';
+import { setKey, type FieldCondition, type Hit } from './damage';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf } from './formatRules';
@@ -60,6 +60,11 @@ export type DuelEvent =
  * se è sotto 100 (2026-12-02, utente). Solo nel diario: il voto usa il danno medio, `damage`, che ha dentro la precisione.
  */
 export interface HitRange { min?: number; max?: number; acc?: number }
+/** Il colpo `raw` (calcolato da solo) riportato al danno medio dello scontro, `damage`: il suo tiro minimo e massimo. */
+export function rangeFrom(raw: Hit | null, damage: number): HitRange {
+  if (damage <= 0 || !raw || raw.expected <= 0 || raw.max <= 0) return {};
+  return { min: damage * raw.min / raw.expected, max: damage * raw.max / raw.expected, ...(raw.accuracy ? { acc: raw.accuracy } : {}) };
+}
 /** Il diario di uno scontro: gli eventi, il campo acceso, le velocità dei due sotto quel campo, Regenerator del membro. */
 export interface DuelLog { events: DuelEvent[]; conditions: FieldCondition[]; meSpeed: number; foeSpeed: number; regen: number }
 /** Il diario dello scontro di un passo della giocata (solo per la scheda Meta, mai nel voto); null se il passo non ha uno scontro. */

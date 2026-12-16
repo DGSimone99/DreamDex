@@ -11,6 +11,7 @@ import { choiceName, choiceSummary } from './formatName';
 import { hint } from './MoveTip';
 import { Icon } from './icons';
 import { useMediaQuery } from './useMediaQuery';
+import { shortcutBlocked } from './shortcutGuard';
 
 /** Dove la scritta "Impostazioni" della barra è nascosta dal CSS (rail-champions.css, phone.css) e resta solo l'ingranaggio:
  *  sotto i 1100 px sempre, in italiano anche nella barra stretta (fino a 1279 px) o bassa (fino a 799 px). */
@@ -72,12 +73,7 @@ export function Rail({ choice, memory, onPick, team, meta, lang, tabs, onSetting
   // «F» (fuori da un campo di testo, senza finestre o menu aperti, senza Ctrl/Alt/Cmd) apre la finestra del formato
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.isComposing) return;
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target && (target.isContentEditable || target.closest('input, textarea, select, [role="combobox"], [role="textbox"], [contenteditable]'))) return;
-      // Finestre o menu aperti (non la copia ferma che fa l'animazione di chiusura, nascosta ai lettori di schermo)
-      const blocking = document.querySelectorAll('[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], details[open], dialog[open]');
-      if ([...blocking].some(el => !el.closest('[aria-hidden="true"]'))) return;
+      if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey || shortcutBlocked(e)) return;
       e.preventDefault();
       setOpen(choice.family);
     };

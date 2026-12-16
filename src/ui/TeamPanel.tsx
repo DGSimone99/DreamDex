@@ -30,6 +30,7 @@ export type { EditorGradeInfo, MoveProposal } from './team/slotTypes';
 import { SlotGhost } from './team/SlotGhost';
 import { EmptySlot } from './team/EmptySlot';
 import { TeamSlot } from './team/TeamSlot';
+import { shortcutBlocked } from './shortcutGuard';
 
 
 interface Props {
@@ -141,12 +142,9 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   // si scrive (campi, menu a tendina), con una finestra, un menu o una tendina aperti, né con Ctrl/Alt/Maiusc/Cmd
   const openKey = useRef<(e: KeyboardEvent) => void>(() => undefined);
   openKey.current = e => {
-    if (openIndex === null || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return;
+    if (openIndex === null || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
     const n = '123456'.indexOf(e.key);
-    if (n < 0 || e.key.length !== 1) return;
-    const target = e.target instanceof HTMLElement ? e.target : null;
-    if (target && (target.isContentEditable || target.closest('input, textarea, select, [role="combobox"], [role="textbox"], [contenteditable]'))) return;
-    if (document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], details.popover[open], details.spread-panel[open], dialog[open]')) return;
+    if (n < 0 || e.key.length !== 1 || shortcutBlocked(e)) return;
     if (n >= team.length) return;
     e.preventDefault();
     if (n !== openIndex) animated(() => setOpenIndex(n));

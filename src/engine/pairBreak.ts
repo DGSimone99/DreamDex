@@ -1,6 +1,6 @@
 import { metaThreats } from './attackers';
 import { breakScore, LOST_FOR_ZERO, type BreakRoute, type BreakRow, type BreakStep, type TeamBreakthrough } from './breakthrough';
-import { setKey } from './damage';
+import { setNumbering } from './damage';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { metaPairs } from './metaPairs';
@@ -122,15 +122,7 @@ export function pairRoutes(pair: PairRow, names: string[]): BreakRoute[] {
  */
 const CLASH_LIMIT = 50_000;
 /** Ogni set col suo numero: le chiavi degli scontri restano corte. */
-const setIds = new Map<string, number>();
-let nextSetId = 0;
-const setId = (set: TeamSet): number => {
-  const key = setKey(set);
-  let id = setIds.get(key);
-  // I numeri non si riusano mai: svuotare l'elenco non confonde gli scontri già in memoria
-  if (id === undefined) { if (setIds.size >= 20_000) setIds.clear(); id = nextSetId++; setIds.set(key, id); }
-  return id;
-};
+const setId = setNumbering(20_000);
 const clashCache = new WeakMap<object, Map<string, ClashResult>>();
 const nameOf = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
 /** Lo scontro della coppia `a`+`b` del team contro la minaccia e il compagno, con le regole del Meta (panchina, riserva…). */
