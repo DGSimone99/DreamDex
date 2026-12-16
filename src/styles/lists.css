@@ -34,7 +34,7 @@
   .rail-foot { padding: 0 var(--sp-7); }
   /* Barra stretta: EN | IT e Impostazioni stanno nei 190 px senza uscire dal bordo */
   .rail-foot .lang-switch button { padding: 5px var(--sp-4); }
-  .rail-foot-row .rail-settings { margin-left: auto; padding-right: 0; gap: var(--sp-2); }
+  .rail-foot-row .rail-settings { margin-left: 2px; padding-right: 0; gap: var(--sp-2); }
   .band { padding: var(--sp-5) var(--sp-8) 20px; gap: var(--sp-6); grid-template-columns: minmax(0, 1fr) 168px; }
   .team-head { margin-bottom: var(--sp-4); }
   .slots { gap: var(--sp-4); }

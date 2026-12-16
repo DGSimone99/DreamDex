@@ -5,7 +5,7 @@ import { SYNC_LIMITS } from '../../shared/sync';
 import { useLang, useT } from '../i18n/react';
 import { loadSavedTeams } from '../storage';
 import { Icon } from '../ui/icons';
-import { api, shownName, type AccountInfo } from './api';
+import { api, AuthFailure, shownName, type AccountInfo } from './api';
 import { Avatar, SAVE_CLASS } from './AccountButton';
 import { saveNow, signOut, useAccount } from './store';
 
@@ -43,8 +43,15 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
   const lang = useLang();
   const { phase, user, save, overLimit, syncedAt } = useAccount();
   const [exporting, setExporting] = useState(false);
+  // Il server non risponde: le righe che gli chiedono qualcosa si spengono e lo dicono
+  const [down, setDown] = useState(false);
   useEffect(() => {
-    if (phase === 'in' && !info) api.info().then(onInfo, () => { /* senza: le righe mostrano quello della sessione */ });
+    if (phase === 'in' && !info) {
+      api.info().then(onInfo, (error: unknown) => {
+        // senza: le righe mostrano quello della sessione
+        if (error instanceof AuthFailure && error.reason === 'down') setDown(true);
+      });
+    }
   }, [phase, info, onInfo]);
   if (phase !== 'in' || !user) {
     return (
@@ -75,6 +82,8 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
     }
   };
   const hasPassword = info ? info.hasPassword : true;
+  const off = down ? 'dim' : undefined;
+  const err = <span className="err"><Icon name="cloudOff" />{t('account.serverDown')}</span>;
   return (
     <fieldset className="acc-sec">
       <legend>{t('account.title')}</legend>
@@ -104,12 +113,12 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
           </div>
         )}
         <div className="acc-links">
-          <button type="button" onClick={() => onEdit('username')}>{t('account.row.username')}<small>{name}</small><Icon name="next" /></button>
-          <button type="button" onClick={() => onEdit('email')}>{t('account.row.email')}<small>{info?.email ?? user.email}</small><Icon name="next" /></button>
-          <button type="button" onClick={() => onEdit(hasPassword ? 'password' : 'setPassword')}>{t('account.row.password')}
-            <small>{t(hasPassword ? 'account.row.passwordChange' : 'account.row.passwordNone')}</small><Icon name="next" /></button>
-          <button type="button" disabled={exporting} aria-busy={exporting || undefined} onClick={() => void download()}>{t('account.row.export')}<small>{t('account.row.exportHint')}</small><Icon name="next" /></button>
-          <button type="button" className="danger" onClick={() => onEdit('delete')}>{t('account.row.delete')}<Icon name="next" /></button>
+          <button type="button" className={off} disabled={down} onClick={() => onEdit('username')}>{t('account.row.username')}{down ? err : <small>{name}</small>}<Icon name="next" /></button>
+          <button type="button" className={off} disabled={down} onClick={() => onEdit('email')}>{t('account.row.email')}{down ? err : <small>{info?.email ?? user.email}</small>}<Icon name="next" /></button>
+          <button type="button" className={off} disabled={down} onClick={() => onEdit(hasPassword ? 'password' : 'setPassword')}>{t('account.row.password')}
+            {down ? err : <small>{t(hasPassword ? 'account.row.passwordChange' : 'account.row.passwordNone')}</small>}<Icon name="next" /></button>
+          <button type="button" className={off} disabled={exporting || down} aria-busy={exporting || undefined} onClick={() => void download()}>{t('account.row.export')}{down ? err : <small>{t('account.row.exportHint')}</small>}<Icon name="next" /></button>
+          <button type="button" className={`danger${down ? ' dim' : ''}`} disabled={down} onClick={() => onEdit('delete')}>{t('account.row.delete')}<Icon name="next" /></button>
         </div>
       </div>
     </fieldset>

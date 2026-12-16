@@ -11,6 +11,9 @@
 .acc-rail.in .acc-main { font-size: var(--fs-small); }
 .acc-avatar { flex: none; position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   background: linear-gradient(135deg, #2a6a86, #154257); color: var(--text); font: 700 var(--fs-body)/1 var(--display); font-style: italic; }
+.acc-avatar.tinted { background: linear-gradient(135deg, var(--av1), var(--av2)); color: #fff; }
+.acc-avatar.pic { background: var(--raised); }
+.acc-avatar .face { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; }
 .acc-avatar .acc-dot { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--raised); }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .st-ok { --st: var(--good); } .st-busy { --st: var(--accent); } .st-err { --st: var(--warn); } .st-off { --st: var(--faint); }

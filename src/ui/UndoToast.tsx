@@ -78,7 +78,7 @@ export type DoneNote =
   | { id: number; kind: 'exported'; grade?: { grade: string; overall: number } | null }
   | { id: number; kind: 'already' | 'full'; name: string }
   /** Dall'account (email confermata, link scaduto): ok = verde, altrimenti l'avviso giallo. */
-  | { id: number; kind: 'account'; text: MessageKey; ok: boolean };
+  | { id: number; kind: 'account'; text: MessageKey; ok: boolean; values?: Record<string, string | number>; more?: MessageKey };
 
 /**
  * Il momento "team pronto": lo stesso avviso di Annulla (al centro, bordo ciano, la barra del tempo), con la spunta verde,
@@ -92,7 +92,8 @@ export function DoneToast({ note, onClose }: { note: DoneNote; onClose: () => vo
     <div key={note.id} className={`undo-toast done-toast${note.kind === 'exported' || (note.kind === 'account' && note.ok) ? '' : ' skipped'}`} role="status" {...handlers}>
       <p className="undo-text">
         <Icon name={note.kind === 'exported' || (note.kind === 'account' && note.ok) ? 'check' : 'warning'} />
-        <strong>{note.kind === 'exported' ? t('showdown.quickCopied') : note.kind === 'account' ? t(note.text) : t(note.kind === 'full' ? 'team.addFull' : 'team.addAlready', { name: note.name })}</strong>
+        <strong>{note.kind === 'exported' ? t('showdown.quickCopied') : note.kind === 'account' ? t(note.text, note.values) : t(note.kind === 'full' ? 'team.addFull' : 'team.addAlready', { name: note.name })}
+          {note.kind === 'account' && note.more && <small className="done-more">{t(note.more)}</small>}</strong>
         {note.kind === 'exported' && note.grade && (
           <b className={`done-grade grade-${note.grade.grade}`}>
             <span className="visually-hidden">{t('showdown.readyGrade')} </span>{note.grade.grade} {note.grade.overall}

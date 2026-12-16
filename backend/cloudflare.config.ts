@@ -7,10 +7,16 @@ export default defineConfig({
     compatibilityDate: '2026-12-08',
     entrypoint,
     // Sullo stesso dominio del sito: dreamdex.dev/api/... va al server, il resto resta alle Pages (cookie dello stesso sito)
-    triggers: [triggers.fetch({ pattern: 'dreamdex.dev/api/*', zone: 'dreamdex.dev' })],
+    // e dreamdex.dev/trainer/... passa dal server solo per l'anteprima del link (la pagina resta quella delle Pages)
+    triggers: [
+      triggers.fetch({ pattern: 'dreamdex.dev/api/*', zone: 'dreamdex.dev' }),
+      triggers.fetch({ pattern: 'dreamdex.dev/trainer/*', zone: 'dreamdex.dev' }),
+    ],
     env: {
       // Il database D1: nel codice si legge come env.DB (come un DataSource iniettato da Spring)
       DB: bindings.d1({ name: 'dreamdex', id: 'd72ca963-b43c-42d0-8d46-77de54489df2' }),
+      // Le immagini dei Trainer (magazzino di file R2, in Europa come il database)
+      IMAGES: bindings.r2({ name: 'dreamdex-images', jurisdiction: 'eu' }),
       // Indirizzo pubblico del sito: Better Auth lo usa per i link e per controllare da dove arrivano le richieste
       BETTER_AUTH_URL: bindings.text('https://dreamdex.dev'),
       // Dove arrivano le segnalazioni del sito (inoltro di Cloudflare verso la posta di chi gestisce DreamDex)

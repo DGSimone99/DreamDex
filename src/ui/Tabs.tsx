@@ -23,7 +23,8 @@ export interface TabInfo {
 
 /** Sezioni dell'app: frecce per spostarsi come le schede native (in verticale anche su e giù). */
 export function Tabs({ tabs, active, onChange, orientation = 'horizontal' }: {
-  tabs: TabInfo[]; active: TabId; onChange: (tab: TabId) => void; orientation?: 'horizontal' | 'vertical';
+  /** null = nessuna scheda scelta (la scheda Trainer è aperta): la prima si raggiunge col Tab. */
+  tabs: TabInfo[]; active: TabId | null; onChange: (tab: TabId) => void; orientation?: 'horizontal' | 'vertical';
 }) {
   const t = useT();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -50,7 +51,7 @@ export function Tabs({ tabs, active, onChange, orientation = 'horizontal' }: {
             aria-selected={selected}
             aria-controls={tab.disabled ? undefined : `panel-${tab.id}`}
             aria-disabled={tab.disabled || undefined}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={selected || (active === null && i === enabled[0]) ? 0 : -1}
             title={tab.note}
             data-hint={tab.hint}
             // Tessere: il nome della scheda è solo il nome, la riga di stato ne è la descrizione

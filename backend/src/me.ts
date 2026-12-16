@@ -4,6 +4,8 @@ import * as z from 'zod'
 import { auth } from './auth'
 import { pull } from './sync/pull'
 import { requireUser, type AppEnv } from './session'
+import { exportTrainer } from './trainer/profile'
+import { trainerMeRoutes } from './trainer/routes'
 
 const setPasswordSchema = z.object({ newPassword: z.string().min(8).max(128) })
 
@@ -49,6 +51,9 @@ export const meRoutes = new Hono<AppEnv>()
     const userId = c.get('userId')
     const user = await c.env.DB.prepare('SELECT username, displayUsername, email, createdAt FROM user WHERE id = ?').bind(userId).first()
     const { teams, docs } = await pull(c.env.DB, userId, 0)
+    const trainer = await exportTrainer(c.env.DB, userId)
     c.header('content-disposition', 'attachment; filename="dreamdex-dati.json"')
-    return c.json({ user, teams, docs })
+    return c.json({ user, teams, docs, ...trainer })
   })
+  // PATCH /api/me/profile, PUT e DELETE /api/me/showcase/:slot: la propria scheda Trainer
+  .route('/', trainerMeRoutes)

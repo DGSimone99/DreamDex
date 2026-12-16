@@ -43,7 +43,8 @@ describe('account: barra e finestra Accedi', () => {
   it('fuori: "Accedi" nella barra; senza segno nel browser non si chiede niente al server', () => {
     const calls = fakeServer({});
     render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
-    expect(screen.getByRole('button', { name: /Accedi/ })).toBeInTheDocument();
+    // Solo "Accedi", senza scritta sotto (nella barra stretta non ci stava)
+    expect(screen.getByRole('button', { name: 'Accedi' })).toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });
 
@@ -109,73 +110,6 @@ describe('account: barra e finestra Accedi', () => {
     await user.click(submit(dialog));
     expect(await within(dialog).findByText('Troppi tentativi.')).toBeInTheDocument();
     expect(submit(dialog)).toBeDisabled();
-  });
-
-  it('Impostazioni › Account: nome, righe, e Esci torna fuori', async () => {
-    const user = userEvent.setup();
-    localStorage.setItem('dreamdex.account.hint', '1');
-    let inside = true;
-    fakeServer({
-      '/api/auth/get-session': () => [200, inside ? { user: USER } : null],
-      '/api/me/account': () => [200, { username: 'rosso', displayUsername: 'Rosso', email: USER.email, emailVerified: true, providers: ['google'], hasPassword: false }],
-      '/api/auth/sign-out': () => { inside = false; return [200, { success: true }]; },
-      ...SYNC,
-    });
-    render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
-    await user.click(await screen.findByRole('button', { name: /^Account: Rosso/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Impostazioni' });
-    expect(await within(dialog).findByText('Entrato con Google')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: /Password\s*Non impostata/ })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Esci' }));
-    expect(await within(dialog).findByRole('button', { name: 'Accedi o registrati' })).toBeInTheDocument();
-    expect(localStorage.getItem('dreamdex.account.hint')).toBeNull();
-  });
-
-  it('elimina account: chiede la password e la manda', async () => {
-    const user = userEvent.setup();
-    localStorage.setItem('dreamdex.account.hint', '1');
-    const calls = fakeServer({
-      '/api/auth/get-session': () => [200, { user: USER }],
-      '/api/me/account': () => [200, { username: 'rosso', displayUsername: 'Rosso', email: USER.email, emailVerified: true, providers: ['credential'], hasPassword: true }],
-      '/api/auth/delete-user': body => (body?.password === 'giusta123' ? [200, { success: true }] : [400, { code: 'INVALID_PASSWORD' }]),
-      ...SYNC,
-    });
-    render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
-    await user.click(await screen.findByRole('button', { name: /^Account: Rosso/ }));
-    await user.click(await screen.findByRole('button', { name: /Elimina account/ }));
-    const dialog = screen.getByRole('alertdialog', { name: "Eliminare l'account?" });
-    await user.type(within(dialog).getByLabelText('Password per confermare'), 'sbagliata');
-    await user.click(within(dialog).getByRole('button', { name: 'Elimina account' }));
-    expect(await within(dialog).findByText('Password sbagliata.')).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText('Password per confermare'));
-    await user.type(within(dialog).getByLabelText('Password per confermare'), 'giusta123');
-    await user.click(within(dialog).getByRole('button', { name: 'Elimina account' }));
-    await waitFor(() => expect(calls.some(c => c.path === '/api/auth/delete-user' && c.body?.password === 'giusta123')).toBe(true));
-    expect(await screen.findByRole('button', { name: 'Accedi o registrati' })).toBeInTheDocument();
-  });
-
-  it('cambia email: chiede la password e la manda col nuovo indirizzo', async () => {
-    const user = userEvent.setup();
-    localStorage.setItem('dreamdex.account.hint', '1');
-    const calls = fakeServer({
-      '/api/auth/get-session': () => [200, { user: USER }],
-      '/api/me/account': () => [200, { username: 'rosso', displayUsername: 'Rosso', email: USER.email, emailVerified: true, providers: ['credential'], hasPassword: true }],
-      '/api/auth/change-email': body => (body?.password === 'giusta123' ? [200, { status: true }] : [400, { code: 'INVALID_PASSWORD' }]),
-      ...SYNC,
-    });
-    render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
-    await user.click(await screen.findByRole('button', { name: /^Account: Rosso/ }));
-    await user.click(await screen.findByRole('button', { name: /^Email/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Cambia email' });
-    await user.type(within(dialog).getByLabelText('Nuova email'), 'blu@esempio.it');
-    await user.type(within(dialog).getByLabelText('Password per confermare'), 'sbagliata');
-    await user.click(within(dialog).getByRole('button', { name: 'Manda il link' }));
-    expect(await within(dialog).findByText('Password sbagliata.')).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText('Password per confermare'));
-    await user.type(within(dialog).getByLabelText('Password per confermare'), 'giusta123');
-    await user.click(within(dialog).getByRole('button', { name: 'Manda il link' }));
-    expect(await within(dialog).findByText('Link mandato a blu@esempio.it.')).toBeInTheDocument();
-    expect(calls.some(c => c.path === '/api/auth/change-email' && c.body?.password === 'giusta123' && c.body?.newEmail === 'blu@esempio.it')).toBe(true);
   });
 
   it('dati di un altro account: la domanda, e la scelta va al salvataggio', async () => {

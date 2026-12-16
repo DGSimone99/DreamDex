@@ -111,9 +111,9 @@ export function Rail({ choice, memory, onPick, team, meta, lang, tabs, onSetting
       {open && <FormatDialog choice={choice} memory={memory} family={open} team={team} onPick={onPick} onClose={close} />}
       <div className="rail-sections">{tabs}</div>
       <div className="rail-foot">
-        {onSignIn && onSettings && !topBar && <AccountButton compact={false} onSignIn={onSignIn} onOpen={onSettings} />}
+        {onSignIn && onSettings && !topBar && <AccountButton compact={false} onSignIn={onSignIn} />}
         <div className="rail-foot-row">
-          {onSignIn && onSettings && topBar && <AccountButton compact onSignIn={onSignIn} onOpen={onSettings} />}
+          {onSignIn && onSettings && topBar && <AccountButton compact onSignIn={onSignIn} />}
           {onSettings && (
             <button type="button" className="rail-settings" aria-label={t('settings.open')} {...hint(settingsIconOnly ? t('settings.open') : null)} onClick={onSettings}>
               <Icon name="gear" />

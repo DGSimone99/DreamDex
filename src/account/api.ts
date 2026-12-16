@@ -37,6 +37,9 @@ export type AuthError =
   | 'wrongPassword' // password attuale sbagliata (cambio, eliminazione)
   | 'fresh' // per eliminare serve un accesso recente
   | 'expired' // link scaduto o già usato
+  | 'notFound' // la cosa chiesta non c'è (un Trainer con quel nome)
+  | 'tooBig' // file troppo grande (l'immagine del Trainer)
+  | 'full' // i 3 team preferiti ci sono già (aggiunto da un'altra scheda)
   | 'other';
 
 export class AuthFailure extends Error {
@@ -47,6 +50,9 @@ export class AuthFailure extends Error {
 export function reasonOf(status: number, code: string | undefined, path = ''): AuthError {
   if (status === 429) return 'limit';
   if (status >= 500 || status === 0) return 'down';
+  if (status === 404 && path.startsWith('/api/trainer/')) return 'notFound';
+  if (status === 413) return 'tooBig';
+  if (status === 409 && path.startsWith('/api/me/showcase')) return 'full';
   const c = (code ?? '').toUpperCase();
   if (c.includes('USERNAME') && (c.includes('TAKEN') || c.includes('EXISTS'))) return 'nameTaken';
   if (c.includes('USERNAME')) return c.includes('PASSWORD') ? 'wrong' : 'badName';
@@ -60,14 +66,15 @@ export function reasonOf(status: number, code: string | undefined, path = ''): A
   return 'other';
 }
 
-async function call<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+/** Una chiamata al server (JSON, o FormData così com'è). Gli errori diventano AuthFailure con un motivo semplice. */
+export async function call<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       credentials: 'include',
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || body instanceof FormData ? undefined : { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new AuthFailure('down');
@@ -120,8 +127,8 @@ export const api = {
   },
 };
 
-/** Il nome da mostrare: il nome utente come l'ha scritto, altrimenti quello del profilo. */
-export const shownName = (user: AccountUser) => user.displayUsername || user.username || user.name || user.email;
+/** Il nome da mostrare: il nome utente come l'ha scritto (mai il nome del profilo Google o Discord, spesso nome e cognome veri). */
+export const shownName = (user: AccountUser) => user.displayUsername || user.username || user.email;
 
 /** Nome utente valido: da 3 a 20 caratteri, lettere, numeri e _. */
 export const validUsername = (name: string) => /^[A-Za-z0-9_]{3,20}$/.test(name.trim());

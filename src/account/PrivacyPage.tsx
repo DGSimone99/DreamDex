@@ -15,14 +15,21 @@ const TEXT = {
       ['Nome utente', 'Per mostrarti chi è entrato e per farti entrare.'],
       ['Email', "Per farti entrare, confermare l'indirizzo e reimpostare la password."],
       ['Password', 'Salvata cifrata (hash), quindi nessuno può leggerla.'],
-      ['Nome e foto', 'Solo se entri con Google o Discord: quelli del tuo profilo.'],
+      ['Nome e foto', 'Solo se entri con Google o Discord: quelli del tuo profilo. Il nome non lo mostriamo mai.'],
       ['Team, liste e set', 'Per ritrovarli su ogni dispositivo. Puoi scaricarli o cancellarli quando vuoi.'],
       ['Indirizzo IP e browser', 'Per la sicurezza, per esempio il limite ai tentativi di accesso.'],
       ['Segnalazioni', "Il messaggio e, se la lasci, la tua email: ci arrivano per email per poterti rispondere. Anche senza account."],
     ],
+    pub: 'Profilo pubblico',
+    pubText: [
+      "Con l'account hai una scheda Trainer (dreamdex.dev/trainer/<nome>) che chiunque può vedere, anche senza account e da un link condiviso.",
+      "Si vedono: il nome utente, l'immagine, la descrizione, i Pokémon, il formato e i team preferiti, e il mese di iscrizione. Email, password e il nome del tuo profilo Google o Discord non si vedono mai.",
+      "Se entri con Google o Discord, ne copiamo la foto del profilo come immagine della scheda (così chi guarda la pagina non chiede niente a loro).",
+      "Immagine, descrizione e preferiti li cambi o li togli quando vuoi dalla tua scheda Trainer › Impostazioni.",
+    ],
     helpers: 'Chi ci aiuta',
     helperList: [
-      ['Cloudflare', 'il sito, il server e il database.'],
+      ['Cloudflare', "il sito, il server, il database e le immagini dei Trainer (nell'Unione Europea)."],
       ['Resend', 'manda le email di conferma, di reimpostazione e le segnalazioni.'],
       ['Google e Discord', 'solo se scegli di entrare con loro.'],
     ],
@@ -32,7 +39,7 @@ const TEXT = {
     howLong: 'Per quanto',
     howLongText: "Finché hai l'account. Se lo elimini, cancelliamo subito i dati online. Una sessione scade dopo 30 giorni senza uso.",
     rights: 'I tuoi diritti',
-    rightsText: ["In ", 'Impostazioni › Account', " puoi scaricare tutti i tuoi dati o eliminare l'account. Per domande: "],
+    rightsText: ["Nella tua scheda Trainer, in ", 'Impostazioni › Account', ", puoi scaricare tutti i tuoi dati o eliminare l'account. Per domande: "],
     controller: 'Responsabile dei dati',
   },
   en: {
@@ -45,14 +52,21 @@ const TEXT = {
       ['Username', 'To show who is signed in and to let you sign in.'],
       ['Email', 'To let you sign in, confirm the address and reset the password.'],
       ['Password', 'Stored encrypted (hashed), so nobody can read it.'],
-      ['Name and picture', 'Only if you sign in with Google or Discord: the ones on your profile.'],
+      ['Name and picture', 'Only if you sign in with Google or Discord: the ones on your profile. We never show the name.'],
       ['Teams, lists and sets', 'To find them on every device. You can download or delete them whenever you want.'],
       ['IP address and browser', 'For security, for example the limit on sign-in attempts.'],
       ['Reports', 'The message and, if you leave it, your email: they reach us by email so we can answer. Also without an account.'],
     ],
+    pub: 'Public profile',
+    pubText: [
+      'With an account you get a Trainer page (dreamdex.dev/trainer/<name>) that anyone can see, even without an account and from a shared link.',
+      "It shows: your username, image, description, favourite Pokémon, format and teams, and the month you joined. Your email, password and the name on your Google or Discord profile are never shown.",
+      'If you sign in with Google or Discord, we copy your profile picture as the image of the page (so people looking at the page ask them nothing).',
+      'You can change or remove the image, description and favourites whenever you want from your Trainer page › Settings.',
+    ],
     helpers: 'Who helps us',
     helperList: [
-      ['Cloudflare', 'the site, the server and the database.'],
+      ['Cloudflare', 'the site, the server, the database and the Trainer images (in the European Union).'],
       ['Resend', 'sends the confirmation and reset emails, and the reports.'],
       ['Google and Discord', 'only if you choose to sign in with them.'],
     ],
@@ -62,7 +76,7 @@ const TEXT = {
     howLong: 'How long',
     howLongText: 'As long as you have the account. If you delete it, we delete the online data right away. A session expires after 30 days without use.',
     rights: 'Your rights',
-    rightsText: ['In ', 'Settings › Account', ' you can download all your data or delete the account. Questions: '],
+    rightsText: ['On your Trainer page, in ', 'Settings › Account', ', you can download all your data or delete the account. Questions: '],
     controller: 'Data controller',
   },
 } as const;
@@ -75,7 +89,7 @@ const OWNER = 'Simone Di Giorgio';
 export function PrivacyPage({ initialLang }: { initialLang: Lang }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const x = TEXT[lang];
-  const sections = [x.what, x.helpers, x.cookies, x.howLong, x.rights];
+  const sections = [x.what, x.pub, x.helpers, x.cookies, x.howLong, x.rights];
   const id = (i: number) => `pv-${i}`;
   return (
     <div className="pv" lang={lang}>
@@ -102,14 +116,18 @@ export function PrivacyPage({ initialLang }: { initialLang: Lang }) {
             <tbody>{x.rows.map(([what, why]) => <tr key={what}><td>{what}</td><td>{why}</td></tr>)}</tbody>
           </table>
         </section>
-        <section className="pv-sec" id={id(1)}>
+        <section className="pv-sec" id={id(1)} aria-labelledby={`${id(1)}-h`}>
+          <h2 id={`${id(1)}-h`}>{x.pub}</h2>
+          {x.pubText.map(text => <p key={text}>{text}</p>)}
+        </section>
+        <section className="pv-sec" id={id(2)}>
           <h2>{x.helpers}</h2>
           <ul>{x.helperList.map(([who, does]) => <li key={who}><b>{who}</b>: {does}</li>)}</ul>
           <p>{x.noAds}</p>
         </section>
-        <section className="pv-sec" id={id(2)}><h2>{x.cookies}</h2><p>{x.cookiesText}</p></section>
-        <section className="pv-sec" id={id(3)}><h2>{x.howLong}</h2><p>{x.howLongText}</p></section>
-        <section className="pv-sec" id={id(4)}>
+        <section className="pv-sec" id={id(3)}><h2>{x.cookies}</h2><p>{x.cookiesText}</p></section>
+        <section className="pv-sec" id={id(4)}><h2>{x.howLong}</h2><p>{x.howLongText}</p></section>
+        <section className="pv-sec" id={id(5)}>
           <h2>{x.rights}</h2>
           <p>{x.rightsText[0]}<b>{x.rightsText[1]}</b>{x.rightsText[2]}<a className="pv-mail" href={`mailto:${MAIL}`}>{MAIL}</a>.</p>
           <p>{x.controller}: <b>{OWNER}</b> · <a className="pv-mail" href={`mailto:${MAIL}`}>{MAIL}</a></p>

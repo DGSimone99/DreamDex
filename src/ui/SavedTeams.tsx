@@ -28,6 +28,10 @@ const writeCurrent = (value: Current | null) => {
   listeners.forEach(listener => listener());
 };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+/** Il nome del team salvato in uso (null se nessuno): per dare un nome al team attivo salvato da fuori (scheda Trainer). */
+export const currentSavedName = (): string | null => parseCurrent(readRaw())?.name ?? null;
+/** Il team attivo non è più un team salvato (caricato da fuori, es. il team preferito di un Trainer). */
+export const clearCurrentSaved = (): void => writeCurrent(null);
 /** Il team salvato in uso (null se nessuno). */
 function useCurrent(): Current | null {
   const raw = useSyncExternalStore(subscribe, readRaw, readRaw);

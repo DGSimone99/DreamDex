@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { startSync, type SyncHandle } from '../sync/client';
+import { resetOwnImage } from '../trainer/ownImage';
 import { api, type AccountUser } from './api';
 
 /**
@@ -119,6 +120,7 @@ export const leavingForProvider = () => hint(true);
 export async function signOut(): Promise<void> {
   try { await api.signOut(); } catch { /* fuori comunque */ }
   hint(false);
+  resetOwnImage();
   stopSaving();
   set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
 }
@@ -126,6 +128,7 @@ export async function signOut(): Promise<void> {
 /** Account eliminato: come uscire (i dati restano nel browser; se poi entra un altro account, si chiede). */
 export function accountDeleted(): void {
   hint(false);
+  resetOwnImage();
   stopSaving();
   set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
 }
@@ -155,6 +158,7 @@ export function useAccount(): AccountState {
 
 /** Solo per i test: si riparte da zero. */
 export function resetAccount(): void {
+  resetOwnImage();
   stopSaving();
   otherAnswer = null;
   state = { phase: 'out', user: null, save: 'ok', overLimit: 0, syncedAt: 0, askOther: false };

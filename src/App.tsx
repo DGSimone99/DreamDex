@@ -4,7 +4,8 @@ import { coachTeam, type Coaching } from './engine/coach';
 import type { CoachFix } from './engine/coachFixes';
 import { rateTeam } from './engine/rating';
 import type { EngineData } from './engine/data';
-import { DEFAULT_MEMORY, withMultipleMegas } from './engine/formatChoice';
+import { DEFAULT_MEMORY, sanitizeChoice, withMultipleMegas } from './engine/formatChoice';
+import { exportShowdown, importShowdown } from './engine/sets';
 import { formatLabel, teraAllowed } from './engine/formats';
 import { battleName } from './engine/dex';
 import { DoneToast, UndoToast } from './ui/UndoToast';
@@ -15,7 +16,7 @@ import { GradeBadge } from './ui/RatingPanel';
 import { blockedReason } from './engine/legalTeam';
 import type { AnalysisView } from './ui/analysisView';
 import type { KoFocus } from './ui/AreaDetail';
-import { SavedPlateName, SavedTeams } from './ui/SavedTeams';
+import { clearCurrentSaved, currentSavedName, SavedPlateName, SavedTeams } from './ui/SavedTeams';
 import { ShowdownPanel } from './ui/ShowdownPanel';
 import { SuggestionsPanel, type CandidateFocus } from './ui/SuggestionsPanel';
 import { ListsPanel } from './ui/ListsPanel';
@@ -23,7 +24,7 @@ import { TeamPanel } from './ui/TeamPanel';
 import { Rail } from './ui/Rail';
 import { Icon } from './ui/icons';
 import { TabPanel, Tabs, type TabId } from './ui/Tabs';
-import { loadSession, loadTab, saveTab } from './storage';
+import { loadSavedTeams, loadSession, loadTab, notifyLocalReplaced, saveTab, saveTeams } from './storage';
 import { SettingsDialog } from './ui/SettingsDialog';
 import { AuthDialog, type AuthView } from './account/AuthDialog';
 import { OtherAccountDialog } from './account/OtherAccountDialog';
@@ -49,6 +50,8 @@ import { useBooted, useLists, useSourceData } from './app/useEngineData';
 import { useTeamLayout, useWorkspaceHeight } from './app/useTeamLayout';
 import { teamEdits, useTeamState } from './app/teamEdits';
 import { railTabs } from './app/railTabs';
+import { TrainerPage } from './trainer/TrainerPage';
+import { closeTrainer, useTrainerRoute } from './trainer/route';
 
 /** Il Coaching mentre il voto si calcola: niente problemi, niente consigli (la riga Da sistemare resta vuota un attimo). */
 /** Quanto deve restare fermo il team prima che il Coaching si prepari da chiuso (solo sul computer). */
@@ -153,7 +156,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   // La pagina non scorre: aprire una sezione basta a mostrarla (e chiude l'editor)
   const openTab = (next: TabId) => { setTab(next); setCloseSignal(n => n + 1); };
   // Dalla barra delle sezioni (e dal voto): sul telefono la sezione si apre dall'inizio, col team ridotto
-  const navTo = (next: TabId) => { bandControl.current?.(); openTab(next); };
+  // La scheda Trainer aperta (/trainer/<nome>): null = nessuna
+  const trainer = useTrainerRoute();
+  // Una sezione della barra chiude anche la scheda Trainer, se aperta
+  const navTo = (next: TabId) => { closeTrainer(); bandControl.current?.(); openTab(next); };
   const mainRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useWorkspaceHeight(mainRef, workspaceRef);
@@ -230,6 +236,28 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const { changeTeam } = teamState;
   const { addSet, replaceAt } = edits;
   const blocked = blockedReason(team, format.formatId);
+  /**
+   * "Usa questo team" dalla scheda di un Trainer: il team attivo, se c'è, va prima in Team salvati ("<nome> (prima di
+   * <Trainer>)"), poi si carica il preferito (Annulla riporta quello di prima) e si torna al team builder.
+   */
+  const useTrainerTeam = (text: string, rawChoice: unknown, trainerName: string) => {
+    const { sets } = importShowdown(text, lang);
+    if (!sets.length) return;
+    let keptBefore = false;
+    if (team.length) {
+      const list = loadSavedTeams(storage);
+      const base = t(lang, 'trainer.usedName', { team: currentSavedName() ?? 'Team', name: trainerName });
+      let name = base;
+      for (let n = 2; list.some(x => x.name === name); n++) name = `${base} ${n}`;
+      keptBefore = saveTeams([...list, { name, text: exportShowdown(team), choice }], storage, list);
+      if (keptBefore) notifyLocalReplaced();
+    }
+    const nextChoice = rawChoice && typeof rawChoice === 'object' && 'family' in rawChoice ? sanitizeChoice(rawChoice) : undefined;
+    edits.loadTeam(sets.slice(0, 6), { kind: 'loadSaved', from: trainerName }, nextChoice);
+    clearCurrentSaved();
+    closeTrainer();
+    setDone({ id: Date.now(), kind: 'account', text: 'trainer.used', values: { name: trainerName }, more: keptBefore ? 'trainer.usedSaved' : undefined, ok: true });
+  };
   // Le regole del formato per la carta del tooltip (la lista dei ruoli del set)
   const shownRules = useMemo(() => formatRules(data.formatId), [data.formatId]);
   const tabs = railTabs({ lang, team, replaceIndex, problems, rating, grading, metaOn, metaAverage, userLists,
@@ -245,8 +273,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
         onSignIn={() => setAuthView({ kind: 'signIn' })}
         onCredits={() => setCreditsOpen(true)}
         onFeedback={() => setFeedbackOpen(true)}
-        tabs={<Tabs orientation="vertical" active={shownTab} onChange={navTo} tabs={tabs} />} />
-      <div className="main" ref={mainRef} id="main-content">
+        tabs={<Tabs orientation="vertical" active={trainer === null ? shownTab : null} onChange={navTo} tabs={tabs} />} />
+      {/* Con la scheda Trainer aperta il resto della .main resta montato ma nascosto (trainer.css): tornando, tutto è come prima */}
+      <div className={`main${trainer !== null ? ' tr-on' : ''}`} ref={mainRef} id="main-content">
+      {trainer !== null && <TrainerPage key={trainer} name={trainer} onUseTeam={useTrainerTeam} onSignIn={() => setAuthView({ kind: 'signIn' })} onNote={(text, ok) => setDone({ id: Date.now(), kind: 'account', text, ok })} />}
       {loading && <p className="banner info">{t(lang, 'app.loading')}</p>}
       {!loading && !data.stats && (
         <div className="banner with-eevee" role="alert">

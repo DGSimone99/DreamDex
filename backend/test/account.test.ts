@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mailer, type EmailMessage } from '../src/email'
 import { usernameBase } from '../src/username'
-import { cookieOf, newIp, newSocialUser, newUser, postJson } from './helpers'
+import { api, cookieOf, newIp, newSocialUser, newUser, postJson } from './helpers'
 
 type ErrorBody = { code?: string; error?: string }
 const signUp = (body: Record<string, unknown>) => postJson('/auth/sign-up/email', '', { password: 'password1', ...body })
@@ -32,6 +32,15 @@ describe('nome utente', () => {
     const response = await signUp({ email: 'altro@b.it', username: 'ASH_ketchum' })
     expect(response.status).toBe(400)
     expect(((await response.json()) as ErrorBody).code).toBe('USERNAME_IS_ALREADY_TAKEN')
+  })
+
+  it("iscrizione con email: un'immagine nella richiesta viene ignorata (il server non scarica niente)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const response = await signUp({ email: 'img@b.it', username: 'Con_Immagine', image: 'https://evil.example/x.png' })
+    expect(response.status).toBe(200)
+    const row = await env.DB.prepare('SELECT image FROM user WHERE email = ?').bind('img@b.it').first<{ image: string | null }>()
+    expect(row?.image).toBeNull()
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('evil.example'))).toBe(false)
   })
 
   it('email già usata rifiutata', async () => {
@@ -222,3 +231,24 @@ async function fetchAccount(cookie: string) {
   expect(response.status).toBe(200)
   return response.json()
 }
+
+describe('cancellare l\'account: anche la scheda Trainer', () => {
+  const count = (table: string, userId: string) =>
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).bind(userId).first<number>('n')
+  it('profilo, team preferiti e immagine spariti', async () => {
+    const { userId, cookie, password } = await newUser()
+    await api('/me/profile', cookie, { method: 'PATCH', body: JSON.stringify({ bio: 'ciao', mons: ['Gengar'] }) })
+    await api('/me/showcase/1', cookie, { method: 'PUT', body: JSON.stringify({ name: 'T', text: 'Gengar', choice: null }) })
+    const png = new Uint8Array(64); png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    const form = new FormData(); form.append('image', new Blob([png]), 'a.png')
+    const up = await exports.default.fetch('https://dreamdex.dev/api/me/image', {
+      method: 'PUT', body: form, headers: { origin: 'https://dreamdex.dev', 'cf-connecting-ip': newIp(), cookie },
+    })
+    expect(up.status).toBe(200)
+    expect((await env.IMAGES.list({ prefix: userId })).objects).toHaveLength(1)
+    expect((await postJson('/auth/delete-user', cookie, { password })).status).toBe(200)
+    expect(await count('trainer_profile', userId)).toBe(0)
+    expect(await count('trainer_showcase', userId)).toBe(0)
+    expect((await env.IMAGES.list({ prefix: userId })).objects).toHaveLength(0)
+  })
+})

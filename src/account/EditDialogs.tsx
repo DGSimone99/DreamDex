@@ -7,6 +7,7 @@ import type { AccountEdit } from './AccountSection';
 import { socialOf } from './AccountSection';
 import { Banner, errorKey, Field } from './fields';
 import { accountDeleted, renamed, useAccount } from './store';
+import { renameOpenTrainer } from '../trainer/route';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROVIDER = { google: 'Google', discord: 'Discord' } as const;
@@ -90,7 +91,7 @@ export function EditDialog({ edit, info, onInfo, onClose }: {
       <EditShell title={t('account.editName.title')} ok={t('account.save')} busy={busy} error={error} onClose={onClose}
         onSubmit={() => {
           if (!validUsername(a)) { setError('badName'); return; }
-          void run(async () => { await api.changeUsername(a); renamed(a.trim()); onInfo(null); onClose(); });
+          void run(async () => { await api.changeUsername(a); renamed(a.trim()); if (user?.username) renameOpenTrainer(user.username, a.trim()); onInfo(null); onClose(); });
         }}>
         <Field inputRef={first} label={t('account.editName.field')} value={a} onChange={setA} placeholder={name} autoComplete="username"
           error={shown(() => true)} hint={t('account.usernameHint')} />

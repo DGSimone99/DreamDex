@@ -9,7 +9,8 @@
 		"typecheck": "cf workers types && tsc",
 		"cf-typegen": "cf workers types",
 		"preview": "npm run build && vite preview",
-		"test": "vitest run"
+		"test": "vitest run",
+		"db:local": "cf d1 migrations apply d72ca963-b43c-42d0-8d46-77de54489df2 --local"
 	},
 	"dependencies": {
 		"better-auth": "^1.7.30",

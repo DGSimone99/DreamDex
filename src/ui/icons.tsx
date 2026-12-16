@@ -75,6 +75,13 @@ const paths = {
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   chain: 'M9.8 14.2l4.4-4.4M7.5 10.5l-2.2 2.2a3.2 3.2 0 0 0 4.5 4.5L12 15M16.5 13.5l2.2-2.2a3.2 3.2 0 0 0-4.5-4.5L12 9',
+  // Scheda Trainer
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 1 0 0-6z',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  sync: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4',
+  users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.5 2.6 3.5 6',
+  upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
+  home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
 } as const;
 
 export type IconName = keyof typeof paths;
