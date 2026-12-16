@@ -13,9 +13,38 @@ export interface SavedTeam {
   custom?: number[];
   /** Formato in cui il team è stato salvato. */
   choice?: FormatChoice;
+  /** Identità del team, uguale su tutti i dispositivi (sincronizzazione). Assente solo in un team appena creato. */
+  id?: string;
+  /** Ultima modifica (millisecondi). Assente solo in un team appena creato. */
+  updatedAt?: number;
 }
 
+/** Team cancellato: resta il segno finché la sincronizzazione non lo porta agli altri dispositivi. */
+export interface TeamTombstone { id: string; deletedAt: number }
+
 const KEY = 'dreamdex.savedTeams';
+const TOMBSTONES_KEY = 'dreamdex.savedTeams.deleted';
+
+const newId = () => crypto.randomUUID();
+
+/** Chi vuole sapere quando i dati da sincronizzare cambiano qui (team, liste, set). */
+const localListeners = new Set<() => void>();
+export function onLocalChange(listener: () => void): () => void {
+  localListeners.add(listener);
+  return () => { localListeners.delete(listener); };
+}
+const localChanged = () => localListeners.forEach(listener => listener());
+/** Chi vuole sapere quando la sincronizzazione ha scritto dati arrivati da un altro dispositivo (l'interfaccia li rilegge). */
+const syncedListeners = new Set<() => void>();
+export function onSyncedChange(listener: () => void): () => void {
+  syncedListeners.add(listener);
+  return () => { syncedListeners.delete(listener); };
+}
+const syncedChanged = () => syncedListeners.forEach(listener => listener());
+/** I dati del browser sono stati sostituiti in blocco (cambio di account): l'interfaccia li rilegge. */
+export const notifyLocalReplaced = () => syncedChanged();
+/** Il contenuto di un team, per capire se è cambiato. */
+const content = (t: SavedTeam) => JSON.stringify([t.name, t.text, t.favorites ?? [], t.custom ?? [], t.choice ?? null]);
 
 function defaultStorage(): Storage | undefined {
   try {
@@ -30,7 +59,7 @@ const isSavedTeam = (value: unknown): value is SavedTeam =>
   && typeof (value as SavedTeam).name === 'string' && typeof (value as SavedTeam).text === 'string'
   && ((value as SavedTeam).favorites === undefined || Array.isArray((value as SavedTeam).favorites));
 
-export function loadSavedTeams(storage: Storage | undefined = defaultStorage()): SavedTeam[] {
+function readTeams(storage: Storage | undefined): SavedTeam[] {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(KEY) ?? '[]');
     return Array.isArray(parsed)
@@ -41,14 +70,109 @@ export function loadSavedTeams(storage: Storage | undefined = defaultStorage()):
   }
 }
 
-export function saveTeams(teams: SavedTeam[], storage: Storage | undefined = defaultStorage()): boolean {
+/** I team salvati, ognuno con id e updatedAt (i team salvati prima li ricevono qui, una volta sola). */
+export function loadSavedTeams(storage: Storage | undefined = defaultStorage()): SavedTeam[] {
+  const teams = readTeams(storage);
+  if (teams.every(t => t.id && t.updatedAt)) return teams;
+  const now = Date.now();
+  const fixed = teams.map(t => ({ ...t, id: t.id || newId(), updatedAt: t.updatedAt || now }));
+  try { storage?.setItem(KEY, JSON.stringify(fixed)); } catch { /* resta in memoria: si riprova al prossimo caricamento */ }
+  return fixed;
+}
+
+/** Le cancellazioni non ancora portate agli altri dispositivi. */
+export function loadTeamTombstones(storage: Storage | undefined = defaultStorage()): TeamTombstone[] {
+  try {
+    const parsed: unknown = JSON.parse(storage?.getItem(TOMBSTONES_KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is TeamTombstone => !!x && typeof x.id === 'string' && typeof x.deletedAt === 'number')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Salva i team. Confrontando con quelli di prima: un team nuovo riceve id e updatedAt (se sostituisce un team tolto
+ * con lo stesso nome, ne tiene l'id), uno cambiato un updatedAt nuovo, uno tolto lascia la lapide, uno rimesso la toglie.
+ * `known` = i team da cui è partita la modifica (quelli mostrati): uno salvato che non c'era (aggiunto da un'altra scheda)
+ * resta, non diventa una cancellazione. Senza `known`: tutti quelli salvati.
+ */
+export function saveTeams(teams: SavedTeam[], storage: Storage | undefined = defaultStorage(), known?: SavedTeam[]): boolean {
   try {
     if (!storage) return false;
-    storage.setItem(KEY, JSON.stringify(teams));
+    const now = Date.now();
+    const before = new Map(readTeams(storage).filter(t => t.id).map(t => [t.id!, t]));
+    const keptIds = new Set(teams.map(t => t.id).filter(Boolean));
+    const knownIds = known && new Set(known.map(t => t.id));
+    const names = new Set(teams.map(t => t.name));
+    // Sconosciuti a chi salva: restano, salvo che un suo team ora abbia lo stesso nome (allora lo sostituisce)
+    const unknown = [...before.values()].filter(t => knownIds && !knownIds.has(t.id) && !keptIds.has(t.id) && !names.has(t.name));
+    const removed = [...before.values()].filter(t => !keptIds.has(t.id) && !unknown.includes(t));
+    const next = [...teams.map(t => {
+      const old = t.id ? before.get(t.id) : removed.find(r => r.name === t.name);
+      const id = t.id ?? old?.id ?? newId();
+      if (old && !t.id) removed.splice(removed.indexOf(old), 1);
+      const updatedAt = old && content(old) === content(t) && old.updatedAt ? old.updatedAt : Math.max(now, (old?.updatedAt ?? 0) + 1);
+      return { ...t, id, updatedAt };
+    }), ...unknown];
+    const nextIds = new Set(next.map(t => t.id));
+    const tombstones = [
+      ...loadTeamTombstones(storage).filter(x => !nextIds.has(x.id) && !removed.some(r => r.id === x.id)),
+      ...removed.map(r => ({ id: r.id!, deletedAt: Math.max(now, (r.updatedAt ?? 0) + 1) })),
+    ];
+    storage.setItem(KEY, JSON.stringify(next));
+    storage.setItem(TOMBSTONES_KEY, JSON.stringify(tombstones));
+    localChanged();
     return true;
   } catch {
     return false;
   }
+}
+
+/** Quando un documento (liste, set) è cambiato l'ultima volta: 0 = mai. */
+function readUpdatedAt(storage: Storage | undefined, key: string): number {
+  try {
+    const value = Number(storage?.getItem(key + '.updatedAt'));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Salva un documento e, se è cambiato, la sua data di modifica (un documento mai salvato vale come vuoto). */
+function saveDoc(storage: Storage, key: string, value: unknown, empty: unknown) {
+  const json = JSON.stringify(value);
+  if ((storage.getItem(key) ?? JSON.stringify(empty)) === json) return;
+  storage.setItem(key, json);
+  storage.setItem(key + '.updatedAt', String(Math.max(Date.now(), readUpdatedAt(storage, key) + 1)));
+  localChanged();
+}
+
+/** Liste e set salvati prima degli account non hanno data: ricevono quella di adesso (per la sincronizzazione contano come cambiati). */
+export function stampUndatedDocs(storage: Storage | undefined = defaultStorage()) {
+  try {
+    for (const key of [LISTS_KEY, MY_SETS_KEY]) {
+      if (storage?.getItem(key) !== null && storage?.getItem(key + '.updatedAt') === null) storage?.setItem(key + '.updatedAt', String(Date.now()));
+    }
+  } catch { /* niente archivio */ }
+}
+
+/** Team arrivati dalla sincronizzazione: si scrivono così come sono (id e date compresi), senza farli ripartire. */
+export function writeSyncedTeams(teams: SavedTeam[], tombstones: TeamTombstone[], storage: Storage | undefined = defaultStorage()) {
+  const changed = storage?.getItem(KEY) !== JSON.stringify(teams);
+  storage?.setItem(KEY, JSON.stringify(teams));
+  storage?.setItem(TOMBSTONES_KEY, JSON.stringify(tombstones));
+  if (changed) syncedChanged();
+}
+
+/** Documento arrivato dalla sincronizzazione: valore e data così come sono, senza farlo ripartire. */
+export function writeSyncedDoc(kind: 'lists' | 'mySets', value: unknown, updatedAt: number, storage: Storage | undefined = defaultStorage()) {
+  const key = kind === 'lists' ? LISTS_KEY : MY_SETS_KEY;
+  const changed = storage?.getItem(key) !== JSON.stringify(value);
+  storage?.setItem(key, JSON.stringify(value));
+  storage?.setItem(key + '.updatedAt', String(updatedAt));
+  if (changed) syncedChanged();
 }
 
 
@@ -66,7 +190,7 @@ export function loadLists(storage: Storage | undefined = defaultStorage()): User
 export function saveLists(lists: UserLists, storage: Storage | undefined = defaultStorage()): boolean {
   try {
     if (!storage) return false;
-    storage.setItem(LISTS_KEY, JSON.stringify(lists));
+    saveDoc(storage, LISTS_KEY, lists, EMPTY_LISTS);
     return true;
   } catch {
     return false;
@@ -217,9 +341,9 @@ export function saveTeamCollapsed(collapsed: boolean, storage: Storage | undefin
 }
 
 const MY_SETS_KEY = 'dreamdex.mySets';
-/** Set salvati dall'utente, per specie (al massimo MY_SETS_MAX ciascuna). */
+/** Set salvati dall'utente, per specie (al massimo MY_SETS_MAX ciascuna se ne aggiungono; dopo un'unione fra dispositivi possono essere di più). */
 export interface MySet { name: string; set: TeamSet }
-type MySets = Record<string, MySet[]>;
+export type MySets = Record<string, MySet[]>;
 export const MY_SETS_MAX = 5;
 
 export function loadMySets(storage: Storage | undefined = defaultStorage()): MySets {
@@ -230,7 +354,7 @@ export function loadMySets(storage: Storage | undefined = defaultStorage()): MyS
     for (const [species, list] of Object.entries(parsed as Record<string, unknown>)) {
       if (!Array.isArray(list)) continue;
       const valid = list.filter((x): x is MySet => !!x && typeof x === 'object' && typeof (x as MySet).name === 'string' && isTeamSet((x as MySet).set));
-      if (valid.length) out[species] = valid.slice(0, MY_SETS_MAX);
+      if (valid.length) out[species] = valid;
     }
     return out;
   } catch {
@@ -241,9 +365,21 @@ export function loadMySets(storage: Storage | undefined = defaultStorage()): MyS
 export function saveMySets(sets: MySets, storage: Storage | undefined = defaultStorage()): boolean {
   try {
     if (!storage) return false;
-    storage.setItem(MY_SETS_KEY, JSON.stringify(sets));
+    saveDoc(storage, MY_SETS_KEY, sets, {});
     return true;
   } catch {
     return false;
   }
+}
+
+/** Ultima modifica delle liste (0 = mai). */
+export const listsUpdatedAt = (storage: Storage | undefined = defaultStorage()) => readUpdatedAt(storage, LISTS_KEY);
+/** Ultima modifica dei set salvati (0 = mai). */
+export const mySetsUpdatedAt = (storage: Storage | undefined = defaultStorage()) => readUpdatedAt(storage, MY_SETS_KEY);
+
+// Un'altra scheda ha cambiato team, liste o set: qui si rileggono, come i dati arrivati dalla sincronizzazione
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (event.key === null || [KEY, LISTS_KEY, MY_SETS_KEY].includes(event.key)) syncedChanged();
+  });
 }

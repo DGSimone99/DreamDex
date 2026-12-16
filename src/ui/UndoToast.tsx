@@ -1,3 +1,4 @@
+import type { MessageKey } from '../i18n';
 import { useEffect, useLayoutEffect, useRef, type FocusEvent } from 'react';
 import { useT } from '../i18n/react';
 import { Icon } from './icons';
@@ -75,7 +76,9 @@ function useToastTimer(id: number, duration: number, onClose: () => void) {
  */
 export type DoneNote =
   | { id: number; kind: 'exported'; grade?: { grade: string; overall: number } | null }
-  | { id: number; kind: 'already' | 'full'; name: string };
+  | { id: number; kind: 'already' | 'full'; name: string }
+  /** Dall'account (email confermata, link scaduto): ok = verde, altrimenti l'avviso giallo. */
+  | { id: number; kind: 'account'; text: MessageKey; ok: boolean };
 
 /**
  * Il momento "team pronto": lo stesso avviso di Annulla (al centro, bordo ciano, la barra del tempo), con la spunta verde,
@@ -86,10 +89,10 @@ export function DoneToast({ note, onClose }: { note: DoneNote; onClose: () => vo
   const t = useT();
   const handlers = useToastTimer(note.id, UNDO_MS, onClose);
   return (
-    <div key={note.id} className={`undo-toast done-toast${note.kind === 'exported' ? '' : ' skipped'}`} role="status" {...handlers}>
+    <div key={note.id} className={`undo-toast done-toast${note.kind === 'exported' || (note.kind === 'account' && note.ok) ? '' : ' skipped'}`} role="status" {...handlers}>
       <p className="undo-text">
-        <Icon name={note.kind === 'exported' ? 'check' : 'warning'} />
-        <strong>{note.kind === 'exported' ? t('showdown.quickCopied') : t(note.kind === 'full' ? 'team.addFull' : 'team.addAlready', { name: note.name })}</strong>
+        <Icon name={note.kind === 'exported' || (note.kind === 'account' && note.ok) ? 'check' : 'warning'} />
+        <strong>{note.kind === 'exported' ? t('showdown.quickCopied') : note.kind === 'account' ? t(note.text) : t(note.kind === 'full' ? 'team.addFull' : 'team.addAlready', { name: note.name })}</strong>
         {note.kind === 'exported' && note.grade && (
           <b className={`done-grade grade-${note.grade.grade}`}>
             <span className="visually-hidden">{t('showdown.readyGrade')} </span>{note.grade.grade} {note.grade.overall}

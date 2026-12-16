@@ -5,7 +5,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './icons';
 import { Sprite } from './Sprite';
 import { UndoToast, type UndoAction } from './UndoToast';
-import { loadSavedTeams, saveTeams, type SavedTeam } from '../storage';
+import { loadSavedTeams, onSyncedChange, saveTeams, type SavedTeam } from '../storage';
 import { useT } from '../i18n/react';
 import { hint } from './MoveTip';
 
@@ -62,6 +62,8 @@ export function SavedTeams({ team, choice, onLoad }: {
 }) {
   const t = useT();
   const [saved, setSaved] = useState<SavedTeam[]>(() => loadSavedTeams());
+  // Team arrivati da un altro dispositivo (account): si rileggono
+  useEffect(() => onSyncedChange(() => setSaved(loadSavedTeams())), []);
   const [name, setName] = useState('');
   const [failed, setFailed] = useState(false);
   // Un nome già usato: prima di sostituire quel team si chiede
@@ -87,9 +89,10 @@ export function SavedTeams({ team, choice, onLoad }: {
   const members = useMemo(() => new Map(saved.map(entry => [entry.name, importShowdown(entry.text).sets.slice(0, 6)])), [saved]);
 
   const update = (next: SavedTeam[]) => {
-    const ok = saveTeams(next);
+    // `saved` come base: un team aggiunto intanto da un'altra scheda non si cancella
+    const ok = saveTeams(next, undefined, saved);
     setFailed(!ok);
-    if (ok) setSaved(next);
+    if (ok) setSaved(loadSavedTeams());
     return ok;
   };
   const store = (trimmed: string) => {

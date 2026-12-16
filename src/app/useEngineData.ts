@@ -3,7 +3,7 @@ import type { EngineData } from '../engine/data';
 import { DEFAULT_FORMAT, type Format } from '../engine/format';
 import { dataSource } from '../engine/formats';
 import { EMPTY_LISTS, effectiveLists, listContext, type UserLists } from '../engine/lists';
-import { loadLists, saveLists } from '../storage';
+import { loadLists, onSyncedChange, saveLists } from '../storage';
 import type { ListUndo } from '../ui/UndoToast';
 
 const NO_DATA: EngineData = { stats: null, sets: null };
@@ -54,6 +54,8 @@ export function useLists(storage: Storage | undefined, format: Format) {
   useEffect(() => {
     if (storage) saveLists(lists, storage);
   }, [lists, storage]);
+  // Liste arrivate da un altro dispositivo (account): si rileggono
+  useEffect(() => (storage ? onSyncedChange(() => setLists(loadLists(storage))) : undefined), [storage]);
   const listCtx = listContext(format);
   const userLists = useMemo(() => effectiveLists(lists, listCtx), [lists, listCtx]);
   const [listUndo, setListUndo] = useState<{ id: number; undo: ListUndo; before: UserLists; after: UserLists } | null>(null);

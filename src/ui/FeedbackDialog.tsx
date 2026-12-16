@@ -9,22 +9,27 @@ import { useEscape } from './useEscape';
 
 /** Dove si aprono le segnalazioni pubbliche (il repo diventa pubblico col lancio). */
 export const ISSUES_URL = 'https://github.com/DGSimone99/DreamDex/issues/new';
-const ENDPOINT = 'https://api.web3forms.com/submit';
+/** Le segnalazioni passano dal nostro server, che le manda per email (Resend) a questo indirizzo. */
+const ENDPOINT = '/api/feedback';
+export const FEEDBACK_MAIL = 'feedback@dreamdex.dev';
 const KINDS = ['bug', 'grade', 'idea', 'other'] as const;
 type Kind = (typeof KINDS)[number];
-type Status = 'idle' | 'sending' | 'sent' | 'error';
+type Status = 'idle' | 'sending' | 'sent' | 'error' | 'tooMany' | 'invalid';
+/** Come sul server: al massimo 5000 caratteri; il conto si vede da 4500. */
+const MAX = 5000;
+const COUNT_FROM = 4500;
+/** Email con il punto dopo la @ (il server rifiuta per esempio a@localhost, che il browser accetta). */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Segnala o suggerisci: tipo, messaggio, email facoltativa per la risposta e, se vuoi, il team (link condiviso, formato
- * e versione). Parte con Web3Forms, così l'indirizzo di chi riceve non si vede mai; senza la chiave del servizio, o se
- * l'invio non va, resta la strada di GitHub.
+ * e versione). Parte dal nostro server, che la manda per email; se il server non risponde restano GitHub e l'email.
  */
-export function FeedbackDialog({ team, choice, onClose, accessKey = import.meta.env.VITE_WEB3FORMS_KEY, send = fetch }: {
+export function FeedbackDialog({ team, choice, onClose, send = fetch }: {
   team: TeamSet[];
   choice: FormatChoice;
   onClose: () => void;
-  /** Chiave di Web3Forms (di solito dalla build; i test la passano). */
-  accessKey?: string;
+  /** Per i test. */
   send?: typeof fetch;
 }) {
   const t = useT();
@@ -36,12 +41,15 @@ export function FeedbackDialog({ team, choice, onClose, accessKey = import.meta.
   const [email, setEmail] = useState('');
   const [attach, setAttach] = useState(team.length > 0);
   const [status, setStatus] = useState<Status>('idle');
+  // Campo nascosto: lo riempiono solo i programmi che mandano spam (il server allora rifiuta)
+  const [website, setWebsite] = useState('');
   useEffect(() => { first.current?.focus(); }, [onClose]);
   useEscape(onClose);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!accessKey || !message.trim() || status === 'sending') return;
+    if (!message.trim() || status === 'sending') return;
+    if (email.trim() && !EMAIL.test(email.trim())) { setStatus('invalid'); return; }
     setStatus('sending');
     const link = attach && team.length ? shareUrl(team, choice) : '';
     try {
@@ -49,26 +57,23 @@ export function FeedbackDialog({ team, choice, onClose, accessKey = import.meta.
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          access_key: accessKey,
-          subject: `DreamDex · ${t(`feedback.kind.${kind}`)}`,
-          from_name: 'DreamDex',
+          kind,
+          message: message.trim(),
           ...(email.trim() && { email: email.trim() }),
-          tipo: kind,
-          messaggio: message.trim(),
-          ...(link && { team: link, formato: rulesOf(choice).formatId }),
-          versione: __APP_VERSION__,
-          lingua: lang,
-          botcheck: false,
+          ...(link && { team: link, format: rulesOf(choice).formatId }),
+          version: __APP_VERSION__,
+          lang,
+          ...(website && { website }),
         }),
       });
-      const result = (await response.json().catch(() => null)) as { success?: boolean } | null;
-      setStatus(response.ok && result?.success !== false ? 'sent' : 'error');
+      setStatus(response.ok ? 'sent' : response.status === 429 ? 'tooMany' : response.status === 400 ? 'invalid' : 'error');
     } catch {
       setStatus('error');
     }
   };
 
   const github = <a href={ISSUES_URL} target="_blank" rel="noreferrer">{t('feedback.github')}</a>;
+  const mail = <a href={`mailto:${FEEDBACK_MAIL}`}>{FEEDBACK_MAIL}</a>;
   return (
     <ModalShell className="feedback-dialog" titleId={titleId} title={t('feedback.title')} closeLabel={t('settings.close')} onClose={onClose}>
         {status === 'sent' ? (
@@ -77,12 +82,6 @@ export function FeedbackDialog({ team, choice, onClose, accessKey = import.meta.
             <p><strong>{t('feedback.sent')}</strong></p>
             <p className="note">{t(email.trim() ? 'feedback.sentReply' : 'feedback.sentNoReply')}</p>
             <button type="button" onClick={onClose}>{t('help.close')}</button>
-          </div>
-        ) : !accessKey ? (
-          // Senza la chiave del servizio (es. in locale) c'è solo GitHub
-          <div className="feedback-body">
-            <p>{t('feedback.intro')}</p>
-            <p className="feedback-alt">{t('feedback.githubOnly')} {github}</p>
           </div>
         ) : (
           <form className="feedback-body" onSubmit={submit}>
@@ -98,11 +97,12 @@ export function FeedbackDialog({ team, choice, onClose, accessKey = import.meta.
             </fieldset>
             <label className="feedback-field">
               <span>{t('feedback.message')}</span>
-              <textarea required rows={5} value={message} onChange={e => setMessage(e.target.value)} placeholder={t(`feedback.placeholder.${kind}`)} />
+              <textarea required rows={5} maxLength={MAX} value={message} onChange={e => setMessage(e.target.value)} placeholder={t(`feedback.placeholder.${kind}`)} />
             </label>
+            {message.length >= COUNT_FROM && <span className="feedback-count">{message.length}/{MAX}</span>}
             <label className="feedback-field">
               <span>{t('feedback.email')}</span>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('feedback.emailHint')} autoComplete="email" />
+              <input type="email" value={email} onChange={e => { setEmail(e.target.value); if (status === 'invalid') setStatus('idle'); }} placeholder={t('feedback.emailHint')} autoComplete="email" />
             </label>
             {team.length > 0 && (
               <label className="feedback-attach">
@@ -110,7 +110,11 @@ export function FeedbackDialog({ team, choice, onClose, accessKey = import.meta.
                 <span>{t('feedback.attach')}</span>
               </label>
             )}
-            {status === 'error' && <p className="feedback-error" role="alert">{t('feedback.error')} {github}</p>}
+            <input className="visually-hidden" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"
+              value={website} onChange={e => setWebsite(e.target.value)} />
+            {status === 'error' && <p className="feedback-error" role="alert">{t('feedback.error')} {github} {t('feedback.orMail')} {mail}.</p>}
+            {status === 'invalid' && <p className="feedback-error" role="alert">{t('feedback.invalid')}</p>}
+            {status === 'tooMany' && <p className="feedback-error" role="alert">{t('feedback.tooMany')}</p>}
             <div className="feedback-actions">
               <span className="feedback-alt">{t('feedback.or')} {github}</span>
               <button type="submit" className="apply" disabled={!message.trim() || status === 'sending'}>

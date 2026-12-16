@@ -25,6 +25,10 @@ import { Icon } from './ui/icons';
 import { TabPanel, Tabs, type TabId } from './ui/Tabs';
 import { loadSession, loadTab, saveTab } from './storage';
 import { SettingsDialog } from './ui/SettingsDialog';
+import { AuthDialog, type AuthView } from './account/AuthDialog';
+import { OtherAccountDialog } from './account/OtherAccountDialog';
+import { takeAccountLink } from './account/link';
+import { initAccount, useAccount } from './account/store';
 import { CreditsDialog } from './ui/CreditsDialog';
 import { FeedbackDialog } from './ui/FeedbackDialog';
 import { t, type Lang } from './i18n';
@@ -83,6 +87,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const { choice, setChoice, format, memory } = useFormatChoice(storage, shared?.choice ?? session?.choice ?? DEFAULT_MEMORY.competitive);
   const [palette, changePalette] = usePalette(storage, format);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // L'account: la finestra Accedi | Registrati (e cosa mostra), e la domanda sui dati di un altro account
+  const [authView, setAuthView] = useState<AuthView | null>(null);
+  const { askOther } = useAccount();
+  const closeAuth = useCallback(() => setAuthView(null), []);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const closeCredits = useCallback(() => setCreditsOpen(false), []);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -108,6 +116,14 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const data = useMemo(() => ({ ...rated, userLists }), [rated, userLists]);
   const teamState = useTeamState(storage, choice, shared, session);
   const { initialTeam, team, replaceIndex, setReplaceIndex, moveProposal, setMoveProposal, undo, setUndo, done, setDone } = teamState;
+  // All'avvio: l'account (solo se qui qualcuno era entrato, o se si torna da un link dell'email, da Google o Discord)
+  useEffect(() => {
+    if (!storage) return;
+    const link = takeAccountLink();
+    initAccount(link !== null);
+    if (link?.view) setAuthView(link.view);
+    if (link?.toast) setDone({ id: Date.now(), kind: 'account', text: link.toast.text, ok: link.toast.ok });
+  }, [storage, setDone]);
   // Cosa mostra Analisi: la Panoramica o un'area del voto (il riquadro Voto apre le aree)
   const [analysisView, setAnalysisView] = useState<AnalysisView>('overview');
   // Dalla scheda Meta all'Analisi: la Coverage meta con una minaccia accesa (o, col Meta a sé, la scheda Meta su di lei);
@@ -224,8 +240,9 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     <div className="app">
       {/* Per chi usa la tastiera: il primo Tab mostra questo link, che salta la barra laterale */}
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); skipToMain(mainRef.current); }}>{t(lang, 'app.skipToContent')}</a>
-      <Rail choice={choice} memory={memory} onPick={setChoice} team={team} meta={data.stats?.meta ?? null} lang={lang} onLangChange={changeLang}
+      <Rail choice={choice} memory={memory} onPick={setChoice} team={team} meta={data.stats?.meta ?? null} lang={lang}
         onSettings={() => setSettingsOpen(true)}
+        onSignIn={() => setAuthView({ kind: 'signIn' })}
         onCredits={() => setCreditsOpen(true)}
         onFeedback={() => setFeedbackOpen(true)}
         tabs={<Tabs orientation="vertical" active={shownTab} onChange={navTo} tabs={tabs} />} />
@@ -303,9 +320,12 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
       </main>
       </div>
       </div>
-      {settingsOpen && <SettingsDialog palette={palette} onPaletteChange={changePalette}
+      {settingsOpen && <SettingsDialog palette={palette} onPaletteChange={changePalette} lang={lang} onLangChange={changeLang}
+        onSignIn={() => { setSettingsOpen(false); setAuthView({ kind: 'signIn' }); }}
         onCredits={() => { setSettingsOpen(false); setCreditsOpen(true); }}
         onFeedback={() => { setSettingsOpen(false); setFeedbackOpen(true); }} onClose={closeSettings} />}
+      {authView && <AuthDialog initial={authView} onClose={closeAuth} onPrivacy={() => window.open('/privacy', '_blank', 'noopener')} />}
+      {askOther && <OtherAccountDialog />}
       {creditsOpen && <CreditsDialog onClose={closeCredits} />}
       {feedbackOpen && <FeedbackDialog team={team} choice={choice} onClose={closeFeedback} />}
       <TouchTips />

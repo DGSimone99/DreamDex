@@ -1559,16 +1559,16 @@ const PSYCHIC = [
   ...TEAM.slice(0, 3),
 ];
 const RARE_STATES: Record<string, State> = {
-  // Finestre della barra a sinistra: Crediti e Segnala o suggerisci (senza la chiave di Web3Forms nella build solo GitHub)
+  // Finestre della barra a sinistra: Crediti e Segnala o suggerisci
   credits: { only: 'desktop', run: async p => { const ok = await clickText(p, '.rail-links .rail-credits', /^(Crediti|Credits)$/); await wait(600); return ok; } },
   feedback: { only: 'desktop', run: async p => { const ok = await clickText(p, '.rail-links .rail-credits', /Segnala|Report/); await wait(600); return ok; } },
-  // Il modulo pieno e l'invio: serve una build con VITE_WEB3FORMS_KEY (qualsiasi valore); la risposta del servizio è finta
+  // Il modulo pieno e l'invio: la risposta del server (/api/feedback) è finta
   ...Object.fromEntries(([['feedback-sent', true], ['feedback-error', false]] as const).map(([key, success]) => [key, { only: 'desktop', run: async (p: Page) => {
     await p.setRequestInterception(true);
-    p.on('request', r => { if (r.url().includes('web3forms')) void r.respond({ status: success ? 200 : 500, contentType: 'application/json', body: JSON.stringify({ success }) }); else void r.continue(); });
+    p.on('request', r => { if (r.url().includes('/api/feedback')) void r.respond({ status: success ? 200 : 502, contentType: 'application/json', body: JSON.stringify(success ? { ok: true } : { error: 'notSent' }) }); else void r.continue(); });
     if (!await clickText(p, '.rail-links .rail-credits', /Segnala|Report/)) return 'no feedback button';
     await wait(500);
-    if (!await p.$('.feedback-kinds')) return 'build without VITE_WEB3FORMS_KEY: no form';
+    if (!await p.$('.feedback-kinds')) return 'no form';
     await typeInto(p, '.feedback-dialog textarea', 'Il voto di questo team mi sembra basso.');
     if (!await clickText(p, '.feedback-actions button[type="submit"]', /./)) return 'no send';
     await wait(800);
@@ -1577,7 +1577,7 @@ const RARE_STATES: Record<string, State> = {
   'feedback-form': { only: 'desktop', run: async p => {
     if (!await clickText(p, '.rail-links .rail-credits', /Segnala|Report/)) return 'no feedback button';
     await wait(500);
-    return (!!await p.$('.feedback-kinds')) || 'build without VITE_WEB3FORMS_KEY: no form';
+    return (!!await p.$('.feedback-kinds')) || 'no form';
   } },
   // Avvisi senza Annulla: team copiato per Showdown (col voto) e un Pokémon già nel team cercato e aggiunto con Invio
   'toast-done': { only: 'desktop', run: async p => {

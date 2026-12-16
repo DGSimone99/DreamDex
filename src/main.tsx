@@ -72,6 +72,16 @@ function stylesReady(): Promise<void> {
   });
 }
 
+// /privacy: solo la pagina della privacy, senza i dati del sito
+if (location.pathname.replace(/\/$/, '') === '/privacy') {
+  const lang = (storage && loadLang(storage)) || (navigator.language.startsWith('it') ? 'it' : 'en');
+  document.documentElement.lang = lang;
+  document.title = 'Privacy · DreamDex';
+  Promise.all([import('./account/PrivacyPage'), stylesReady()]).then(([{ PrivacyPage }]) => {
+    root.render(<StrictMode><PrivacyPage initialLang={lang} /></StrictMode>);
+    hideBoot();
+  }, bootFailed);
+} else {
 // I tier di Showdown prima dei dati: decidono chi è legale in ogni formato
 Promise.all([loadTiers().then(initTiers).then(loadDataOrEmpty), loadBans().then(initBans), loadGameDex().then(initGames), initLearnsets(), names, stylesReady()]).then(([data]) => {
   root.render(
@@ -84,3 +94,4 @@ Promise.all([loadTiers().then(initTiers).then(loadDataOrEmpty), loadBans().then(
   );
   hideBoot();
 }, bootFailed);
+}

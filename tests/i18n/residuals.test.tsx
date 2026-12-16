@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -16,6 +16,14 @@ const NAMES = {
   items: { rockyhelmet: { name: 'Bitorzolelmo', desc: 'Danneggia chi attacca con un contatto.' } },
   types: { fire: 'Fuoco' }, natures: {},
 };
+
+
+/** La lingua sta nelle Impostazioni: apre, sceglie, chiude. */
+async function pickLang(user: ReturnType<typeof userEvent.setup>, to: 'English' | 'Italiano') {
+  await user.click(screen.getByRole('button', { name: /^(Settings|Impostazioni)$/ }));
+  await user.click(within(screen.getByRole('group', { name: /^(Language|Lingua)$/ })).getByRole('button', { name: to }));
+  await user.keyboard('{Escape}');
+}
 
 describe('tipi nei testi in italiano', () => {
   it('un nome di mossa che contiene un tipo resta intero; il tipo da solo si colora', () => {
@@ -76,11 +84,11 @@ describe('nomi italiani caricati solo quando servono', () => {
     const loadNames = vi.fn(async () => initGameNames(NAMES));
     render(<App data={fixtureData} initialLang="en" loadNames={loadNames} />);
     expect(loadNames).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'IT' }));
+    await pickLang(user, 'Italiano');
     expect(loadNames).toHaveBeenCalledTimes(1);
     expect(await screen.findByLabelText('Aggiungi Pokémon')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'EN' }));
-    await user.click(screen.getByRole('button', { name: 'IT' }));
+    await pickLang(user, 'English');
+    await pickLang(user, 'Italiano');
     expect(loadNames).toHaveBeenCalledTimes(1);
   });
 });

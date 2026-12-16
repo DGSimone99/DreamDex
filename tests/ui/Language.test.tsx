@@ -11,9 +11,10 @@ describe('interruttore di lingua', () => {
   it('parte in inglese e ricorda la scelta', async () => {
     const user = userEvent.setup();
     render(<App data={fixtureData} storage={window.localStorage} />);
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
     const group = screen.getByRole('group', { name: 'Language' });
-    expect(within(group).getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(within(group).getByRole('button', { name: 'IT' }));
+    expect(within(group).getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(group).getByRole('button', { name: 'Italiano' }));
     expect(screen.getByRole('group', { name: 'Lingua' })).toBeInTheDocument();
     expect(loadLang(window.localStorage)).toBe('it');
     expect(document.documentElement.lang).toBe('it');

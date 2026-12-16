@@ -384,6 +384,7 @@
 .feedback-alt { font-size: var(--fs-caption); color: var(--muted); }
 .feedback-body a { color: var(--accent-ink); }
 .feedback-error { color: var(--bad); font-size: var(--fs-small); }
+.feedback-count { justify-self: end; margin-top: calc(-1 * var(--sp-2)); font-size: var(--fs-small); color: var(--faint); font-variant-numeric: tabular-nums; }
 .feedback-done { justify-items: center; text-align: center; padding-block: 24px; }
 .feedback-done .eevee-moment { width: 96px; height: auto; }
 

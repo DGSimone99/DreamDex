@@ -1,8 +1,11 @@
-# Pubblicazione su Cloudflare Pages:
+# Pubblicazione su Cloudflare: il sito (Pages) e il server (cartella backend/, Worker su dreamdex.dev/api).
+# Il sito:
 # - a ogni modifica su master, coi dati dell'ultimo scaricamento (messi da parte);
 # - ogni lunedì coi dati appena scaricati (statistiche Smogon del mese, tier e ban di Showdown, nomi italiani);
 # - a mano dalla scheda Actions ("Run workflow"), anche qui coi dati appena scaricati.
 # Se un test fallisce o un dato non si scarica (--strict), non si pubblica niente: resta online la versione di prima.
+# Il server va per conto suo (job "server"): test, tabelle nuove del database, poi il caricamento. Se il server non va,
+# il sito si pubblica lo stesso (senza server funziona tutto tranne account e segnalazioni).
 name: Pubblica
 
 on:
@@ -17,6 +20,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  server:
+    # Solo per le modifiche al codice (il lunedì cambiano solo i dati del sito)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # Le tabelle nuove (migrations/) nel database online, prima del codice che le usa
+      - name: Aggiorna il database
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: npx cf d1 migrations apply d72ca963-b43c-42d0-8d46-77de54489df2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: 'false'
+      # Le chiavi segrete del server stanno nei segreti di GitHub; si mandano solo quelle presenti (le altre restano
+      # quelle già caricate su Cloudflare). Il file si crea qui e sparisce con la macchina di GitHub
+      - name: Prepara le chiavi segrete
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: |
+          umask 077
+          : > "$RUNNER_TEMP/secrets.env"
+          for key in BETTER_AUTH_SECRET EMAIL_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET; do
+            value="${!key}"
+            if [ -n "$value" ]; then printf '%s=%s\n' "$key" "$value" >> "$RUNNER_TEMP/secrets.env"; fi
+          done
+        env:
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          EMAIL_API_KEY: ${{ secrets.EMAIL_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+      - name: Pubblica il server
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: npx cf deploy --secrets-file "$RUNNER_TEMP/secrets.env"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: 'false'
+
   deploy:
     runs-on: ubuntu-latest
     env:
@@ -55,9 +110,6 @@ jobs:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
       - run: npm run build
-        env:
-          # Chiave pubblica del modulo Segnala (Web3Forms): senza, nell'app resta solo il link a GitHub
-          VITE_WEB3FORMS_KEY: ${{ secrets.WEB3FORMS_KEY }}
       # Crea il progetto 'dreamdex' la prima volta; se esiste già il comando fallisce e si va avanti
       - name: Crea il progetto Cloudflare Pages (solo la prima volta)
         if: env.HAS_CLOUDFLARE == 'true'

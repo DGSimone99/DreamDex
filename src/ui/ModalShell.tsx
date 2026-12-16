@@ -9,7 +9,7 @@ import { ModalLock } from './ModalLock';
  * (ModalLock), la testata col titolo e la × di chiusura. Il contenuto va dopo la testata. Esc e il primo fuoco li decide
  * ogni finestra (cambiano da una all'altra).
  */
-export function ModalShell({ className, titleId, title, heading = 'h3', closeLabel, onClose, closeRef, dialogRef, role = 'dialog', describedBy, peek = false, backdropClassName, headClassName, headExtra, contained = false, children }: {
+export function ModalShell({ className, titleId, title, heading = 'h3', closeLabel, onClose, closeRef, dialogRef, role = 'dialog', describedBy, peek = false, closable = true, backdropClassName, headClassName, headExtra, contained = false, children }: {
   /** Le classi della finestra dopo `help-dialog` (es. "settings-dialog"). */
   className: string;
   titleId: string;
@@ -26,6 +26,8 @@ export function ModalShell({ className, titleId, title, heading = 'h3', closeLab
   describedBy?: string;
   /** Eevee sbircia da dietro la finestra (le guide, i crediti). */
   peek?: boolean;
+  /** false: niente ×, la finestra chiede una scelta (un clic fuori chiama comunque onClose, che può non fare niente). */
+  closable?: boolean;
   backdropClassName?: string;
   headClassName?: string;
   /** Altro nella testata, tra il titolo e la ×. */
@@ -44,7 +46,7 @@ export function ModalShell({ className, titleId, title, heading = 'h3', closeLab
       <header className={`help-head${headClassName ? ` ${headClassName}` : ''}`}>
         <Heading id={titleId}>{title}</Heading>
         {headExtra}
-        <button ref={closeRef} type="button" className="help-close" aria-label={closeLabel} onClick={onClose}><Icon name="close" /></button>
+        {closable && <button ref={closeRef} type="button" className="help-close" aria-label={closeLabel} onClick={onClose}><Icon name="close" /></button>}
       </header>
       {children}
     </div>

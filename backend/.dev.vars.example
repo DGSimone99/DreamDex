@@ -1,0 +1,7 @@
+# Copia questo file in .dev.vars e metti i valori veri (.dev.vars non va nel repository)
+BETTER_AUTH_SECRET=
+EMAIL_API_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=

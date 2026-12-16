@@ -3,7 +3,8 @@ import logo from '../assets/brand/dreamdex-band-horizontal-app.svg?raw';
 import type { Family, FormatChoice, FormatMemory } from '../engine/formatChoice';
 import type { TeamSet } from '../engine/sets';
 import type { StatsMeta } from '../engine/stats';
-import { LANGS, type Lang } from '../i18n';
+import { AccountButton } from '../account/AccountButton';
+import type { Lang } from '../i18n';
 import { useT } from '../i18n/react';
 import { FormatDialog } from './FormatDialog';
 import { choiceName, choiceSummary } from './formatName';
@@ -28,11 +29,12 @@ interface Props {
   team?: TeamSet[];
   meta: StatsMeta | null;
   lang: Lang;
-  onLangChange: (lang: Lang) => void;
   /** Le sezioni (Tabs verticali, a tessere con lo stato). */
   tabs: ReactNode;
   /** Apre le impostazioni; senza, il pulsante non c'è. */
   onSettings?: () => void;
+  /** Apre Accedi | Registrati (l'account in fondo alla barra; dentro, il clic apre le impostazioni). */
+  onSignIn?: () => void;
   /** Apre Crediti e note legali. */
   onCredits?: () => void;
   /** Apre Segnala o suggerisci. */
@@ -48,11 +50,14 @@ function monthLabel(month: string): string {
 
 /**
  * Barra laterale: il logo, la fascia del formato (le tre famiglie, il nome in grande e un riassunto; ogni parte apre la
- * finestra Scegli il formato), le sezioni come tessere con una riga di stato, e in fondo lingua, impostazioni e mese dei dati.
+ * finestra Scegli il formato), le sezioni come tessere con una riga di stato, e in fondo account, impostazioni e mese dei dati
+ * (la lingua sta nelle impostazioni).
  * Importa/Esporta e Team salvati stanno sopra la squadra (TeamPanel).
  */
-export function Rail({ choice, memory, onPick, team, meta, lang, onLangChange, tabs, onSettings, onCredits, onFeedback }: Props) {
+export function Rail({ choice, memory, onPick, team, meta, lang, tabs, onSettings, onSignIn, onCredits, onFeedback }: Props) {
   const t = useT();
+  // Sotto i 1100 px la barra è in alto (phone.css): l'account è solo l'icona, accanto all'ingranaggio
+  const topBar = useMediaQuery('(max-width: 1099px)');
   // Il fumetto col nome solo quando la scritta non si vede (altrimenti ripeterebbe quello che c'è già scritto)
   const settingsIconOnly = useMediaQuery(SETTINGS_ICON_ONLY[lang === 'it' ? 'it' : 'en']);
   // La finestra del formato e la famiglia su cui si apre (aprirla non cambia il formato)
@@ -106,14 +111,9 @@ export function Rail({ choice, memory, onPick, team, meta, lang, onLangChange, t
       {open && <FormatDialog choice={choice} memory={memory} family={open} team={team} onPick={onPick} onClose={close} />}
       <div className="rail-sections">{tabs}</div>
       <div className="rail-foot">
+        {onSignIn && onSettings && !topBar && <AccountButton compact={false} onSignIn={onSignIn} onOpen={onSettings} />}
         <div className="rail-foot-row">
-          <div role="group" aria-label={t('lang.label')} className="segmented lang-switch">
-            {LANGS.map(code => (
-              <button key={code} type="button" aria-pressed={lang === code} onClick={() => onLangChange(code)}>
-                {t(`lang.${code}`)}
-              </button>
-            ))}
-          </div>
+          {onSignIn && onSettings && topBar && <AccountButton compact onSignIn={onSignIn} onOpen={onSettings} />}
           {onSettings && (
             <button type="button" className="rail-settings" aria-label={t('settings.open')} {...hint(settingsIconOnly ? t('settings.open') : null)} onClick={onSettings}>
               <Icon name="gear" />

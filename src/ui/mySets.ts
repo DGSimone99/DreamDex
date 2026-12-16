@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { sameSet, type TeamSet } from '../engine/sets';
-import { MY_SETS_MAX, loadMySets, saveMySets, type MySet } from '../storage';
+import { MY_SETS_MAX, loadMySets, onSyncedChange, saveMySets, type MySet } from '../storage';
 
 /** I set salvati dall'utente, condivisi da tutti gli editor della pagina (e salvati nel browser). */
 const listeners = new Set<() => void>();
@@ -12,6 +12,12 @@ const write = (next: ReturnType<typeof loadMySets>) => {
   saveMySets(next);
   for (const listener of listeners) listener();
 };
+
+// Set arrivati da un altro dispositivo: si rileggono
+onSyncedChange(() => {
+  cache = null;
+  for (const listener of listeners) listener();
+});
 
 export function useMySets(species: string): MySet[] {
   const all = useSyncExternalStore(
@@ -41,7 +47,7 @@ export const mySetByName = (list: MySet[], name: string) => list.findIndex(s => 
 /** Tutti i set di una specie in una volta (sovrascrivere, rinominare, annullare). */
 export function setMySets(species: string, list: MySet[]): void {
   const next = { ...read() };
-  if (list.length) next[species] = list.slice(0, MY_SETS_MAX); else delete next[species];
+  if (list.length) next[species] = list; else delete next[species];
   write(next);
 }
 

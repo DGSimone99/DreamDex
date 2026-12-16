@@ -13,6 +13,14 @@ const italian = {
 };
 afterEach(() => initGameNames(null));
 
+
+/** La lingua sta nelle Impostazioni: apre, sceglie, chiude. */
+async function pickLang(user: ReturnType<typeof userEvent.setup>, to: 'English' | 'Italiano') {
+  await user.click(screen.getByRole('button', { name: /^(Settings|Impostazioni)$/ }));
+  await user.click(within(screen.getByRole('group', { name: /^(Language|Lingua)$/ })).getByRole('button', { name: to }));
+  await user.keyboard('{Escape}');
+}
+
 describe('editor in italiano con i nomi del gioco', () => {
   it('cerca e mostra "Terremoto" ma salva ed esporta "Earthquake"', async () => {
     initGameNames(italian);
@@ -38,7 +46,7 @@ describe('editor in italiano con i nomi del gioco', () => {
     const user = userEvent.setup();
     render(<App data={fixtureData} initialLang="it" />);
     await user.type(screen.getByLabelText('Aggiungi Pokémon'), 'Great Tusk{Enter}');
-    await user.click(within(screen.getByRole('group', { name: 'Lingua' })).getByRole('button', { name: 'EN' }));
+    await pickLang(user, 'English');
     const copied = spyClipboard();
     await user.click(screen.getByRole('button', { name: 'Export' }));
     expect(copied()).toMatch(/^Great Tusk/);
