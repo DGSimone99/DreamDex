@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { duelLog, LOST_FREE, memberRoles, openingOf, type BreakRoute, type BreakRow, type BreakStep, type ThreatRoles } from '../../engine/breakthrough';
 import type { EngineData } from '../../engine/data';
+import { DUO_LOST_FOR_ZERO } from '../../engine/clashRules';
 import { pairPlayLog } from '../../engine/pairBreak';
 import { battleAbility, battleSpecies, getMove, toID } from '../../engine/dex';
 import type { TeamRating } from '../../engine/rating';
@@ -206,7 +207,7 @@ function ThreatLine({ rating, row, noCost = false, anon = false, line }: { ratin
   const malus = malusOf(rating, row.species);
   const malusText = malus === null ? '' : t('meta.malus', { name: t('catalog.unanswered.name'), points: signed(-malus) });
   // Coi nomi, come la riga del piano sul desktop (2026-12-03, utente): "Perdi Kingambit · Iron Valiant la chiude al 97%"
-  const plan: PlanLine = line ?? { cost: lostWho(row.steps, row.pairs && row.routes[0] ? row.routes[0].shown ?? row.routes[0].lost : row.lost, anon, t, lang), left: elide(closerWho(row.steps[row.steps.length - 1], t)), costChange: null, leftChange: null };
+  const plan: PlanLine = line ?? { cost: lostWho(row.steps, row.pair ? row.routes[0]?.shown ?? row.routes[0]?.lost ?? DUO_LOST_FOR_ZERO : row.lost, anon, t, lang), left: elide(closerWho(row.steps[row.steps.length - 1], t)), costChange: null, leftChange: null };
   const chg = (c: Change | null) => (c ? `chg ${c}` : undefined);
   const score = Math.round(row.score);
   const tone = scoreTone(malus !== null, threatLevel(row, t, lang).tone);
@@ -334,7 +335,7 @@ function ThreatBody({ row, roles, team, data, heading: H, lead, score, stacked =
   // La strada di ogni membro, per posto nel team (`route.member` è il posto fra i membri conosciuti, come `roles.roles`)
   const routeOf = new Map<number, BreakRoute>();
   // Doppio (2026-12-06): due contro due, senza ruoli; `route.member` è il posto fra i membri conosciuti
-  const pairMode = !!row.pairs;
+  const pairMode = !!row.pair;
   const knownSlots = pairMode ? team.flatMap((set, slot) => (battleSpecies(set) ? [slot] : [])) : [];
   for (const route of row.routes) {
     const slot = pairMode ? knownSlots[route.member] : roles?.roles[route.member]?.slot;

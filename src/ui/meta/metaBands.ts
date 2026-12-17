@@ -52,12 +52,12 @@ export interface MemberSummary {
  */
 /**
  * Doppio (critique 2026-12-15): le minacce contro cui il membro è nella coppia migliore (`first`) e nella seconda coppia
- * (`second`), contro il compagno più frequente della minaccia: le stesse due coppie delle carte della Matchup (pairPick).
+ * (`second`): le stesse due coppie delle carte della Matchup (pairPick).
  */
 export function pairThreats(rows: BreakRow[], member: number): { first: string[]; second: string[] } {
   const first: string[] = [], second: string[] = [];
   for (const row of rows) {
-    const plays = row.pairs?.[0]?.pairs;
+    const plays = row.pair?.pairs;
     if (!plays?.length) continue;
     const pick = pairPick(plays);
     const has = (p: { a: number; b: number } | null) => !!p && (p.a === member || p.b === member);

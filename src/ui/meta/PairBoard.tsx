@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { breakScore, type BreakRow } from '../../engine/breakthrough';
-import { closerSeat, pairPick, seatsOf, type PairPlay, type PairSeat } from '../../engine/pairBreak';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { BreakRow } from '../../engine/breakthrough';
+import { closerSeat, pairPick, pairScore, seatsOf, type PairPlay, type PairSeat } from '../../engine/pairBreak';
 import type { ClashResult, PairLog } from '../../engine/pairClash';
 import type { TeamSet } from '../../engine/sets';
 import { useT } from '../../i18n/react';
@@ -8,20 +8,16 @@ import { Icon } from '../icons';
 import { hint } from '../MoveTip';
 import { Sprite } from '../Sprite';
 import { PokemonIcon } from '../PokemonName';
-import { BAND_OK } from './metaBands';
 import { PairTurnsModal } from './PairTurns';
 import { ThreatBanner } from './ThreatBanner';
 
 const pct = (hp: number) => Math.round(Math.max(0, Math.min(1, hp)) * 100);
 const cap = (text: string) => text.replace(/^./, c => c.toLocaleUpperCase());
-/** Il colore di un voto: come le fasce della scheda (sotto BAND_OK difficile, sotto 50 male). */
-const toneOf = (score: number) => (score >= BAND_OK ? 'good' : score >= 50 ? 'warn' : 'bad');
 
 /**
- * La scheda Matchup del doppio (2026-12-13, utente, mockup due-coppie-singolo E): il banner del singolo, sotto una
- * linguetta per ogni compagno della minaccia (quanto pesa e il voto contro di lui), poi le due coppie che fanno quel
- * voto (la prima, MIGLIORE, e la seconda senza membri in comune). Ogni coppia è una carta su due righe, una per posto in
- * campo: chi la manda KO (chiara) e il compagno (più scura, come la metà sinistra delle carte del singolo).
+ * La scheda Matchup del doppio (2026-12-13, utente, mockup due-coppie-singolo E): il banner del singolo, sotto il
+ * compagno con cui gioca la minaccia (uno solo dal 2026-12-17), poi le due coppie che fanno il voto (la prima, MIGLIORE,
+ * e la seconda senza membri in comune). Ogni coppia è una carta su due righe, una per posto in campo: chi la manda KO (chiara) e il compagno (più scura, come la metà sinistra delle carte del singolo).
  */
 /** Sotto questo voto (su 100) la coppia migliore la ferma solo "a malapena" (2026-12-14). */
 const BARELY = 15;
@@ -44,19 +40,14 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   turnsOf?: (partner: string | null, a: number, b: number) => { log: PairLog; result: ClashResult } | null;
 }) {
   const t = useT();
-  const id = useId();
-  const mates = row.pairs ?? [];
-  const [sel, setSel] = useState(0);
-  // Cambiata minaccia o team, si riparte dal compagno più frequente
-  useEffect(() => { setSel(0); }, [row]);
+  const mate = row.pair;
   // La coppia di cui si guardano i turni (col compagno della minaccia di quel momento)
   const [turns, setTurns] = useState<{ play: PairPlay; partner: string | null } | null>(null);
   const playTurns = useMemo(() => (turns && turnsOf ? () => turnsOf(turns.partner, turns.play.a, turns.play.b) : null), [turns, turnsOf]);
-  const mate = mates[Math.min(sel, mates.length - 1)];
   const pick = mate ? pairPick(mate.pairs) : { first: null, second: null, score: 0 };
   const found = [pick.first, pick.second].filter((p): p is PairPlay => !!p);
   // La coppia migliore la ferma, ma perdendo quasi tutto (voto sotto BARELY): "1 coppia" farebbe pensare a una risposta vera
-  const barely = !!pick.first && breakScore(pick.first.lost) < BARELY;
+  const barely = !!pick.first && pairScore(pick.first.lost) < BARELY;
   // I due posti in campo: quello di chi la manda KO prima (riga chiara), l'altro sotto. I nomi della coppia sono di chi parte
   const rowsOf = (p: PairPlay): [PairSeat, PairSeat] => { const seats = seatsOf(p), at = closerSeat(p); return [seats[at], seats[1 - at]]; };
   const firstOf = (p: PairPlay) => names[rowsOf(p)[0].start];
@@ -141,20 +132,11 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   return (
     <div className={`ma-part rc-board pb-board${sheet ? ' in-sheet' : ''}`}>
       <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sum} stop={stop} back={back} sheet={sheet} />
-      {mates.length > 0 && (
+      {mate?.partner && (
         <div className="pb-mates">
-          <span className="pb-mates-t" id={id}>{t('meta.pairs.with')}</span>
-          <div className="pb-seg" role="group" aria-labelledby={id}>
-            {mates.map((m, k) => (
-              <button key={m.partner ?? k} type="button" aria-pressed={k === sel} onClick={() => setSel(k)}
-                aria-label={t('meta.pairs.tab', { name: m.partner ?? '', w: Math.round(m.weight * 100), score: Math.round(m.score) })}>
-                {m.partner && <span className="pb-ico"><PokemonIcon name={m.partner} /></span>}
-                <span className="pb-nm">{m.partner}</span>
-                <span className="pb-w"><span className="pb-w-t">{t('meta.pairs.usage')}</span> {Math.round(m.weight * 100)}%</span>
-                <span className={`pb-v tone-${toneOf(m.score)}`}>{Math.round(m.score)}</span>
-              </button>
-            ))}
-          </div>
+          <span className="pb-mates-t">{t('meta.pairs.with')}</span>
+          <span className="pb-ico"><PokemonIcon name={mate.partner} /></span>
+          <b className="pb-nm">{mate.partner}</b>
         </div>
       )}
       <div className="rc-wrap">

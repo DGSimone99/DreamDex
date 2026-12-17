@@ -16,8 +16,8 @@ import type { TeamSet } from './sets';
  * È un modello, non una partita: l'avversario non cambia Pokémon e nessuno prevede le mosse dell'altro.
  */
 
-/** Il punteggio contro una minaccia dai membri persi: 100 fino a LOST_FREE, 0 da LOST_FOR_ZERO, in mezzo in linea. */
-export const breakScore = (lost: number): number => 100 * (1 - Math.min(1, Math.max(0, lost - LOST_FREE) / (LOST_FOR_ZERO - LOST_FREE)));
+/** Il punteggio contro una minaccia dai membri persi: 100 fino a LOST_FREE, 0 da `zero` (nel doppio DUO_LOST_FOR_ZERO), in mezzo in linea. */
+export const breakScore = (lost: number, zero = LOST_FOR_ZERO): number => 100 * (1 - Math.min(1, Math.max(0, lost - LOST_FREE) / (zero - LOST_FREE)));
 /**
  * Il voto contro una minaccia (le strade, 2026-12-01, utente): 70% la media delle giocate con ognuno dei membri già in
  * campo quando lei entra, 20% la seconda strada migliore, 10% la terza. Le altre strade premiano chi ha più risposte (un
@@ -27,7 +27,7 @@ export const breakScore = (lost: number): number => 100 * (1 - Math.min(1, Math.
 export const ROUTE_WEIGHTS = { front: 0.7, second: 0.2, third: 0.1 } as const;
 export function routeScore(front: number[], routes: number[]): number {
   const avg = front.length ? front.reduce((acc, lost) => acc + breakScore(lost), 0) / front.length : 0;
-  const others = routes.map(breakScore).sort((a, b) => b - a);
+  const others = routes.map(lost => breakScore(lost)).sort((a, b) => b - a);
   return ROUTE_WEIGHTS.front * avg + ROUTE_WEIGHTS.second * (others[1] ?? 0) + ROUTE_WEIGHTS.third * (others[2] ?? 0);
 }
 /** Chi agisce nel diario: il membro del team o la minaccia. */
@@ -105,7 +105,10 @@ export interface BreakRow {
   species: string;
   set: TeamSet;
   weight: number;
-  /** Membri persi contro la minaccia col gioco migliore del team (KO più la vita persa da chi la chiude). */
+  /**
+   * Membri persi contro la minaccia col gioco migliore del team (KO più la vita persa da chi la chiude). Nel doppio si
+   * ricava dal voto, sulla stessa scala: LOST_FOR_ZERO vuol dire senza risposta (i membri veri sono in `routes` e `pair`).
+   */
   lost: number;
   /** 0–100: fino a LOST_FREE membri persi 100, LOST_FOR_ZERO membri persi 0 (breakScore). */
   score: number;
@@ -115,11 +118,11 @@ export interface BreakRow {
   front: number[];
   /** Le strade: per ogni membro che la chiude (posto fra i membri conosciuti), il costo e la giocata; dalla più economica. */
   routes: BreakRoute[];
-  /** Solo doppio: il compagno più frequente della minaccia (quello delle strade mostrate), e i risultati contro ogni suo compagno. */
+  /** Solo doppio: il compagno con cui gioca la minaccia, e i risultati delle coppie del team contro di loro. */
   partner?: string;
-  pairs?: PairRow[];
+  pair?: PairRow;
 }
-/** `shown` (doppio): i membri persi davvero, da mostrare; `lost` è quello del voto (il danno del compagno della minaccia pesa metà). */
+/** `shown` (doppio): i membri persi davvero, da mostrare; `lost` è quello del voto (col costo del muro). */
 export interface BreakRoute { member: number; species: string; lost: number; shown?: number; steps: BreakStep[]; options: RouteOption[] }
 /**
  * Come entra chi la chiude (2026-12-01, utente: "chi c'era prima"): 'direct' nessuno prima (entra sotto il colpo o è già

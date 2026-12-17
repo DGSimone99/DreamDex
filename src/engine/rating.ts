@@ -721,7 +721,7 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
     // sfondamento) è senza risposta. Nel Meta da solo valeva meno di un punto: troppo poco per un team che non lo ferma.
     // Con le strade (2026-12-01) il voto della minaccia mescola altre giocate: il malus guarda la giocata migliore
     ...(complete && breakthrough ? breakthrough.rows.filter(row => row.lost >= LOST_FOR_ZERO) : []).map(row => ({
-      text: t(lang, 'rating.redundancy.unansweredBreak', { species: row.species }),
+      text: row.pair ? t(lang, 'rating.redundancy.unansweredPair', { species: row.species, partner: row.pair.partner ?? '' }) : t(lang, 'rating.redundancy.unansweredBreak', { species: row.species }),
       points: UNANSWERED_META_POINTS, catalog: 'unanswered' as const, key: `unanswered:meta:${row.species}`,
     })),
   ];

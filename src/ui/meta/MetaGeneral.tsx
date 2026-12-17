@@ -58,7 +58,7 @@ export function MetaGeneral({ rating, ctx }: { rating: TeamRating; ctx: AreaCont
   const onPick = ctx.openFocus ? (p: MetaPiece) => { if (p.threats[0]) openThreat(p.threats[0].species); } : undefined;
   // Doppio (2026-12-06): niente ruoli; la barra del membro conta le minacce contro cui è nella coppia migliore e (critique
   // 2026-12-15: un pezzo solo non diceva niente) nella seconda coppia, le due delle carte della Matchup
-  const pairMode = rows.some(r => !!r.pairs);
+  const pairMode = rows.some(r => !!r.pair);
   const knownSlots = ctx.team.flatMap((set, slot) => (battleSpecies(set) ? [slot] : []));
   const pairStops = (m: MemberSummary) => (knownSlots.indexOf(m.slot) < 0 ? { first: [], second: [] } : pairThreats(rows, knownSlots.indexOf(m.slot)));
   const rolePieces = (m: MemberSummary): MetaPiece[] => pairMode

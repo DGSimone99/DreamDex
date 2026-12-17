@@ -8,7 +8,7 @@ import type { TeamSet } from './sets';
 import {
   afterHit, clampStage, dropImmune, holdsChoice, holdsSash, ifAttacked, multiHit, NO_INTIMIDATE, NO_STATUS, parSpeed, pranksterBlocked, PROTECT_MOVES,
   sleepTurns, stage, STATUS_MOVES, statusCut as statusCutOf, statusLands, tauntImmune, type StatusKind,
-  hitsOf, transformedSet, trueBoosts, fieldTurns, knockedAttack, knockedDefense, moveSelfLoss, PHAZE_MOVES, phazeFails, RECOVERY_PRESSURE, removableItem, SEED_TICK, sustainOf, toxicTick, touchOf, touchProof, LOST_FOR_ZERO, REGENERATOR, STALL_COST,
+  DUO_LOST_FOR_ZERO, hitsOf, transformedSet, trueBoosts, fieldTurns, knockedAttack, knockedDefense, moveSelfLoss, PHAZE_MOVES, phazeFails, RECOVERY_PRESSURE, removableItem, SEED_TICK, sustainOf, toxicTick, touchOf, touchProof, LOST_FOR_ZERO, REGENERATOR, STALL_COST,
   REDIRECT_MOVES, RESIST_BERRIES, PINCH_HEAL_BERRIES, PINCH_BOOST_BERRIES, isClashBerry,
 } from './clashRules';
 import { setupBoosts } from './setupBoosts';
@@ -94,11 +94,11 @@ export interface SidePlan {
 export interface ClashResult {
   /** La minaccia (foes[0]) è caduta entro PAIR_TURNS. */
   stopped: boolean;
-  /** Membri persi da mine fino alla caduta della minaccia (KO = 1, altrimenti la vita persa); 2 se non fermata. */
+  /** Membri persi da mine fino alla caduta della minaccia (KO = 1, altrimenti la vita persa); 2 se non fermata (3 con `duo`). */
   lost: number;
   /**
-   * I membri persi davvero, da mostrare (2026-12-15, utente: due KO devono dire 2): come `lost` ma senza lo sconto sul danno
-   * del compagno della minaccia (`mateWeight`) e senza il costo del muro, e anche quando non la ferma. `lost` resta per il voto.
+   * I membri persi davvero, da mostrare (2026-12-15, utente: due KO devono dire 2): come `lost` ma senza il
+   * costo del muro, e anche quando non la ferma. `lost` resta per il voto.
    */
   shownLost?: number;
   /** Vita rimasta (0–1) ai due di mine, nell'ordine dato. */
@@ -181,17 +181,12 @@ export interface ClashSetup {
    */
   bench?: TeamSet[];
   /**
-   * La riserva del meta (2026-12-10, utente): entra a fine turno al posto del compagno della minaccia se cade (la minaccia
-   * caduta chiude lo scontro). Senza, nessuno li sostituisce.
+   * Coppia vera (2026-12-17, utente: "andare di coppie più che Pokémon singoli"): i due del meta contano alla pari, lo
+   * scontro è vinto quando sono caduti tutti e due (si finisce il turno). Dalla panchina entra una riserva sola, la migliore
+   * in quel momento, e si perde quando cadono tutti e tre i nostri. Il meta non ha riserve: chi ha Parting Shot abbassa le
+   * statistiche e resta in campo, U-turn e simili sono colpi normali.
    */
-  foeBench?: TeamSet | null;
-  /**
-   * Dopo il KO della minaccia (prova 2026-12-10, utente): senza, lo scontro finisce nell'istante in cui cade; 0 finisce il
-   * turno in corso (chi doveva ancora muovere muove); n gioca anche n turni dopo. I membri persi contano fino alla fine.
-   */
-  after?: number;
-  /** Prova 2026-12-10 (utente): la vita che il compagno della minaccia (posto 3) toglie ai nostri pesa così nei membri persi (la vita vera resta intera). */
-  mateWeight?: number;
+  duo?: boolean;
   /**
    * Singolo (2026-12-09, utente): il primo dei nostri entra in campo sulla minaccia e prende il suo colpo (o, se lei apre
    * con lo stato o il potenziamento, entra illeso). Nel doppio la coppia parte già in campo.
@@ -358,6 +353,8 @@ interface Fighter {
   afterYou: boolean; wide: boolean;
   /** Encore e Substitute (2026-12-11): mai con uno strumento Scelta. */
   encore: boolean; sub: boolean;
+  /** Ha una mossa che toglie metà della vita che resta; il suo strumento reagisce al tipo del colpo (bacche di resistenza, Weakness Policy, Kee, Maranga). */
+  halving: boolean; reacts: boolean;
 }
 
 /**
@@ -380,6 +377,8 @@ interface Arena {
   info(a: number, idx: number, d: number): { type: string; superEffective: boolean };
   /** La stessa Arena con un altro meteo e terreno (chi entra porta il suo, 2026-12-09): tenuta in memoria. */
   variant(conditions: FieldCondition[]): Arena;
+  /** Il lottatore numero `id` seduto al posto `p` (0–3): la sua scheda con quel posto, fatta una volta e mai cambiata. */
+  seat(id: number, p: number): Fighter;
 }
 
 /** Le mosse che mettono ogni meteo e terreno; un portatore finto per ognuno, per la velocità sotto quel campo (fieldSpeed). */
@@ -415,10 +414,8 @@ function withoutFieldMoves(set: TeamSet): TeamSet {
 const lastIn = (setup: ClashSetup): number => (setup.mine[1] || setup.foes[1] ? -1 : setup.entry || setup.free ? 0 : 2);
 
 function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
-  const sets = [setup.mine[0], setup.mine[1], setup.foes[0], setup.foes[1], ...(setup.bench ?? []), ...(setup.foeBench ? [setup.foeBench] : [])];
-  /** Il posto della riserva del meta nelle tabelle (dopo la nostra panchina), o -1. */
-  const foeAt = setup.foeBench ? sets.length - 1 : -1;
-  const sideAt = (at: number): 0 | 1 => (at === 2 || at === 3 || at === foeAt ? 1 : 0);
+  const sets = [setup.mine[0], setup.mine[1], setup.foes[0], setup.foes[1], ...(setup.bench ?? [])];
+  const sideAt = (at: number): 0 | 1 => (at === 2 || at === 3 ? 1 : 0);
   const last = lastIn(setup);
   // Meteo e terreno: solo dei quattro in campo. Nel singolo vince chi è entrato per ultimo (2026-12-10, dal singolo vecchio);
   // in doppio, fra due dello stesso genere, resta quello del più lento (a pari, il nostro)
@@ -472,6 +469,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
     const regen = ability === 'regenerator';
     const rocks = setup.rocks && sideAt(at) === 0 ? sustainParts(plain, 1, setup.remover ?? null, conditions).rocks : 0;
     return {
+      halving: attacks.some(a => a.halves), reacts: item in RESIST_BERRIES || item === 'weaknesspolicy' || item === 'keeberry' || item === 'marangaberry',
       pivotStatus: moves.find(m => m === 'teleport' || m === 'partingshot') ?? null,
       pivots: moves.some(m => m === 'teleport' || m === 'partingshot') || attacks.some(a => a.pivot),
       copies, firstHit: FIRST_HIT_ABILITIES.has(ability) || item === 'airballoon',
@@ -524,7 +522,8 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
       if (fighterParts.size >= FIGHTER_LIMIT) fighterParts.clear();
       fighterParts.set(key, base);
     }
-    return { ...base, id: at, at, side, slot: (at > 3 ? 0 : at % 2) as 0 | 1, atk: 0, spa: 0, noTaunt: tauntImmune(base.set, at < 4 ? sets[at ^ 1] : null) };
+    const stays = !!setup.duo && side === 1 && base.attacks.some(a => a.spare);
+    return { ...base, ...(stays ? { attacks: base.attacks.map(a => (a.spare ? { ...a, spare: false } : a)) } : {}), id: at, at, side, slot: (at > 3 ? 0 : at % 2) as 0 | 1, atk: 0, spa: 0, noTaunt: tauntImmune(base.set, at < 4 ? sets[at ^ 1] : null) };
   });
   // Intimidate: all'inizio, sui due avversari. Nel singolo solo quello di chi entra per ultimo: l'altro era già in campo
   for (const f of fighters.slice(0, 4)) {
@@ -635,7 +634,9 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
     return value;
   };
   const variants = new Map<string, Arena>();
-  const self: Arena = { fighters, conditions, psychic: conditions.includes('psychicterrain'), dmg, pick, hurtsAlly, zdmg, info,
+  const seats: (Fighter | undefined)[] = new Array(n * 4);
+  const seat = (id: number, p: number): Fighter => (seats[id * 4 + p] ??= { ...fighters[id]!, at: p, slot: (p % 2) as 0 | 1, side: p >= 2 ? 1 : 0 });
+  const self: Arena = { fighters, seat, conditions, psychic: conditions.includes('psychicterrain'), dmg, pick, hurtsAlly, zdmg, info,
     variant: (next: FieldCondition[]) => {
       const key = [...next].sort().join(',');
       if (key === [...conditions].sort().join(',')) return self;
@@ -676,7 +677,7 @@ const wonderId = (w: ClashSetup['wonder']) => {
 const arenaFor = (setup: ClashSetup): Arena => {
   let arena = arenas.get(setup);
   if (arena) return arena;
-  if (setup.mine[0] && setup.foes[0] && !setup.mine[1] && !setup.foes[1] && !setup.bench?.length && !setup.foeBench) {
+  if (setup.mine[0] && setup.foes[0] && !setup.mine[1] && !setup.foes[1] && !setup.bench?.length) {
     const key = `${setKey(setup.mine[0])}|${setKey(setup.foes[0])}|${lastIn(setup)}|${setup.rocks ? 1 : 0}|${setup.remover ?? ''}|${setup.tera ? 1 : 0}|${wonderId(setup.wonder)}`;
     arena = twins.get(key);
     if (!arena) {
@@ -710,7 +711,7 @@ const PLAN_SHARE_LIMIT = 50_000;
 function sharedPlans(setup: ClashSetup, side: 0 | 1): SidePlan[] {
   const num = (set: TeamSet | null | undefined) => (set ? setNum(set) : '-');
   const key = `${side}|${setup.helps ? 1 : 0}|${lastIn(setup)}|${setup.tera ? 1 : 0}|${num(setup.mine[0])},${num(setup.mine[1])},${num(setup.foes[0])},${num(setup.foes[1])}`
-    + `|${side === 0 ? setup.bench?.length ?? 0 : setup.foeBench ? 1 : 0}`;
+    + `|${side === 0 ? setup.bench?.length ?? 0 : setup.duo ? 1 : 0}`;
   let plans = planShare.get(key);
   if (!plans) {
     if (planShare.size >= PLAN_SHARE_LIMIT) planShare.clear();
@@ -734,13 +735,11 @@ function plansFor(setup: ClashSetup, side: 0 | 1): SidePlan[] {
   if (!setup.helps) return base;
   // Il cambio al turno 1: ognuno dei nostri in campo con ognuno della panchina
   const bench = side === 0 ? setup.bench?.length ?? 0 : 0;
-  // Il meta (2026-12-11, utente): il compagno della minaccia può lasciare il posto alla riserva, come facciamo noi (meteo,
-  // Intimidate di nuovo); la minaccia non esce mai
-  const foeSwap = side === 1 && !!setup.foeBench;
-  const outs = (f: Fighter): number[] => (side === 0 ? Array.from({ length: bench }, (_, to) => to) : foeSwap && f.slot === 1 ? [0] : []);
+  // Il meta non cambia mai. Coppia vera: Parting Shot senza nessuno che entri (abbassa le statistiche e resta)
+  const stays = (f: Fighter) => side === 1 && !!setup.duo && f.pivotStatus === 'partingshot' && !f.attacks.some(a => a.pivot);
+  const outs = (f: Fighter): number[] => (side === 0 ? Array.from({ length: bench }, (_, to) => to) : stays(f) ? [0] : []);
   // Al turno 1 o 2, solo col pivot (chi ha U-turn, Teleport, Parting Shot…): si esce dal campo solo cadendo o così
-  // (2026-12-14, utente: "il cambio è solo se cade o in caso di pivot", prima per il compagno della minaccia, poi anche per
-  // noi; il cambio gratis a inizio turno faceva valere sempre la riserva, e ogni compagno dava lo stesso voto)
+  // (2026-12-14, utente: "il cambio è solo se cade o in caso di pivot")
   const swaps: SidePlan[] = own.flatMap(f => (f && f.pivots ? outs(f).flatMap(to => ([1, 2] as const).flatMap(turn =>
     [true].map((pivot): SidePlan => ({ target: 'first', allyHit: 'avoid', swap: { slot: f.slot, to, turn, ...(pivot ? { pivot } : {}) } })))) : []));
   // Chi ha uno strumento Scelta resterebbe bloccato sulla mossa d'aiuto: attacca e basta
@@ -774,21 +773,31 @@ function plansFor(setup: ClashSetup, side: 0 | 1): SidePlan[] {
   const encores: (0 | 1 | undefined)[] = [undefined, ...(opp.some(o => statusUser(o)) ? users(f => f.encore) : [])];
   const subs: (0 | 1 | undefined)[] = [undefined, ...users(f => f.sub)];
   const helped: SidePlan[] = [];
-  for (const b of base) for (const fo of fake) for (const re of redirect) for (const tw of tailwind) for (const tr of trickRoom) for (const sc of screen) for (const fi of fields) for (const su of setupBy) for (const ta of taunts) for (const st of statuses) for (const db of debuffs) for (const we of wears) for (const kn of knocks) for (const sp of supports) for (const wi of wides) for (const en of encores) for (const sb of subs) {
-    if (wi === undefined && en === undefined && sb === undefined && !fo && re === undefined && tw === undefined && tr === undefined && sc === undefined && fi === undefined && su === undefined && !ta && !st && db === undefined && we === undefined && kn === undefined && sp === undefined) continue;
-    // Un Pokémon, una cosa al turno 1 (chi devia i colpi lo fa a ogni turno e non fa altro)
-    const busy = [fo?.user, re, tw, tr, sc, fi, su, ta?.user, st?.user, db, kn, sp, wi, en, sb].filter(x => x !== undefined);
-    if (new Set(busy).size !== busy.length) continue;
-    helped.push({ ...b, ...(fo ? { fakeOut: fo } : {}), ...(re !== undefined ? { redirect: re } : {}), ...(tw !== undefined ? { tailwind: tw } : {}), ...(tr !== undefined ? { trickRoom: tr } : {}),
-      ...(sc !== undefined ? { screen: sc } : {}), ...(fi !== undefined ? { field: fi } : {}), ...(su !== undefined ? { setup: su } : {}), ...(ta ? { taunt: ta } : {}), ...(st ? { status: st } : {}), ...(db !== undefined ? { debuff: db } : {}), ...(we !== undefined ? { wear: we } : {}), ...(kn !== undefined ? { knock: kn } : {}), ...(sp !== undefined ? { support: sp } : {}), ...(wi !== undefined ? { wide: wi } : {}), ...(en !== undefined ? { encore: en } : {}), ...(sb !== undefined ? { sub: sb } : {}) });
-  }
+  // Ogni scelta con le sue possibilità (la prima è "niente"): si combinano tutte, nell'ordine dell'elenco. Si tengono solo
+  // quelle che questo lato ha davvero (2026-12-17, velocità)
+  const choices = ([['fakeOut', fake], ['redirect', redirect], ['tailwind', tailwind], ['trickRoom', trickRoom], ['screen', screen], ['field', fields], ['setup', setupBy], ['taunt', taunts], ['status', statuses],
+    ['debuff', debuffs], ['wear', wears], ['knock', knocks], ['support', supports], ['wide', wides], ['encore', encores], ['sub', subs]] as [keyof SidePlan, (0 | 1 | { user: 0 | 1 } | undefined)[]][]).filter(([, list]) => list.length > 1);
+  const combine = (plan: SidePlan, k: number, busy: number, any: boolean) => {
+    if (k === choices.length) { if (any) helped.push(plan); return; }
+    const [key, list] = choices[k];
+    for (const x of list) {
+      if (x === undefined) { combine(plan, k + 1, busy, any); continue; }
+      // Un Pokémon, una cosa al turno 1 (chi devia i colpi lo fa a ogni turno e non fa altro); il logoramento viene dopo
+      const bit = key === 'wear' ? 0 : 1 << (typeof x === 'object' ? x.user : x);
+      if (!(busy & bit)) combine({ ...plan, [key]: x }, k + 1, busy | bit, true);
+    }
+  };
+  for (const b of base) combine(b, 0, 0, false);
   // Prima i piani con un aiuto solo, poi quelli che ne combinano di più: se si taglia, restano i più semplici
   const count = (p: SidePlan) => [p.fakeOut, p.redirect, p.tailwind, p.trickRoom, p.screen, p.field, p.setup, p.taunt, p.status, p.debuff, p.wear, p.knock, p.swap, p.support, p.wide, p.encore, p.sub].filter(x => x !== undefined).length;
   // Chi mette lo schermo o il meteo al turno 1 e poi esce al turno 2 (il campo si paga, dal singolo)
   const carried = helped.filter(p => (p.screen ?? p.field) !== undefined && (p.screen === undefined || p.field === undefined)
     && [p.fakeOut, p.redirect, p.tailwind, p.trickRoom, p.setup, p.taunt, p.status, p.debuff, p.wear, p.knock, p.support, p.wide, p.encore, p.sub].every(x => x === undefined));
+  // Coppia vera: Fake Out al turno 1 e Parting Shot al turno 2 (Incineroar)
+  const opened = helped.filter(p => p.fakeOut && count(p) === 1 && own[p.fakeOut.user] && stays(own[p.fakeOut.user]!));
+  helped.push(...opened.flatMap(p => swaps.filter(x => x.swap!.slot === p.fakeOut!.user && x.swap!.turn === 2).map(x => ({ ...p, swap: x.swap }))));
   helped.push(...swaps, ...carried.flatMap(p => swaps.filter(x => x.swap!.slot === (p.screen ?? p.field) && x.swap!.turn === 2).map(x => ({ ...p, swap: x.swap }))));
-  let extra = helped.map((p, k) => ({ p, k })).sort((x, y) => count(x.p) - count(y.p) || x.k - y.k).map(x => x.p);
+  let extra = helped.map((p, k) => ({ p, k, n: count(p) })).sort((x, y) => x.n - y.n || x.k - y.k).map(x => x.p);
   const room = PLAN_LIMIT - base.length;
   if (extra.length > room) extra = extra.filter(p => p.allyHit !== 'hurt');
   if (extra.length > room) extra = extra.filter(p => p.target !== 'second');
@@ -815,42 +824,82 @@ const MEND_BOTH = new Set(['lifedew', 'lunarblessing']);
 /** Le azioni che Taunt ferma. */
 const isStatus = (k: number) => k === K_ENCORE || k === K_SUB || k === K_AFTER || k === K_WIDE || k === K_HELP || k === K_COACH || k === K_MEND || k === K_FIELD || k === K_PIVOT || k === K_PROTECT || k === K_REDIRECT || k === K_TAILWIND || k === K_ROOM || k === K_SCREEN || k === K_SETUP || k === K_TAUNT || k === K_STATUS;
 
-/** Un solo scontro, coi due piani dati. */
-export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, start?: ClashStart): ClashResult {
-  let arena = arenaFor(setup);
-  const base = arena;
+/** I posti degli avversari di ogni lato. */
+const FOES = [[2, 3], [0, 1]] as const;
+
+/**
+ * Com'era la lotta quando uno dei nostri è caduto e si è scelto chi entra (2026-12-17, velocità): quello che serve a
+ * `entryCost` per dire quanto costerebbe far entrare un altro, e il costo di chi è entrato (`top`).
+ */
+interface EntryScene {
+  /** Il numero dell'avversario contro cui si sceglie, la sua vita, i suoi potenziamenti e la sua velocità. */
+  foe: number; hp: number; ups: number; speed: number;
+  /** Il meteo e il terreno; Tailwind dalla nostra parte; Trick Room dal turno dopo. */
+  field: FieldCondition[]; wind: boolean; room: boolean;
+  /** Le sue difese, i suoi cali e i suoi stati, sui colpi fisici e speciali. */
+  guardP: number; guardS: number; weakP: number; weakS: number; cutP: number; cutS: number;
+  top: number;
+}
+/** Quanto costa far entrare `b` (con la vita `life`) in quella scena: la vita persa per mandare KO l'avversario; se non ce la fa, 1 più la vita che gli lascia. */
+function entryCost(arena: Arena, b: Fighter, life: number, c: EntryScene): number {
+  const out = arena.pick(b.id, c.foe, false, false);
+  const dealt = out ? arena.dmg(b.id, out.idx, c.foe, false) / (b.unaware ? 1 : out.physical ? c.guardP : c.guardS) : 0;
+  const back = arena.pick(c.foe, b.id, false, false, c.ups);
+  const taken = back ? arena.dmg(c.foe, back.idx, b.id, false, c.ups) * (back.physical ? c.weakP : c.weakS) * (back.physical ? c.cutP : c.cutS) : 0;
+  const tk = dealt > EPS ? Math.ceil(c.hp / dealt) : Infinity, tb = taken > EPS ? Math.ceil(life / taken) : Infinity;
+  const s = b.speed * (c.wind ? 2 : 1);
+  const first = c.room ? s < c.speed : s > c.speed;
+  const wins = first ? tk <= tb : tk < tb;
+  return wins ? taken * (first ? tk - 1 : tk) : 1 + (tb === Infinity ? c.hp : Math.max(0, c.hp - dealt * (first ? tb : tb - 1)));
+}
+
+/**
+ * Il tavolo su cui si giocano gli scontri (2026-12-17, velocità): le funzioni e gli elenchi dello stato si creano una volta
+ * sola e ogni scontro li rimette a zero (`reset`). Prima nascevano da capo a ogni scontro, decine di migliaia di volte a
+ * voto. Uno scontro per volta: non si può giocarne uno dentro un altro.
+ */
+function makeTable() {
+  let setup!: ClashSetup;
+  let start: ClashStart | undefined;
+  let arena!: Arena, base!: Arena;
   /** Lo schermo vale metà in singolo, un terzo in meno in doppio. */
-  const screenCut = setup.mine[1] || setup.foes[1] ? SCREEN_CUT : SCREEN_CUT_SINGLES;
+  let screenCut = 1;
   /** Il meteo e il terreno di adesso: chi entra porta il suo al posto di quello dello stesso genere (dal singolo). */
-  let field = arena.conditions;
+  let field: FieldCondition[] = [];
   /** I quattro in campo, per posto (0 e 1 mine, 2 la minaccia, 3 il suo compagno): chi entra dalla panchina prende il posto di chi è caduto. */
-  const F = arena.fighters.slice(0, 4);
-  const left = arena.fighters.slice(4, 4 + (setup.bench?.length ?? 0)) as Fighter[];
-  /** La riserva del meta, finché non entra. */
-  let foeLeft: Fighter | null = setup.foeBench ? arena.fighters[arena.fighters.length - 1] : null;
-  /** I turni in più dopo il KO della minaccia; il turno in cui è caduta (0 = in piedi) e chi l'ha chiusa. */
-  const after = setup.after ?? -1;
+  const F: (Fighter | null)[] = [null, null, null, null];
+  let left: Fighter[] = [];
+  /** Il turno in cui la minaccia è caduta (-1 = in piedi) e chi l'ha chiusa. */
   let down = -1;
   let downBy: 0 | 1 | null = null;
-  /** La minaccia è appena caduta: lo segna (una volta sola); true se lo scontro finisce adesso (senza turni in più). */
+  /** Coppia vera: per vincere devono cadere tutti e due (se la minaccia ha un compagno), e si finisce il turno. */
+  let duo = false;
+  /** I membri persi che valgono zero: con una coppia vera tre, i due in campo e la riserva. */
+  let zeroAt = LOST_FOR_ZERO;
+  const foesDown = () => hp[2] <= EPS && (!duo || hp[3] <= EPS);
+  /** Quanta vita resta alla minaccia (coppia vera: la media dei due). */
+  const foeHp = () => (duo && F[3] ? (Math.max(0, hp[2]) + Math.max(0, hp[3])) / 2 : Math.max(0, hp[2]));
+  /** La minaccia è appena caduta: lo segna (una volta sola); true se lo scontro finisce adesso (senza finire il turno). */
   const fell = (turn: number, closer: 0 | 1 | null): boolean => {
     if (down < 0) { down = turn; downBy = closer; }
-    return after < 0;
+    return !duo;
   };
   const dmgP = (a: number, idx: number, d: number, many: boolean, ups = 0) => arena.dmg(F[a]!.id, idx, F[d]!.id, many, ups, hp[d] >= 1 - EPS);
   const pickP = (a: number, d: number, many: boolean, noAlly: boolean, ups = 0) => arena.pick(F[a]!.id, F[d]!.id, many, noAlly, ups, F[a ^ 1]?.id ?? -1);
   const hurtsP = (a: number) => arena.hurtsAlly(F[a]!.id, F[a ^ 1]?.id ?? -1);
   /** I membri di mine già usciti (caduti): ognuno conta 1 nei membri persi. */
-  let spent = 0;
-  /** Quanti dei nostri sono davvero caduti e usciti (spent li conta col peso del compagno). */
   let gone = 0;
-  const plans = [mine, foes];
-  const hp = [F[0] ? 1 : 0, F[1] ? 1 : 0, F[2] ? 1 : 0, F[3] ? 1 : 0];
+  const plans: SidePlan[] = [];
+  const hp = [0.5, 0, 0, 0];
   /** Il diario (solo singolo, solo per la scheda Meta): gli eventi del nostro al posto 0 e della minaccia al posto 2. */
-  const L = start?.log && !setup.mine[1] && !setup.foes[1] ? start.log : undefined;
-  const roll = start?.roll;
-  const PL = start?.pairLog;
-  if (PL) PL.start = [0, 1, 2, 3].map(q => F[q]?.set.species ?? '');
+  let L: DuelLog | undefined;
+  let roll: ClashStart['roll'];
+  let PL: PairLog | undefined;
+  /** Si sta scrivendo un diario. */
+  let logging = false;
+  /** Come la partita ha usato la panchina: chi è entrato (un bit per posto in panchina) e ogni scelta di chi far entrare. */
+  let called = 0;
+  let scenes: EntryScene[] | null = null;
   const said = (at: number) => (PL ? true : !!L && (at === 0 || at === 2));
   const sideOf = (at: number): DuelSide => (at === 2 ? 'foe' : 'me');
   const life = () => ({ meHp: Math.max(0, hp[0]), foeHp: Math.max(0, hp[2]) });
@@ -901,7 +950,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   const prioWall = (t: number): boolean => !!F[t] && (PRIO_WALLS.has(F[t]!.ability) || (!!F[t ^ 1] && hp[t ^ 1] > EPS && PRIO_WALLS.has(F[t ^ 1]!.ability)));
   /** Su chi usare Encore: l'avversario in piedi che al turno prima ha fatto una mossa che non attacca (prima la minaccia); -1 nessuno. */
   const encoreAim = (at: number): number => {
-    for (const q of F[at]!.side === 0 ? [2, 3] : [0, 1]) if (F[q] && hp[q] > EPS && NOT_ATTACK.has(lastDone[q]) && encoreUntil[q] < nowTurn) return q;
+    for (const q of FOES[F[at]!.side]) if (F[q] && hp[q] > EPS && NOT_ATTACK.has(lastDone[q]) && encoreUntil[q] < nowTurn) return q;
     return -1;
   };
   /** Chi ha Helping Hand dal compagno in questo turno (un bit per posto). */
@@ -915,28 +964,19 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     if (f.mend && (MEND_BOTH.has(f.mend) ? (1 - hp[at]) + (1 - hp[m]) >= 0.5 - EPS : hp[m] <= 0.5 + EPS)) return K_MEND;
     if (turn === 1 && f.coach) return K_COACH;
     // After You se il compagno muoverebbe dopo almeno un avversario
-    if (f.afterYou && (f.side === 0 ? [2, 3] : [0, 1]).some(q => F[q] && hp[q] > EPS && (roomNow ? speedOf(q) > speedOf(m) : speedOf(q) < speedOf(m)) === false)) return K_AFTER;
+    if (f.afterYou && FOES[f.side].some(q => F[q] && hp[q] > EPS && (roomNow ? speedOf(q) > speedOf(m) : speedOf(q) < speedOf(m)) === false)) return K_AFTER;
     if (f.helping) return K_HELP;
     return K_NONE;
   };
   const speedUp = (at: number) => stage(clampStage((F[at]!.setup?.spe ?? 0) * boosted[at])) / (knocked[at] && F[at]!.item === 'choicescarf' ? 1.5 : 1);
   /** Chi dei nostri è uscito col cambio: la vita con cui rientrerebbe, e quanta ne ha persa (conta finché non rientra). */
-  const benchHp = new Map<number, number>();
+  const benchHp: number[] = [];
   const away = new Map<number, number>();
-  /** La vita tolta ai nostri dal compagno della minaccia (per membro): nei membri persi pesa `mateWeight` (2026-12-10). */
-  const mateCut = 1 - (setup.mateWeight ?? 1);
-  const mateHit = new Map<number, number>();
-  const eased = (id: number, loss: number) => (mateCut > 0 ? Math.max(0, loss - mateCut * (mateHit.get(id) ?? 0)) : loss);
-  const awayLoss = () => { let total = 0; for (const [id, v] of away) total += eased(id, v); return total; };
-  /** I membri persi davvero (vedi ClashResult.shownLost): chi è caduto, la vita persa da chi è in campo e da chi è uscito. */
-  const realLost = () => {
-    let total = gone;
-    for (const p of [0, 1]) if (F[p]) total += hp[p] > EPS ? Math.max(0, 1 - hp[p] - (F[p]!.regen ? REGENERATOR : 0)) : 1;
-    for (const v of away.values()) total += v;
-    return total;
-  };
+  const awayLoss = () => { let total = 0; if (away.size) for (const v of away.values()) total += v; return total; };
   // Regenerator (dal singolo): chi resta in piedi recupera un terzo quando esce, alla fine
-  const onField = (p: number) => (!F[p] ? 0 : eased(F[p]!.id, hp[p] > EPS ? Math.max(0, 1 - hp[p] - (F[p]!.regen ? REGENERATOR : 0)) : 1));
+  const onField = (p: number) => (!F[p] ? 0 : hp[p] > EPS ? Math.max(0, 1 - hp[p] - (F[p]!.regen ? REGENERATOR : 0)) : 1);
+  /** I membri persi davvero (vedi ClashResult.shownLost): chi è caduto, la vita persa da chi è in campo e da chi è uscito. */
+  const realLost = () => gone + onField(0) + onField(1) + awayLoss();
   /** Il set con cui il nostro al posto `p` è stato dato (Ditto: prima di trasformarsi). */
   const origin = (p: number): TeamSet | null => {
     const id = F[p]?.id ?? -1;
@@ -957,12 +997,12 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   const entries = () => (entered[0] || entered[1] ? { enter: [entered[0], entered[1]] as [ClashEntry | null, ClashEntry | null] } : {});
   const result = (stopped: boolean, turns: number, closer: 0 | 1 | null): ClashResult => (closeAct(), {
     ...entries(),
-    stopped, turns, closer: stopped ? closer : null, by: stopped ? holder(closer) : null, threatHp: down >= 0 ? 0 : Math.max(0, hp[2]), dealt: dealtFoe, foe: foeNow(turns), field: fieldNow(turns),
-    lost: stopped ? Math.min(LOST_FOR_ZERO, spent + onField(0) + onField(1) + awayLoss()) : LOST_FOR_ZERO,
+    stopped, turns, closer: stopped ? closer : null, by: stopped ? holder(closer) : null, threatHp: down >= 0 ? 0 : foeHp(), dealt: dealtFoe, foe: foeNow(turns), field: fieldNow(turns),
+    lost: stopped ? Math.min(zeroAt, realLost()) : zeroAt,
     shownLost: realLost(),
     hp: [Math.max(0, hp[0]), Math.max(0, hp[1])],
   });
-  /** Persi i membri per lo zero: se la minaccia era già caduta (turni in più) è fermata, ma coi membri persi. */
+  /** Persi i membri per lo zero: se la minaccia era già caduta (si finiva il turno) è fermata, ma coi membri persi. */
   const lose = (turn: number): ClashResult => (down >= 0 ? result(true, down, downBy) : result(false, turn, null));
   /**
    * A fine turni, minaccia e nostri in piedi: il muro tiene (STALL_COST, meno se le abbiamo tolto vita; chi si cura non
@@ -970,12 +1010,13 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
    */
   const stalled = (turns: number): ClashResult => {
     closeAct();
-    const kept = (p: number) => (!F[p] ? 0 : hp[p] <= EPS ? eased(F[p]!.id, 1) : F[p]!.heal > 0 ? 0 : onField(p));
-    const progress = F[2]!.heal > 0 ? 0 : Math.max(0, 1 - hp[2]);
+    const kept = (p: number) => (!F[p] ? 0 : hp[p] <= EPS ? 1 : F[p]!.heal > 0 ? 0 : onField(p));
+    const taken = (q: number) => (hp[q] <= EPS ? 1 : F[q]!.heal > 0 ? 0 : Math.max(0, 1 - hp[q]));
+    const progress = duo && F[3] ? (taken(2) + taken(3)) / 2 : taken(2);
     const wall = [0, 1].find(p => F[p] && hp[p] > EPS) ?? 0;
     const share = (p: number) => (p === wall ? Math.min(1, kept(p) + STALL_COST * (1 - progress)) : kept(p));
-    return { ...entries(), stopped: true, turns, closer: null, by: holder(null), threatHp: Math.max(0, hp[2]), hp: [Math.max(0, hp[0]), Math.max(0, hp[1])], dealt: dealtFoe, foe: foeNow(turns), field: fieldNow(turns),
-      lost: Math.min(LOST_FOR_ZERO, spent + share(0) + share(1) + awayLoss()), shownLost: realLost() };
+    return { ...entries(), stopped: true, turns, closer: null, by: holder(null), threatHp: foeHp(), hp: [Math.max(0, hp[0]), Math.max(0, hp[1])], dealt: dealtFoe, foe: foeNow(turns), field: fieldNow(turns),
+      lost: Math.min(zeroAt, gone + share(0) + share(1) + awayLoss()), shownLost: realLost() };
   };
   // Chi vuole colpire ognuno ('split': l'avversario a cui fa più male, deciso all'inizio) e chi si protegge con 'use'
   const want = [0, 0, 0, 0];
@@ -990,15 +1031,6 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
       want[f.at] = (dy ? dmgP(f.at, dy.idx, y, dy.spread) : 0) > (dx ? dmgP(f.at, dx.idx, x, dx.spread) : 0) ? y : x;
     }
   };
-  for (const f of F) {
-    if (!f) continue;
-    const plan = plans[f.side];
-    aim(f);
-    // Con 'use' si protegge chi prenderebbe l'area del compagno (se tutti e due, il secondo)
-    const mate = F[f.at ^ 1];
-    shield[f.at] = plan.allyHit === 'use' && f.protects && !!mate && hurtsP(mate.at)
-      && !(f.slot === 0 && mate.protects && hurtsP(f.at));
-  }
   const kind = [K_NONE, K_NONE, K_NONE, K_NONE];
   /** Per lato: chi attira i colpi a bersaglio singolo in questo turno (Follow Me, Rage Powder), o -1. */
   const drawing = [-1, -1];
@@ -1021,14 +1053,14 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   /** Lo strumento tolto da Knock Off; le difese che si è tolto da solo (Close Combat); Destiny Bond attivo, usato al turno prima; l'ultimo danno fatto. */
   const knocked = [false, false, false, false];
   /** Chi ha consumato il suo strumento (bacca, Weakness Policy, Focus Sash), per lottatore: non lo ha più. */
-  const used = new Set<number>();
-  const holds = (t: number): boolean => !!F[t] && !!F[t]!.item && !knocked[t] && !used.has(F[t]!.id);
+  const used: boolean[] = [];
+  const holds = (t: number): boolean => !!F[t] && !!F[t]!.item && !knocked[t] && !used[F[t]!.id];
   /** Unburden: senza più lo strumento che aveva (consumato o tolto da Knock Off), velocità doppia. */
-  const unburdened = (t: number): boolean => F[t]!.ability === 'unburden' && !!F[t]!.item && (knocked[t] || used.has(F[t]!.id));
+  const unburdened = (t: number): boolean => F[t]!.ability === 'unburden' && !!F[t]!.item && (knocked[t] || used[F[t]!.id]);
   const ripe = (t: number): boolean => F[t]!.ability === 'ripen';
   /** Custap Berry mangiata: la prossima mossa va prima, a pari priorità. Cud Chew: la bacca si rimangia (id → turno). */
   const custap = [false, false, false, false];
-  const cud = new Map<number, number>();
+  const cud: number[] = [];
   /** L'effetto della bacca `item` su `t` (Ripen: doppio); mangiandola per la prima volta, Cheek Pouch cura un terzo in più. */
   const berryEffect = (t: number, item: string) => {
     const r = ripe(t) ? 2 : 1, b0 = hp[t];
@@ -1065,8 +1097,8 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   const eat = (t: number) => {
     const f = F[t]!;
     berryEffect(t, f.item);
-    used.add(f.id);
-    if (f.ability === 'cudchew') cud.set(f.id, nowTurn + 1);
+    used[f.id] = true;
+    if (f.ability === 'cudchew') cud[f.id] = nowTurn + 1;
   };
   /** Le bacche che scattano con la vita: Sitrus a metà, le altre a un quarto (Gluttony: a metà). */
   const ripen = (t: number) => {
@@ -1078,8 +1110,8 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   /** Lum Berry: cura subito il primo stato (attecchisce e se ne va), poi non c'è più. */
   const lumNow = (t: number): boolean => {
     if (!holds(t) || F[t]!.item !== 'lumberry') return false;
-    used.add(F[t]!.id);
-    if (F[t]!.ability === 'cudchew') cud.set(F[t]!.id, nowTurn + 1);
+    used[F[t]!.id] = true;
+    if (F[t]!.ability === 'cudchew') cud[F[t]!.id] = nowTurn + 1;
     return true;
   };
   const guard = [[0, 0], [0, 0], [0, 0], [0, 0]];
@@ -1099,19 +1131,18 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     if (by >= 0 && subHp[t] > EPS && damage > EPS && !(idx >= 0 && idx < F[by]!.attacks.length && F[by]!.attacks[idx].passSub)) { subHp[t] = Math.max(0, subHp[t] - damage); return; }
     // Friend Guard del compagno in campo: un quarto in meno sui colpi
     if (by >= 0 && F[t ^ 1] && hp[t ^ 1] > EPS && F[t ^ 1]!.ability === 'friendguard') damage *= 0.75;
-    // Il tipo del colpo (per le bacche di resistenza e Weakness Policy): solo per gli attacchi veri
-    const kind = idx >= 0 && by >= 0 && damage > EPS ? arena.info(F[by]!.id, idx, d.id) : null;
+    // Il tipo del colpo (per le bacche di resistenza e Weakness Policy): solo per gli attacchi veri, e solo se lo strumento di chi lo prende ci bada
+    const kind = idx >= 0 && by >= 0 && damage > EPS && d.reacts && holds(t) ? arena.info(F[by]!.id, idx, d.id) : null;
     const resists = holds(t) ? RESIST_BERRIES[d.item] : undefined;
     if (kind && resists === kind.type && (kind.superEffective || resists === 'Normal')) { damage *= ripe(t) ? 0.25 : 0.5; eat(t); }
     const sashed = d.sash && holds(t) && !multi && before >= 1 - EPS && before - damage <= EPS;
     hp[t] = afterHit(hp[t], damage, d.sash && holds(t) && !multi);
-    if (sashed) used.add(d.id);
-    if (mateCut > 0 && by === 3 && t < 2) mateHit.set(d.id, (mateHit.get(d.id) ?? 0) + Math.max(0, before - Math.max(0, hp[t])));
+    if (sashed) used[d.id] = true;
     if (hp[t] <= EPS && bondActive[t] && by >= 0 && F[by]!.side !== d.side) { hp[by] = 0; bondHit = t; }
     if (hp[t] <= EPS || !kind) { if (hp[t] > EPS) ripen(t); return; }
     // Dopo il colpo: Weakness Policy (+2 Attacco e Attacco Speciale su un super efficace), Kee e Maranga Berry (+1 alla difesa colpita)
     if (holds(t) && d.item === 'weaknesspolicy' && kind.superEffective) {
-      lowered[t][0] = clampStage(lowered[t][0] + 2); lowered[t][1] = clampStage(lowered[t][1] + 2); used.add(d.id);
+      lowered[t][0] = clampStage(lowered[t][0] + 2); lowered[t][1] = clampStage(lowered[t][1] + 2); used[d.id] = true;
     } else if (holds(t) && (d.item === 'keeberry' ? physical : d.item === 'marangaberry' && !physical)) {
       guard[t][physical ? 0 : 1] = clampStage(guard[t][physical ? 0 : 1] + (ripe(t) ? 2 : 1)); eat(t);
     }
@@ -1119,12 +1150,6 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   };
   /** Chi è il bersaglio di un Fake Out al turno 1 (da uno dei due piani): se ha Protect, si protegge. */
   const fakeAimed = [false, false, false, false];
-  for (const f of F) {
-    const fo = f && plans[f.side].fakeOut;
-    if (!f || !fo || fo.user !== f.slot || !f.fakeOut) continue;
-    const aim = (1 - f.side) * 2 + fo.on;
-    fakeAimed[F[aim] ? aim : (1 - f.side) * 2] = true;
-  }
   const noAlly = [false, false, false, false];
   /** Su chi va il Fake Out di ognuno (tutti e due i lati possono averne uno). */
   const fakeTo = [0, 0, 0, 0];
@@ -1177,13 +1202,16 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   /** Il colpo più forte che `at` può prendere adesso: la somma dei migliori colpi degli avversari in piedi. */
   const danger = (at: number): number => {
     let total = 0;
-    for (const q of F[at]!.side === 0 ? [2, 3] : [0, 1]) {
+    const x = F[at]!.side === 0 ? 2 : 0;
+    for (let q = x; q < x + 2; q++) {
       if (!F[q] || hp[q] <= EPS || sleep[q] > 0) continue;
       const a = locked[q] ?? pickP(q, at, false, false, boosted[q]);
       if (a) total += power(q, a, at, false);
     }
     return total;
   };
+  /** `at` può usare adesso la mossa con priorità `attack` su `target` (`quiet`: il bersaglio non attacca in questo turno). */
+  const usable = (at: number, attack: Attack, target: number, quiet: boolean) => !attack.spare && attack.priority > 0 && !(quiet && attack.ifAttacked) && !(arena.psychic && F[target]!.grounded) && !prioWall(target) && !(noAlly[at] && attack.allAdj && hurtsP(at));
   /** L'attacco che `at` userebbe adesso (il bersaglio voluto, o l'altro se quello è caduto); indebolito, il migliore coi cali. */
   const attackOf = (at: number): Attack | null => {
     const x = F[at]!.side === 0 ? 2 : 0, y = x + 1;
@@ -1199,24 +1227,30 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     // Sucker Punch solo su chi attacca in questo turno: chi lo ha sa cosa fa il bersaglio (2026-12-09); Destiny Bond è
     // una mossa di stato, e lo fa fallire (2026-12-10)
     const quiet = kind[target] !== K_ATTACK || bondsNow(target) || (movedNow & (1 << target)) !== 0;
-    const usable = (attack: Attack) => !attack.spare && attack.priority > 0 && !(quiet && attack.ifAttacked) && !(arena.psychic && F[target]!.grounded) && !prioWall(target) && !(noAlly[at] && attack.allAdj && hurtsP(at));
+    const attacks = F[at]!.attacks;
+    let quickers = 0;
     // La priorità per chiudere (dal singolo): se una mossa con priorità la manda KO adesso, quella
-    for (const attack of F[at]!.attacks) if (usable(attack) && power(at, attack, target, many && attack.spread) >= hp[target] - EPS) return attack;
+    for (let k = 0; k < attacks.length; k++) {
+      const attack = attacks[k];
+      if (!usable(at, attack, target, quiet)) continue;
+      if (power(at, attack, target, many && attack.spread) >= hp[target] - EPS) return attack;
+      quickers++;
+    }
     // La priorità per colpire prima di cadere (2026-12-10, dal singolo vecchio): chi è più lento e cadrebbe in questo turno
     // usa la sua mossa con priorità più forte, che almeno fa danno
     // Non con Destiny Bond attivo (2026-12-10): la mossa con priorità lo spegnerebbe, meglio farsi colpire con lui acceso
-    if (!bondActive[at] && F[at]!.attacks.some(usable) && danger(at) >= hp[at] - EPS && outsped(at)) {
+    if (quickers && !bondActive[at] && danger(at) >= hp[at] - EPS && outsped(at)) {
       let quick: Attack | null = null, top = EPS;
-      for (const attack of F[at]!.attacks) { if (!usable(attack)) continue; const v = power(at, attack, target, many && attack.spread); if (v > top) { top = v; quick = attack; } }
+      for (const attack of attacks) { if (!usable(at, attack, target, quiet)) continue; const v = power(at, attack, target, many && attack.spread); if (v > top) { top = v; quick = attack; } }
       if (quick) return quick;
     }
-    if (!lowered[at][0] && !lowered[at][1] && !F[at]!.attacks.some(a => a.halves)) {
+    if (!lowered[at][0] && !lowered[at][1] && !F[at]!.halving) {
       const usual = pickP(at, target, many, noAlly[at], boosted[at]);
       // Knock Off senza più lo strumento da togliere non è detto che resti la migliore (2026-12-10)
       if (!usual || ((!usual.ifAttacked || !quiet) && !(usual.knock && knocked[target]))) return usual;
     }
     let best: Attack | null = null, top = 0;
-    for (const attack of F[at]!.attacks) {
+    for (const attack of attacks) {
       if (attack.spare) continue;
       if (noAlly[at] && attack.allAdj && hurtsP(at)) continue;
       if (quiet && attack.ifAttacked) continue;
@@ -1233,7 +1267,9 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   /** Un avversario sveglio e in piedi muove prima di `at` (con Trick Room, il più lento). */
   const outsped = (at: number): boolean => {
     const mine = speedOf(at);
-    return (F[at]!.side === 0 ? [2, 3] : [0, 1]).some(q => F[q] && hp[q] > EPS && sleep[q] <= 0 && (roomNow ? speedOf(q) < mine : speedOf(q) > mine));
+    const x = F[at]!.side === 0 ? 2 : 0;
+    for (let q = x; q < x + 2; q++) if (F[q] && hp[q] > EPS && sleep[q] <= 0 && (roomNow ? speedOf(q) < mine : speedOf(q) > mine)) return true;
+    return false;
   };
   /**
    * `at` userà Whirlwind, Roar, Dragon Tail o Circle Throw in questo turno (vanno per ultimi, priorità −6), 2026-12-10: un
@@ -1242,7 +1278,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   const phazesNow = (at: number): boolean => {
     const f = F[at]!;
     if (!f.phaze || f.haze || f.unaware || kind[at] !== K_ATTACK || nowTurn <= tauntUntil[at] || locked[at]) return false;
-    const pumped = (f.side === 0 ? [2, 3] : [0, 1]).some(q => F[q] && hp[q] > EPS && (boosted[q] > 0 || lowered[q][0] > 0 || lowered[q][1] > 0) && !phazeFails(f.phaze!, F[q]!.types));
+    const pumped = FOES[f.side].some(q => F[q] && hp[q] > EPS && (boosted[q] > 0 || lowered[q][0] > 0 || lowered[q][1] > 0) && !phazeFails(f.phaze!, F[q]!.types));
     if (!pumped) return false;
     const a = attackOf(at);
     const aim = hp[want[at]] > EPS ? want[at] : want[at] ^ 1;
@@ -1258,34 +1294,33 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     return !a || power(t, a, aim, false) < hp[aim] - EPS;
   };
 
-  /** Quanti di mine sono caduti finora (usciti e ancora a terra nei loro posti): a LOST_FOR_ZERO lo scontro è perso. */
+  /** Quanti di mine sono caduti finora (usciti e ancora a terra nei loro posti): a `zeroAt` lo scontro è perso. */
   const fallen = () => gone + (F[0] && hp[0] <= EPS ? 1 : 0) + (F[1] && hp[1] <= EPS ? 1 : 0);
-  const beaten = () => fallen() >= LOST_FOR_ZERO || (hp[0] <= EPS && hp[1] <= EPS && !left.length);
+  const beaten = () => fallen() >= zeroAt || (hp[0] <= EPS && hp[1] <= EPS && !left.length);
   /**
    * Chi entra dalla panchina al posto `p` (2026-12-09): quello che contro la minaccia, così com'è adesso, perde meno vita
    * per mandarla KO; se nessuno ce la fa, quello che le lascia meno vita prima di cadere.
    */
   const enter = (p: number, turn: number, roomActive: boolean) => {
-    // Contro la minaccia; caduta lei (turni in più), contro chi del meta è ancora in piedi
+    // Contro la minaccia; caduta lei (coppia vera), contro il suo compagno
     const q = hp[2] > EPS || !F[3] || hp[3] <= EPS ? 2 : 3;
     const t = F[q]!;
     const tSpeed = t.speed * (turn <= tailwindUntil[1] ? 2 : 1) * speedUp(q) * parSpeed(par[q]) * stage(slowed[q]);
-    let best = -1, top = Infinity;
-    left.forEach((b, k) => {
-      const out = arena.pick(b.id, t.id, false, false);
-      const dealt = out ? arena.dmg(b.id, out.idx, t.id, false) / (b.unaware ? 1 : stage(guardOf(q, out.physical))) : 0;
-      const back = arena.pick(t.id, b.id, false, false, boosted[q]);
-      const taken = back ? arena.dmg(t.id, back.idx, b.id, false, boosted[q]) * weaken(q, back.physical) * statusCut(q, back.physical) : 0;
-      const tk = dealt > EPS ? Math.ceil(hp[q] / dealt) : Infinity, tb = taken > EPS ? Math.ceil((benchHp.get(b.id) ?? 1) / taken) : Infinity;
-      const s = b.speed * (turn <= tailwindUntil[0] ? 2 : 1);
-      const first = roomActive ? s < tSpeed : s > tSpeed;
-      const wins = first ? tk <= tb : tk < tb;
-      const cost = wins ? taken * (first ? tk - 1 : tk) : 1 + (tb === Infinity ? hp[q] : Math.max(0, hp[q] - dealt * (first ? tb : tb - 1)));
-      if (cost < top) { top = cost; best = k; }
-    });
-    spent += eased(F[p]!.id, 1);
+    const scene: EntryScene = {
+      foe: t.id, hp: hp[q], ups: boosted[q], speed: tSpeed, field, wind: turn <= tailwindUntil[0], room: roomActive,
+      guardP: stage(guardOf(q, true)), guardS: stage(guardOf(q, false)), weakP: weaken(q, true), weakS: weaken(q, false), cutP: statusCut(q, true), cutS: statusCut(q, false), top: Infinity,
+    };
+    let best = -1;
+    for (let k = 0; k < left.length; k++) {
+      const cost = entryCost(arena, left[k], benchHp[left[k].id], scene);
+      if (cost < scene.top) { scene.top = cost; best = k; }
+    }
+    (scenes ??= []).push(scene);
     gone++;
-    place(p, left.splice(best, 1)[0]);
+    const coming = left.splice(best, 1)[0];
+    // Coppia vera: una riserva sola, il primo che entra
+    if (duo) left = [];
+    place(p, coming);
     seated(p, turn + 1, true, turn);
     if (PL) pairSay({ kind: 'enter', at: p, species: F[p]!.set.species, hp: Math.max(0, hp[p]), why: 'ko' });
   };
@@ -1300,7 +1335,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   const refresh = (next: FieldCondition[]) => {
     field = next;
     arena = base.variant(next);
-    for (let q = 0; q < 4; q++) if (F[q]) F[q] = { ...arena.fighters[F[q]!.id]!, at: q, slot: (q % 2) as 0 | 1, side: F[q]!.side };
+    for (let q = 0; q < 4; q++) if (F[q]) F[q] = arena.seat(F[q]!.id, q);
   };
   /** Accende il meteo o il terreno `c` messo da `by` al posto di quello dello stesso genere; se c'è già, non cambia niente (nemmeno la durata). */
   const light = (c: FieldCondition, by: TeamSet) => {
@@ -1308,17 +1343,12 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     fieldEnd[kindOf(c)] = clock + fieldTurns(by, c);
     refresh([...field.filter(x => kindOf(x) !== kindOf(c)), c]);
   };
-  for (const c of field) {
-    const first = lastIn(setup);
-    const by = F.filter((f): f is Fighter => !!f && ownConditions(f.set).includes(c)).sort((a, b) => (a.at === first ? -1 : b.at === first ? 1 : a.speed - b.speed))[0];
-    fieldEnd[kindOf(c)] = by ? fieldTurns(by.set, c) : Infinity;
-  }
   const rest = (end: number, t: number) => Math.max(0, end - t);
   /** Lo stato della minaccia alla fine del turno `t` (per lo scontro dopo). */
   const foeNow = (t: number): FoeState => ({
     hp: Math.max(0, hp[2]), boosted: boosted[2], lowered: [lowered[2][0], lowered[2][1]], guard: [guard[2][0], guard[2][1]], slowed: slowed[2],
     brn: brn[2], par: par[2], sleep: sleep[2], toxN: toxN[2], toxTurns: toxTurns[2], seedN: seedN[2], drowsy: drowsy[2] > t ? drowsy[2] - t : 0,
-    locked: locked[2]?.move ?? null, knocked: knocked[2] || (!!F[2] && used.has(F[2]!.id)), taunt: rest(tauntUntil[2], t), zUsed: zUsed[2],
+    locked: locked[2]?.move ?? null, knocked: knocked[2] || (!!F[2] && used[F[2]!.id]), taunt: rest(tauntUntil[2], t), zUsed: zUsed[2],
   });
   /** Il campo alla fine del turno `t`, coi turni che restano (quello che finisce adesso non c'è più). */
   const fieldNow = (t: number): FieldState => ({
@@ -1326,47 +1356,26 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     tailwind: [rest(tailwindUntil[0], t), rest(tailwindUntil[1], t)], room: roomOn ? rest(roomUntil, t) : 0,
     phys: [rest(physUntil[0], t), rest(physUntil[1], t)], spec: [rest(specUntil[0], t), rest(specUntil[1], t)],
   });
-  // Lo scontro riparte da quello prima (singolo): il campo coi turni che restano, poi il meteo di chi è appena entrato
-  if (start?.field) {
-    const s0 = start.field;
-    refresh(s0.conditions);
-    fieldEnd.weather = s0.weather; fieldEnd.terrain = s0.terrain;
-    tailwindUntil[0] = s0.tailwind[0]; tailwindUntil[1] = s0.tailwind[1];
-    if (s0.room > 0) { roomOn = true; roomFrom = 1; roomUntil = s0.room; }
-    physUntil[0] = s0.phys[0]; physUntil[1] = s0.phys[1]; specUntil[0] = s0.spec[0]; specUntil[1] = s0.spec[1];
-    const newest = lastIn(setup);
-    if (newest >= 0 && F[newest]) for (const c of ownConditions(F[newest]!.set)) light(c, F[newest]!.set);
-  }
-  // La minaccia come l'ha lasciata lo scontro prima
-  const sf = start?.foe;
-  if (sf && F[2]) {
-    hp[2] = sf.hp; boosted[2] = sf.boosted; lowered[2] = [...sf.lowered]; guard[2] = [...sf.guard]; slowed[2] = sf.slowed;
-    brn[2] = sf.brn; par[2] = sf.par; sleep[2] = sf.sleep; toxN[2] = sf.toxN; toxTurns[2] = sf.toxTurns;
-    seedN[2] = sf.seedN; seedBy[2] = sf.seedN > 0 ? 0 : -1; drowsy[2] = sf.drowsy; knocked[2] = sf.knocked; tauntUntil[2] = sf.taunt; zUsed[2] = sf.zUsed;
-    locked[2] = sf.locked ? F[2]!.attacks.find(a => a.move === sf.locked) ?? null : null;
-  }
-  if (start?.hp !== undefined && F[0]) hp[0] = start.hp;
-  // Ditto che entra copia i potenziamenti della minaccia
-  if (F[0]?.copies) { boosted[0] = boosted[2]; lowered[0] = [...lowered[2]]; }
   /** Mette in campo al posto `p` uno dei nostri dalla panchina: con la vita che aveva, le rocce (singolo), Intimidate. */
   const place = (p: number, from: Fighter) => {
     const side: 0 | 1 = p >= 2 ? 1 : 0;
-    F[p] = { ...arena.fighters[from.id]!, at: p, slot: (p % 2) as 0 | 1, side };
+    if (side === 0 && from.id >= 4) called |= 1 << (from.id - 4);
+    F[p] = arena.seat(from.id, p);
     // Il suo meteo e il suo terreno prendono il posto di quelli in campo (se non sono già gli stessi)
     for (const c of ownConditions(F[p]!.set)) light(c, F[p]!.set);
     const f = F[p]!;
-    hp[p] = side === 1 ? benchHp.get(f.id) ?? 1 : (benchHp.get(f.id) ?? 1) - f.rocks;
+    hp[p] = side === 1 ? benchHp[f.id] : benchHp[f.id] - f.rocks;
     away.delete(f.id);
-    brn[p] = 0; par[p] = 0; sleep[p] = 0; drowsy[p] = 0; lowered[p] = f.copies ? [...lowered[2]] : [0, 0]; slowed[p] = 0; boosted[p] = f.copies ? boosted[2] : 0;
+    brn[p] = 0; par[p] = 0; sleep[p] = 0; drowsy[p] = 0; lowered[p][0] = f.copies ? lowered[2][0] : 0; lowered[p][1] = f.copies ? lowered[2][1] : 0; slowed[p] = 0; boosted[p] = f.copies ? boosted[2] : 0;
     tauntUntil[p] = 0; encoreUntil[p] = 0; encoreTo[p] = -1; lastDone[p] = K_NONE; subHp[p] = 0; retry[p] = K_NONE; locked[p] = null; forced[p] = null; kind[p] = K_NONE; noAlly[p] = false; shield[p] = false;
-    toxN[p] = 0; toxTurns[p] = 0; seedN[p] = 0; knocked[p] = false; guard[p] = [0, 0]; bondActive[p] = false; bondedLast[p] = false; lastOut[p] = 0;
+    toxN[p] = 0; toxTurns[p] = 0; seedN[p] = 0; knocked[p] = false; guard[p][0] = 0; guard[p][1] = 0; bondActive[p] = false; bondedLast[p] = false; lastOut[p] = 0;
     custap[p] = false;
     // Hospitality (doppio): entrando cura il compagno in campo di un quarto
     if (f.ability === 'hospitality' && F[p ^ 1] && hp[p ^ 1] > EPS) hp[p ^ 1] = Math.min(1, hp[p ^ 1] + 0.25);
     zUsed[p] = false; shielded[p] = false;
     aim(f);
     // Intimidate all'ingresso, sugli avversari in piedi
-    if (abilityOf(f.set) === 'intimidate') for (const q of side === 1 ? [0, 1] : [2, 3]) {
+    if (abilityOf(f.set) === 'intimidate') for (const q of FOES[side]) {
       const o = F[q];
       if (!o || hp[q] <= EPS) continue;
       const ability = abilityOf(o.set);
@@ -1403,84 +1412,23 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   };
   /** Chi ha già usato la sua mossa di stato del turno 1 sul nostro che entrava (singolo, `entry`). */
   const opened = [false, false, false, false];
-  // Rocce sui nostri che partono in campo (singolo); Ditto copia i potenziamenti della minaccia (all'inizio, nessuno)
-  for (const p of [0, 1]) if (F[p]) hp[p] -= F[p]!.rocks;
-  if (L && F[0] && F[2]) {
-    L.conditions = [...field]; L.meSpeed = Math.round(speedOf(0)); L.foeSpeed = Math.round(speedOf(2)); L.regen = F[0].regen ? REGENERATOR : 0;
-    say({ kind: 'enter', rocks: F[0].rocks, ...life() });
-    if (F[0].copies) {
-      const up = boosted[0] && F[2].setup ? F[2].setup : null;
-      say({ kind: 'transform', species: battleSpecies(F[2].set)?.name ?? F[2].set.species,
-        ...(up ? { boosts: { atk: up.atk * boosted[0], spa: up.spa * boosted[0], def: up.def * boosted[0], spd: 0, spe: up.spe * boosted[0] } } : {}) });
-    }
-  }
-  // Singolo: il primo entra sulla minaccia e prende il suo colpo. Se lei apre col potenziamento entra illeso (il
-  // potenziamento costa il turno 1); se apre con lo stato, glielo mette mentre entra, al posto del colpo (dal singolo vecchio)
-  if (setup.entry) {
-    for (const q of [2, 3]) {
-      const o = F[q];
-      if (!o || hp[q] <= EPS || hp[0] <= EPS || (plans[1].setup === o.slot && boosted[q] === 0)) continue;
-      const st = plans[1].status;
-      // Se sul nostro lo stato non attecchisce (immune), entrando prende il colpo come sempre
-      if (st?.user === o.slot && o.statuses.some(x => x.id === st.id) && F[0]!.takes(st.id, STATUS_MOVES[st.id].kind, o.types) > 0
-        && !(o.prankster && pranksterBlocked(F[0]!, arena.conditions))) {
-        opened[q] = true;
-        // Addormentato entrando: dorme dal turno 1, per tutti i suoi turni di sonno
-        landStatus(q, 0, st.id, 0, true);
-        if (said(q)) say({ kind: 'status', side: 'foe', move: nameOf(st.id), status: STATUS_MOVES[st.id].kind });
-        continue;
-      }
-      const a = attackOf(q);
-      if (!a) continue;
-      if (o.choice) locked[q] = a;
-      // Gli schermi già su dalla nostra parte (messi da un compagno prima) valgono anche sul colpo d'entrata (2026-12-10)
-      const dealt = power(q, a, 0, false) * ((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? screenCut : 1);
-      held = [];
-      hurt(0, dealt, a.multi, q, a.idx, a.physical);
-      sayHit(() => (said(q) ? { kind: 'move', side: 'foe', move: nameOf(a.move), damage: dealt, ...life(), ...rangeOf(q, a.move, 0, dealt), onEntry: true, ...((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? { screened: true as const } : {}) } : null));
-      if (dealt > EPS) {
-        if (a.contact && F[0]!.touch > 0 && !(a.punch ? o.noTouchPunch : o.noTouch)) {
-          hp[q] -= o.onePs ? hp[q] : F[0]!.touch * a.hits;
-          if (said(q)) say({ kind: 'touch', source: touchName(0), foeHp: Math.max(0, hp[q]) });
-        }
-        if (said(q) && o.choice) say({ kind: 'lock', move: nameOf(a.move) });
-        const loss = Math.max(-0.2, o.attackLoss + a.selfLoss);
-        hp[q] = o.onePs && loss > EPS ? 0 : Math.min(1, hp[q] - loss);
-        if (said(q) && Math.abs(loss) > EPS) say({ kind: 'end', side: 'foe', source: lossName(a), ...life() });
-      }
-    }
-    if (hp[2] <= EPS && down < 0 && fell(0, null)) return result(true, 0, null);
-    if (beaten()) return lose(0);
-    if (hp[0] <= EPS && left.length) enter(0, 0, false);
-  }
   /** Il nostro al posto `slot` esce (Regenerator: un terzo) ed entra il membro `to` della panchina (se c'è ancora). */
   const switchOut = (slot: number, to: number): boolean => {
     const coming = left.findIndex(b => b.id === 4 + to);
     if (!F[slot] || hp[slot] <= EPS || coming < 0) return false;
     const leaving = F[slot]!;
     const back = Math.min(1, hp[slot] + (leaving.regen ? REGENERATOR : 0));
-    benchHp.set(leaving.id, back);
+    benchHp[leaving.id] = back;
     away.set(leaving.id, 1 - back);
     const from = left[coming];
     left[coming] = base.fighters[leaving.id]!;
+    // Coppia vera: una riserva sola, adesso è chi è uscito
+    if (duo) left = [left[coming]];
     if (PL) closeAct();
     place(slot, from);
     seated(slot, nowTurn, false, nowTurn);
     if (PL) pairSay({ kind: 'enter', at: slot, species: F[slot]!.set.species, hp: Math.max(0, hp[slot]), why: 'switch' });
     kind[slot] = K_NONE;
-    return true;
-  };
-  /** Il compagno della minaccia esce (Regenerator: un terzo) ed entra la riserva del meta; chi esce diventa la riserva. */
-  const foeSwitchOut = (): boolean => {
-    if (!foeLeft || !F[3] || hp[3] <= EPS) return false;
-    const leaving = F[3]!;
-    benchHp.set(leaving.id, Math.min(1, hp[3] + (leaving.regen ? REGENERATOR : 0)));
-    const from = foeLeft;
-    foeLeft = base.fighters[leaving.id]!;
-    if (PL) closeAct();
-    place(3, from);
-    if (PL) pairSay({ kind: 'enter', at: 3, species: F[3]!.set.species, hp: Math.max(0, hp[3]), why: 'switch' });
-    kind[3] = K_NONE;
     return true;
   };
   /** La mossa di stato del piano attecchisce sul bersaglio (se no, si attacca: il piano vale per tutti quelli che entrano). */
@@ -1494,7 +1442,7 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
   /** Logoramento: su chi mettere lo stato adesso (e quale), o -1. */
   const wearStatus = (at: number): number => {
     const f = F[at]!;
-    for (const q of f.side === 0 ? [2, 3] : [0, 1]) {
+    for (const q of FOES[f.side]) {
       const t = F[q];
       if (!t || hp[q] <= EPS) continue;
       const st = f.statuses.find(x => x.id !== 'yawn' && (x.kind === 'seed' ? seedN[q] <= 0 : !statused(q)) && t.takes(x.id, x.kind, f.types) > 0);
@@ -1502,468 +1450,708 @@ export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, sta
     }
     return -1;
   };
-  const turnsN = setup.turns ?? PAIR_TURNS;
-  let last = turnsN;
-  for (let turn = 1; turn <= last; turn++) {
-    clock = turn - 1;
-    const roomActive = roomOn && turn >= roomFrom && turn <= roomUntil;
-    nowTurn = turn; roomNow = roomActive;
-    if (PL) pairSay({ kind: 'turn', n: turn, ...(field.length ? { field: [...field] } : {}), ...(roomActive ? { room: true } : {}), speeds: [0, 1, 2, 3].map(q => (F[q] && hp[q] > EPS ? Math.round(speedOf(q)) : 0)) });
-    const odd = turn % 2 === 1;
-    // Il cambio al turno 1: esce (Regenerator: un terzo) e entra quello della panchina, che prende i colpi del turno
-    let switched = 0;
-    /** Il diario: le righe di chi dorme vanno dopo l'apertura del turno (chi muove prima). */
-    const pending: DuelEvent[] = [];
-    let headed = false;
-    const sw = plans[0].swap && (plans[0].swap.turn ?? 1) === turn ? plans[0].swap : undefined;
-    if (sw && !sw.pivot && switchOut(sw.slot, sw.to)) switched = 1 << sw.slot;
-    const fsw = plans[1].swap && (plans[1].swap.turn ?? 1) === turn ? plans[1].swap : undefined;
-    if (fsw && !fsw.pivot && foeSwitchOut()) switched |= 1 << 3;
-    for (let at = 0; at < 4; at++) {
-      const f = F[at];
-      forced[at] = null;
-      if (!f || hp[at] <= EPS || (switched & (1 << at))) { kind[at] = K_NONE; continue; }
+  /** Il diario: le righe di chi dorme vanno dopo l'apertura del turno (chi muove prima). */
+  const pending: DuelEvent[] = [];
+  let headed = false;
+  const prio = [0, 0, 0, 0];
+  /** L'apertura del turno nel diario: chi muove prima e perché, con le velocità di adesso; poi chi dorme. */
+  const head = (first: number) => {
+    if (headed || !L) return;
+    headed = true;
+    const other = first === 0 ? 2 : 0;
+    const acts = first >= 0 && kind[other] !== K_NONE && hp[other] > EPS;
+    const why = first < 0 || !acts || roomNow ? 'last' as const
+      : prio[first] > prio[other] ? (F[first]!.prankster && isStatus(kind[first]) ? 'prankster' as const : 'priority' as const) : 'speed' as const;
+    say({ kind: 'turn', n: nowTurn, first: first < 0 ? 'foe' : sideOf(first), why, meSpeed: Math.round(speedOf(0)), foeSpeed: Math.round(speedOf(2)) });
+    for (const e of pending) say(e);
+  };
+  /** Il nome della mossa di stato del turno (per le righe del diario). */
+  const statusMove = (k: number, f: Fighter, at: number) => k === K_PROTECT ? moveIn(f, id => PROTECT_MOVES.has(id)) : k === K_TAILWIND ? 'Tailwind' : k === K_ROOM ? 'Trick Room'
+    : k === K_FIELD ? moveIn(f, id => FIELD_MOVE_IDS.has(id)) : k === K_SETUP ? nameOf(setupBoosts(f.set)?.move ?? '') : k === K_TAUNT ? 'Taunt'
+      : k === K_STATUS ? nameOf(statusId[at]) : k === K_REDIRECT ? nameOf(f.redirect ?? '') : k === K_PIVOT ? nameOf(f.pivotStatus ?? '')
+        : k === K_SCREEN ? moveIn(f, id => id === 'reflect' || id === 'lightscreen' || id === 'auroraveil')
+          : k === K_ENCORE ? 'Encore' : k === K_SUB ? 'Substitute' : k === K_AFTER ? 'After You' : k === K_HELP ? 'Helping Hand' : k === K_COACH ? 'Coaching' : k === K_MEND ? nameOf(f.mend ?? '') : '';
+  /** Il diario: chi dei due ha cambiato vita per `source` da `b0` (il nostro) e `b2` (la minaccia). */
+  const tickLog = (source: string, b0: number, b2: number) => {
+    if (Math.abs(hp[2] - b2) > EPS) say({ kind: 'end', side: 'foe', source, ...life() });
+    if (Math.abs(hp[0] - b0) > EPS) say({ kind: 'end', side: 'me', source, ...life() });
+  };
+  /** `q` ha aumenti che Haze, Clear Smog o Whirlwind toglierebbero. */
+  const pumpedUp = (q: number) => boosted[q] > 0 || lowered[q][0] > 0 || lowered[q][1] > 0;
+  /** Il colpo su `t`: danno, cali, Rocky Helmet e Rough Skin su chi tocca, Knock Off che toglie lo strumento. */
+  const strike = (at: number, attack: Attack, t: number, many: boolean, screen: number): number => {
+    const f = F[at]!;
+    let dealt = power(at, attack, t, many) * (attack.halves ? 1 : screen), zNow = false;
+    // La mossa Z una volta sola, se fa più danno (dal singolo): con gli stessi aumenti, cali e stati dell'attacco
+    if (f.z && !zUsed[at] && !many && attack.priority <= 0 && !attack.halves) {
+      const base = dmgP(at, attack.idx, t, false, F[t]!.unaware ? 0 : boosted[at]);
+      const z = base > EPS ? arena.zdmg(f.id, F[t]!.id) * dealt / base : 0;
+      if (z > dealt + EPS) { dealt = z; zUsed[at] = true; zNow = true; }
+    }
+    bondHit = -1;
+    if (logging) held = [];
+    hurt(t, dealt, attack.multi, at, attack.idx, attack.physical);
+    if (t === 2 && f.side === 0 && down < 0) dealtFoe += dealt;
+    const logs = logging && said(at) && said(t), side = sideOf(at);
+    if (logging) sayHit(() => (logs ? { kind: 'move', side, move: nameOf(attack.move), damage: dealt, ...life(), ...rangeOf(at, attack.move, t, dealt, zNow), ...(screen < 1 ? { screened: true as const } : {}) } : null));
+    if (logs && bondHit >= 0) say({ kind: 'bond', side: sideOf(bondHit), both: true });
+    dropOn(t, attack);
+    if (dealt > EPS) {
+      const d = F[t]!;
+      if (attack.contact && d.touch > 0 && !(attack.punch ? f.noTouchPunch : f.noTouch)) {
+        hp[at] -= f.onePs ? hp[at] : d.touch * attack.hits;
+        if (logs) say(side === 'foe' ? { kind: 'touch', source: touchName(t), foeHp: Math.max(0, hp[2]) } : { kind: 'end', side, source: touchName(t), ...life() });
+      }
+      if (attack.knock && d.removable && !knocked[t]) {
+        knocked[t] = true; if (d.choice && d.ability !== 'gorillatactics') locked[t] = null;
+        if (logs) say({ kind: 'knock', side, move: 'Knock Off' });
+      }
+    }
+    return dealt;
+  };
+  /** Rimette il tavolo a zero per lo scontro `s`, coi due piani. */
+  const reset = (s: ClashSetup, mine: SidePlan, foes: SidePlan, from: ClashStart | undefined) => {
+    setup = s; start = from;
+    arena = base = arenaFor(s);
+    screenCut = s.mine[1] || s.foes[1] ? SCREEN_CUT : SCREEN_CUT_SINGLES;
+    field = arena.conditions;
+    const all = arena.fighters, bench = s.bench?.length ?? 0;
+    left = bench ? all.slice(4, 4 + bench) as Fighter[] : [];
+    duo = !!s.duo;
+    zeroAt = duo ? DUO_LOST_FOR_ZERO : LOST_FOR_ZERO;
+    down = -1; downBy = null; gone = 0;
+    plans[0] = mine; plans[1] = foes;
+    L = from?.log && !s.mine[1] && !s.foes[1] ? from.log : undefined;
+    roll = from?.roll;
+    PL = from?.pairLog;
+    logging = !!L || !!PL;
+    called = 0; scenes = null;
+    cur = null; held = null; bondHit = -1;
+    roomOn = false; roomFrom = 2; roomUntil = Infinity;
+    dealtFoe = 0; nowTurn = 1; roomNow = false; movedNow = 0; helpedNow = 0; clock = 0;
+    if (away.size) away.clear();
+    entered[0] = entered[1] = null;
+    fieldEnd.weather = 0; fieldEnd.terrain = 0;
+    for (let id = 0; id < all.length; id++) { benchHp[id] = 1; used[id] = false; cud[id] = 0; }
+    for (let p = 0; p < 2; p++) { tailwindUntil[p] = 0; physUntil[p] = 0; specUntil[p] = 0; drawing[p] = -1; }
+    for (let p = 0; p < 4; p++) {
+      F[p] = all[p];
+      hp[p] = all[p] ? 1 : 0;
+      boosted[p] = 0; want[p] = 0; shield[p] = false; kind[p] = K_NONE;
+      tauntUntil[p] = 0; encoreUntil[p] = 0; encoreKind[p] = K_NONE; encoreTo[p] = -1; lastDone[p] = K_NONE; subHp[p] = 0; retry[p] = K_NONE; tauntTo[p] = 0;
+      brn[p] = 0; par[p] = 0; sleep[p] = 0; statusTo[p] = 0; statusId[p] = ''; toxN[p] = 0; toxTurns[p] = 0; seedN[p] = 0; seedBy[p] = -1;
+      knocked[p] = false; custap[p] = false; guard[p][0] = 0; guard[p][1] = 0; bondActive[p] = false; bondedLast[p] = false; lastOut[p] = 0;
+      zUsed[p] = false; shielded[p] = false; drowsy[p] = 0; fakeAimed[p] = false; noAlly[p] = false; fakeTo[p] = 0;
+      lowered[p][0] = 0; lowered[p][1] = 0; slowed[p] = 0; forced[p] = null; locked[p] = null; opened[p] = false;
+    }
+  };
+
+  /** Un solo scontro, coi due piani dati. */
+  const play = (s: ClashSetup, mine: SidePlan, foes: SidePlan, from?: ClashStart): ClashResult => {
+    reset(s, mine, foes, from);
+    if (PL) PL.start = [0, 1, 2, 3].map(q => F[q]?.set.species ?? '');
+    for (const f of F) {
+      if (!f) continue;
       const plan = plans[f.side];
-      const mateUp = hp[at ^ 1] > EPS;
-      // Addormentato: salta il turno
-      if (sleep[at] > 0) { sleep[at]--; kind[at] = K_NONE; if (PL) pairSay({ kind: 'skip', at, why: 'sleep' }); else if (said(at)) pending.push({ kind: 'sleep', side: sideOf(at) }); continue; }
-      const muted = turn <= tauntUntil[at];
-      if (muted) {
-        kind[at] = K_ATTACK;
-        noAlly[at] = mateUp && plan.allyHit !== 'hurt';
-        continue;
-      }
-      // Sotto Encore: il potenziamento si ripete, le altre mosse che non attaccano vanno a vuoto
-      if (turn <= encoreUntil[at]) { kind[at] = encoreKind[at] === K_SETUP ? K_SETUP : K_NONE; continue; }
-      if (retry[at] !== K_NONE) { kind[at] = retry[at]; retry[at] = K_NONE; continue; }
-      const ownSw = f.side === 0 ? sw : fsw;
-      const pivotNow = ownSw?.pivot && ownSw.slot === f.slot && f.pivots;
-      if (pivotNow && !f.attacks.some(a => a.pivot)) kind[at] = K_PIVOT;
-      else if (pivotNow) { kind[at] = K_ATTACK; forced[at] = f.attacks.find(a => a.pivot)!; noAlly[at] = mateUp; }
-      else if (odd && mateUp && shield[at]) kind[at] = K_PROTECT;
-      else if (turn === 1 && fakeAimed[at] && f.protects) kind[at] = K_PROTECT;
-      else if (turn > 1 && plan.wear === f.slot && wearStatus(at) >= 0) {
-        // Logoramento (dal singolo): lo stato a ogni avversario che non ce l'ha ancora
-        kind[at] = K_STATUS;
-      }
-      else if (turn > 1 && f.protects && plan.wear === f.slot && !shielded[at]
-        && (f.side === 0 ? [2, 3] : [0, 1]).some(q => F[q] && hp[q] > EPS && (brn[q] > 0 || toxN[q] > 0 || seedN[q] > 0))) kind[at] = K_PROTECT;
-      else if (turn === 1 && f.fakeOut && plan.fakeOut?.user === f.slot) {
-        kind[at] = K_FAKE;
-        const x = (1 - f.side) * 2;
-        fakeTo[at] = F[x + plan.fakeOut.on] ? x + plan.fakeOut.on : x;
-      } else if (turn === 1 && plan.sub === f.slot && hp[at] > 0.25 + EPS && subHp[at] <= EPS) kind[at] = K_SUB;
-      else if (turn > 1 && plan.encore === f.slot && encoreTo[at] === -1 && encoreAim(at) >= 0) { kind[at] = K_ENCORE; encoreTo[at] = encoreAim(at); }
-      else if (f.redirect && plan.redirect === f.slot) kind[at] = K_REDIRECT;
-      else if (plan.support === f.slot && mateUp && supportNow(at, turn) !== K_NONE) kind[at] = supportNow(at, turn);
-      else if (plan.wide === f.slot && (f.side === 0 ? [2, 3] : [0, 1]).some(q => F[q] && hp[q] > EPS && F[q]!.attacks.some(a => a.spread))) kind[at] = K_WIDE;
-      else if (turn === 1 && f.tailwind && plan.tailwind === f.slot) kind[at] = K_TAILWIND;
-      else if (turn === 1 && f.trickRoom && plan.trickRoom === f.slot) kind[at] = K_ROOM;
-      else if (turn === 1 && f.screen && plan.screen === f.slot) kind[at] = K_SCREEN;
-      else if (turn === 1 && f.fieldMove && plan.field === f.slot) kind[at] = K_FIELD;
-      else if (turn === 1 && f.setup && plan.setup === f.slot && boosted[at] === 0) kind[at] = K_SETUP;
-      else if (turn === 1 && !opened[at] && plan.status?.user === f.slot && f.statuses.some(st => st.id === plan.status!.id) && statusFits(f, plan.status)) {
-        kind[at] = K_STATUS;
-        const x = (1 - f.side) * 2;
-        statusTo[at] = F[x + plan.status.on] ? x + plan.status.on : x;
-        statusId[at] = plan.status.id;
-      } else if (turn === 1 && f.taunt && plan.taunt?.user === f.slot) {
-        kind[at] = K_TAUNT;
-        const x = (1 - f.side) * 2;
-        tauntTo[at] = F[x + plan.taunt.on] ? x + plan.taunt.on : x;
-      } else {
-        kind[at] = K_ATTACK;
-        // L'area sul compagno: con 'avoid' mai; con 'use' solo nei turni in cui il compagno si protegge
-        noAlly[at] = mateUp && (plan.allyHit === 'avoid' || (plan.allyHit === 'use' && !odd));
-        forced[at] = turn === 1 && plan.debuff === f.slot ? f.debuff : turn === 1 && plan.knock === f.slot ? f.attacks.find(a => a.knock) ?? null : null;
+      aim(f);
+      // Con 'use' si protegge chi prenderebbe l'area del compagno (se tutti e due, il secondo)
+      const mate = F[f.at ^ 1];
+      shield[f.at] = plan.allyHit === 'use' && f.protects && !!mate && hurtsP(mate.at)
+        && !(f.slot === 0 && mate.protects && hurtsP(f.at));
+    }
+    for (const f of F) {
+      const fo = f && plans[f.side].fakeOut;
+      if (!f || !fo || fo.user !== f.slot || !f.fakeOut) continue;
+      const aim = (1 - f.side) * 2 + fo.on;
+      fakeAimed[F[aim] ? aim : (1 - f.side) * 2] = true;
+    }
+    for (const c of field) {
+      const first = lastIn(setup);
+      const by = F.filter((f): f is Fighter => !!f && ownConditions(f.set).includes(c)).sort((a, b) => (a.at === first ? -1 : b.at === first ? 1 : a.speed - b.speed))[0];
+      fieldEnd[kindOf(c)] = by ? fieldTurns(by.set, c) : Infinity;
+    }
+    // Lo scontro riparte da quello prima (singolo): il campo coi turni che restano, poi il meteo di chi è appena entrato
+    if (start?.field) {
+      const s0 = start.field;
+      refresh(s0.conditions);
+      fieldEnd.weather = s0.weather; fieldEnd.terrain = s0.terrain;
+      tailwindUntil[0] = s0.tailwind[0]; tailwindUntil[1] = s0.tailwind[1];
+      if (s0.room > 0) { roomOn = true; roomFrom = 1; roomUntil = s0.room; }
+      physUntil[0] = s0.phys[0]; physUntil[1] = s0.phys[1]; specUntil[0] = s0.spec[0]; specUntil[1] = s0.spec[1];
+      const newest = lastIn(setup);
+      if (newest >= 0 && F[newest]) for (const c of ownConditions(F[newest]!.set)) light(c, F[newest]!.set);
+    }
+    // La minaccia come l'ha lasciata lo scontro prima
+    const sf = start?.foe;
+    if (sf && F[2]) {
+      hp[2] = sf.hp; boosted[2] = sf.boosted; lowered[2][0] = sf.lowered[0]; lowered[2][1] = sf.lowered[1]; guard[2][0] = sf.guard[0]; guard[2][1] = sf.guard[1]; slowed[2] = sf.slowed;
+      brn[2] = sf.brn; par[2] = sf.par; sleep[2] = sf.sleep; toxN[2] = sf.toxN; toxTurns[2] = sf.toxTurns;
+      seedN[2] = sf.seedN; seedBy[2] = sf.seedN > 0 ? 0 : -1; drowsy[2] = sf.drowsy; knocked[2] = sf.knocked; tauntUntil[2] = sf.taunt; zUsed[2] = sf.zUsed;
+      locked[2] = sf.locked ? F[2]!.attacks.find(a => a.move === sf.locked) ?? null : null;
+    }
+    if (start?.hp !== undefined && F[0]) hp[0] = start.hp;
+    // Ditto che entra copia i potenziamenti della minaccia
+    if (F[0]?.copies) { boosted[0] = boosted[2]; lowered[0][0] = lowered[2][0]; lowered[0][1] = lowered[2][1]; }
+    // Rocce sui nostri che partono in campo (singolo); Ditto copia i potenziamenti della minaccia (all'inizio, nessuno)
+    for (let p = 0; p < 2; p++) if (F[p]) hp[p] -= F[p]!.rocks;
+    if (L && F[0] && F[2]) {
+      L.conditions = [...field]; L.meSpeed = Math.round(speedOf(0)); L.foeSpeed = Math.round(speedOf(2)); L.regen = F[0].regen ? REGENERATOR : 0;
+      say({ kind: 'enter', rocks: F[0].rocks, ...life() });
+      if (F[0].copies) {
+        const up = boosted[0] && F[2].setup ? F[2].setup : null;
+        say({ kind: 'transform', species: battleSpecies(F[2].set)?.name ?? F[2].set.species,
+          ...(up ? { boosts: { atk: up.atk * boosted[0], spa: up.spa * boosted[0], def: up.def * boosted[0], spd: 0, spe: up.spe * boosted[0] } } : {}) });
       }
     }
-    // Chi ha già mosso, chi è protetto, chi tentenna: un bit per posto
-    let done = 0, guarded = 0, flinched = 0, asleepNow = 0;
-    movedNow = 0;
-    helpedNow = 0;
-    let afterNext = -1, wideSide = 0;
-    drawing[0] = drawing[1] = -1;
-    // L'ordine si rifà dopo ogni azione: la velocità cambiata a metà turno (Tailwind) vale subito per chi deve ancora muovere
-    /** L'apertura del turno nel diario: chi muove prima e perché, con le velocità di adesso; poi chi dorme. */
-    const head = (first: number, prio: number[]) => {
-      if (headed || !L) return;
-      headed = true;
-      const other = first === 0 ? 2 : 0;
-      const acts = first >= 0 && kind[other] !== K_NONE && hp[other] > EPS;
-      const why = first < 0 || !acts || roomNow ? 'last' as const
-        : prio[first] > prio[other] ? (F[first]!.prankster && isStatus(kind[first]) ? 'prankster' as const : 'priority' as const) : 'speed' as const;
-      say({ kind: 'turn', n: turn, first: first < 0 ? 'foe' : sideOf(first), why, meSpeed: Math.round(speedOf(0)), foeSpeed: Math.round(speedOf(2)) });
-      for (const e of pending) say(e);
-    };
-    const prio = [0, 0, 0, 0];
-    for (;;) {
-      let next = -1, np = 0, ns = 0;
-      for (let at = 0; at < 4; at++) {
-        const k = kind[at];
-        if (k === K_NONE || (done & (1 << at)) || hp[at] <= EPS) continue;
-        const f = F[at]!;
-        const p = prio[at] = k === K_ENCORE || k === K_SUB ? (f.prankster ? 1 : 0) : k === K_HELP ? 5 : k === K_WIDE ? 3 : k === K_AFTER ? (f.prankster ? 1 : 0) : k === K_MEND ? (f.mend === 'floralhealing' && f.ability === 'triage' ? 3 : f.prankster && f.mend !== 'pollenpuff' ? 1 : 0) : k === K_COACH ? (f.prankster ? 1 : 0) : k === K_PIVOT ? (f.pivotStatus === 'teleport' ? -6 : f.prankster ? 1 : 0) : k === K_PROTECT ? 4 : k === K_FAKE ? 3 : k === K_REDIRECT ? 2 : k === K_ROOM ? -7 : k === K_TAILWIND || k === K_SCREEN || k === K_FIELD || k === K_SETUP || k === K_TAUNT || k === K_STATUS ? (f.prankster ? 1 : 0) : phazesNow(at) ? -6 : bondsNow(at) ? (f.prankster ? 1 : 0) : attackOf(at)?.priority ?? 0;
-        const s = speedOf(at);
-        // Custap Berry: prima degli altri a pari priorità (una volta)
-        const pc = p + (custap[at] ? 0.5 : 0);
-        // A pari priorità e velocità muove prima il lato del meta
-        if (next < 0 || pc > np || (pc === np && ((roomActive ? s < ns : s > ns) || (s === ns && f.side === 1 && F[next]!.side === 0)))) { next = at; np = pc; ns = s; }
-      }
-      // After You: il compagno muove subito dopo
-      if (afterNext >= 0 && !(done & (1 << afterNext)) && kind[afterNext] !== K_NONE && hp[afterNext] > EPS) next = afterNext;
-      afterNext = -1;
-      if (next < 0) break;
-      head(next, prio);
-      const at = next, f = F[at]!, k = kind[at];
-      done |= 1 << at;
-      custap[at] = false;
-      movedNow = done;
-      if ((flinched | asleepNow) & (1 << at)) { if (PL) pairSay({ kind: 'skip', at, why: flinched & (1 << at) ? 'flinch' : 'sleep' }); continue; }
-      lastDone[at] = k;
-      const me = said(at), side = sideOf(at);
-      /** Il nome della mossa di stato del turno (per le righe del diario). */
-      const statusMove = () => k === K_PROTECT ? moveIn(f, id => PROTECT_MOVES.has(id)) : k === K_TAILWIND ? 'Tailwind' : k === K_ROOM ? 'Trick Room'
-        : k === K_FIELD ? moveIn(f, id => FIELD_MOVE_IDS.has(id)) : k === K_SETUP ? nameOf(setupBoosts(f.set)?.move ?? '') : k === K_TAUNT ? 'Taunt'
-          : k === K_STATUS ? nameOf(statusId[at]) : k === K_REDIRECT ? nameOf(f.redirect ?? '') : k === K_PIVOT ? nameOf(f.pivotStatus ?? '')
-            : k === K_SCREEN ? moveIn(f, id => id === 'reflect' || id === 'lightscreen' || id === 'auroraveil')
-              : k === K_ENCORE ? 'Encore' : k === K_SUB ? 'Substitute' : k === K_AFTER ? 'After You' : k === K_HELP ? 'Helping Hand' : k === K_COACH ? 'Coaching' : k === K_MEND ? nameOf(f.mend ?? '') : '';
-      if (PL) {
-        const to = k === K_STATUS ? statusTo[at] : k === K_TAUNT ? tauntTo[at] : k === K_FAKE ? fakeTo[at] : k === K_ENCORE ? encoreTo[at] : null;
-        pairSay({ kind: 'act', at, move: k === K_FAKE ? 'Fake Out' : k === K_ATTACK ? '' : statusMove(), to: to !== null && to >= 0 ? to : null, before: snap(), after: [] });
-        cur = PL.events[PL.events.length - 1] as Extract<PairEvent, { kind: 'act' }>;
-      }
-      // Preso da Taunt prima di muovere in questo turno: la mossa di stato fallisce, e la riprova quando Taunt finisce
-      if (isStatus(k) && turn <= tauntUntil[at]) {
-        if (me) say({ kind: 'fail', side, move: statusMove() });
-        if (k === K_ROOM || k === K_TAILWIND || k === K_SCREEN || k === K_FIELD || k === K_SETUP) retry[at] = k;
-        continue;
-      }
-      if (k === K_PIVOT) {
-        // Parting Shot: −1 Attacco e Attacco Speciale al bersaglio prima di uscire; Teleport esce e basta
-        const t = hp[want[at]] > EPS ? want[at] : want[at] ^ 1;
-        if (f.pivotStatus === 'partingshot' && F[t] && hp[t] > EPS && !(guarded & (1 << t)) && !F[t]!.noDrop) { lowered[t][0] = clampStage(lowered[t][0] - 1); lowered[t][1] = clampStage(lowered[t][1] - 1); }
-        if (me) say({ kind: 'field', side, move: statusMove() });
-        if (f.side === 0 && sw) switchOut(at, sw.to);
-        else if (f.side === 1 && fsw?.slot === f.slot) foeSwitchOut();
-        continue;
-      }
-      if (k === K_TAUNT) {
-        // Deviato da Follow Me o Rage Powder come ogni mossa a bersaglio singolo
-        const by = drawing[1 - f.side];
-        const aim = by >= 0 && hp[by] > EPS && !(F[by]!.redirect === 'ragepowder' && f.noPowder) ? by : tauntTo[at];
-        const target = hp[aim] > EPS ? aim : aim ^ 1;
-        const t = F[target];
-        if (!t || hp[target] <= EPS || (guarded & (1 << target)) || t.noTaunt || (f.prankster && (pranksterBlocked(t, arena.conditions) || prioWall(target)))) { if (me) say({ kind: 'fail', side, move: 'Taunt' }); continue; }
-        // Chi ha già mosso in questo turno lo sente per i 3 turni dopo; chi deve ancora muovere da subito
-        tauntUntil[target] = done & (1 << target) ? turn + 3 : turn + 2;
-        if (me) say({ kind: 'taunt', side, move: 'Taunt' });
-        continue;
-      }
-      if (k === K_STATUS) {
-        const by = drawing[1 - f.side];
-        const aim = by >= 0 && hp[by] > EPS && !(F[by]!.redirect === 'ragepowder' && f.noPowder) ? by : statusTo[at];
-        const target = hp[aim] > EPS ? aim : aim ^ 1;
-        const id = statusId[at];
-        if (guarded & (1 << target)) { if (me) say({ kind: 'fail', side, move: nameOf(id) }); continue; }
-        const sign = () => `${brn[target]},${par[target]},${sleep[target]},${toxN[target]},${seedN[target]},${drowsy[target]}`;
-        const was = me ? sign() : '';
-        if (landStatus(at, target, id, turn, !!(done & (1 << target)))) asleepNow |= 1 << target;
-        if (me) say(sign() !== was ? { kind: 'status', side, move: nameOf(id), status: STATUS_MOVES[id].kind } : { kind: 'fail', side, move: nameOf(id) });
-        continue;
-      }
-      if (k === K_SUB) {
-        if (hp[at] > 0.25 + EPS && subHp[at] <= EPS) { hp[at] -= 0.25; subHp[at] = 0.25; if (me) say({ kind: 'field', side, move: 'Substitute' }); }
-        else if (me) say({ kind: 'fail', side, move: 'Substitute' });
-        continue;
-      }
-      if (k === K_ENCORE) {
-        const q = encoreTo[at], t = F[q];
-        // Fallisce su chi si protegge, sui tipo Buio con Prankster, dietro Armor Tail con Prankster, se non ha ancora fatto niente
-        if (!t || hp[q] <= EPS || (guarded & (1 << q)) || !NOT_ATTACK.has(lastDone[q]) || (f.prankster && (pranksterBlocked(t, arena.conditions) || prioWall(q)))) { if (me) say({ kind: 'fail', side, move: 'Encore' }); continue; }
-        // 3 turni: chi ha già mosso in questo turno li sente dai prossimi
-        encoreUntil[q] = done & (1 << q) ? turn + 3 : turn + 2;
-        encoreKind[q] = lastDone[q];
-        if (me) say({ kind: 'taunt', side, move: 'Encore' });
-        continue;
-      }
-      if (k === K_WIDE) { wideSide |= 1 << f.side; if (me) say({ kind: 'protect', side, move: 'Wide Guard' }); continue; }
-      if (k === K_AFTER) { const m = at ^ 1; if (F[m] && hp[m] > EPS && !(done & (1 << m))) afterNext = m; continue; }
-      if (k === K_HELP || k === K_COACH || k === K_MEND) {
-        const m = at ^ 1;
-        if (!F[m] || hp[m] <= EPS) continue;
-        if (k === K_HELP) helpedNow |= 1 << m;
-        else if (k === K_COACH) { lowered[m][0] = clampStage(lowered[m][0] + 1); guard[m][0] = clampStage(guard[m][0] + 1); }
-        else if (MEND_BOTH.has(f.mend!)) {
-          for (const q of [at, m]) {
-            hp[q] = Math.min(1, hp[q] + 0.25);
-            if (f.mend === 'lunarblessing') { brn[q] = 0; par[q] = 0; sleep[q] = 0; toxN[q] = 0; }
-          }
-        } else hp[m] = Math.min(1, hp[m] + (f.mend === 'floralhealing' && field.includes('grassyterrain') ? 2 / 3 : 0.5));
-        continue;
-      }
-      if (k === K_PROTECT) { guarded |= 1 << at; shielded[at] = true; if (me) say({ kind: 'protect', side, move: statusMove() }); continue; }
-      shielded[at] = false;
-      if (me && (k === K_REDIRECT || k === K_TAILWIND || k === K_FIELD || k === K_ROOM)) say({ kind: 'field', side, move: statusMove() });
-      if (k === K_REDIRECT) { drawing[f.side] = at; continue; }
-      if (k === K_TAILWIND) { tailwindUntil[f.side] = turn + 3; continue; }
-      if (k === K_FIELD) { if (f.fieldMove) light(f.fieldMove, f.set); continue; }
-      if (k === K_ROOM) { if (roomOn && turn <= roomUntil) roomOn = false; else { roomOn = true; roomFrom = turn + 1; roomUntil = turn + 4; } continue; }
-      if (k === K_SCREEN) {
-        // Aurora Veil senza più la neve (è entrato un altro meteo): fallisce
-        if (!f.screen) { if (me) say({ kind: 'fail', side, move: 'Aurora Veil' }); continue; }
-        const end = turn - 1 + f.screen.until;
-        const physUp = turn <= physUntil[f.side], specUp = turn <= specUntil[f.side];
-        // Aurora Veil copre tutti e due i lati; Reflect e Light Screen uno a turno (2026-12-10): prima quello sui colpi
-        // dell'avversario, e mai uno già su (fallisce, non si allunga)
-        if (f.screen.veil) {
-          if (!physUp || !specUp) { physUntil[f.side] = end; specUntil[f.side] = end; }
-          if (me) say({ kind: 'field', side, move: 'Aurora Veil' });
+    // Singolo: il primo entra sulla minaccia e prende il suo colpo. Se lei apre col potenziamento entra illeso (il
+    // potenziamento costa il turno 1); se apre con lo stato, glielo mette mentre entra, al posto del colpo (dal singolo vecchio)
+    if (setup.entry) {
+      for (const q of [2, 3]) {
+        const o = F[q];
+        if (!o || hp[q] <= EPS || hp[0] <= EPS || (plans[1].setup === o.slot && boosted[q] === 0)) continue;
+        const st = plans[1].status;
+        // Se sul nostro lo stato non attecchisce (immune), entrando prende il colpo come sempre
+        if (st?.user === o.slot && o.statuses.some(x => x.id === st.id) && F[0]!.takes(st.id, STATUS_MOVES[st.id].kind, o.types) > 0
+          && !(o.prankster && pranksterBlocked(F[0]!, arena.conditions))) {
+          opened[q] = true;
+          // Addormentato entrando: dorme dal turno 1, per tutti i suoi turni di sonno
+          landStatus(q, 0, st.id, 0, true);
+          if (said(q)) say({ kind: 'status', side: 'foe', move: nameOf(st.id), status: STATUS_MOVES[st.id].kind });
           continue;
         }
-        const q = [(1 - f.side) * 2, (1 - f.side) * 2 + 1].find(o => F[o] && hp[o] > EPS);
-        const foeHit = q !== undefined ? pickP(q, at, false, false, boosted[q]) : null;
-        const order = foeHit && !foeHit.physical ? ['spec', 'phys'] : ['phys', 'spec'];
-        const put = order.find(w => (w === 'phys' ? f.screen!.physical && !physUp : f.screen!.special && !specUp));
-        if (put === 'phys') physUntil[f.side] = end; else if (put === 'spec') specUntil[f.side] = end;
-        if (me) say({ kind: 'field', side, move: put === 'spec' ? 'Light Screen' : put === 'phys' ? 'Reflect' : statusMove() });
-        continue;
-      }
-      if (k === K_SETUP) { boosted[at] = Math.min(MAX_UPS, boosted[at] + 1); if (me) say({ kind: 'setup', side, move: statusMove() }); continue; }
-      // Lo schermo del lato avversario sui colpi di `f`
-      const foeSide = 1 - f.side;
-      const cutPhys = turn <= physUntil[foeSide] ? screenCut : 1, cutSpec = turn <= specUntil[foeSide] ? screenCut : 1;
-      const x = (1 - f.side) * 2, y = x + 1;
-      // Chi attira i colpi a bersaglio singolo di `f` (Rage Powder non attira i tipo Erba né Overcoat o Safety Goggles)
-      const by = drawing[1 - f.side];
-      const drawn = by >= 0 && hp[by] > EPS && !(F[by]!.redirect === 'ragepowder' && f.noPowder) ? by : -1;
-      if (k === K_FAKE) {
-        // Deviato come ogni colpo a bersaglio singolo; a vuoto su chi si protegge e, sul Campo Psichico, su chi tocca terra
-        const aim = fakeTo[at];
-        const target = drawn >= 0 ? drawn : hp[aim] > EPS ? aim : aim === x ? y : x;
-        if (cur) { cur.to = target; if (guarded & (1 << target)) cur.blocked = [target]; }
-        if (hp[target] <= EPS || (guarded & (1 << target)) || (arena.psychic && F[target]!.grounded) || prioWall(target)) { if (cur && !cur.blocked) cur.fail = true; continue; }
-        const dealt = dmgP(at, f.attacks.length, target, false) * cutPhys * (roll ? (f.side === 0 ? roll.me : roll.foe) : 1);
-        const hadSub = subHp[target] > EPS;
-        held = [];
-        hurt(target, dealt, false, at, f.attacks.length, true);
-        sayHit(() => (me ? { kind: 'move', side, move: 'Fake Out', damage: dealt, ...life(), ...rangeOf(at, 'Fake Out', target, dealt), ...(cutPhys < 1 ? { screened: true as const } : {}) } : null));
-        if (dealt > EPS && F[target]!.touch > 0 && !f.noTouch) {
-          hp[at] -= F[target]!.touch;
-          if (me) say(side === 'foe' ? { kind: 'touch', source: touchName(target), foeHp: Math.max(0, hp[2]) } : { kind: 'end', side, source: touchName(target), ...life() });
-        }
-        if (dealt > EPS && !(done & (1 << target)) && !F[target]!.noFlinch && !hadSub) flinched |= 1 << target;
-        if (hp[2] <= EPS && down < 0 && fell(turn, f.side === 0 ? f.slot : null)) return result(true, turn, f.side === 0 ? f.slot : null);
-        continue;
-      }
-      // Destiny Bond attivo fino alla sua prossima azione
-      bondActive[at] = false;
-      const attack = attackOf(at);
-      const aimed = drawn >= 0 ? drawn : hp[want[at]] > EPS ? want[at] : want[at] === x ? y : x;
-      // Prima di attaccare, come nel singolo (2026-12-09): Destiny Bond, la mossa di recupero, Haze o Whirlwind contro chi si è
-      // potenziato. Sono mosse di stato: non sotto Taunt né bloccato dalla Scelta; e mai se l'attacco chiude adesso
-      const free = turn > tauntUntil[at] && !locked[at];
-      const closes = !!attack && hp[aimed] > EPS && power(at, attack, aimed, false) >= hp[aimed] - EPS;
-      // Mentre gli avversari in piedi si proteggono tutti, chi ha una mossa di recupero ne approfitta (dal singolo vecchio);
-      // i nostri solo se mettono pressione, come sempre
-      /** Mette pressione col colpo che può dare adesso (come il singolo vecchio), non solo con quello già dato. */
-      const threatens = () => !!attack && hp[aimed] > EPS && power(at, attack, aimed, false) >= RECOVERY_PRESSURE;
-      if (free && f.heal > 0 && hp[at] < 1 - EPS) {
-        const up = [x, y].filter(q => F[q] && hp[q] > EPS);
-        const pressing = f.side === 1 || lastOut[at] >= RECOVERY_PRESSURE || threatens() || up.some(q => brn[q] > 0 || toxN[q] > 0);
-        if (pressing && up.length && up.every(q => guarded & (1 << q))) { hp[at] = Math.min(1, hp[at] + f.heal); bondedLast[at] = false; if (me) say({ kind: 'heal', side, move: healName(f), ...life() }); continue; }
-      }
-      if (free && !closes) {
-        const risk = danger(at);
-        const foesUp = [x, y].filter(q => F[q] && hp[q] > EPS);
-        if (f.bond && !bondedLast[at] && risk >= hp[at] - EPS) { bondActive[at] = true; bondedLast[at] = true; if (me) say({ kind: 'bond', side }); continue; }
-        // Si potenzia ancora (dal singolo): né lui né il bersaglio fanno all'altro metà della vita in un colpo
-        if (plans[f.side].setup === f.slot && f.setup && boosted[at] > 0 && boosted[at] < MAX_UPS && risk < hp[at] / 2
-          && (!attack || hp[aimed] <= EPS || power(at, attack, aimed, false) < hp[aimed] / 2)) {
-          boosted[at]++; bondedLast[at] = false;
-          if (me) say({ kind: 'setup', side, move: nameOf(setupBoosts(f.set)?.move ?? '') });
-          continue;
-        }
-        // I nostri si curano solo se mettono pressione; la minaccia sempre
-        const pressing = f.side === 1 || lastOut[at] >= RECOVERY_PRESSURE || threatens() || foesUp.some(q => brn[q] > 0 || toxN[q] > 0);
-        // Con quello che il suo attacco gli costa (Rough Skin, Rocky Helmet, contraccolpo, Life Orb), 2026-12-10
-        const own = attack && hp[aimed] > EPS ? selfCost(at, attack, aimed) : 0;
-        if (f.heal > 0 && pressing && hp[at] < 1 - EPS && hp[at] - own <= risk + EPS && Math.min(1, hp[at] + f.heal) > risk + EPS) {
-          hp[at] = Math.min(1, hp[at] + f.heal); bondedLast[at] = false;
-          if (me) say({ kind: 'heal', side, move: healName(f), ...life() });
-          continue;
-        }
-        const pumped = f.unaware ? [] : foesUp.filter(q => boosted[q] > 0 || lowered[q][0] > 0 || lowered[q][1] > 0);
-        const calm = (q: number) => { boosted[q] = 0; lowered[q] = [Math.min(0, lowered[q][0]), Math.min(0, lowered[q][1])]; };
-        if (pumped.length && f.haze === 'haze') {
-          for (let q = 0; q < 4; q++) { boosted[q] = 0; lowered[q] = [0, 0]; slowed[q] = 0; guard[q] = [0, 0]; }
-          bondedLast[at] = false;
-          if (me) say({ kind: 'haze', side, move: 'Haze' });
-          continue;
-        }
-        const phazer = f.haze === 'clearsmog' ? 'clearsmog' : f.phaze;
-        const on = pumped.find(q => phazer && !phazeFails(phazer, F[q]!.types) && !(guarded & (1 << q)));
-        if (phazer && on !== undefined) { calm(on); bondedLast[at] = false; if (me) say({ kind: 'phaze', side, move: nameOf(phazer) }); continue; }
-      }
-      bondedLast[at] = false;
-      // Nessun colpo che serva (immune, tutto a vuoto): nel diario resta senza mossa, a vuoto
-      if (!attack) { if (cur && !cur.move) cur.fail = true; continue; }
-      if (cur) {
-        cur.move = nameOf(attack.move);
-        cur.to = attack.spread ? 'spread' : aimed;
-        const foesOf = attack.spread ? [x, y, ...(attack.allAdj ? [at ^ 1] : [])] : [aimed];
-        const blocked = foesOf.filter(q => F[q] && hp[q] > EPS && (guarded & (1 << q)));
-        if (blocked.length) cur.blocked = blocked;
-      }
-      const wasLocked = !!locked[at];
-      if (f.choice && !(knocked[at] && f.ability !== 'gorillatactics')) locked[at] = attack;
-      /** Il colpo su `t`: danno, cali, Rocky Helmet e Rough Skin su chi tocca, Knock Off che toglie lo strumento. */
-      const strike = (t: number, many: boolean, screen: number): number => {
-        let dealt = power(at, attack, t, many) * (attack.halves ? 1 : screen), zNow = false;
-        // La mossa Z una volta sola, se fa più danno (dal singolo): con gli stessi aumenti, cali e stati dell'attacco
-        if (f.z && !zUsed[at] && !many && attack.priority <= 0 && !attack.halves) {
-          const base = dmgP(at, attack.idx, t, false, F[t]!.unaware ? 0 : boosted[at]);
-          const z = base > EPS ? arena.zdmg(f.id, F[t]!.id) * dealt / base : 0;
-          if (z > dealt + EPS) { dealt = z; zUsed[at] = true; zNow = true; }
-        }
-        bondHit = -1;
-        held = [];
-        hurt(t, dealt, attack.multi, at, attack.idx, attack.physical);
-        if (t === 2 && f.side === 0 && down < 0) dealtFoe += dealt;
-        const logs = me && said(t);
-        sayHit(() => (logs ? { kind: 'move', side, move: nameOf(attack.move), damage: dealt, ...life(), ...rangeOf(at, attack.move, t, dealt, zNow), ...(screen < 1 ? { screened: true as const } : {}) } : null));
-        if (logs && bondHit >= 0) say({ kind: 'bond', side: sideOf(bondHit), both: true });
-        dropOn(t, attack);
+        const a = attackOf(q);
+        if (!a) continue;
+        if (o.choice) locked[q] = a;
+        // Gli schermi già su dalla nostra parte (messi da un compagno prima) valgono anche sul colpo d'entrata (2026-12-10)
+        const dealt = power(q, a, 0, false) * ((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? screenCut : 1);
+        if (logging) held = [];
+        hurt(0, dealt, a.multi, q, a.idx, a.physical);
+        if (logging) sayHit(() => (said(q) ? { kind: 'move', side: 'foe', move: nameOf(a.move), damage: dealt, ...life(), ...rangeOf(q, a.move, 0, dealt), onEntry: true, ...((a.physical ? physUntil[0] : specUntil[0]) >= 1 ? { screened: true as const } : {}) } : null));
         if (dealt > EPS) {
-          const d = F[t]!;
-          if (attack.contact && d.touch > 0 && !(attack.punch ? f.noTouchPunch : f.noTouch)) {
-            hp[at] -= f.onePs ? hp[at] : d.touch * attack.hits;
-            if (logs) say(side === 'foe' ? { kind: 'touch', source: touchName(t), foeHp: Math.max(0, hp[2]) } : { kind: 'end', side, source: touchName(t), ...life() });
+          if (a.contact && F[0]!.touch > 0 && !(a.punch ? o.noTouchPunch : o.noTouch)) {
+            hp[q] -= o.onePs ? hp[q] : F[0]!.touch * a.hits;
+            if (said(q)) say({ kind: 'touch', source: touchName(0), foeHp: Math.max(0, hp[q]) });
           }
-          if (attack.knock && d.removable && !knocked[t]) {
-            knocked[t] = true; if (d.choice && d.ability !== 'gorillatactics') locked[t] = null;
-            if (logs) say({ kind: 'knock', side, move: 'Knock Off' });
-          }
+          if (said(q) && o.choice) say({ kind: 'lock', move: nameOf(a.move) });
+          const loss = Math.max(-0.2, o.attackLoss + a.selfLoss);
+          hp[q] = o.onePs && loss > EPS ? 0 : Math.min(1, hp[q] - loss);
+          if (said(q) && Math.abs(loss) > EPS) say({ kind: 'end', side: 'foe', source: lossName(a), ...life() });
         }
-        return dealt;
-      };
-      const screen = attack.physical ? cutPhys : cutSpec;
-      let hit = 0;
-      if (attack.spread) {
-        const mate = at ^ 1;
-        const hitsMate = attack.allAdj && hp[mate] > EPS;
-        const many = (hp[x] > EPS ? 1 : 0) + (hp[y] > EPS ? 1 : 0) + (hitsMate ? 1 : 0) > 1;
-        const blocked = attack.priority > 0 && arena.psychic;
-        // Wide Guard ferma le mosse ad area sul lato di chi l'ha usata
-        const walled = (q: number) => (wideSide & (1 << F[q]!.side)) !== 0 || (attack.priority > 0 && prioWall(q));
-        if (hp[x] > EPS && !(guarded & (1 << x)) && !(blocked && F[x]!.grounded) && !walled(x)) hit = Math.max(hit, strike(x, many, screen));
-        if (hp[y] > EPS && !(guarded & (1 << y)) && !(blocked && F[y]!.grounded) && !walled(y)) hit = Math.max(hit, strike(y, many, screen));
-        if (hitsMate && !(guarded & (1 << mate)) && !walled(mate)) strike(mate, many, 1);
-      } else {
-        // Sucker Punch deviato su chi non attacca (Follow Me) fallisce
-        const fails = attack.ifAttacked && (kind[aimed] !== K_ATTACK || bondsNow(aimed) || (done & (1 << aimed)) !== 0);
-        if (!fails && !(guarded & (1 << aimed)) && !(attack.priority > 0 && ((arena.psychic && F[aimed]!.grounded) || prioWall(aimed)))) hit = strike(aimed, false, screen);
-        else if (me && said(aimed)) say(fails ? { kind: 'fail', side, move: nameOf(attack.move) } : { kind: 'move', side, move: nameOf(attack.move), damage: 0, ...life() });
       }
-      if (me && side === 'foe' && !wasLocked && locked[at]) say({ kind: 'lock', move: nameOf(attack.move) });
-      lastOut[at] = hit;
-      // Dopo un colpo andato a segno: i cali di Overheat, Close Combat…; contraccolpo, Life Orb, la cura di chi assorbe
-      if (hit > EPS) {
-        const up = attack.self;
-        lowered[at][0] = clampStage(lowered[at][0] + up.atk);
-        lowered[at][1] = clampStage(lowered[at][1] + up.spa);
-        guard[at][0] = clampStage(guard[at][0] + up.def);
-        guard[at][1] = clampStage(guard[at][1] + up.spd);
-        slowed[at] = clampStage(slowed[at] + up.spe);
-        const loss = Math.max(-0.2, (knocked[at] && f.item === 'lifeorb' ? f.attackLoss - 0.1 : f.attackLoss) + attack.selfLoss);
-        const before = hp[at];
-        if (hp[at] > EPS) hp[at] = f.onePs && loss > EPS ? 0 : Math.min(1, hp[at] - loss);
-        if (me && Math.abs(hp[at] - before) > EPS) say({ kind: 'end', side, source: lossName(attack), ...life() });
-        ripen(at);
+      if (down < 0 && foesDown() && fell(0, null)) return result(true, 0, null);
+      if (beaten()) return lose(0);
+      if (hp[0] <= EPS && left.length) enter(0, 0, false);
+    }
+    const turnsN = setup.turns ?? PAIR_TURNS;
+    let last = turnsN;
+    for (let turn = 1; turn <= last; turn++) {
+      clock = turn - 1;
+      const roomActive = roomOn && turn >= roomFrom && turn <= roomUntil;
+      nowTurn = turn; roomNow = roomActive;
+      if (PL) pairSay({ kind: 'turn', n: turn, ...(field.length ? { field: [...field] } : {}), ...(roomActive ? { room: true } : {}), speeds: [0, 1, 2, 3].map(q => (F[q] && hp[q] > EPS ? Math.round(speedOf(q)) : 0)) });
+      const odd = turn % 2 === 1;
+      // Il cambio al turno 1: esce (Regenerator: un terzo) e entra quello della panchina, che prende i colpi del turno
+      let switched = 0;
+      if (pending.length) pending.length = 0;
+      headed = false;
+      const sw = plans[0].swap && (plans[0].swap.turn ?? 1) === turn ? plans[0].swap : undefined;
+      if (sw && !sw.pivot && switchOut(sw.slot, sw.to)) switched = 1 << sw.slot;
+      const fsw = plans[1].swap && (plans[1].swap.turn ?? 1) === turn ? plans[1].swap : undefined;
+      for (let at = 0; at < 4; at++) {
+        const f = F[at];
+        forced[at] = null;
+        if (!f || hp[at] <= EPS || (switched & (1 << at))) { kind[at] = K_NONE; continue; }
+        const plan = plans[f.side];
+        const mateUp = hp[at ^ 1] > EPS;
+        // Addormentato: salta il turno
+        if (sleep[at] > 0) { sleep[at]--; kind[at] = K_NONE; if (PL) pairSay({ kind: 'skip', at, why: 'sleep' }); else if (said(at)) pending.push({ kind: 'sleep', side: sideOf(at) }); continue; }
+        const muted = turn <= tauntUntil[at];
+        if (muted) {
+          kind[at] = K_ATTACK;
+          noAlly[at] = mateUp && plan.allyHit !== 'hurt';
+          continue;
+        }
+        // Sotto Encore: il potenziamento si ripete, le altre mosse che non attaccano vanno a vuoto
+        if (turn <= encoreUntil[at]) { kind[at] = encoreKind[at] === K_SETUP ? K_SETUP : K_NONE; continue; }
+        if (retry[at] !== K_NONE) { kind[at] = retry[at]; retry[at] = K_NONE; continue; }
+        const ownSw = f.side === 0 ? sw : fsw;
+        const pivotNow = ownSw?.pivot && ownSw.slot === f.slot && f.pivots;
+        if (pivotNow && !f.attacks.some(a => a.pivot)) kind[at] = K_PIVOT;
+        else if (pivotNow) { kind[at] = K_ATTACK; forced[at] = f.attacks.find(a => a.pivot)!; noAlly[at] = mateUp; }
+        else if (odd && mateUp && shield[at]) kind[at] = K_PROTECT;
+        else if (turn === 1 && fakeAimed[at] && f.protects) kind[at] = K_PROTECT;
+        else if (turn > 1 && plan.wear === f.slot && wearStatus(at) >= 0) {
+          // Logoramento (dal singolo): lo stato a ogni avversario che non ce l'ha ancora
+          kind[at] = K_STATUS;
+        }
+        else if (turn > 1 && f.protects && plan.wear === f.slot && !shielded[at]
+          && FOES[f.side].some(q => F[q] && hp[q] > EPS && (brn[q] > 0 || toxN[q] > 0 || seedN[q] > 0))) kind[at] = K_PROTECT;
+        else if (turn === 1 && f.fakeOut && plan.fakeOut?.user === f.slot) {
+          kind[at] = K_FAKE;
+          const x = (1 - f.side) * 2;
+          fakeTo[at] = F[x + plan.fakeOut.on] ? x + plan.fakeOut.on : x;
+        } else if (turn === 1 && plan.sub === f.slot && hp[at] > 0.25 + EPS && subHp[at] <= EPS) kind[at] = K_SUB;
+        else if (turn > 1 && f.encore && plan.encore === f.slot && encoreTo[at] === -1 && encoreAim(at) >= 0) { kind[at] = K_ENCORE; encoreTo[at] = encoreAim(at); }
+        else if (f.redirect && plan.redirect === f.slot) kind[at] = K_REDIRECT;
+        else if (plan.support === f.slot && mateUp && supportNow(at, turn) !== K_NONE) kind[at] = supportNow(at, turn);
+        else if (f.wide && plan.wide === f.slot && FOES[f.side].some(q => F[q] && hp[q] > EPS && F[q]!.attacks.some(a => a.spread))) kind[at] = K_WIDE;
+        else if (turn === 1 && f.tailwind && plan.tailwind === f.slot) kind[at] = K_TAILWIND;
+        else if (turn === 1 && f.trickRoom && plan.trickRoom === f.slot) kind[at] = K_ROOM;
+        else if (turn === 1 && f.screen && plan.screen === f.slot) kind[at] = K_SCREEN;
+        else if (turn === 1 && f.fieldMove && plan.field === f.slot) kind[at] = K_FIELD;
+        else if (turn === 1 && f.setup && plan.setup === f.slot && boosted[at] === 0) kind[at] = K_SETUP;
+        else if (turn === 1 && !opened[at] && plan.status?.user === f.slot && f.statuses.some(st => st.id === plan.status!.id) && statusFits(f, plan.status)) {
+          kind[at] = K_STATUS;
+          const x = (1 - f.side) * 2;
+          statusTo[at] = F[x + plan.status.on] ? x + plan.status.on : x;
+          statusId[at] = plan.status.id;
+        } else if (turn === 1 && f.taunt && plan.taunt?.user === f.slot) {
+          kind[at] = K_TAUNT;
+          const x = (1 - f.side) * 2;
+          tauntTo[at] = F[x + plan.taunt.on] ? x + plan.taunt.on : x;
+        } else {
+          kind[at] = K_ATTACK;
+          // L'area sul compagno: con 'avoid' mai; con 'use' solo nei turni in cui il compagno si protegge
+          noAlly[at] = mateUp && (plan.allyHit === 'avoid' || (plan.allyHit === 'use' && !odd));
+          forced[at] = turn === 1 && plan.debuff === f.slot ? f.debuff : turn === 1 && plan.knock === f.slot ? f.attacks.find(a => a.knock) ?? null : null;
+        }
       }
-      if (hp[2] <= EPS && down < 0 && fell(turn, f.side === 0 ? f.slot : null)) return result(true, turn, f.side === 0 ? f.slot : null);
+      // Chi ha già mosso, chi è protetto, chi tentenna: un bit per posto
+      let done = 0, guarded = 0, flinched = 0, asleepNow = 0;
+      movedNow = 0;
+      helpedNow = 0;
+      let afterNext = -1, wideSide = 0;
+      drawing[0] = drawing[1] = -1;
+      // L'ordine si rifà dopo ogni azione: la velocità cambiata a metà turno (Tailwind) vale subito per chi deve ancora muovere
+      for (;;) {
+        let next = -1, np = 0, ns = 0;
+        for (let at = 0; at < 4; at++) {
+          const k = kind[at];
+          if (k === K_NONE || (done & (1 << at)) || hp[at] <= EPS) continue;
+          const f = F[at]!;
+          const p = prio[at] = k === K_ENCORE || k === K_SUB ? (f.prankster ? 1 : 0) : k === K_HELP ? 5 : k === K_WIDE ? 3 : k === K_AFTER ? (f.prankster ? 1 : 0) : k === K_MEND ? (f.mend === 'floralhealing' && f.ability === 'triage' ? 3 : f.prankster && f.mend !== 'pollenpuff' ? 1 : 0) : k === K_COACH ? (f.prankster ? 1 : 0) : k === K_PIVOT ? (f.pivotStatus === 'teleport' ? -6 : f.prankster ? 1 : 0) : k === K_PROTECT ? 4 : k === K_FAKE ? 3 : k === K_REDIRECT ? 2 : k === K_ROOM ? -7 : k === K_TAILWIND || k === K_SCREEN || k === K_FIELD || k === K_SETUP || k === K_TAUNT || k === K_STATUS ? (f.prankster ? 1 : 0) : phazesNow(at) ? -6 : bondsNow(at) ? (f.prankster ? 1 : 0) : attackOf(at)?.priority ?? 0;
+          const s = speedOf(at);
+          // Custap Berry: prima degli altri a pari priorità (una volta)
+          const pc = p + (custap[at] ? 0.5 : 0);
+          // A pari priorità e velocità muove prima il lato del meta
+          if (next < 0 || pc > np || (pc === np && ((roomActive ? s < ns : s > ns) || (s === ns && f.side === 1 && F[next]!.side === 0)))) { next = at; np = pc; ns = s; }
+        }
+        // After You: il compagno muove subito dopo
+        if (afterNext >= 0 && !(done & (1 << afterNext)) && kind[afterNext] !== K_NONE && hp[afterNext] > EPS) next = afterNext;
+        afterNext = -1;
+        if (next < 0) break;
+        if (L) head(next);
+        const at = next, f = F[at]!, k = kind[at];
+        done |= 1 << at;
+        custap[at] = false;
+        movedNow = done;
+        if ((flinched | asleepNow) & (1 << at)) { if (PL) pairSay({ kind: 'skip', at, why: flinched & (1 << at) ? 'flinch' : 'sleep' }); continue; }
+        lastDone[at] = k;
+        const me = said(at), side = sideOf(at);
+        if (PL) {
+          const to = k === K_STATUS ? statusTo[at] : k === K_TAUNT ? tauntTo[at] : k === K_FAKE ? fakeTo[at] : k === K_ENCORE ? encoreTo[at] : null;
+          pairSay({ kind: 'act', at, move: k === K_FAKE ? 'Fake Out' : k === K_ATTACK ? '' : statusMove(k, f, at), to: to !== null && to >= 0 ? to : null, before: snap(), after: [] });
+          cur = PL.events[PL.events.length - 1] as Extract<PairEvent, { kind: 'act' }>;
+        }
+        // Preso da Taunt prima di muovere in questo turno: la mossa di stato fallisce, e la riprova quando Taunt finisce
+        if (isStatus(k) && turn <= tauntUntil[at]) {
+          if (me) say({ kind: 'fail', side, move: statusMove(k, f, at) });
+          if (k === K_ROOM || k === K_TAILWIND || k === K_SCREEN || k === K_FIELD || k === K_SETUP) retry[at] = k;
+          continue;
+        }
+        if (k === K_PIVOT) {
+          // Parting Shot: −1 Attacco e Attacco Speciale al bersaglio prima di uscire; Teleport esce e basta
+          const t = hp[want[at]] > EPS ? want[at] : want[at] ^ 1;
+          if (f.pivotStatus === 'partingshot' && F[t] && hp[t] > EPS && !(guarded & (1 << t)) && !F[t]!.noDrop) { lowered[t][0] = clampStage(lowered[t][0] - 1); lowered[t][1] = clampStage(lowered[t][1] - 1); }
+          if (me) say({ kind: 'field', side, move: statusMove(k, f, at) });
+          if (f.side === 0 && sw) switchOut(at, sw.to);
+          continue;
+        }
+        if (k === K_TAUNT) {
+          // Deviato da Follow Me o Rage Powder come ogni mossa a bersaglio singolo
+          const by = drawing[1 - f.side];
+          const aim = by >= 0 && hp[by] > EPS && !(F[by]!.redirect === 'ragepowder' && f.noPowder) ? by : tauntTo[at];
+          const target = hp[aim] > EPS ? aim : aim ^ 1;
+          const t = F[target];
+          if (!t || hp[target] <= EPS || (guarded & (1 << target)) || t.noTaunt || (f.prankster && (pranksterBlocked(t, arena.conditions) || prioWall(target)))) { if (me) say({ kind: 'fail', side, move: 'Taunt' }); continue; }
+          // Chi ha già mosso in questo turno lo sente per i 3 turni dopo; chi deve ancora muovere da subito
+          tauntUntil[target] = done & (1 << target) ? turn + 3 : turn + 2;
+          if (me) say({ kind: 'taunt', side, move: 'Taunt' });
+          continue;
+        }
+        if (k === K_STATUS) {
+          const by = drawing[1 - f.side];
+          const aim = by >= 0 && hp[by] > EPS && !(F[by]!.redirect === 'ragepowder' && f.noPowder) ? by : statusTo[at];
+          const target = hp[aim] > EPS ? aim : aim ^ 1;
+          const id = statusId[at];
+          if (guarded & (1 << target)) { if (me) say({ kind: 'fail', side, move: nameOf(id) }); continue; }
+          const sign = () => `${brn[target]},${par[target]},${sleep[target]},${toxN[target]},${seedN[target]},${drowsy[target]}`;
+          const was = me ? sign() : '';
+          if (landStatus(at, target, id, turn, !!(done & (1 << target)))) asleepNow |= 1 << target;
+          if (me) say(sign() !== was ? { kind: 'status', side, move: nameOf(id), status: STATUS_MOVES[id].kind } : { kind: 'fail', side, move: nameOf(id) });
+          continue;
+        }
+        if (k === K_SUB) {
+          if (hp[at] > 0.25 + EPS && subHp[at] <= EPS) { hp[at] -= 0.25; subHp[at] = 0.25; if (me) say({ kind: 'field', side, move: 'Substitute' }); }
+          else if (me) say({ kind: 'fail', side, move: 'Substitute' });
+          continue;
+        }
+        if (k === K_ENCORE) {
+          const q = encoreTo[at], t = F[q];
+          // Fallisce su chi si protegge, sui tipo Buio con Prankster, dietro Armor Tail con Prankster, se non ha ancora fatto niente
+          if (!t || hp[q] <= EPS || (guarded & (1 << q)) || !NOT_ATTACK.has(lastDone[q]) || (f.prankster && (pranksterBlocked(t, arena.conditions) || prioWall(q)))) { if (me) say({ kind: 'fail', side, move: 'Encore' }); continue; }
+          // 3 turni: chi ha già mosso in questo turno li sente dai prossimi
+          encoreUntil[q] = done & (1 << q) ? turn + 3 : turn + 2;
+          encoreKind[q] = lastDone[q];
+          if (me) say({ kind: 'taunt', side, move: 'Encore' });
+          continue;
+        }
+        if (k === K_WIDE) { wideSide |= 1 << f.side; if (me) say({ kind: 'protect', side, move: 'Wide Guard' }); continue; }
+        if (k === K_AFTER) { const m = at ^ 1; if (F[m] && hp[m] > EPS && !(done & (1 << m))) afterNext = m; continue; }
+        if (k === K_HELP || k === K_COACH || k === K_MEND) {
+          const m = at ^ 1;
+          if (!F[m] || hp[m] <= EPS) continue;
+          if (k === K_HELP) helpedNow |= 1 << m;
+          else if (k === K_COACH) { lowered[m][0] = clampStage(lowered[m][0] + 1); guard[m][0] = clampStage(guard[m][0] + 1); }
+          else if (MEND_BOTH.has(f.mend!)) {
+            for (const q of [at, m]) {
+              hp[q] = Math.min(1, hp[q] + 0.25);
+              if (f.mend === 'lunarblessing') { brn[q] = 0; par[q] = 0; sleep[q] = 0; toxN[q] = 0; }
+            }
+          } else hp[m] = Math.min(1, hp[m] + (f.mend === 'floralhealing' && field.includes('grassyterrain') ? 2 / 3 : 0.5));
+          continue;
+        }
+        if (k === K_PROTECT) { guarded |= 1 << at; shielded[at] = true; if (me) say({ kind: 'protect', side, move: statusMove(k, f, at) }); continue; }
+        shielded[at] = false;
+        if (me && (k === K_REDIRECT || k === K_TAILWIND || k === K_FIELD || k === K_ROOM)) say({ kind: 'field', side, move: statusMove(k, f, at) });
+        if (k === K_REDIRECT) { drawing[f.side] = at; continue; }
+        if (k === K_TAILWIND) { tailwindUntil[f.side] = turn + 3; continue; }
+        if (k === K_FIELD) { if (f.fieldMove) light(f.fieldMove, f.set); continue; }
+        if (k === K_ROOM) { if (roomOn && turn <= roomUntil) roomOn = false; else { roomOn = true; roomFrom = turn + 1; roomUntil = turn + 4; } continue; }
+        if (k === K_SCREEN) {
+          // Aurora Veil senza più la neve (è entrato un altro meteo): fallisce
+          if (!f.screen) { if (me) say({ kind: 'fail', side, move: 'Aurora Veil' }); continue; }
+          const end = turn - 1 + f.screen.until;
+          const physUp = turn <= physUntil[f.side], specUp = turn <= specUntil[f.side];
+          // Aurora Veil copre tutti e due i lati; Reflect e Light Screen uno a turno (2026-12-10): prima quello sui colpi
+          // dell'avversario, e mai uno già su (fallisce, non si allunga)
+          if (f.screen.veil) {
+            if (!physUp || !specUp) { physUntil[f.side] = end; specUntil[f.side] = end; }
+            if (me) say({ kind: 'field', side, move: 'Aurora Veil' });
+            continue;
+          }
+          const q = [(1 - f.side) * 2, (1 - f.side) * 2 + 1].find(o => F[o] && hp[o] > EPS);
+          const foeHit = q !== undefined ? pickP(q, at, false, false, boosted[q]) : null;
+          const order = foeHit && !foeHit.physical ? ['spec', 'phys'] : ['phys', 'spec'];
+          const put = order.find(w => (w === 'phys' ? f.screen!.physical && !physUp : f.screen!.special && !specUp));
+          if (put === 'phys') physUntil[f.side] = end; else if (put === 'spec') specUntil[f.side] = end;
+          if (me) say({ kind: 'field', side, move: put === 'spec' ? 'Light Screen' : put === 'phys' ? 'Reflect' : statusMove(k, f, at) });
+          continue;
+        }
+        if (k === K_SETUP) { boosted[at] = Math.min(MAX_UPS, boosted[at] + 1); if (me) say({ kind: 'setup', side, move: statusMove(k, f, at) }); continue; }
+        // Lo schermo del lato avversario sui colpi di `f`
+        const foeSide = 1 - f.side;
+        const cutPhys = turn <= physUntil[foeSide] ? screenCut : 1, cutSpec = turn <= specUntil[foeSide] ? screenCut : 1;
+        const x = (1 - f.side) * 2, y = x + 1;
+        // Chi attira i colpi a bersaglio singolo di `f` (Rage Powder non attira i tipo Erba né Overcoat o Safety Goggles)
+        const by = drawing[1 - f.side];
+        const drawn = by >= 0 && hp[by] > EPS && !(F[by]!.redirect === 'ragepowder' && f.noPowder) ? by : -1;
+        if (k === K_FAKE) {
+          // Deviato come ogni colpo a bersaglio singolo; a vuoto su chi si protegge e, sul Campo Psichico, su chi tocca terra
+          const aim = fakeTo[at];
+          const target = drawn >= 0 ? drawn : hp[aim] > EPS ? aim : aim === x ? y : x;
+          if (cur) { cur.to = target; if (guarded & (1 << target)) cur.blocked = [target]; }
+          if (hp[target] <= EPS || (guarded & (1 << target)) || (arena.psychic && F[target]!.grounded) || prioWall(target)) { if (cur && !cur.blocked) cur.fail = true; continue; }
+          const dealt = dmgP(at, f.attacks.length, target, false) * cutPhys * (roll ? (f.side === 0 ? roll.me : roll.foe) : 1);
+          const hadSub = subHp[target] > EPS;
+          if (logging) held = [];
+          hurt(target, dealt, false, at, f.attacks.length, true);
+          if (logging) sayHit(() => (me ? { kind: 'move', side, move: 'Fake Out', damage: dealt, ...life(), ...rangeOf(at, 'Fake Out', target, dealt), ...(cutPhys < 1 ? { screened: true as const } : {}) } : null));
+          if (dealt > EPS && F[target]!.touch > 0 && !f.noTouch) {
+            hp[at] -= F[target]!.touch;
+            if (me) say(side === 'foe' ? { kind: 'touch', source: touchName(target), foeHp: Math.max(0, hp[2]) } : { kind: 'end', side, source: touchName(target), ...life() });
+          }
+          if (dealt > EPS && !(done & (1 << target)) && !F[target]!.noFlinch && !hadSub) flinched |= 1 << target;
+          if (down < 0 && foesDown() && fell(turn, f.side === 0 ? f.slot : null)) return result(true, turn, f.side === 0 ? f.slot : null);
+          continue;
+        }
+        // Destiny Bond attivo fino alla sua prossima azione
+        bondActive[at] = false;
+        const attack = attackOf(at);
+        const aimed = drawn >= 0 ? drawn : hp[want[at]] > EPS ? want[at] : want[at] === x ? y : x;
+        // Prima di attaccare, come nel singolo (2026-12-09): Destiny Bond, la mossa di recupero, Haze o Whirlwind contro chi si è
+        // potenziato. Sono mosse di stato: non sotto Taunt né bloccato dalla Scelta; e mai se l'attacco chiude adesso
+        const free = turn > tauntUntil[at] && !locked[at];
+        const closes = !!attack && hp[aimed] > EPS && power(at, attack, aimed, false) >= hp[aimed] - EPS;
+        // Mentre gli avversari in piedi si proteggono tutti, chi ha una mossa di recupero ne approfitta (dal singolo vecchio);
+        // i nostri solo se mettono pressione, come sempre
+        /** Mette pressione col colpo che può dare adesso (come il singolo vecchio), non solo con quello già dato. */
+        const threat = !!attack && hp[aimed] > EPS && f.heal > 0 && power(at, attack, aimed, false) >= RECOVERY_PRESSURE;
+        /** Chi degli avversari è in piedi, e se uno di loro sta perdendo vita per uno stato. */
+        const xUp = !!F[x] && hp[x] > EPS, yUp = !!F[y] && hp[y] > EPS;
+        const sick = (xUp && (brn[x] > 0 || toxN[x] > 0)) || (yUp && (brn[y] > 0 || toxN[y] > 0));
+        if (free && f.heal > 0 && hp[at] < 1 - EPS) {
+          const pressing = f.side === 1 || lastOut[at] >= RECOVERY_PRESSURE || threat || sick;
+          if (pressing && (xUp || yUp) && (!xUp || guarded & (1 << x)) && (!yUp || guarded & (1 << y))) { hp[at] = Math.min(1, hp[at] + f.heal); bondedLast[at] = false; if (me) say({ kind: 'heal', side, move: healName(f), ...life() }); continue; }
+        }
+        if (free && !closes) {
+          const risk = danger(at);
+          if (f.bond && !bondedLast[at] && risk >= hp[at] - EPS) { bondActive[at] = true; bondedLast[at] = true; if (me) say({ kind: 'bond', side }); continue; }
+          // Si potenzia ancora (dal singolo): né lui né il bersaglio fanno all'altro metà della vita in un colpo
+          if (plans[f.side].setup === f.slot && f.setup && boosted[at] > 0 && boosted[at] < MAX_UPS && risk < hp[at] / 2
+            && (!attack || hp[aimed] <= EPS || power(at, attack, aimed, false) < hp[aimed] / 2)) {
+            boosted[at]++; bondedLast[at] = false;
+            if (me) say({ kind: 'setup', side, move: nameOf(setupBoosts(f.set)?.move ?? '') });
+            continue;
+          }
+          // I nostri si curano solo se mettono pressione; la minaccia sempre
+          const pressing = f.side === 1 || lastOut[at] >= RECOVERY_PRESSURE || threat || sick;
+          // Con quello che il suo attacco gli costa (Rough Skin, Rocky Helmet, contraccolpo, Life Orb), 2026-12-10
+          const own = attack && hp[aimed] > EPS ? selfCost(at, attack, aimed) : 0;
+          if (f.heal > 0 && pressing && hp[at] < 1 - EPS && hp[at] - own <= risk + EPS && Math.min(1, hp[at] + f.heal) > risk + EPS) {
+            hp[at] = Math.min(1, hp[at] + f.heal); bondedLast[at] = false;
+            if (me) say({ kind: 'heal', side, move: healName(f), ...life() });
+            continue;
+          }
+          const xPumped = !f.unaware && xUp && pumpedUp(x), yPumped = !f.unaware && yUp && pumpedUp(y);
+          if ((xPumped || yPumped) && f.haze === 'haze') {
+            for (let q = 0; q < 4; q++) { boosted[q] = 0; lowered[q][0] = 0; lowered[q][1] = 0; slowed[q] = 0; guard[q][0] = 0; guard[q][1] = 0; }
+            bondedLast[at] = false;
+            if (me) say({ kind: 'haze', side, move: 'Haze' });
+            continue;
+          }
+          const phazer = f.haze === 'clearsmog' ? 'clearsmog' : f.phaze;
+          const on = !phazer ? -1 : xPumped && !phazeFails(phazer, F[x]!.types) && !(guarded & (1 << x)) ? x : yPumped && !phazeFails(phazer, F[y]!.types) && !(guarded & (1 << y)) ? y : -1;
+          if (phazer && on >= 0) { boosted[on] = 0; lowered[on][0] = Math.min(0, lowered[on][0]); lowered[on][1] = Math.min(0, lowered[on][1]); bondedLast[at] = false; if (me) say({ kind: 'phaze', side, move: nameOf(phazer) }); continue; }
+        }
+        bondedLast[at] = false;
+        // Nessun colpo che serva (immune, tutto a vuoto): nel diario resta senza mossa, a vuoto
+        if (!attack) { if (cur && !cur.move) cur.fail = true; continue; }
+        if (cur) {
+          cur.move = nameOf(attack.move);
+          cur.to = attack.spread ? 'spread' : aimed;
+          const foesOf = attack.spread ? [x, y, ...(attack.allAdj ? [at ^ 1] : [])] : [aimed];
+          const blocked = foesOf.filter(q => F[q] && hp[q] > EPS && (guarded & (1 << q)));
+          if (blocked.length) cur.blocked = blocked;
+        }
+        const wasLocked = !!locked[at];
+        if (f.choice && !(knocked[at] && f.ability !== 'gorillatactics')) locked[at] = attack;
+        const screen = attack.physical ? cutPhys : cutSpec;
+        let hit = 0;
+        if (attack.spread) {
+          const mate = at ^ 1;
+          const hitsMate = attack.allAdj && hp[mate] > EPS;
+          const many = (hp[x] > EPS ? 1 : 0) + (hp[y] > EPS ? 1 : 0) + (hitsMate ? 1 : 0) > 1;
+          const blocked = attack.priority > 0 && arena.psychic;
+          // Wide Guard ferma le mosse ad area sul lato di chi l'ha usata
+          const walled = (q: number) => (wideSide & (1 << F[q]!.side)) !== 0 || (attack.priority > 0 && prioWall(q));
+          if (hp[x] > EPS && !(guarded & (1 << x)) && !(blocked && F[x]!.grounded) && !walled(x)) hit = Math.max(hit, strike(at, attack, x, many, screen));
+          if (hp[y] > EPS && !(guarded & (1 << y)) && !(blocked && F[y]!.grounded) && !walled(y)) hit = Math.max(hit, strike(at, attack, y, many, screen));
+          if (hitsMate && !(guarded & (1 << mate)) && !walled(mate)) strike(at, attack, mate, many, 1);
+        } else {
+          // Sucker Punch deviato su chi non attacca (Follow Me) fallisce
+          const fails = attack.ifAttacked && (kind[aimed] !== K_ATTACK || bondsNow(aimed) || (done & (1 << aimed)) !== 0);
+          if (!fails && !(guarded & (1 << aimed)) && !(attack.priority > 0 && ((arena.psychic && F[aimed]!.grounded) || prioWall(aimed)))) hit = strike(at, attack, aimed, false, screen);
+          else if (me && said(aimed)) say(fails ? { kind: 'fail', side, move: nameOf(attack.move) } : { kind: 'move', side, move: nameOf(attack.move), damage: 0, ...life() });
+        }
+        if (me && side === 'foe' && !wasLocked && locked[at]) say({ kind: 'lock', move: nameOf(attack.move) });
+        lastOut[at] = hit;
+        // Dopo un colpo andato a segno: i cali di Overheat, Close Combat…; contraccolpo, Life Orb, la cura di chi assorbe
+        if (hit > EPS) {
+          const up = attack.self;
+          lowered[at][0] = clampStage(lowered[at][0] + up.atk);
+          lowered[at][1] = clampStage(lowered[at][1] + up.spa);
+          guard[at][0] = clampStage(guard[at][0] + up.def);
+          guard[at][1] = clampStage(guard[at][1] + up.spd);
+          slowed[at] = clampStage(slowed[at] + up.spe);
+          const loss = Math.max(-0.2, (knocked[at] && f.item === 'lifeorb' ? f.attackLoss - 0.1 : f.attackLoss) + attack.selfLoss);
+          const before = hp[at];
+          if (hp[at] > EPS) hp[at] = f.onePs && loss > EPS ? 0 : Math.min(1, hp[at] - loss);
+          if (me && Math.abs(hp[at] - before) > EPS) say({ kind: 'end', side, source: lossName(attack), ...life() });
+          ripen(at);
+        }
+        if (down < 0 && foesDown() && fell(turn, f.side === 0 ? f.slot : null)) return result(true, turn, f.side === 0 ? f.slot : null);
+        if (beaten()) return lose(turn);
+        // Il pivot esce dopo il colpo: chi entra prende solo i colpi che restano nel turno
+        if (sw?.pivot && f.side === 0 && sw.slot === at && attack.pivot) switchOut(at, sw.to);
+      }
+      // Fine turno: chi ha preso Yawn il turno prima si addormenta (se non ha già uno stato), per 2 turni
+      for (let t = 0; t < 4; t++) if (drowsy[t] === turn) { drowsy[t] = -1; if (hp[t] > EPS && !statused(t) && !lumNow(t)) sleep[t] = 2; }
+      // Fine turno: la scottatura toglie 1/16 (quanto attecchisce), non con Magic Guard
+      // Con un solo PS (Shedinja) ogni danno di stato è un KO, quanto lo stato attecchisce (come nel singolo vecchio)
+      if (L && !headed && pending.length) head(-1);
+      closeAct();
+      const endFrom = PL ? snap() : null;
+      let b0 = hp[0], b2 = hp[2];
+      for (let t = 0; t < 4; t++) if (brn[t] > 0 && hp[t] > EPS && !F[t]!.magicGuard) hp[t] -= F[t]!.onePs ? brn[t] : brn[t] / 16;
+      if (L) tickLog('brn', b0, b2);
+      // Fine turno (2026-12-09, come nel singolo): veleno grave che cresce (Poison Heal cura), Leech Seed che passa la vita a
+      // chi lo ha messo, poi Leftovers, Grassy Terrain, sabbia, Flame Orb… (lo strumento tolto da Knock Off non cura più)
+      for (let t = 0; t < 4; t++) {
+        const f = F[t];
+        if (!f || hp[t] <= EPS) continue;
+        if (!f.magicGuard) {
+          b0 = hp[0]; b2 = hp[2];
+          if (toxN[t] > 0) { hp[t] += f.poisonHeal ? toxN[t] / 8 : f.onePs ? -toxN[t] : -toxN[t] * toxicTick(toxTurns[t]); toxTurns[t]++; }
+          if (L) tickLog(f.poisonHeal ? 'Poison Heal' : 'tox', b0, b2);
+          b0 = hp[0]; b2 = hp[2];
+          if (seedN[t] > 0) {
+            const drained = seedN[t] * SEED_TICK;
+            hp[t] -= f.onePs ? seedN[t] : drained;
+            const by = seedBy[t];
+            if (by >= 0 && F[by] && hp[by] > EPS) hp[by] = Math.min(1, hp[by] + drained);
+          }
+          if (L) tickLog('seed', b0, b2);
+        }
+        const tick = f.passive - (knocked[t] ? f.itemHeal : 0);
+        b0 = hp[0]; b2 = hp[2];
+        if (hp[t] > EPS) hp[t] = f.onePs && tick < -EPS ? 0 : Math.min(1, hp[t] + tick);
+        if (L) tickLog(sustainOf(f.set, field).passiveSources.filter(src => !(knocked[t] && toID(src) === f.item)).join(' + ') || 'passive', b0, b2);
+      }
+      // Fine turno: le bacche (dopo i danni di fine turno), Harvest la ritrova (al sole sempre, altrimenti nei turni pari),
+      // Cud Chew rimangia quella del turno prima
+      for (let t = 0; t < 4; t++) {
+        const f = F[t];
+        if (!f || hp[t] <= EPS) continue;
+        if (f.ability === 'harvest' && used[f.id] && isClashBerry(f.item) && !knocked[t] && (field.includes('sun') || turn % 2 === 0)) used[f.id] = false;
+        if (cud[f.id] === turn) { cud[f.id] = 0; if (f.item !== 'lumberry') berryEffect(t, f.item); }
+        ripen(t);
+      }
+      if (endFrom) { const now = snap(); if (now.some((v, q) => Math.abs(v - endFrom[q]) > EPS)) PL!.events.push({ kind: 'end', before: endFrom, after: now }); }
+      if (down < 0 && foesDown() && fell(turn, null)) return result(true, turn, null);
       if (beaten()) return lose(turn);
-      // Il pivot esce dopo il colpo: chi entra prende solo i colpi che restano nel turno
-      if (sw?.pivot && f.side === 0 && sw.slot === at && attack.pivot) switchOut(at, sw.to);
-      if (fsw?.pivot && f.side === 1 && fsw.slot === f.slot && attack.pivot) foeSwitchOut();
+      // Fine turno: il meteo e il terreno arrivati alla fine si spengono
+      if (field.length && (fieldEnd.weather <= turn || fieldEnd.terrain <= turn) && field.some(c => fieldEnd[kindOf(c)] <= turn)) refresh(field.filter(c => fieldEnd[kindOf(c)] > turn));
+      clock = turn;
+      // Fine turno: chi è caduto viene sostituito dalla panchina; il nuovo arrivato ha i suoi turni
+      // (non se lo scontro finisce adesso: entrerebbe a cose fatte, e i membri persi sono gli stessi)
+      for (let p = 0; p < 2; p++) if (down < 0 && F[p] && hp[p] <= EPS && left.length) { enter(p, turn, roomOn && turn + 1 >= roomFrom && turn + 1 <= roomUntil); last = Math.max(last, turn + turnsN); }
+      if (down >= 0) return result(true, down, downBy);
     }
-    // Fine turno: chi ha preso Yawn il turno prima si addormenta (se non ha già uno stato), per 2 turni
-    for (let t = 0; t < 4; t++) if (drowsy[t] === turn) { drowsy[t] = -1; if (hp[t] > EPS && !statused(t) && !lumNow(t)) sleep[t] = 2; }
-    // Fine turno: la scottatura toglie 1/16 (quanto attecchisce), non con Magic Guard
-    // Con un solo PS (Shedinja) ogni danno di stato è un KO, quanto lo stato attecchisce (come nel singolo vecchio)
-    if (L && !headed && pending.length) head(-1, prio);
-    closeAct();
-    const endFrom = PL ? snap() : null;
-    /** Il diario: chi dei due ha cambiato vita per `source` da `b0` (il nostro) e `b2` (la minaccia). */
-    const tickLog = (source: string, b0: number, b2: number) => {
-      if (!L) return;
-      if (Math.abs(hp[2] - b2) > EPS) say({ kind: 'end', side: 'foe', source, ...life() });
-      if (Math.abs(hp[0] - b0) > EPS) say({ kind: 'end', side: 'me', source, ...life() });
-    };
-    let b0 = hp[0], b2 = hp[2];
-    for (let t = 0; t < 4; t++) if (brn[t] > 0 && hp[t] > EPS && !F[t]!.magicGuard) hp[t] -= F[t]!.onePs ? brn[t] : brn[t] / 16;
-    tickLog('brn', b0, b2);
-    // Fine turno (2026-12-09, come nel singolo): veleno grave che cresce (Poison Heal cura), Leech Seed che passa la vita a
-    // chi lo ha messo, poi Leftovers, Grassy Terrain, sabbia, Flame Orb… (lo strumento tolto da Knock Off non cura più)
-    for (let t = 0; t < 4; t++) {
-      const f = F[t];
-      if (!f || hp[t] <= EPS) continue;
-      if (!f.magicGuard) {
-        b0 = hp[0]; b2 = hp[2];
-        if (toxN[t] > 0) { hp[t] += f.poisonHeal ? toxN[t] / 8 : f.onePs ? -toxN[t] : -toxN[t] * toxicTick(toxTurns[t]); toxTurns[t]++; }
-        tickLog(f.poisonHeal ? 'Poison Heal' : 'tox', b0, b2);
-        b0 = hp[0]; b2 = hp[2];
-        if (seedN[t] > 0) {
-          const drained = seedN[t] * SEED_TICK;
-          hp[t] -= f.onePs ? seedN[t] : drained;
-          const by = seedBy[t];
-          if (by >= 0 && F[by] && hp[by] > EPS) hp[by] = Math.min(1, hp[by] + drained);
-        }
-        tickLog('seed', b0, b2);
-      }
-      const tick = f.passive - (knocked[t] ? f.itemHeal : 0);
-      b0 = hp[0]; b2 = hp[2];
-      if (hp[t] > EPS) hp[t] = f.onePs && tick < -EPS ? 0 : Math.min(1, hp[t] + tick);
-      if (L) tickLog(sustainOf(f.set, field).passiveSources.filter(src => !(knocked[t] && toID(src) === f.item)).join(' + ') || 'passive', b0, b2);
-    }
-    // Fine turno: le bacche (dopo i danni di fine turno), Harvest la ritrova (al sole sempre, altrimenti nei turni pari),
-    // Cud Chew rimangia quella del turno prima
-    for (let t = 0; t < 4; t++) {
-      const f = F[t];
-      if (!f || hp[t] <= EPS) continue;
-      if (f.ability === 'harvest' && used.has(f.id) && isClashBerry(f.item) && !knocked[t] && (field.includes('sun') || turn % 2 === 0)) used.delete(f.id);
-      if (cud.get(f.id) === turn) { cud.delete(f.id); if (f.item !== 'lumberry') berryEffect(t, f.item); }
-      ripen(t);
-    }
-    if (endFrom) { const now = snap(); if (now.some((v, q) => Math.abs(v - endFrom[q]) > EPS)) PL!.events.push({ kind: 'end', before: endFrom, after: now }); }
-    if (hp[2] <= EPS && down < 0 && fell(turn, null)) return result(true, turn, null);
-    if (beaten()) return lose(turn);
-    // Fine turno: il meteo e il terreno arrivati alla fine si spengono
-    const ended = field.filter(c => fieldEnd[kindOf(c)] <= turn);
-    if (ended.length) refresh(field.filter(c => !ended.includes(c)));
-    clock = turn;
-    // Fine turno: chi è caduto viene sostituito dalla panchina; il nuovo arrivato ha i suoi turni
-    // (non se lo scontro finisce adesso: entrerebbe a cose fatte, e i membri persi sono gli stessi)
-    const ending = down >= 0 && turn >= down + after;
-    for (const p of [0, 1]) if (!ending && F[p] && hp[p] <= EPS && left.length) { enter(p, turn, roomOn && turn + 1 >= roomFrom && turn + 1 <= roomUntil); last = Math.max(last, turn + turnsN); }
-    // La riserva del meta al posto del compagno caduto, finché la minaccia è in piedi
-    if (foeLeft && down < 0 && F[3] && hp[3] <= EPS) { place(3, foeLeft); foeLeft = null; if (PL) pairSay({ kind: 'enter', at: 3, species: F[3]!.set.species, hp: Math.max(0, hp[3]), why: 'ko' }); }
-    // Caduta la minaccia: i turni in più, finché resta qualcuno del meta in piedi
-    if (down >= 0) {
-      if (turn >= down + after || ![2, 3].some(q => F[q] && hp[q] > EPS)) return result(true, down, downBy);
-      last = Math.max(last, down + after);
-    }
-  }
-  return stalled(last);
+    return stalled(last);
+  };
+  /** `bench`: come l'ultima partita ha usato la panchina. */
+  return { play, bench: () => ({ called, scenes }) };
+}
+const table = makeTable();
+/** Un solo scontro, coi due piani dati. */
+export function playClash(setup: ClashSetup, mine: SidePlan, foes: SidePlan, start?: ClashStart): ClashResult {
+  return table.play(setup, mine, foes, start);
 }
 
-/** Quanto vale un esito per il team (più basso è meglio): fermata, i membri persi; non fermata, 2 più la vita che le resta. */
-const worth = (r: ClashResult) => (r.stopped ? r.lost : 2 + r.threatHp);
+/** Quanto vale un esito per il team (più basso è meglio): i membri persi; se non fermata, anche la vita che le resta. */
+const worth = (r: ClashResult) => (r.stopped ? r.lost : r.lost + r.threatHp);
+
+/**
+ * Le partite già giocate fra gli stessi quattro (2026-12-17, velocità). Nelle liste e nel Coaching cambia un membro alla
+ * volta: 10 coppie su 15 sono sempre le stesse e cambia solo chi sta in panchina. Se chi è cambiato non è entrato, e non
+ * sarebbe entrato nemmeno il nuovo, la partita è la stessa e il suo valore si riusa. Il controllo è esatto
+ * (`sameGame`): nel dubbio si rigioca.
+ */
+interface SavedGames {
+  /** Per partita (nostro piano × 32 + piano del meta), dove inizia in `pool`. */
+  at: Map<number, number>;
+  /**
+   * Le partite come numeri in fila (gli oggetti occupavano troppa memoria): il valore, chi è entrato dalla panchina, quale
+   * panchina era (`benches`), quante scelte di chi far entrare, poi SCENE_SIZE numeri per scelta.
+   */
+  pool: Float64Array; used: number;
+  benches: number[][];
+}
+const GAME_HEAD = 4, SCENE_SIZE = 14;
+/** I campi (meteo e terreno) delle scene, ognuno col suo numero. */
+const skies: FieldCondition[][] = [];
+const skyIds = new Map<string, number>();
+function skyId(field: FieldCondition[]): number {
+  const key = field.join(',');
+  let id = skyIds.get(key);
+  if (id === undefined) { id = skies.push(field) - 1; skyIds.set(key, id); }
+  return id;
+}
+/** Salva la partita `id` appena giocata, al posto di quella di prima se ci sta. */
+function saveGame(games: SavedGames, id: number, value: number, called: number, scenes: EntryScene[] | null, bench: number) {
+  const n = scenes?.length ?? 0, old = games.at.get(id);
+  let at = old !== undefined && games.pool[old + 3] >= n ? old : games.used;
+  if (at === games.used) {
+    games.used += GAME_HEAD + n * SCENE_SIZE;
+    if (games.used > games.pool.length) { const bigger = new Float64Array(Math.max(games.used, games.pool.length * 1.5 | 0)); bigger.set(games.pool); games.pool = bigger; }
+    games.at.set(id, at);
+  }
+  const P = games.pool;
+  P[at++] = value; P[at++] = called; P[at++] = bench; P[at++] = n;
+  if (scenes) for (const c of scenes) {
+    P[at++] = c.foe; P[at++] = c.hp; P[at++] = c.ups; P[at++] = c.speed; P[at++] = skyId(c.field); P[at++] = c.wind ? 1 : 0; P[at++] = c.room ? 1 : 0;
+    P[at++] = c.guardP; P[at++] = c.guardS; P[at++] = c.weakP; P[at++] = c.weakS; P[at++] = c.cutP; P[at++] = c.cutS; P[at++] = c.top;
+  }
+}
+/** La scena salvata da `at` (sempre lo stesso oggetto, riempito ogni volta). */
+const sceneRead: EntryScene = { foe: 0, hp: 0.5, ups: 0, speed: 0.5, field: [], wind: false, room: false, guardP: 0.5, guardS: 0.5, weakP: 0.5, weakS: 0.5, cutP: 0.5, cutS: 0.5, top: 0.5 };
+function sceneAt(P: Float64Array, at: number): EntryScene {
+  const c = sceneRead;
+  c.foe = P[at]; c.hp = P[at + 1]; c.ups = P[at + 2]; c.speed = P[at + 3]; c.field = skies[P[at + 4]]; c.wind = P[at + 5] === 1; c.room = P[at + 6] === 1;
+  c.guardP = P[at + 7]; c.guardS = P[at + 8]; c.weakP = P[at + 9]; c.weakS = P[at + 10]; c.cutP = P[at + 11]; c.cutS = P[at + 12]; c.top = P[at + 13];
+  return c;
+}
+/**
+ * In due metà, per non occupare troppa memoria: piena quella di adesso diventa quella vecchia (e la vecchia si butta). Chi
+ * serve ancora torna in quella di adesso. La prima volta si segna solo che quei quattro si sono visti (null): le partite si
+ * salvano dalla seconda, perché le coppie col candidato di solito non si rivedono.
+ */
+let gamesNow = new Map<string, SavedGames | null>(), gamesOld = new Map<string, SavedGames | null>();
+const GAMES_LIMIT = 1800;
+function savedGames(setup: ClashSetup): SavedGames | null {
+  const num = (set: TeamSet | null | undefined) => (set ? setNum(set) : '-');
+  const key = `${num(setup.mine[0])},${num(setup.mine[1])},${num(setup.foes[0])},${num(setup.foes[1])}|${setup.bench!.length}|${setup.helps ? 1 : 0}${setup.tera ? 1 : 0}${setup.entry ? 1 : 0}${setup.free ? 1 : 0}${setup.rocks ? 1 : 0}|${setup.duo ? 1 : 0}|${setup.turns ?? ''}|${setup.remover ?? ''}|${wonderId(setup.wonder)}`;
+  let games = gamesNow.get(key);
+  if (!games) {
+    const seen = games === null || gamesOld.has(key);
+    games = gamesOld.get(key) ?? (seen ? { at: new Map<number, number>(), pool: new Float64Array(192), used: 0, benches: [] } : null);
+    if (gamesNow.size >= GAMES_LIMIT) { gamesOld = gamesNow; gamesNow = new Map(); }
+    gamesNow.set(key, games);
+  }
+  return games;
+}
+/** Con la panchina `bench` (i set come numeri) la partita salvata da `at` andrebbe allo stesso modo. */
+function sameGame(games: SavedGames, at: number, setup: ClashSetup, bench: number[]): boolean {
+  const P = games.pool, called = P[at + 1], n = P[at + 3];
+  // La panchina non è mai servita
+  if (!called && !n) return true;
+  const was = games.benches[P[at + 2]];
+  for (let k = 0; k < bench.length; k++) {
+    if (bench[k] === was[k]) continue;
+    if (called & (1 << k)) return false;
+    // Il nuovo a ogni scelta: deve costare più di chi è entrato (a pari conta l'ordine: si rigioca)
+    for (let s = 0; s < n; s++) {
+      const scene = sceneAt(P, at + GAME_HEAD + s * SCENE_SIZE);
+      const arena = arenaFor(setup).variant(scene.field);
+      if (!(entryCost(arena, arena.fighters[4 + k]!, 1, scene) > scene.top)) return false;
+    }
+  }
+  return true;
+}
 
 /** Il piano migliore del team contro il piano del meta che gli fa più male. */
 export function clash(setup: ClashSetup): ClashResult {
   const mine = plansOf(setup, 0), foes = plansOf(setup, 1);
-  let best: ClashResult | null = null;
+  const games = setup.bench?.length ? savedGames(setup) : null;
+  const bench = games ? setup.bench!.map(setNum) : [];
+  let benchAt = -1;
+  /** L'esito delle partite giocate adesso (di quelle salvate c'è solo il valore). */
+  const played = new Map<number, ClashResult>();
+  /** Quanto vale il nostro piano `at` contro il piano `k` del meta: dalle partite salvate, o giocandola. */
+  const value = (at: number, k: number): number => {
+    const id = at * 32 + k, known = games?.at.get(id);
+    if (known !== undefined && sameGame(games!, known, setup, bench)) return games!.pool[known];
+    const r = playClash(setup, mine[at], foes[k]);
+    const w = worth(r);
+    played.set(id, r);
+    if (games) {
+      const { called, scenes } = table.bench();
+      if (benchAt < 0) benchAt = games.benches.push(bench) - 1;
+      saveGame(games, id, w, called, scenes, benchAt);
+    }
+    return w;
+  };
   let bestWorth = Infinity, bestAt = -1, bestFoe = -1;
   // Il valore di un nostro piano è la risposta del meta peggiore per lui; vince il piano col valore più basso (a pari,
   // il primo dell'elenco), e fra le risposte a pari valore conta la prima dell'elenco. L'ordine in cui si provano non
@@ -1973,23 +2161,19 @@ export function clash(setup: ClashSetup): ClashResult {
   //   presto un piano buono, gli altri si scartano con quella partita sola.
   const order = foeOrder.get(foes)?.slice() ?? foes.map((_, k) => k);
   const lead = order[0];
-  const opening = mine.map(m => playClash(setup, m, foes[lead]));
-  const openWorth = opening.map(worth);
+  const openWorth = mine.map((_, at) => value(at, lead));
   const hint = bestHint.get(mine) ?? 0;
   const tries = mine.map((_, at) => at).sort((a, b) => openWorth[a] - openWorth[b] || Number(b === hint) - Number(a === hint) || a - b);
   for (const at of tries) {
     // Già la risposta più forte lo rende peggiore del piano migliore trovato: scartato senza altre partite
     if (openWorth[at] > bestWorth || (openWorth[at] === bestWorth && at > bestAt)) continue;
-    const m = mine[at];
-    let worst: ClashResult | null = opening[at];
     let worstWorth = openWorth[at], worstAt = lead;
     let cut = false;
     for (let n = 0; n < order.length; n++) {
       const k = order[n];
       if (k === lead) continue;
-      const r = playClash(setup, m, foes[k]);
-      const w = worth(r);
-      if (w > worstWorth || (w === worstWorth && k < worstAt)) { worst = r; worstWorth = w; worstAt = k; }
+      const w = value(at, k);
+      if (w > worstWorth || (w === worstWorth && k < worstAt)) { worstWorth = w; worstAt = k; }
       // Già peggio del piano migliore trovato: inutile cercare ancora
       if (worstWorth > bestWorth || (worstWorth === bestWorth && at > bestAt)) {
         if (n > 0) { order.splice(n, 1); order.unshift(k); }
@@ -1997,11 +2181,13 @@ export function clash(setup: ClashSetup): ClashResult {
         break;
       }
     }
-    if (!cut && (worstWorth < bestWorth || (worstWorth === bestWorth && at < bestAt))) { best = worst; bestWorth = worstWorth; bestAt = at; bestFoe = worstAt; }
+    if (!cut && (worstWorth < bestWorth || (worstWorth === bestWorth && at < bestAt))) { bestWorth = worstWorth; bestAt = at; bestFoe = worstAt; }
   }
   if (bestAt >= 0) bestHint.set(mine, bestAt);
   foeOrder.set(foes, order);
-  return (best && winners.set(best, [mine[bestAt], foes[bestFoe]]), best!);
+  const best = played.get(bestAt * 32 + bestFoe) ?? playClash(setup, mine[bestAt], foes[bestFoe]);
+  winners.set(best, [mine[bestAt], foes[bestFoe]]);
+  return best;
 }
 /** I due piani dello scontro scelto da `clash` (il nostro migliore, la risposta del meta peggiore per lui): per rigiocarlo. */
 const winners = new WeakMap<ClashResult, [SidePlan, SidePlan]>();

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { duelLog, LOST_FOR_ZERO, memberRoles, pairMetaPending, pairMetaRows, pairMetaThreatCount, primePairMeta, teamBreakthrough } from '../../src/engine/breakthrough';
+import { DUO_LOST_FOR_ZERO } from '../../src/engine/clashRules';
 import type { EngineData } from '../../src/engine/data';
-import { pairPick, pairRoutes, pairRouteScore, shownPair, type PairPlay, type PairRow } from '../../src/engine/pairBreak';
+import { pairPick, pairRoutes, pairRouteScore, pairScore, type PairPlay, type PairRow } from '../../src/engine/pairBreak';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -24,11 +25,11 @@ describe('il punteggio della prova del doppio', () => {
 
   it('pairRouteScore: 70% la prima coppia, 30% una seconda senza membri in comune', () => {
     // La seconda migliore (0+2) ha un membro in comune con la prima: conta la migliore separata (2+3)
-    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0 }, { a: 2, b: 3, lost: 1 }])).toBeCloseTo(88);
+    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0 }, { a: 2, b: 3, lost: 1 }])).toBeCloseTo(92.5);
     // Meglio due coppie separate discrete che una ottima senza una seconda separata
-    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0.8 }, { a: 1, b: 3, lost: 0.8 }, { a: 2, b: 3, lost: 2 }])).toBeCloseTo(72);
+    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0.8 }, { a: 1, b: 3, lost: 0.8 }, { a: 2, b: 3, lost: 3 }])).toBeCloseTo(82.5);
     // Una sola coppia (team di 2 o 3 membri): solo il 70%
-    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 1 }, { a: 1, b: 2, lost: 2 }])).toBeCloseTo(70);
+    expect(pairRouteScore([{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 1 }, { a: 1, b: 2, lost: 3 }])).toBeCloseTo(70);
     expect(pairRouteScore([])).toBe(0);
   });
 
@@ -36,11 +37,14 @@ describe('il punteggio della prova del doppio', () => {
     const plays = [{ a: 0, b: 1, lost: 0 }, { a: 0, b: 2, lost: 0 }, { a: 2, b: 3, lost: 1 }];
     const pick = pairPick(plays);
     expect([pick.first, pick.second]).toEqual([plays[0], plays[2]]);
-    expect(pick.score).toBeCloseTo(88);
+    expect(pick.score).toBeCloseTo(92.5);
     // Nessun'altra coppia separata la ferma: niente seconda
-    expect(pairPick([{ a: 0, b: 1, lost: 0 }, { a: 2, b: 3, lost: 2 }]).second).toBeNull();
+    expect(pairPick([{ a: 0, b: 1, lost: 0 }, { a: 2, b: 3, lost: 3 }]).second).toBeNull();
+    // Due persi per buttarne giù due: vale ancora qualcosa
+    expect(pairScore(2)).toBeCloseTo(37.5);
+    expect(pairScore(1 / 3)).toBe(100);
     // Nessuna coppia la ferma
-    expect(pairPick([{ a: 0, b: 1, lost: 2 }])).toEqual({ first: null, second: null, score: 0 });
+    expect(pairPick([{ a: 0, b: 1, lost: 3 }])).toEqual({ first: null, second: null, score: 0 });
   });
 });
 
@@ -53,12 +57,11 @@ describe('la prova del Meta in doppio', () => {
     expect(proof.value).toBeCloseTo(proof.rows.reduce((acc, r) => acc + r.score, 0) / proof.rows.length);
   });
 
-  it('i membri persi vengono dal voto, e ogni riga porta i risultati contro i compagni della minaccia', () => {
+  it('i membri persi vengono dal voto, e ogni riga porta le coppie del team contro la coppia del meta', () => {
     for (const row of proof.rows) {
       expect(row.lost).toBeCloseTo(LOST_FOR_ZERO * (1 - row.score / 100));
-      expect(row.pairs!.length).toBeGreaterThan(0);
-      expect(row.pairs!.reduce((acc, p) => acc + p.weight, 0)).toBeCloseTo(1);
-      expect(row.pairs![0].pairs).toHaveLength(15);
+      expect(row.pair!.pairs).toHaveLength(15);
+      expect(row.score).toBeCloseTo(pairRouteScore(row.pair!.pairs));
       expect(row.front).toEqual([]);
     }
   });
@@ -71,7 +74,7 @@ describe('la prova del Meta in doppio', () => {
       expect(['ally', 'ko']).toContain(route.steps[0].result);
       expect(route.steps[1].result).toBe('closes');
       expect(route.steps[1].species).toBe(route.species);
-      expect(route.lost).toBeLessThan(LOST_FOR_ZERO);
+      expect(route.lost).toBeLessThan(DUO_LOST_FOR_ZERO);
       expect(duelLog(route.steps[0])).toBeNull(); expect(duelLog(route.steps[1])).toBeNull();
     }
   });
@@ -80,7 +83,7 @@ describe('la prova del Meta in doppio', () => {
     expect(memberRoles(team, doublesData)).toBeNull();
   });
 
-  it('un team che non fa danno non ferma nessuna minaccia: 2 membri persi e il malus "senza risposta"', () => {
+  it('un team che non fa danno non ferma nessuna minaccia: senza risposta e il malus "senza risposta"', () => {
     const none = teamBreakthrough(harmless, doublesData)!;
     expect(none.value).toBe(0);
     for (const row of none.rows) { expect(row.lost).toBe(LOST_FOR_ZERO); expect(row.routes).toEqual([]); expect(row.steps).toEqual([]); }
@@ -100,35 +103,29 @@ describe('la prova del Meta in doppio', () => {
 
   it('il singolo non passa di qui: le sue righe non hanno compagni né coppie', () => {
     const singles = teamBreakthrough(team, fixtureData)!;
-    expect(singles.rows.every(r => r.partner === undefined && r.pairs === undefined && r.front.length === team.length)).toBe(true);
+    expect(singles.rows.every(r => r.partner === undefined && r.pair === undefined && r.front.length === team.length)).toBe(true);
   });
 });
 
 describe('le strade mostrate in doppio', () => {
   const play = (a: number, b: number, lost: number, closer: number | null): PairPlay => ({ a, b, lost, closer, hp: [0.5, 0.5] });
-  const pr = (partner: string, plays: PairPlay[]): PairRow => ({ partner, weight: 1 / 3, score: 0, pairs: plays });
+  const pr = (partner: string, plays: PairPlay[]): PairRow => ({ partner, pairs: plays });
   const names = ['A', 'B', 'C'];
 
-  it('si mostra il primo compagno contro cui almeno una coppia la ferma', () => {
-    const rows = [pr('X', [play(0, 1, 2, null)]), pr('Y', [play(0, 1, 0.4, 1)]), pr('Z', [play(0, 1, 0.1, 0)])];
-    expect(shownPair(rows)?.partner).toBe('Y');
-    expect(shownPair([pr('X', [play(0, 1, 2, null)])])).toBeUndefined();
-  });
-
   it('una coppia che la ferma senza darle il colpo finale (cade per il Terremoto del suo compagno) è una strada lo stesso', () => {
-    const routes = pairRoutes(pr('X', [play(0, 1, 0.6, null), play(1, 2, 0.9, 2), play(0, 2, 2, null)]), names);
+    const routes = pairRoutes(pr('X', [play(0, 1, 0.6, null), play(1, 2, 0.9, 2), play(0, 2, 3, null)]), names);
     expect(routes.map(r => [r.species, r.lost])).toEqual([['A', 0.6], ['C', 0.9]]);
     expect(routes[0].steps.map(s => s.species)).toEqual(['B', 'A']);
   });
 });
 
 describe('la riga in doppio parla della coppia mostrata', () => {
-  it('se ha strade, il compagno indicato è quello contro cui sono giocate, e la prima strada è la coppia migliore contro di lui', () => {
+  it('la prima strada è la coppia migliore; senza strade nessuna coppia la ferma', () => {
     const proof = teamBreakthrough(team, doublesData)!;
     for (const row of proof.rows) {
-      if (!row.routes.length) { expect(row.pairs!.every(p => (p.pairs[0]?.lost ?? 2) >= LOST_FOR_ZERO)).toBe(true); continue; }
-      const shown = row.pairs!.find(p => p.partner === (row.partner ?? null))!;
-      expect(row.routes[0].lost).toBeCloseTo(shown.pairs[0].lost);
+      expect(row.partner ?? null).toBe(row.pair!.partner);
+      if (!row.routes.length) { expect(row.pair!.pairs.every(p => p.lost >= DUO_LOST_FOR_ZERO)).toBe(true); continue; }
+      expect(row.routes[0].lost).toBeCloseTo(row.pair!.pairs[0].lost);
     }
   });
 });

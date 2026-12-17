@@ -93,24 +93,16 @@ describe('lo scontro due contro due: gli aiuti', () => {
     expect(b.hp[1]).toBe(1);
   });
 
-  it('il compagno della minaccia lascia il posto alla riserva solo col pivot (qui Incineroar: Intimidate cala i nostri colpi fisici)', () => {
+  it('dalla panchina si entra solo se uno cade o esce col pivot; il meta non cambia mai', () => {
     const scary = mk('Incineroar', 'Intimidate', ['Knock Off'], '', 'Adamant', bulky);
-    const setup = { mine: [garchomp, idle], foes: [metagross, idle], foeBench: scary, helps: true, turns: 1 } as ClashSetup;
-    // 2026-12-14, utente: "il cambio è solo se cade o in caso di pivot"
-    expect(plansOf(setup, 1).some(p => p.swap)).toBe(false);
     const pivoter = mk('Rillaboom', 'Grassy Surge', ['U-turn', 'Wood Hammer'], '', 'Adamant');
-    const withPivot = { ...setup, foes: [metagross, pivoter] } as ClashSetup;
-    const swaps = plansOf(withPivot, 1).filter(p => p.swap);
-    expect(swaps.length).toBeGreaterThan(0);
-    expect(swaps.every(p => p.swap!.slot === 1 && p.swap!.pivot)).toBe(true);
-    // Anche per noi (2026-12-14, utente): dalla panchina si entra solo se uno cade o esce col pivot
+    // 2026-12-14, utente: "il cambio è solo se cade o in caso di pivot"
     const ours = { mine: [garchomp, idle], foes: [metagross, idle], bench: [scary], helps: true, turns: 1 } as ClashSetup;
     expect(plansOf(ours, 0).some(p => p.swap)).toBe(false);
     const ourPivot = plansOf({ ...ours, mine: [garchomp, pivoter] } as ClashSetup, 0).filter(p => p.swap);
     expect(ourPivot.length).toBeGreaterThan(0);
     expect(ourPivot.every(p => p.swap!.slot === 1 && p.swap!.pivot)).toBe(true);
-    const stay = playClash(setup, P(), P()), swap = playClash(setup, P(), P({ swap: { slot: 1, to: 0, turn: 1 } }));
-    expect(swap.threatHp, show({ stay, swap })).toBeGreaterThan(stay.threatHp + 0.02);
+    expect(plansOf({ ...ours, foes: [metagross, pivoter], duo: true } as ClashSetup, 1).some(p => p.swap)).toBe(false);
   });
 
   it('Tailwind vale subito: chi muove dopo nello stesso turno è già più veloce', () => {

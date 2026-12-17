@@ -24,6 +24,11 @@ const EPS = 1e-9;
 /** Membri persi che valgono zero contro una minaccia (scelta dell'utente, 2026-11-27: l'ordine è già il migliore). */
 export const LOST_FOR_ZERO = 2;
 /**
+ * Lo stesso nel doppio, contro una coppia vera del meta (2026-12-17, utente: "bisogna perderne 3, la panchina a 1"): hai
+ * tre Pokémon per buttarne giù due, i due in campo e una sola riserva. Perderne due per due non è un fallimento.
+ */
+export const DUO_LOST_FOR_ZERO = 3;
+/**
  * La franchigia (2026-11-28): fino a un terzo di membro perso contro una minaccia non costa niente. Chi la ferma entra
  * sempre su un colpo e paga le rocce: è il prezzo normale di una risposta buona (anche il miglior team trovato perde zero
  * solo contro 11 minacce su 40). Senza, il Meta aveva il tetto a 86 mentre le altre aree arrivano a 98–100; così il

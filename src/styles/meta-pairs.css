@@ -1,26 +1,13 @@
 /* Scheda Meta › Matchup del doppio (2026-12-13, utente, mockup due-coppie-singolo E in Materiale DreamDex/meta-doppio-sito):
-   il banner del singolo, le linguette dei compagni della minaccia, due carte su due righe (una per posto in campo). */
+   il banner del singolo, il compagno della minaccia, due carte su due righe (una per posto in campo). */
 
-/* ===== I compagni della minaccia: una linguetta ciascuno, col peso e il voto contro di lui ===== */
-.pb-mates { flex: none; display: flex; align-items: center; gap: var(--sp-6); }
+/* ===== Il compagno con cui gioca la minaccia ===== */
+.pb-mates { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
 .pb-mates-t { flex: none; font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--muted); }
-.pb-seg { flex: 1; min-width: 0; display: flex; border-radius: var(--alt-r-sm); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.pb-seg button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-4); height: 44px; padding: 0 var(--sp-6) 0 var(--sp-4); border: 0; border-radius: 0;
-  background: none; color: var(--muted); font: 600 var(--fs-small)/1 var(--ui); text-align: left; cursor: pointer; transition: background .18s ease-out, color .18s ease-out; }
-.pb-seg button + button { box-shadow: inset 1px 0 0 var(--line); }
-.pb-seg button[aria-pressed="true"] { background: var(--accent-wash); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-.pb-seg button + button[aria-pressed="true"] { box-shadow: inset 1px 0 0 var(--line), inset 0 -2px 0 var(--accent); }
-.pb-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (hover: hover) { .pb-seg button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--raised) 60%, transparent); color: var(--text); } }
 /* L'icona box del Pokémon (40×30, come nei menu di Showdown), più leggibile della sprite rimpicciolita */
 .pb-ico { flex: none; display: grid; place-items: center; width: 34px; height: 30px; }
 .pb-ico .mon-icon { margin: 0 -3px; }
-.pb-seg button:not([aria-pressed="true"]) .pb-ico { opacity: .85; }
-.pb-nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pb-w { flex: none; margin-right: var(--sp-2); font: 500 var(--fs-caption)/1 var(--ui); color: var(--faint); font-variant-numeric: tabular-nums; }
-.pb-w-t { font: var(--col-head); text-transform: uppercase; letter-spacing: var(--col-head-track); }
-.pb-v { flex: none; min-width: 22px; font: 800 italic var(--fs-body)/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
-.pb-v.tone-good { color: var(--good); } .pb-v.tone-warn { color: var(--warn); } .pb-v.tone-bad { color: var(--bad); }
+.pb-nm { min-width: 0; color: var(--text); font: 600 var(--fs-small)/1.2 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ===== La carta di una coppia: due righe, chi la manda KO (chiara) e il compagno (scura) ===== */
 .pb-list { gap: var(--sp-6); }
@@ -78,11 +65,8 @@
   .rc.pb-card:has(.swapped) { grid-template-rows: auto auto; }
   .pb-slot.swapped { min-height: 66px; }
 }
-/* Telefono: le linguette sotto la scritta, senza il peso; la carta resta su due righe */
+/* Telefono: la carta resta su due righe */
 @container rcz (max-width: 599px) {
-  .pb-mates { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
-  .pb-seg button { height: 48px; padding: 0 var(--sp-4) 0 var(--sp-3); gap: var(--sp-3); }
-  .pb-w { display: none; }
   /* Il risultato sotto il nome, la sprite a sinistra su tutte e due le righe */
   .rc.pb-card { grid-template-rows: auto auto; }
   .pb-slot { grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--sp-4); padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--sp-3); }
