@@ -6,14 +6,6 @@ import { renderIt } from '../helpers/italian';
 
 /** I testi del doppio col Meta a sé (2026-12-05). */
 describe('doppio: testi col Meta a sé', () => {
-  it('la guida del Meta in doppio dice che le mosse a più bersagli fanno meno danno; in singolo no', () => {
-    const { unmount } = renderIt(<MetaGuide doubles />);
-    expect(document.body).toHaveTextContent('In doppio una mossa che colpisce più bersagli fa meno danno su ciascuno.');
-    unmount();
-    renderIt(<MetaGuide />);
-    expect(document.body).not.toHaveTextContent('In doppio');
-  });
-
   it('Come funziona il voto in doppio: quattro aree, e Offesa, Difesa e Velocità contano uguale', () => {
     renderIt(<RatingHelp teamType="doubles" typeRule="oneType" metaApart />);
     fireEvent.click(screen.getByRole('button', { name: 'Come funziona il voto' }));
@@ -23,12 +15,14 @@ describe('doppio: testi col Meta a sé', () => {
   });
 });
 
-describe('doppio: la guida del Meta a coppie (2026-12-06)', () => {
-  it('in doppio spiega il due contro due e non i ruoli né l\'ingresso; in singolo resta com\'era', () => {
+describe('doppio: la guida del Meta (2026-12-17, stesso schema del singolo)', () => {
+  it('in doppio una frase sul due contro due, poi i quattro esiti delle carte con la loro regola', () => {
     const { unmount } = renderIt(<MetaGuide doubles />);
-    expect(document.body).toHaveTextContent('In doppio la prova è due contro due');
-    expect(document.body).not.toHaveTextContent('entra sempre con un cambio');
+    expect(document.body).toHaveTextContent('La minaccia gioca in coppia col compagno con cui si vede più spesso, contro due tuoi Pokémon più una riserva.');
+    expect(document.body).toHaveTextContent('Il risultato');
+    for (const label of ['2 coppie per fermarla', '1 coppia per fermarla', 'La ferma a malapena', 'Nessuna coppia la ferma']) expect(document.body).toHaveTextContent(label);
     expect(document.body).not.toHaveTextContent('I ruoli');
+    expect(document.body).not.toHaveTextContent('Fake Out');
     unmount();
     renderIt(<MetaGuide />);
     expect(document.body).toHaveTextContent('entra sempre con un cambio');
