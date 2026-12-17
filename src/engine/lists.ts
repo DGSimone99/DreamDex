@@ -55,7 +55,7 @@ export interface EffectiveLists {
 }
 
 /** Un preferito passa davanti a chi lo supera al massimo di tanto (punti del voto, o punti percentuali d'uso). */
-export const FAVORITE_MARGIN = 2;
+const FAVORITE_MARGIN = 2;
 
 const KINDS: ListKind[] = ['favorites', 'bans'];
 export const otherKind = (kind: ListKind): ListKind => (kind === 'favorites' ? 'bans' : 'favorites');
@@ -200,10 +200,6 @@ export function toggleIn(lists: UserLists, scope: ListScope, kind: ListKind, spe
 export function putIn(lists: UserLists, scope: ListScope, kind: ListKind, species: string): UserLists {
   const name = getSpecies(species)?.name ?? species;
   return pairOf(lists, scope)[kind].includes(name) ? lists : toggleIn(lists, scope, kind, name);
-}
-
-export function clearList(lists: UserLists, scope: ListScope, kind: ListKind): UserLists {
-  return withPair(lists, scope, { ...pairOf(lists, scope), [kind]: [] } as ListPair);
 }
 
 /** Svuota tutte e due le liste della raccolta. */

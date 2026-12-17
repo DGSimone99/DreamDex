@@ -43,7 +43,7 @@ export const rolesValue = (roles: TeamRoles): string => {
   return [`${covered}/${total}`, rolesPointsLabel(points)].filter(Boolean).join(' ');
 };
 
-export interface RoleRow {
+interface RoleRow {
   key: LevelKey;
   level: Level;
   /** Valore del team per la voce: il migliore dei membri. */

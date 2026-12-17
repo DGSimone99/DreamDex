@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { readFileSync } from 'node:fs';
-import { calcVersion, dexGen9Only, learnsetTable, roundDataNumbers } from './scripts/enginePlugins';
+import { dexGen9Only, learnsetTable, roundDataNumbers } from './scripts/enginePlugins';
 
 const VERSION = (JSON.parse(readFileSync('./package.json', 'utf8')) as { version: string }).version;
 
@@ -58,7 +58,7 @@ function fastBoot(): Plugin {
 
 export default defineConfig({
   // La versione dell'app nel codice (Segnala la allega)
-  define: { __APP_VERSION__: JSON.stringify(VERSION), __CALC_VERSION__: JSON.stringify(calcVersion(process.cwd())) },
+  define: { __APP_VERSION__: JSON.stringify(VERSION) },
   plugins: [react(), learnsetTable(), roundDataNumbers(), dexGen9Only(), fastBoot()],
   // Il calcolo in sottofondo (src/engine/ranking.worker.ts) come modulo: i dati dei formati restano file separati, caricati solo se servono
   worker: { format: 'es', plugins: () => [learnsetTable(), roundDataNumbers(), dexGen9Only()] },

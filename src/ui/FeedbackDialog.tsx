@@ -8,7 +8,7 @@ import { ModalShell } from './ModalShell';
 import { useEscape } from './useEscape';
 
 /** Dove si aprono le segnalazioni pubbliche (il repo diventa pubblico col lancio). */
-export const ISSUES_URL = 'https://github.com/DGSimone99/DreamDex/issues/new';
+const ISSUES_URL = 'https://github.com/DGSimone99/DreamDex/issues/new';
 /** Le segnalazioni passano dal nostro server, che le manda per email (Resend) a questo indirizzo. */
 const ENDPOINT = '/api/feedback';
 export const FEEDBACK_MAIL = 'feedback@dreamdex.dev';

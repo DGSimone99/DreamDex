@@ -1293,7 +1293,6 @@ export const en = {
   'meta.listScore': "How well you hold it",
   'meta.loseOne': "You lose 1 member",
   'meta.lose': "You lose {n} members",
-  'meta.lostTiny': "Lose {n}",
   'meta.level.free': "Easy",
   'meta.level.hard': "Hard",
   'meta.level.ok': "Manageable",

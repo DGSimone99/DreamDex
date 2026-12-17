@@ -20,7 +20,7 @@ export const TARGET_SCAN = 40;
 /** Un membro copre un bersaglio se lo manda KO in due colpi. */
 const COVER_HIT = 0.5;
 /** Sotto questo danno super efficace nessuno ha un vantaggio di tipo vero: è un buco (non arriva al KO in tre colpi). */
-export const HOLE_HIT = 1 / 3;
+const HOLE_HIT = 1 / 3;
 /** Tera e mosse Z (una volta a partita) contano un quarto anche nella Coverage, come nel resto dell'Offesa. */
 const ONE_USE_COVER = 0.25;
 /** Profondità: il 1°, 2° e 3° membro che copre un bersaglio valgono 70, 20 e 10%. */

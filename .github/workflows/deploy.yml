@@ -21,9 +21,6 @@ concurrency:
 
 jobs:
   server:
-    # Dopo il sito: i calcoli del server usano gli stessi dati dei formati (cartella data/), che prepara il sito.
-    # Anche il lunedì: dati nuovi = versione del calcolo nuova, e il sito usa il server solo con la stessa versione
-    needs: deploy
     runs-on: ubuntu-latest
     env:
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
@@ -31,22 +28,12 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-      # I calcoli del server usano il motore del sito (src/engine), con le sue librerie
-      - run: npm ci --ignore-scripts
-        working-directory: .
-      - name: Dati dei formati (gli stessi del sito)
-        uses: actions/download-artifact@v4
-        with:
-          name: calc-data
-          path: data
+          cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm test
       # Le tabelle nuove (migrations/) nel database online, prima del codice che le usa
@@ -88,8 +75,8 @@ jobs:
     env:
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -106,7 +93,7 @@ jobs:
       - name: Recupera i dati già scaricati
         id: data-cache
         if: github.event_name == 'push'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
@@ -116,31 +103,23 @@ jobs:
         run: npm run fetch-data -- --strict
       - name: Metti da parte i dati per i prossimi push
         if: steps.data-cache.outputs.cache-matched-key == ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
       - run: npm run build
-      # I dati dei formati passano al server, che li mette dentro i suoi calcoli
-      - name: Passa i dati al server
-        uses: actions/upload-artifact@v4
-        with:
-          name: calc-data
-          path: |
-            data/*/*.json
-          retention-days: 1
       # Crea il progetto 'dreamdex' la prima volta; se esiste già il comando fallisce e si va avanti
       - name: Crea il progetto Cloudflare Pages (solo la prima volta)
         if: env.HAS_CLOUDFLARE == 'true'
         continue-on-error: true
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages project create dreamdex --production-branch=master
       - name: Pubblica su Cloudflare Pages
         if: env.HAS_CLOUDFLARE == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

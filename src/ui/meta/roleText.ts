@@ -87,12 +87,6 @@ export function threatCost(row: Pick<BreakRow, 'lost'>, t: T, lang: Lang, short 
 /** Come threatCost, ma corta per la riga del piano: "perdi 1 membro", "perdi 1,1 membri", "non perdi nessuno". */
 export const threatCostShort = (row: Pick<BreakRow, 'lost'>, t: T, lang: Lang) => threatCost(row, t, lang, true);
 
-/** Quanti membri perdi, cortissimo (le carte delle altre strade): "perdi 0", "perdi 1", "perdi 1,3". */
-export function lostTiny(lost: number, t: T, lang: Lang): string {
-  const round = lost <= LOST_FREE ? 0 : Math.round(lost * 10) / 10;
-  return t('meta.lostTiny', { n: Number.isInteger(round) ? formatNumber(lang, round, 0) : formatNumber(lang, round, 1) });
-}
-
 /**
  * La parola accanto al punteggio (lista delle minacce, verdetto): la fascia della scheda Generale, un solo vocabolario
  * (2026-12-03, utente). "Facile", "Difficile", "Senza risposta"; le gestibili senza parola (testo vuoto, tono null).

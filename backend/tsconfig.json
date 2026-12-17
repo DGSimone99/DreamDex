@@ -23,7 +23,6 @@
     "cloudflare.config.ts",
     "vitest.config.ts",
     ".cloudflare/types",
-    "../shared",
-    "../src/virtual.d.ts"
+    "../shared"
   ]
 }

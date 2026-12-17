@@ -13,9 +13,6 @@ export interface AccountUser {
   image?: string | null;
 }
 
-/** Come si entra: 'credential' = nome utente o email con password. */
-export type Provider = 'credential' | 'google' | 'discord';
-
 export interface AccountInfo {
   username: string;
   displayUsername?: string | null;
@@ -91,7 +88,7 @@ export async function call<T>(path: string, body?: unknown, method = body === un
 }
 
 /** L'indirizzo del sito dove tornare (link nelle email, ritorno da Google e Discord), con `account=` per capire da dove. */
-export const backTo = (what: string) => `${location.origin}/?account=${what}`;
+const backTo = (what: string) => `${location.origin}/?account=${what}`;
 
 export const api = {
   /** Chi è entrato (null = nessuno). */

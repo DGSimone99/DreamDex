@@ -31,7 +31,7 @@ export const isMissingRoles = (p: CoachProblem) => p.category === 'roles' && (p.
  * Il testo intero di un problema per i tooltip: per i tipi della Difesa che qualcuno regge, anche quanti
  * ("solo 1 membro lo regge bene"); se nessuno lo regge lo dice già il testo.
  */
-export function tipOf(p: CoachProblem, tr: ReturnType<typeof useT>): string {
+function tipOf(p: CoachProblem, tr: ReturnType<typeof useT>): string {
   const held = p.counts?.held ?? 0;
   if (held === 0) return p.text;
   return `${p.text} · ${tr(held === 1 ? 'coach.pill.held1' : 'coach.pill.heldN', { n: held })}`;

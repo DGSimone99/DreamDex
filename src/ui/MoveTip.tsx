@@ -56,7 +56,7 @@ export function MoveTipBody({ name }: { name: string }) {
 }
 
 /** Il tooltip di una mossa nello stile DreamDex, nel colore del suo tipo. */
-export function MoveTip({ name, rect, side = false, layer = false }: { name: string; rect: DOMRect; side?: boolean; layer?: boolean }) {
+function MoveTip({ name, rect, side = false, layer = false }: { name: string; rect: DOMRect; side?: boolean; layer?: boolean }) {
   const move = getMove(name);
   if (!move) return null;
   return (

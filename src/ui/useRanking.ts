@@ -11,10 +11,8 @@ import type { Format } from '../engine/format';
 import { exactFirst, EXACT_FIRST, type GainJob } from '../engine/teamGain';
 import { currentGameNames, gameNamesVersion } from '../i18n/game';
 import { pairMetaPending, pairMetaThreatCount, primePairMeta, type BreakRow } from '../engine/breakthrough';
-import type { EffectiveLists } from '../engine/lists';
 import { primeTeam } from '../engine/readyTeam';
 import type { Lang } from '../i18n';
-import { logCalcTime, SERVER_CHUNK, SERVER_LANES, ServerCalc } from '../engine/serverCalc';
 
 /**
  * Quello che decide la lista: i parametri e i dati del formato. `source` è la parte che cambia col team (senza worker
@@ -166,8 +164,7 @@ export class RankingClient {
   /** I consigli in corso non servono più (Coaching chiuso, team cambiato): si fermano al prossimo pezzo di voti. */
   cancelAdvice(): void { this.adviceRun++; }
 
-  /** `server`: il calcolo sul server (spento finché serverCalcEnabled non dice di sì). */
-  constructor(make: (role: 'lead' | 'gains') => Worker, count: number, private server = new ServerCalc()) {
+  constructor(make: (role: 'lead' | 'gains') => Worker, count: number) {
     this.workers = Array.from({ length: count }, (_, i) => new EngineWorker(make(i === 0 ? 'lead' : 'gains'), () => { this.broken = true; }));
   }
 
@@ -294,8 +291,6 @@ export class RankingClient {
     const saved = this.saved[quick ? 1 : 0];
     const last = this.workers.length - 1;
     const todo = jobs.filter(job => !saved.has(job.key));
-    const started = performance.now();
-    let fromServer = 0;
     const busy = this.lastBusy ? last : undefined;
     const groups = splitJobs(todo, this.workers.length, busy);
     // Ogni calcolo fa la sua parte a pezzi di GAIN_CHUNK: fra un pezzo e l'altro, se la richiesta non serve più, si ferma.
@@ -307,11 +302,6 @@ export class RankingClient {
       const from = queues.reduce((best, queue, k) => (queue.length > queues[best].length ? k : best), i);
       return queues[from].length > GAIN_CHUNK ? queues[from].splice(queues[from].length - GAIN_CHUNK, GAIN_CHUNK) : queues[from].splice(0, GAIN_CHUNK);
     };
-    // Il server, se acceso, è un calcolo in più (SERVER_LANES richieste insieme): prende pezzi dalla coda più lunga,
-    // dal fondo; se una richiesta non va, il suo pezzo torna in coda e lo fa il browser (2026-12-15, fase 2 backend)
-    const lists = this.values.get(data.userLists) as EffectiveLists | undefined;
-    const longest = () => queues.reduce((best, queue, k) => (queue.length > queues[best].length ? k : best), 0);
-    // Prima i calcoli del browser (ognuno prende subito il suo primo pezzo), poi il server sul resto
     const local = this.workers.map(async (worker, i) => {
       if (i === busy) return;
       // Se intanto l'ultimo calcolo si occupa, lui smette di prendere pezzi: li fanno gli altri
@@ -324,26 +314,7 @@ export class RankingClient {
         part.forEach((job, j) => saved.set(job.key, answer.values[j]));
       }
     });
-    const remote = Array.from({ length: this.server.available() ? SERVER_LANES : 0 }, async () => {
-      while (this.server.available()) {
-        if (background) await this.afterLists(background);
-        if (!live()) return;
-        const from = longest();
-        const part = queues[from].splice(Math.max(0, queues[from].length - SERVER_CHUNK), SERVER_CHUNK);
-        if (!part.length) return;
-        try {
-          const values = await this.server.gains({ data, lists, lang, archetype, quick }, part);
-          fromServer += part.length;
-          if (saved.size >= SAVED_LIMIT) saved.clear();
-          part.forEach((job, j) => saved.set(job.key, values[j]));
-        } catch {
-          queues[from].push(...part);
-          return;
-        }
-      }
-    });
-    await Promise.all([...local, ...remote]);
-    if (todo.length) logCalcTime(todo.length, fromServer, performance.now() - started, quick);
+    await Promise.all(local);
     if (!live()) throw new Cancelled();
     // Un voto appena salvato può essere sparito solo svuotando la memoria piena: in quel caso si rifà
     const missing = jobs.filter(job => !saved.has(job.key));

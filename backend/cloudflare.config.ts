@@ -6,16 +6,14 @@ export default defineConfig({
     name: 'dreamdex-api',
     compatibilityDate: '2026-12-08',
     entrypoint,
-    // Tempo di calcolo massimo per richiesta (piano a pagamento): un pezzo di lista del doppio ci sta largo, e una
-    // richiesta bloccata si ferma qui invece di costare
-    limits: { cpuMs: 60_000 },
+    // I registri delle richieste nel pannello di Cloudflare (Observability): tempo di calcolo di ognuna, errori.
+    // Senza la parte dopo il ? dell'indirizzo, che può contenere i codici dei link delle email
+    observability: { enabled: true, redactQueryString: true },
     // Sullo stesso dominio del sito: dreamdex.dev/api/... va al server, il resto resta alle Pages (cookie dello stesso sito)
     // e dreamdex.dev/trainer/... passa dal server solo per l'anteprima del link (la pagina resta quella delle Pages)
     triggers: [
       triggers.fetch({ pattern: 'dreamdex.dev/api/*', zone: 'dreamdex.dev' }),
       triggers.fetch({ pattern: 'dreamdex.dev/trainer/*', zone: 'dreamdex.dev' }),
-      // Ogni giorno alle 4 (UTC): pulizia della cache dei voti
-      triggers.scheduled({ schedule: '0 4 * * *' }),
     ],
     env: {
       // Il database D1: nel codice si legge come env.DB (come un DataSource iniettato da Spring)
@@ -35,8 +33,6 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       DISCORD_CLIENT_ID: bindings.secret(),
       DISCORD_CLIENT_SECRET: bindings.secret(),
-      // Limite ai calcoli per indirizzo IP: 600 richieste al minuto (ognuna al massimo 4 voti; il sito ne manda 2)
-      CALC_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 600, period: 60 } }),
     },
   },
 })

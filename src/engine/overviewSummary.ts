@@ -8,7 +8,7 @@ import { poolMedian } from './speed';
 
 type TileKey = 'defense' | 'strength' | 'roles' | 'speed' | 'meta' | 'bonusMalus';
 type TileStatus = 'good' | 'mid' | 'bad';
-export type Missing = { kind: 'type'; type: string } | { kind: 'role'; need: LevelKey } | { kind: 'mon'; species: string };
+type Missing = { kind: 'type'; type: string } | { kind: 'role'; need: LevelKey } | { kind: 'mon'; species: string };
 interface SpeedPoint { species: string; speed: number; share: number }
 interface SummaryTile {
   key: TileKey;

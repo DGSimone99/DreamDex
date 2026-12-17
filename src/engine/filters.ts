@@ -82,7 +82,7 @@ export const EMPTY_FILTERS: CandidateFilters = {
 };
 
 /** Soglie del filtro "Uso nel meta". */
-export const COMMON_USAGE = 0.05;
+const COMMON_USAGE = 0.05;
 const NICHE_USAGE = 0.01;
 
 /** Quanti filtri sono attivi (la ricerca per nome non conta). */

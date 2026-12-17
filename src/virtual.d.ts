@@ -6,6 +6,4 @@ declare module 'virtual:learnsets' {
 
 /** Versione dell'app (da package.json, vite.config.ts): va nelle segnalazioni. */
 declare const __APP_VERSION__: string;
-/** Versione del calcolo dei voti (scripts/enginePlugins.ts calcVersion): uguale nel sito e nel server. */
-declare const __CALC_VERSION__: string;
 

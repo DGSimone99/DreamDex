@@ -1,6 +1,5 @@
 import { Hono } from 'hono'
 import { auth } from './auth'
-import { calcRoutes } from './calc/routes'
 import { feedbackRoutes } from './feedback'
 import { meRoutes } from './me'
 import { syncRoutes } from './sync/routes'
@@ -31,18 +30,9 @@ app.route('/img', imageRoutes)
 // /api/feedback: Segnala o suggerisci, per email
 app.route('/feedback', feedbackRoutes)
 
-// /api/calc: una parte dei voti del sito, con la cache comune
-app.route('/calc', calcRoutes)
-
-const DAY = 24 * 60 * 60 * 1000
-
-// Cloudflare chiama questo oggetto: fetch a ogni richiesta (niente main() né server da avviare), scheduled una volta
-// al giorno (cloudflare.config.ts): toglie dalla cache i voti più vecchi di 14 giorni (le versioni vecchie non servono).
+// Cloudflare chiama questo oggetto: fetch a ogni richiesta (niente main() né server da avviare).
 // /trainer/<nome> è una pagina del sito: il server la prende solo per metterci l'anteprima del Trainer (titolo, immagine)
 export default {
   fetch: (req: Request, env: Env, ctx: ExecutionContext) =>
     new URL(req.url).pathname.startsWith('/trainer/') ? previewPage(req, env) : app.fetch(req, env, ctx),
-  async scheduled(controller, env, ctx) {
-    ctx.waitUntil(env.DB.prepare('DELETE FROM calc_cache WHERE created_at < ?').bind(controller.scheduledTime - 14 * DAY).run())
-  },
 } satisfies ExportedHandler<Env>

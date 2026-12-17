@@ -1295,7 +1295,6 @@ export const it: Record<keyof typeof en, string> = {
   'meta.listScore': "Quanto la reggi",
   'meta.loseOne': "Perdi 1 membro",
   'meta.lose': "Perdi {n} membri",
-  'meta.lostTiny': "Perdi {n}",
   'meta.level.free': "Facile",
   'meta.level.hard': "Difficile",
   'meta.level.ok': "Gestibile",

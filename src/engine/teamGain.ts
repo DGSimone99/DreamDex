@@ -129,7 +129,7 @@ export function areaDrops(before: TeamRating, after: TeamRating): { key: string;
 }
 
 /** Le aree che salgono col cambio, dalla più grande (stessi conti delle righe del dettaglio). */
-export function areaGains(before: TeamRating, after: TeamRating): { label: string; change: number }[] {
+function areaGains(before: TeamRating, after: TeamRating): { label: string; change: number }[] {
   return areaChanges(before, after).filter(a => a.change > 0).sort((a, b) => b.change - a.change).map(({ label, change }) => ({ label, change }));
 }
 

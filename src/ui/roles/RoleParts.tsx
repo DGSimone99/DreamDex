@@ -15,7 +15,7 @@ const thousands = (n: number) => `${Math.round(n / 1000)}k`;
 const ATTACK_KEYS = new Set<LevelKey>(['anySweeper', 'anyBreaker', 'sweeperOrBreaker', 'anyPhysical', 'anySpecial', 'anyAttacker', 'secondAttacker', ...FAMILIES.attack]);
 
 /** Il motivo di un sotto-ruolo in parole, senza percentuali (2026-11-20, utente): la mossa, Prankster, il muro, il colpo per l'Attacco. */
-export function reasonText(r: SubRoleReason, t: T): string {
+function reasonText(r: SubRoleReason, t: T): string {
   if (r.role === 'disruptor' && r.prankster) return t('rdetail.reason.prankster', { move: r.source });
   if ((r.role === 'physicalWall' || r.role === 'specialWall') && r.index !== undefined) {
     return t(r.role === 'physicalWall' ? 'rdetail.reason.wall.physical' : 'rdetail.reason.wall.special', { index: thousands(r.index), threshold: thousands(r.threshold ?? 0) });

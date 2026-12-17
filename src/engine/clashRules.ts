@@ -257,7 +257,7 @@ export const wonderOf = (data: EngineData) => {
   return w;
 };
 
-export function wonderReach(threatSet: TeamSet, memberTypes: string[], data: EngineData): number {
+function wonderReach(threatSet: TeamSet, memberTypes: string[], data: EngineData): number {
   const ability = toID(battleAbility(threatSet));
   if (MOLD_BREAKERS.has(ability) || ability === 'sandstream') return 1;
   const moves = statsEntry(data.stats ?? null, threatSet.species)?.moves ?? {};

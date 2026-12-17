@@ -96,7 +96,7 @@ const ITEM_LOSSES: Record<string, number> = { lifeorb: 0.1, flameorb: 0.0625, to
  */
 const RECOVERY_HOLD = 0.35;
 /** Recupero netto per turno che vale 100 nella sottoscheda Recupero. */
-export const SUSTAIN_FULL = 0.5;
+const SUSTAIN_FULL = 0.5;
 
 /** Le voci del Recupero, per turno in quota dei PS: il recupero (già dimezzato se serve) e le perdite. */
 export interface SustainParts {

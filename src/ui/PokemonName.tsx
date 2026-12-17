@@ -20,13 +20,3 @@ export function PokemonIcon({ name }: { name: string }) {
   return <span className="mon-icon" aria-hidden="true" style={css as React.CSSProperties} />;
 }
 
-/** Nome del Pokémon in grassetto, con le icone del tipo (o la mini icona) davanti. */
-export function PokemonName({ name, muted = false, icon = false }: { name: string; muted?: boolean; icon?: boolean }) {
-  return (
-    <span className={`mon-name${muted ? ' muted' : ''}`}>
-      {icon ? <PokemonIcon name={name} /> : <TypeDot name={name} />}
-      <strong>{name}</strong>
-    </span>
-  );
-}
-

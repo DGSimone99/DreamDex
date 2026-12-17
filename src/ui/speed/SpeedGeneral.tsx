@@ -360,4 +360,3 @@ function Stack({ raw, own, team, total, bare = false }: Parts & { bare?: boolean
   );
 }
 
-export { CONTROL_CONDITIONS };

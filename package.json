@@ -9,20 +9,19 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "fetch-data": "tsx scripts/fetch-data.ts",
-    "screens": "tsx scripts/screens.ts",
-    "fixture:gains": "vitest run tests/engine/serverFixture.test.ts"
+    "screens": "tsx scripts/screens.ts"
   },
   "dependencies": {
     "@fontsource/kanit": "^5.3.1",
     "@pkmn/dex": "^0.11.2",
     "@pkmn/img": "^0.3.5",
-    "@pkmn/sets": "^7.0.0",
+    "@pkmn/sets": "^8.0.0",
     "@smogon/calc": "^0.12.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
@@ -30,7 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^29.1.1",
-    "puppeteer-core": "^25.19.0",
+    "puppeteer-core": "^26.1.0",
     "smogon": "^5.1.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

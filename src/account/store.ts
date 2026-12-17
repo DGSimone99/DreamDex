@@ -83,7 +83,7 @@ function stopSaving() {
 }
 
 /** Chiede al server chi è entrato e accende (o spegne) il salvataggio online. */
-export async function refresh(): Promise<void> {
+async function refresh(): Promise<void> {
   if (state.phase !== 'in') set({ phase: 'loading' });
   try {
     const session = await api.session();
