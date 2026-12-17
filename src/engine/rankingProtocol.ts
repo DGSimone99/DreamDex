@@ -7,6 +7,7 @@ import type { GainJob, TeamGain } from './teamGain';
 import type { CoachAdvice, CoachProblem } from './coach';
 import type { Format } from './format';
 import type { TeamSet } from './sets';
+import type { ReadyTeam } from './readyTeam';
 import type { ImproveAnswer } from './bestPreset';
 import type { DuelTipsResult } from './duelTips';
 import type { FillChoice, Proposal } from './fillProposals';
@@ -51,6 +52,8 @@ export type WorkerRequest =
   | { kind: 'pairMeta'; id: number; team: TeamSet[]; only: number[]; data: WorkerData }
   /** Il Meta del doppio intero di un team, fatto dai calcoli insieme: da mettere in memoria (senza risposta). */
   | { kind: 'primePairMeta'; team: TeamSet[]; rows: BreakRow[]; data: WorkerData }
+  /** Il primo voto della pagina, preparato qui (readyTeam.ts). */
+  | { kind: 'ready'; id: number; team: TeamSet[]; lang: Lang; data: WorkerData }
   | { kind: 'cancel'; id: number };
 
 /** Le risposte intermedie: arrivano prima di quella finale (con lo stesso id) e non la chiudono. */
@@ -66,6 +69,7 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'votes'; votes: (number | null)[] }
   | { id: number; ok: true; kind: 'duelTips'; result: DuelTipsResult }
   | { id: number; ok: true; kind: 'pairMeta'; rows: BreakRow[] }
+  | { id: number; ok: true; kind: 'ready'; ready: ReadyTeam }
   | WorkerProgress
   | { id: number; ok: true; kind: 'fillDone'; shown: string[][]; exhausted: boolean }
   | { id: number; ok: false; error: string };

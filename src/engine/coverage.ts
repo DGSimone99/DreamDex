@@ -1,5 +1,5 @@
 import { usesMeta } from './analysis';
-import { bestHit, hasZMove, hitRange, setKey, type FieldCondition, type PctRange, type Target } from './damage';
+import { bestHit, hasZMove, hitRange, setKey, type FieldCondition, type PctRange, type Target, recordingHits } from './damage';
 import { hitRules } from './formatRules';
 import type { EngineData } from './data';
 import type { Species } from '@pkmn/dex';
@@ -186,7 +186,7 @@ function hitsOf(set: TeamSet, data: EngineData, targets: CoverageTarget[], kind:
   const sources = kind === 'meta' ? teamFieldSources(set, team) : [];
   const key = `${setKey(set)}|${data.formatId ?? 'ou'}|${kind}|${!!data.stats}|${sources.map(s => `${s.condition}:${s.species}:${s.via}`).join(',')}`;
   let hits = hitsCache.get(key);
-  if (hits) return hits;
+  if (hits && !recordingHits()) return hits;
   if (hitsCache.size >= HITS_LIMIT) hitsCache.clear();
   // Nei tipi copre chi ha il vantaggio di tipo (solo i colpi super efficaci); nel meta conta il colpo migliore di qualunque tipo.
   // Come nel resto dell'Offesa: il meteo che il membro porta con la sua abilità è sempre attivo, Tera e mosse Z contano un quarto

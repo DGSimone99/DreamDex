@@ -1,7 +1,7 @@
 import { usesMeta } from './analysis';
 import { teamFieldSources, type FieldSource } from './partner';
 import { coverageTargets, META_DEPTH, teamCoverage, type CoverageRow } from './coverage';
-import { bestHit, hasZMove, hitRange, setKey, type FieldCondition, type Hit, type HitOptions, type PctRange, type Target } from './damage';
+import { bestHit, hasZMove, hitRange, setKey, type FieldCondition, type Hit, type HitOptions, type PctRange, type Target, recordingHits } from './damage';
 import type { EngineData } from './data';
 import { defenderPanel, isDefensiveSet } from './defenders';
 // Import circolare con defense.ts: si usano solo funzioni, chiamate dopo il caricamento
@@ -464,7 +464,7 @@ const RAW_LIMIT = 5000;
 
 function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure = 'power'): Raw | null {
   const key = `${measure}|${setKey(set)}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${conditionKey(conditionsOf(set, team))}`;
-  if (raws.has(key)) return raws.get(key)!;
+  if (raws.has(key) && !recordingHits()) return raws.get(key)!;
   if (raws.size >= RAW_LIMIT) raws.clear();
   const value = measureSet(set, team, data, measure);
   raws.set(key, value);

@@ -12,6 +12,8 @@ import { exactFirst, EXACT_FIRST, type GainJob } from '../engine/teamGain';
 import { currentGameNames, gameNamesVersion } from '../i18n/game';
 import { pairMetaPending, pairMetaThreatCount, primePairMeta, type BreakRow } from '../engine/breakthrough';
 import type { EffectiveLists } from '../engine/lists';
+import { primeTeam } from '../engine/readyTeam';
+import type { Lang } from '../i18n';
 import { logCalcTime, SERVER_CHUNK, SERVER_LANES, ServerCalc } from '../engine/serverCalc';
 
 /**
@@ -95,7 +97,7 @@ class EngineWorker {
 }
 
 /**
- * I calcoli in sottofondo: uno ogni due core (fino a 6: ognuno ha i suoi dati in memoria). Il primo decide quali voti servono
+ * I calcoli in sottofondo (`workerCount`: ognuno ha i suoi dati in memoria). Il primo decide quali voti servono
  * e fa la lista, i voti si dividono fra tutti; lo stesso candidato va sempre allo stesso calcolo, che lo ha già in
  * cache. Le parti grandi dei dati si mandano una volta (per identità), i nomi italiani quando cambiano. Senza worker
  * (test, browser vecchi) o se uno si rompe, il calcolo si fa qui come prima.
@@ -153,22 +155,20 @@ export class RankingClient {
   }
   /** Il primo calcolo sta facendo i consigli del Coaching (nel doppio anche 4 secondi senza pause). */
   private advising = 0;
+  /** Il calcolo `i` è fermo su un lavoro lungo: quello che gli si dà aspetta la fine. Con due soli calcoli, mai tutti e due. */
+  private stuck(i: number): boolean {
+    const last = this.workers.length - 1;
+    return (i === last && this.lastBusy) || (i === 0 && this.advising > 0 && last > 0 && !(last === 1 && this.lastBusy));
+  }
 
   /** La lista in corso non serve più: si ferma al prossimo pezzo di voti (la sua richiesta dà null). */
   cancelList(): void { this.run++; }
   /** I consigli in corso non servono più (Coaching chiuso, team cambiato): si fermano al prossimo pezzo di voti. */
   cancelAdvice(): void { this.adviceRun++; }
 
-  /**
-   * I calcoli solo per il Meta del doppio del team (2026-12-14): non fanno la fila dietro la lista dei candidati, che in
-   * doppio è lunga, così il voto arriva subito anche mentre la lista si calcola.
-   */
-  private metaWorkers: EngineWorker[];
-
   /** `server`: il calcolo sul server (spento finché serverCalcEnabled non dice di sì). */
-  constructor(make: (role: 'lead' | 'gains' | 'meta') => Worker, count: number, metaCount: number, private server = new ServerCalc()) {
+  constructor(make: (role: 'lead' | 'gains') => Worker, count: number, private server = new ServerCalc()) {
     this.workers = Array.from({ length: count }, (_, i) => new EngineWorker(make(i === 0 ? 'lead' : 'gains'), () => { this.broken = true; }));
-    this.metaWorkers = Array.from({ length: metaCount }, () => new EngineWorker(make('meta'), () => { this.broken = true; }));
   }
 
   private idOf(value: object | null | undefined): number {
@@ -195,7 +195,7 @@ export class RankingClient {
     if (drop.length) this.values.delete(this.lists);
     this.lists = wire.userLists;
     const needed = [wire.stats, wire.sets, wire.fallback, wire.presets, wire.fallbackPresets, wire.fallbackStats, wire.tournamentTeams, wire.userLists].filter(Boolean);
-    for (const worker of [...this.workers, ...this.metaWorkers]) {
+    for (const worker of this.workers) {
       const parts = needed.filter(id => !worker.sent.has(id)).map(id => [id, this.values.get(id)] as [number, unknown]);
       for (const [id] of parts) worker.sent.add(id);
       for (const id of drop) worker.sent.delete(id);
@@ -387,12 +387,9 @@ export class RankingClient {
 
   /** I voti di questi team in `known` (per contenuto), uno alla volta al primo calcolo libero; `turn` prima di ognuno. */
   private async votes(teams: TeamSet[][], data: WorkerData, known: Map<string, number | null>, turn: () => Promise<void>): Promise<void> {
-    const last = this.workers.length - 1;
     const queue = teams.slice();
-    // Chi è fermo su un lavoro lungo non prende voti; se lo sono tutti, aspetta il primo
-    const busy = (i: number) => (i === last && this.lastBusy) || (i === 0 && this.advising > 0 && last > 0 && !(last === 1 && this.lastBusy));
     await Promise.all(this.workers.map(async (worker, i) => {
-      while (queue.length && !busy(i)) {
+      while (queue.length && !this.stuck(i)) {
         await turn();
         const team = queue.shift();
         if (!team) return;
@@ -426,8 +423,8 @@ export class RankingClient {
   private pairRuns = new Map<string, Promise<void>>();
 
   /**
-   * Il Meta del doppio del team (2026-12-14): pesante, si divide fra tutti i calcoli (ogni minaccia sempre allo stesso,
-   * che ha in memoria i suoi scontri), poi il risultato intero va in memoria qui e in ogni calcolo. Così il voto della
+   * Il Meta del doppio del team (2026-12-14): pesante, si divide fra i calcoli non fermi su un lavoro lungo (i voti della
+   * lista arrivano a pezzi piccoli: passa fra un pezzo e l'altro, in un paio di decimi), poi il risultato intero va in memoria qui e in ogni calcolo. Così il voto della
    * pagina e i voti in sottofondo lo ritrovano senza rifarlo. Niente da fare nel singolo o se è già in memoria.
    */
   pairMeta(team: TeamSet[], given: EngineData): Promise<void> {
@@ -442,7 +439,7 @@ export class RankingClient {
       // Già in memoria qui (calcolata sulla pagina): i calcoli in sottofondo la rifanno da sé se serve
       return Promise.resolve();
     }
-    const pool = this.metaWorkers.length ? this.metaWorkers : this.workers;
+    const pool = this.workers.filter((_, i) => !this.stuck(i));
     const groups = pool.map((_, w) => Array.from({ length: count }, (_, i) => i).filter(i => i % pool.length === w));
     run = Promise.all(groups.map((only, w) => (only.length
       ? pool[w].call<'pairMeta'>({ kind: 'pairMeta', team, only, data }).then(r => r.rows)
@@ -450,7 +447,7 @@ export class RankingClient {
       const rows: BreakRow[] = new Array(count);
       groups.forEach((only, w) => only.forEach((i, k) => { rows[i] = parts[w][k]; }));
       primePairMeta(team, given, rows);
-      for (const worker of [...this.workers, ...this.metaWorkers]) worker.post({ kind: 'primePairMeta', team, rows, data });
+      for (const worker of this.workers) worker.post({ kind: 'primePairMeta', team, rows, data });
     });
     if (this.pairRuns.size >= 20) this.pairRuns.clear();
     this.pairRuns.set(key, run);
@@ -458,6 +455,18 @@ export class RankingClient {
     run = run.catch(() => { this.broken = true; this.pairRuns.delete(key); });
     this.pairRuns.set(key, run);
     return run;
+  }
+
+  /** Il primo voto della pagina preparato in sottofondo (readyTeam.ts): finito questo, i conti sulla pagina sono quasi gratis. */
+  async ready(team: TeamSet[], given: EngineData, lang: Lang): Promise<void> {
+    if (this.broken) return;
+    try {
+      const worker = this.workers.filter((_, i) => !this.stuck(i)).pop()!;
+      const { ready } = await worker.call<'ready'>({ kind: 'ready', team, lang, data: this.wire(given) });
+      primeTeam(team, given, ready);
+    } catch {
+      this.broken = true;
+    }
   }
 
   /** Un calcolo si è rotto (errore del worker): da qui in poi tutto si fa sulla pagina. */
@@ -549,6 +558,13 @@ function affinity(name: string): number {
   return Math.abs(hash);
 }
 
+/**
+ * Quanti calcoli in sottofondo (2026-12-17, misurato nel doppio con un PC a 16 thread): con quattro la prima lista arriva
+ * come con dieci (8 secondi) e la memoria scende da 2,7 a 1,8 GB; con tre ci mette un secondo e mezzo in più con altri 300 MB
+ * in meno, giusto per telefoni e PC piccoli. Almeno due: con uno solo il voto aspetterebbe la lista.
+ */
+export const workerCount = (cores: number): number => (cores >= 12 ? 4 : cores >= 4 ? 3 : 2);
+
 let client: RankingClient | null | undefined;
 function rankingClient(): RankingClient | null {
   if (client !== undefined) return client;
@@ -556,7 +572,7 @@ function rankingClient(): RankingClient | null {
     const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;
     client = typeof Worker === 'undefined' ? null
       : new RankingClient(role => new Worker(new URL('../engine/ranking.worker.ts', import.meta.url), { type: 'module', name: role }),
-        Math.max(1, Math.min(6, Math.floor(cores / 2))), Math.max(1, Math.min(4, Math.floor(cores / 4))));
+        workerCount(cores));
   } catch {
     client = null;
   }
@@ -689,6 +705,16 @@ export function duelTipsLater(team: TeamSet[], index: number, opp: TeamSet, pool
 export function pairMetaInBackground(): boolean {
   const worker = rankingClient();
   return !!worker && !worker.isBroken;
+}
+
+/** Il primo voto della pagina in sottofondo (RankingClient.ready); subito finito se non ci sono calcoli. */
+export function readyLater(team: TeamSet[], data: EngineData, lang: Lang): Promise<void> {
+  return rankingClient()?.ready(team, data, lang) ?? Promise.resolve();
+}
+
+/** Tutto quello che pesa nel voto di un team, in sottofondo: il Meta del doppio diviso fra i calcoli, il resto in uno solo. */
+export async function ratingLater(team: TeamSet[], data: EngineData, lang: Lang): Promise<void> {
+  await Promise.all([pairMetaLater(team, data), readyLater(team, data, lang)]);
 }
 
 export function pairMetaLater(team: TeamSet[], data: EngineData): Promise<void> | null {

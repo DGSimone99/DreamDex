@@ -93,6 +93,21 @@ const carriersInfo = new WeakMap<BreakStep, CarrierInfo>();
 /** Un passo con uno scontro giocato: il passo e da dove rigiocarlo. */
 const played = (step: BreakStep, o: Outcome): BreakStep => { (step as WithReplay)[REPLAY] = o.replay; return step; };
 
+/**
+ * Da dove viene un passo (lo scontro da rigiocare, o chi porta il campo). Copiando un passo fra due motori si perde: si
+ * manda a parte e si rimette sulla copia (readyTeam.ts). La regola di Wonder Guard è una funzione e non si può mandare:
+ * `wonder` dice che c'era, e di là si rimette la stessa, ricavata dai dati.
+ */
+export interface StepOrigin { replay?: Replay; wonder?: boolean; carrier?: CarrierInfo }
+export function originOf(step: BreakStep): StepOrigin {
+  const replay = (step as WithReplay)[REPLAY];
+  return { ...(replay && { replay: { ...replay, setup: { ...replay.setup, wonder: undefined } }, wonder: !!replay.setup.wonder }), carrier: carriersInfo.get(step) };
+}
+export function setOrigin(step: BreakStep, { replay, wonder, carrier }: StepOrigin, data: EngineData): void {
+  if (replay) (step as WithReplay)[REPLAY] = wonder ? { ...replay, setup: { ...replay.setup, wonder: wonderOf(data) } } : replay;
+  if (carrier) carriersInfo.set(step, carrier);
+}
+
 /** Il diario dello scontro di un passo del singolo (solo per la scheda Meta); undefined se il passo non è di questo motore. */
 export function singleDuelLog(step: BreakStep): DuelLog | null | undefined {
   const carrier = carriersInfo.get(step);
@@ -151,9 +166,10 @@ interface Ctx {
  * team che cambiano un membro solo: gli scontri degli altri cinque si giocano una volta. Per scontro (setup) i risultati.
  */
 const NO_DATA = {};
-const SETUP_LIMIT = 20000;
+const SETUP_LIMIT = 5000;
+/** Due giri: pieno quello di adesso diventa il vecchio, e chi si usa ancora torna in quello nuovo (2026-12-17, memoria). */
 let setupCount = 0;
-let setupStore = new WeakMap<object, Map<string, ClashSetup>>();
+let setupStore = new WeakMap<object, Map<string, ClashSetup>>(), setupOld = new WeakMap<object, Map<string, ClashSetup>>();
 /** Per scontro, per stato della minaccia e del campo, per piano e vita all'ingresso: il risultato. */
 const exchanges = new WeakMap<ClashSetup, Map<string, Map<number, { outcome: Outcome; cost: number }>>>();
 /** Un numero per piano della minaccia, per contenuto (la chiave delle memorie resta corta). */
@@ -185,8 +201,8 @@ const sharedSetup = (ctx: Ctx, k: number, mode: Mode): ClashSetup => {
   if (!store) { store = new Map(); setupStore.set(ctx.scope, store); }
   let s = store.get(key);
   if (!s) {
-    if (++setupCount > SETUP_LIMIT) { setupStore = new WeakMap(); setupCount = 1; store = new Map(); setupStore.set(ctx.scope, store); }
-    s = { mine: [member, null], foes: [ctx.threat, null], helps: true, entry: mode === 'hit', free: mode === 'free', rocks: true,
+    if (++setupCount > SETUP_LIMIT) { setupOld = setupStore; setupStore = new WeakMap(); setupCount = 1; store = new Map(); setupStore.set(ctx.scope, store); }
+    s = setupOld.get(ctx.scope)?.get(key) ?? { mine: [member, null], foes: [ctx.threat, null], helps: true, entry: mode === 'hit', free: mode === 'free', rocks: true,
       remover: ctx.remover, tera: ctx.tera, wonder: ctx.wonder, turns: SINGLE_TURNS };
     store.set(key, s);
   }

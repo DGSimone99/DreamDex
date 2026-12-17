@@ -193,11 +193,11 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     }
     setCandidateFocus(current => ({ species: fix.species, mode: fix.kind === 'add' ? 'add' : 'member', nonce: (current?.nonce ?? 0) + 1 }));
   };
-  const analysis = useMemo(() => (booted ? analyzeTeam(team, rated) : null), [booted, team, rated]);
-  // Il Meta del doppio in sottofondo: finché non arriva, il voto aspetta (la pagina non si ferma)
-  const pairMeta = usePairMeta(team, rated, booted);
+  // Il Meta del doppio e il primo voto in sottofondo: finché non arrivano, il voto aspetta (la pagina non si ferma)
+  const pairMeta = usePairMeta(team, rated, lang, booted);
+  const analysis = useMemo(() => (booted && !pairMeta.first ? analyzeTeam(team, rated) : null), [booted, pairMeta.first, team, rated]);
   const ratingWaits = pairMeta.waiting(team, rated);
-  // pairMeta.tick: è arrivato il Meta del doppio, il voto si rifà
+  // pairMeta.tick: è arrivato quello che si aspettava, il voto si rifà
   const rating = useMemo(() => (booted && !ratingWaits ? rateTeam(team, rated, lang) : null), [booted, ratingWaits, team, rated, lang, pairMeta.tick]);
   /** Il voto del team non c'è ancora: si sta calcolando (al primo disegno, vedi useBooted, e col Meta del doppio in sottofondo). */
   const grading = (!booted && team.length > 0) || ratingWaits;

@@ -2,7 +2,7 @@ import type { EngineData } from './data';
 import { hitRules, isOneType, rulesOf, type FormatRules } from './formatRules';
 import { battleAbility, battleSpecies, dex, getMove, movePriority, toID } from './dex';
 import { softScore } from './scale';
-import { bestHit, setKey } from './damage';
+import { bestHit, setKey, recordingHits } from './damage';
 import { ownConditions } from './coverage';
 import { usesMeta } from './analysis';
 import { mostCommonSet, type TeamSet } from './sets';
@@ -304,7 +304,7 @@ export function memberSpeed(set: TeamSet, team: TeamSet[], data: EngineData): Me
   const options = speedOptions(set, team);
   const bringers = options.filter(o => o.by).map(o => `${o.source}:${o.by}`).join(',');
   const key = `${setKey(set)}|${weathers}|${terrains}|${bringers}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${statsKey(data.stats)}`;
-  if (members.has(key)) return members.get(key)!;
+  if (members.has(key) && !recordingHits()) return members.get(key)!;
   if (members.size >= MEMBER_LIMIT) members.clear();
   const value = measure(set, data, { weathers, terrains, options });
   members.set(key, value);

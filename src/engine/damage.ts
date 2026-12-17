@@ -180,6 +180,33 @@ const fields = new Map<string, Field>();
  * calcolato una volta.
  */
 const hits = new Map<string, Hit | null>();
+export type HitEntry = [string, Hit | null];
+/** I colpi usati da quando si registra (recordHits), calcolati ora o già in memoria. */
+let used: Map<string, Hit | null> | null = null;
+function keptHit(key: string, make: () => Hit | null): Hit | null {
+  const hit = cached(hits, key, make);
+  used?.set(key, hit);
+  return hit;
+}
+/** Fa `run` e dà anche i colpi che ha usato: si mandano a un altro motore (primeHits), che non li rifà (readyTeam.ts). */
+export function recordHits<T>(run: () => T): { value: T; hits: HitEntry[] } {
+  const outer = used;
+  const mine = (used = new Map<string, Hit | null>());
+  try {
+    return { value: run(), hits: [...mine] };
+  } finally {
+    used = outer;
+  }
+}
+/**
+ * Si stanno registrando i colpi: le memorie sopra i colpi (copertura, danni, difesa) non rispondono, o i colpi dietro un
+ * risultato già pronto mancherebbero dall'elenco. Rifarli costa poco: i colpi sono già in memoria.
+ */
+export const recordingHits = (): boolean => used !== null;
+/** Mette in memoria i colpi calcolati da un altro motore con gli stessi dati. */
+export function primeHits(entries: HitEntry[]): void {
+  for (const [key, hit] of entries) hits.set(key, hit);
+}
 
 /** Abilità che impediscono lo stato dello strumento: bruciore (Water Veil, Water Bubble, Thermal Exchange) o tutti e due. */
 const NO_BURN = new Set(['waterveil', 'waterbubble', 'thermalexchange']);
@@ -398,7 +425,7 @@ export const freshHit = (attacker: TeamSet, defender: Target, options: HitOption
 
 /** Il colpo migliore del set contro il difensore (mai terastallizzato); null senza mosse d'attacco o se la libreria non conosce i Pokémon. */
 export function bestHit(attacker: TeamSet, defender: Target, options: HitOptions = {}): Hit | null {
-  return cached(hits, `best|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
+  return keptHit(`best|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
     () => freshHit(attacker, defender, options));
 }
 
@@ -540,7 +567,7 @@ function rollSums(result: unknown): { avg: number; low: number; high: number } |
 }
 
 export function standardHit(attacker: Target, defender: Target, category: 'Physical' | 'Special', options: HitOptions = {}): Hit | null {
-  return cached(hits, `standard|${category}|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
+  return keptHit(`standard|${category}|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
     () => withFirstHit(defender, options, target => standardHitOn(attacker, target, category, options)));
 }
 

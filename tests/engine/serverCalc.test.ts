@@ -70,7 +70,7 @@ function fakeWorker(): Worker {
 
 describe('lista con il server come calcolo in più', () => {
   const run = (server: ServerCalc) => {
-    const client = new RankingClient(fakeWorker, 2, 1, server);
+    const client = new RankingClient(fakeWorker, 2, server);
     return (client as unknown as { gains: (...a: unknown[]) => Promise<[string, { from: string }][]> }).gains(jobs(40), 'it', undefined, data, () => true);
   };
 

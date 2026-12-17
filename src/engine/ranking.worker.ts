@@ -21,6 +21,7 @@ import { rateTeam } from './rating';
 import { improveWith } from './bestPreset';
 import { duelTips } from './duelTips';
 import { fillProposals } from './fillProposals';
+import { readyTeam } from './readyTeam';
 import { pairMetaRows, primePairMeta } from './breakthrough';
 
 const ready = Promise.all([loadTiers().then(initTiers), loadBans().then(initBans), loadGameDex().then(initGames)]);
@@ -86,6 +87,7 @@ function handle(message: Exclude<WorkerRequest, { kind: 'parts' | 'names' | 'war
   // I consigli della Sfida dell'editor: varianti, voti del team ed effetti sul meta
   // Il Meta del doppio: solo le minacce chieste (le altre le fanno gli altri calcoli)
   if (message.kind === 'pairMeta') return { id: message.id, ok: true, kind: 'pairMeta', rows: pairMetaRows(sameTeam(message.team), engineData(message.data), message.only) };
+  if (message.kind === 'ready') return { id: message.id, ok: true, kind: 'ready', ready: readyTeam(sameTeam(message.team), engineData(message.data), message.lang) };
   if (message.kind === 'duelTips') return { id: message.id, ok: true, kind: 'duelTips', result: duelTips(message.team, message.index, message.opp, message.pool, engineData(message.data)) };
   primeGains(message.primed);
   return { id: message.id, ok: true, kind: 'rank', result: rankCandidates(withTeam(message.params), engineData(message.data)) };
@@ -149,7 +151,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     try { rateTeam(sameTeam(message.team), engineData(message.data), message.lang); } catch { /* lo rifarà il voto vero */ }
     return;
   }
-  if (message.kind !== 'gains' && message.kind !== 'votes' && message.kind !== 'pairMeta') await (learnsets ??= initLearnsets());
+  if (message.kind !== 'gains' && message.kind !== 'votes' && message.kind !== 'pairMeta' && message.kind !== 'ready') await (learnsets ??= initLearnsets());
   let response: WorkerResponse;
   try {
     response = message.kind === 'fill' ? await fill(message) : handle(message);

@@ -525,9 +525,11 @@ export function measureWith(set: TeamSet, team: TeamSet[], data: EngineData, poo
 }
 
 const CACHE_LIMIT = 500;
-const cache = new Map<string, { values: SubRoleValues; reasons: SubRoleReason[] }>();
+/** I ruoli misurati di un membro nel suo team, coi motivi. */
+export interface MeasuredSubRoles { values: SubRoleValues; reasons: SubRoleReason[] }
+const cache = new Map<string, MeasuredSubRoles>();
 
-function measured(input: TeamSet, inputTeam: TeamSet[], data: EngineData) {
+function measured(input: TeamSet, inputTeam: TeamSet[], data: EngineData, given?: MeasuredSubRoles): MeasuredSubRoles {
   // Le mosse di stato che la Choice o l'Assault Vest non lasciano usare non danno ruoli (lockedMoves.ts)
   const set = withUsableMoves(input);
   const team = inputTeam.map(withUsableMoves);
@@ -535,7 +537,7 @@ function measured(input: TeamSet, inputTeam: TeamSet[], data: EngineData) {
   let hit = cache.get(key);
   if (hit) return hit;
   if (cache.size >= CACHE_LIMIT) cache.clear();
-  hit = measureWith(set, team, data, statusPool(data), speedPool(data));
+  hit = given ?? measureWith(set, team, data, statusPool(data), speedPool(data));
   // Voci congelate: chi le modificasse sporcherebbe la cache condivisa
   hit.reasons.forEach(r => Object.freeze(r));
   Object.freeze(hit.values);
@@ -544,6 +546,9 @@ function measured(input: TeamSet, inputTeam: TeamSet[], data: EngineData) {
   cache.set(key, hit);
   return hit;
 }
+/** I ruoli misurati da mandare a un altro motore, e da mettere in memoria là (readyTeam.ts). */
+export const measuredEntry = (set: TeamSet, team: TeamSet[], data: EngineData): MeasuredSubRoles => measured(set, team, data);
+export const primeMeasured = (set: TeamSet, team: TeamSet[], data: EngineData, entry: MeasuredSubRoles): void => { measured(set, team, data, entry); };
 
 /** Sotto-ruoli del membro con i numeri veri: Offesa, Velocità e gruppo del meta (o del tier). */
 export function measuredSubRoles(set: TeamSet, team: TeamSet[], data: EngineData): SubRoleValues {

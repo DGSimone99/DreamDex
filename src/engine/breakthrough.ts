@@ -148,7 +148,20 @@ export interface TeamBreakthrough {
 }
 
 const TEAM_LIMIT = 300;
+/**
+ * In singolo se ne tengono pochi (2026-12-17): ogni team tiene vivi i suoi scontri (1-2 MB, per rivedere i turni) e la
+ * memoria cresceva a ogni modifica, fino a 300 MB per calcolo dopo sette liste.
+ */
+const SINGLE_TEAM_LIMIT = 30;
 const teamCache = new Map<string, { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough }>();
+/** Mette (o rimette) in coda il team appena usato e lascia i più vecchi. */
+function keepTeam(key: string, entry: { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough }, data: EngineData): TeamBreakthrough {
+  teamCache.delete(key);
+  teamCache.set(key, entry);
+  const limit = isOneType(rulesOf(data)) ? TEAM_LIMIT : SINGLE_TEAM_LIMIT;
+  for (const old of teamCache.keys()) { if (teamCache.size <= limit) break; teamCache.delete(old); }
+  return entry.result;
+}
 /** La chiave di un team per le memorie (teamCache, roleCache): il formato e i set dei membri conosciuti. */
 const teamKey = (known: TeamSet[], data: EngineData) => `${data.formatId ?? 'ou'}|${known.map(set => setKey(set)).join('|')}${isQuickMeta() ? '|quick' : ''}`;
 
@@ -160,7 +173,7 @@ export function teamBreakthrough(team: TeamSet[], data: EngineData): TeamBreakth
   // Lo stesso team si vota più volte di fila (tipi vicini, Coaching, schermate): il risultato si tiene
   const key = teamKey(known, data);
   const cached = teamCache.get(key);
-  if (cached && cached.threats === threats) return cached.result;
+  if (cached && cached.threats === threats) return keepTeam(key, cached, data);
   // Tutte le minacce valgono uguale (2026-11-29, utente): il meta sarà una lista che si può cambiare, senza dati d'uso.
   // Sui controlli l'ordine dei team non cambia (il Meta scende di mezzo punto a tutti)
   const weight = 1 / threats.length;
@@ -170,17 +183,16 @@ export function teamBreakthrough(team: TeamSet[], data: EngineData): TeamBreakth
   const result = isOneType(rulesOf(data)) ? teamPairBreakthrough(known, data)
     : single && { value: single.value, rows: single.rows.map(r => ({ ...r, weight })) };
   if (!result) return null;
-  if (teamCache.size >= TEAM_LIMIT) teamCache.clear();
-  teamCache.set(key, { threats, result });
-  return result;
+  return keepTeam(key, { threats, result }, data);
 }
 
 /**
  * Il Meta del doppio è pesante (scontri due contro due): si calcola in sottofondo, diviso fra più calcoli, e il risultato
  * si mette qui in memoria; poi il voto del team lo ritrova senza rifarlo (2026-12-14). `pairMetaPending` dice se serve.
  */
-export function pairMetaPending(team: TeamSet[], data: EngineData): boolean {
-  if (!isOneType(rulesOf(data))) return false;
+export const pairMetaPending = (team: TeamSet[], data: EngineData): boolean => isOneType(rulesOf(data)) && ratingPending(team, data);
+/** Il voto di questo team ha ancora la sua parte pesante da fare (il Meta, singolo o doppio). */
+export function ratingPending(team: TeamSet[], data: EngineData): boolean {
   const known = team.filter(set => !!battleSpecies(set));
   const threats = metaThreats(data);
   if (!threats.length || !known.length) return false;
@@ -196,16 +208,15 @@ export function pairMetaRows(team: TeamSet[], data: EngineData, only: readonly n
   const known = team.filter(set => !!battleSpecies(set));
   return teamPairBreakthrough(known, data, only)?.rows ?? [];
 }
-/** Mette in memoria la prova del doppio fatta in sottofondo: `rows` tutte le righe, nell'ordine delle minacce. */
-export function primePairMeta(team: TeamSet[], data: EngineData, rows: BreakRow[]): void {
+/** Mette in memoria la prova fatta in sottofondo: `rows` tutte le righe, nell'ordine delle minacce; `value` il suo voto (la media, se non c'è). */
+export function primePairMeta(team: TeamSet[], data: EngineData, rows: BreakRow[], value = rows.reduce((acc, row) => acc + row.score, 0) / rows.length): void {
   const known = team.filter(set => !!battleSpecies(set));
   const threats = metaThreats(data);
   if (!known.length || rows.length !== threats.length) return;
   // Il set della minaccia torna lo stesso oggetto di qui (dal calcolo in sottofondo arriva una copia)
   const own = rows.map((row, i) => ({ ...row, set: threats[i].set }));
-  const result: TeamBreakthrough = { value: own.reduce((acc, row) => acc + row.score, 0) / own.length, rows: own };
-  if (teamCache.size >= TEAM_LIMIT) teamCache.clear();
-  teamCache.set(teamKey(known, data), { threats, result });
+  const result: TeamBreakthrough = { value, rows: own };
+  keepTeam(teamKey(known, data), { threats, result }, data);
 }
 
 /**

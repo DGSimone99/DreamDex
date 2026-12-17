@@ -1,7 +1,7 @@
 import { usesMeta } from './analysis';
 import { metaThreats } from './attackers';
 import { dexPool, ownConditions } from './coverage';
-import { bestHit, FIRST_HIT_SHARE, hasZMove, FIRST_HIT_SHARE_RECOVERY, hitRange, orbStatus, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target } from './damage';
+import { bestHit, FIRST_HIT_SHARE, hasZMove, FIRST_HIT_SHARE_RECOVERY, hitRange, orbStatus, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target, recordingHits } from './damage';
 import { hitRules, metaIsSeparate } from './formatRules';
 import { conditionsOf, fieldCombos, ONE_USE_SHARE, rankWeighted } from './offense';
 import { DEFAULT_FORMAT } from './format';
@@ -356,7 +356,7 @@ export function typedHits(member: TeamSet, data: EngineData, team: TeamSet[] = [
   const screens = teamScreens(team);
   const key = `${setKey(member)}|${data.formatId ?? 'ou'}|${JSON.stringify(combos)}|${firstHit}|${screens.physical}|${screens.special}`;
   const cachedHits = typedCache.get(key);
-  if (cachedHits) return cachedHits;
+  if (cachedHits && !recordingHits()) return cachedHits;
   if (typedCache.size >= TYPED_LIMIT) typedCache.clear();
   const setup = defensiveSetup(member);
   const target = member;
@@ -552,7 +552,7 @@ function threatHitsOf(member: TeamSet, data: EngineData, team: TeamSet[] = [memb
   const fieldShare = options.fieldShare ?? 0.5;
   const key = `${setKey({ ...member, moves: [] })}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${!!data.stats}|${teamField.join(',')}|${firstHit}|${screens.physical}|${screens.special}|${fieldShare}|${!!options.fieldWins}`;
   let hits = threatCache.get(key);
-  if (hits) return hits;
+  if (hits && !recordingHits()) return hits;
   if (threatCache.size >= TYPED_LIMIT) threatCache.clear();
   const target = member;
   // Gli schermi del team tolgono la loro parte al colpo migliore della minaccia, dal lato della sua mossa

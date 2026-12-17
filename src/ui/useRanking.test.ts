@@ -4,7 +4,7 @@ import type { EngineData } from '../engine/data';
 import { DEFAULT_FORMAT } from '../engine/format';
 import type { AdviceParams, WorkerRequest } from '../engine/rankingProtocol';
 import type { TeamSet } from '../engine/sets';
-import { RankingClient } from './useRanking';
+import { RankingClient, workerCount } from './useRanking';
 
 const member = (species: string): TeamSet => ({ species, item: '', ability: '', moves: [], nature: 'Serious', evs: {} });
 const team = ['Garchomp', 'Gholdengo'].map(member);
@@ -23,6 +23,7 @@ function setup(count = 3, held?: Asked['kind'], candidates = 12) {
   const jobs = makeJobs(candidates);
   const asked: string[] = [];
   const voters = new Set<number>();
+  const metaBy = new Set<number>();
   const voted: string[] = [];
   let finish = () => {};
   const gate = new Promise<void>(resolve => { finish = resolve; });
@@ -35,6 +36,7 @@ function setup(count = 3, held?: Asked['kind'], candidates = 12) {
       postMessage(message: Asked) {
         if (!('id' in message)) return;
         asked.push(message.kind);
+        if (message.kind === 'pairMeta') metaBy.add(index);
         if (message.kind === 'votes') { voters.add(index); voted.push(...message.teams.map(t => t[0].species)); }
         queue = queue.then(async () => {
           if (message.kind === held) await gate;
@@ -51,12 +53,33 @@ function setup(count = 3, held?: Asked['kind'], candidates = 12) {
     };
     return worker as unknown as Worker;
   };
-  return { client: new RankingClient(make, count, 0), asked, voters, voted, finish: () => finish() };
+  return { client: new RankingClient(make, count), asked, voters, voted, metaBy, finish: () => finish() };
 }
 const advice = { team, format: DEFAULT_FORMAT, problems: [], lang: 'it' } as unknown as AdviceParams;
 const settled = () => new Promise<void>(resolve => setTimeout(resolve, 20));
 
+const used = (usage: number) => ({ usage, count: 100, abilities: { 'Rough Skin': 1 }, items: { 'Life Orb': 1 }, teraTypes: {}, moves: { Earthquake: 1 }, spreads: { 'Jolly:0/252/0/0/4/252': 1 }, teammates: {}, checks: {} });
+const doubles = { ...data, sets: {}, presets: {}, formatId: 'gen9doublesou',
+  stats: { meta: { month: '2026-10', cutoff: 1500, battles: 1000 }, pokemon: { Garchomp: used(0.4), Incineroar: used(0.3), Gholdengo: used(0.2) } } } as unknown as EngineData;
+
+describe('quanti calcoli in sottofondo', () => {
+  it('quattro sui PC potenti, tre da quattro core in su, due sotto', () => {
+    expect([1, 2, 4, 8, 12, 16].map(workerCount)).toEqual([2, 2, 3, 3, 4, 4]);
+  });
+});
+
 describe('RankingClient e i lavori lunghi', () => {
+  it('il Meta del doppio non aspetta il calcolo fermo sui consigli del Coaching', async () => {
+    const { client, asked, metaBy, finish } = setup(3, 'advice');
+    const advised = client.advise(advice, data);
+    await settled();
+    expect(asked).toContain('advice');
+    expect(await Promise.race([client.pairMeta(team, doubles).then(() => 'pronto'), settled().then(() => 'fermo')])).toBe('pronto');
+    expect(metaBy).toEqual(new Set([1, 2]));
+    finish();
+    await advised;
+  });
+
   it.each([2, 3])('la lista arriva anche mentre i consigli della Sfida occupano un calcolo (%i calcoli)', async count => {
     const { client, finish } = setup(count, 'duelTips');
     const tips = client.duelTips(team, 0, team[1], [], data);
@@ -164,9 +187,6 @@ describe('RankingClient e Migliora i set', () => {
   });
 
   it('con la finestra aperta la correzione della lista del doppio aspetta i set', async () => {
-    const used = (usage: number) => ({ usage, count: 100, abilities: { 'Rough Skin': 1 }, items: { 'Life Orb': 1 }, teraTypes: {}, moves: { Earthquake: 1 }, spreads: { 'Jolly:0/252/0/0/4/252': 1 }, teammates: {}, checks: {} });
-    const stats = { meta: { month: '2026-10', cutoff: 1500, battles: 1000 }, pokemon: { Garchomp: used(0.4), Incineroar: used(0.3) } };
-    const doubles = { ...data, stats, sets: {}, presets: {}, formatId: 'gen9doublesou' } as unknown as EngineData;
     const { client, asked } = setup(3, undefined, 50);
     const lists: unknown[] = [];
     await client.request({ ...input, source: { ...input.source, data: doubles } }, list => lists.push(list));
