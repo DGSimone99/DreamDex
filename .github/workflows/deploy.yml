@@ -21,8 +21,9 @@ concurrency:
 
 jobs:
   server:
-    # Solo per le modifiche al codice (il lunedì cambiano solo i dati del sito)
-    if: github.event_name != 'schedule'
+    # Dopo il sito: i calcoli del server usano gli stessi dati dei formati (cartella data/), che prepara il sito.
+    # Anche il lunedì: dati nuovi = versione del calcolo nuova, e il sito usa il server solo con la stessa versione
+    needs: deploy
     runs-on: ubuntu-latest
     env:
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
@@ -41,6 +42,11 @@ jobs:
       # I calcoli del server usano il motore del sito (src/engine), con le sue librerie
       - run: npm ci --ignore-scripts
         working-directory: .
+      - name: Dati dei formati (gli stessi del sito)
+        uses: actions/download-artifact@v4
+        with:
+          name: calc-data
+          path: data
       - run: npm ci
       - run: npm test
       # Le tabelle nuove (migrations/) nel database online, prima del codice che le usa
@@ -115,6 +121,14 @@ jobs:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
       - run: npm run build
+      # I dati dei formati passano al server, che li mette dentro i suoi calcoli
+      - name: Passa i dati al server
+        uses: actions/upload-artifact@v4
+        with:
+          name: calc-data
+          path: |
+            data/*/*.json
+          retention-days: 1
       # Crea il progetto 'dreamdex' la prima volta; se esiste già il comando fallisce e si va avanti
       - name: Crea il progetto Cloudflare Pages (solo la prima volta)
         if: env.HAS_CLOUDFLARE == 'true'
