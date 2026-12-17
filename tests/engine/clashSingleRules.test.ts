@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clash, plansOf, playClash, type ClashSetup, type SidePlan } from '../../src/engine/pairClash';
+import { plansOf } from '../../src/engine/clashPlans';
+import type { ClashSetup, SidePlan } from '../../src/engine/clashTypes';
+import { clash, playClash } from '../../src/engine/pairClash';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 
 // Le regole del singolo vecchio rimesse nel motore unico (2026-12-09): valgono per singolo e doppio
@@ -137,19 +139,18 @@ describe('lo stato messo entrando', () => {
 });
 
 describe('chi la chiude e il muro', () => {
-  it('by: il membro della panchina che la manda KO dopo il sacrificio', () => {
+  it('il membro della panchina la manda KO dopo il sacrificio', () => {
     const karp = mk('Magikarp', 'Swift Swim', ['Splash']);
     const pika = mk('Pikachu', 'Static', ['Thunderbolt'], '', 'Timid', { spa: 252, spe: 252, hp: 4 });
     const golem = mk('Golem', 'Sturdy', ['Earthquake']);
     const r = clash(S(karp, pika, { entry: true, bench: [golem] }));
-    expect(r.by === golem && r.stopped, show(r)).toBe(true);
+    expect(r.stopped && r.closer === 0 && r.enter?.[0]?.set === golem, show(r)).toBe(true);
   });
 
   it('il muro che regge fino alla fine non costa mai più di un membro', () => {
     const arc = mk('Arcanine', 'Flash Fire', ['Splash'], '', 'Bold', bulky);
     const r = playClash(S(arc, mk('Rattata', 'Run Away', ['Tackle']), { entry: false }), P(), P());
     expect(r.stopped && r.hp[0] < 0.5 && r.lost <= 1, show(r)).toBe(true);
-    expect(r.by).toBe(arc);
   });
 });
 

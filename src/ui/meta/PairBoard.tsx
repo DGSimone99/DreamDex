@@ -1,27 +1,26 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { BreakRow } from '../../engine/breakthrough';
 import { closerSeat, pairPick, pairScore, seatsOf, type PairPlay, type PairSeat } from '../../engine/pairBreak';
-import type { ClashResult, PairLog } from '../../engine/pairClash';
+import type { ClashResult, PairLog } from '../../engine/clashTypes';
 import type { TeamSet } from '../../engine/sets';
 import { useT } from '../../i18n/react';
 import { Icon } from '../icons';
 import { hint } from '../MoveTip';
 import { Sprite } from '../Sprite';
 import { PokemonIcon } from '../PokemonName';
+import { pct } from './BattleParts';
 import { PairTurnsModal } from './PairTurns';
+import { cap } from './roleText';
 import { ThreatBanner } from './ThreatBanner';
 
-const pct = (hp: number) => Math.round(Math.max(0, Math.min(1, hp)) * 100);
-const cap = (text: string) => text.replace(/^./, c => c.toLocaleUpperCase());
+/** Sotto questo voto (su 100) la coppia migliore la ferma solo "a malapena" (2026-12-14). */
+const BARELY = 15;
 
 /**
  * La scheda Matchup del doppio (2026-12-13, utente, mockup due-coppie-singolo E): il banner del singolo, sotto il
  * compagno con cui gioca la minaccia (uno solo dal 2026-12-17), poi le due coppie che fanno il voto (la prima, MIGLIORE,
  * e la seconda senza membri in comune). Ogni coppia è una carta su due righe, una per posto in campo: chi la manda KO (chiara) e il compagno (più scura, come la metà sinistra delle carte del singolo).
  */
-/** Sotto questo voto (su 100) la coppia migliore la ferma solo "a malapena" (2026-12-14). */
-const BARELY = 15;
-
 export function PairBoard({ row, names, setOf, lead, score, level, levelTone, stop, back, was, sheet = false, turnsOf }: {
   row: BreakRow;
   /** I membri conosciuti del team, nell'ordine dei posti delle coppie (`a`, `b`). */
@@ -41,7 +40,7 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
 }) {
   const t = useT();
   const mate = row.pair;
-  // La coppia di cui si guardano i turni (col compagno della minaccia di quel momento)
+  // La coppia di cui si guardano i turni (col compagno della minaccia: se i dati cambiano intanto, il diario non c'è più)
   const [turns, setTurns] = useState<{ play: PairPlay; partner: string | null } | null>(null);
   const playTurns = useMemo(() => (turns && turnsOf ? () => turnsOf(turns.partner, turns.play.a, turns.play.b) : null), [turns, turnsOf]);
   const pick = mate ? pairPick(mate.pairs) : { first: null, second: null, score: 0 };

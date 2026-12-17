@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clash, PLAN_LIMIT, plansOf, playClash, type ClashSetup, type SidePlan } from '../../src/engine/pairClash';
+import { PLAN_LIMIT, plansOf } from '../../src/engine/clashPlans';
+import type { ClashSetup, SidePlan } from '../../src/engine/clashTypes';
+import { clash, playClash } from '../../src/engine/pairClash';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 
 type Evs = TeamSet['evs'];
@@ -101,7 +103,7 @@ describe('lo scontro due contro due: gli aiuti', () => {
     expect(plansOf(ours, 0).some(p => p.swap)).toBe(false);
     const ourPivot = plansOf({ ...ours, mine: [garchomp, pivoter] } as ClashSetup, 0).filter(p => p.swap);
     expect(ourPivot.length).toBeGreaterThan(0);
-    expect(ourPivot.every(p => p.swap!.slot === 1 && p.swap!.pivot)).toBe(true);
+    expect(ourPivot.every(p => p.swap!.slot === 1)).toBe(true);
     expect(plansOf({ ...ours, foes: [metagross, pivoter], duo: true } as ClashSetup, 1).some(p => p.swap)).toBe(false);
   });
 

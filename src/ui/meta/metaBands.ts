@@ -1,5 +1,5 @@
 import { pairPick } from '../../engine/pairBreak';
-import { LOST_FOR_ZERO, type BreakRow, type ThreatRoles } from '../../engine/breakthrough';
+import { noAnswer, type BreakRow, type ThreatRoles } from '../../engine/breakthrough';
 import { battleSpecies, toID } from '../../engine/dex';
 import type { TeamSet } from '../../engine/sets';
 
@@ -19,7 +19,7 @@ export const BANDS: ThreatBand[] = ['easy', 'ok', 'hard', 'none'];
 
 /** La fascia di una minaccia: "Senza risposta" con la regola del malus (anche a team incompleto), poi il punteggio. */
 export function threatBand(row: Pick<BreakRow, 'score' | 'lost'>): ThreatBand {
-  if (row.lost >= LOST_FOR_ZERO) return 'none';
+  if (noAnswer(row)) return 'none';
   return row.score >= BAND_EASY ? 'easy' : row.score >= BAND_OK ? 'ok' : 'hard';
 }
 
@@ -46,11 +46,6 @@ export interface MemberSummary {
 }
 
 /**
- * Un riassunto per ogni posto del team, in ordine. Il ruolo è quello del membro contro la minaccia (`memberRoles`), non
- * quello della carta di un piano. Chi la chiude: l'ultimo passo del piano migliore se la chiude o la ferma; con lo stesso
- * Pokémon due volte conta il primo posto. `roles` null (ancora da calcolare): solo le chiusure.
- */
-/**
  * Doppio (critique 2026-12-15): le minacce contro cui il membro è nella coppia migliore (`first`) e nella seconda coppia
  * (`second`): le stesse due coppie delle carte della Matchup (pairPick).
  */
@@ -67,6 +62,11 @@ export function pairThreats(rows: BreakRow[], member: number): { first: string[]
   return { first, second };
 }
 
+/**
+ * Un riassunto per ogni posto del team, in ordine. Il ruolo è quello del membro contro la minaccia (`memberRoles`), non
+ * quello della carta di un piano. Chi la chiude: l'ultimo passo del piano migliore se la chiude o la ferma; con lo stesso
+ * Pokémon due volte conta il primo posto. `roles` null (ancora da calcolare): solo le chiusure.
+ */
 export function memberSummaries(team: TeamSet[], rows: BreakRow[], roles: ThreatRoles[] | null): MemberSummary[] {
   const out: MemberSummary[] = team.map((set, slot) => ({ slot, species: set.species, roles: { counter: [], wall: [], check: [], revenge: [] }, covered: 0, closes: [] }));
   for (const row of rows) {

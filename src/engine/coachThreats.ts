@@ -1,5 +1,5 @@
 import type { Lang } from '../i18n';
-import { LOST_FOR_ZERO, teamBreakthrough } from './breakthrough';
+import { teamBreakthrough, noAnswer } from './breakthrough';
 import { rankedReplacements, type CoachFix } from './coachFixes';
 import type { Proposal } from './coachProposals';
 import type { EngineData } from './data';
@@ -26,9 +26,9 @@ export interface ThreatFix { proposal: Proposal; score: number; also: { species:
  */
 export interface ThreatAdvice { species: string; from: number; fixes: ThreatFix[]; best: ThreatFix | null }
 
-const isHard = (row: { score: number; lost: number }) => row.score < THREAT_FIXED || row.lost >= LOST_FOR_ZERO;
+const isHard = (row: { score: number; lost: number }) => row.score < THREAT_FIXED || noAnswer(row);
 /** La fascia per confrontare due cambi sotto la soglia: Senza risposta (0) sotto Difficile (1). */
-const rank = (x: { lost: number } | number) => ((typeof x === 'number' ? x : x.lost) >= LOST_FOR_ZERO ? 0 : 1);
+const rank = (x: { lost: number } | number) => (noAnswer(typeof x === 'number' ? { lost: x } : x) ? 0 : 1);
 /** Dal voto in più (senza i ruoli d'aiuto persi), a pari voto da chi regge meglio la minaccia. */
 const better = (a: ThreatFix, b: ThreatFix) => netGain(b.proposal.fix) - netGain(a.proposal.fix) || b.score - a.score;
 /** Una riga per Pokémon; i cambi di mossa per membro e mossa nuova. */
@@ -76,7 +76,7 @@ export function threatAdvice(team: TeamSet[], format: Format, data: EngineData, 
       // Sistemata: fuori dalle Difficili e dalle Senza risposta (la stessa fascia della scheda, threatBand)
       const fixed = (x: { score: number; lost: number } | undefined) => !!x && !isHard(x);
       const also = hard.filter(o => o.species !== row.species && fixed(after[i].get(o.species)))
-        .map(o => ({ species: o.species, from: o.score, to: after[i].get(o.species)!.score, none: o.lost >= LOST_FOR_ZERO }));
+        .map(o => ({ species: o.species, from: o.score, to: after[i].get(o.species)!.score, none: noAnswer(o) }));
       const item: ThreatFix = { proposal, score, also };
       if (fixed(now)) {
         const key = rowKey(proposal);

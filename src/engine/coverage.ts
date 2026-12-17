@@ -5,7 +5,7 @@ import type { EngineData } from './data';
 import type { Species } from '@pkmn/dex';
 import { battleAbility, battleSpecies, dex, getMove, isSelectable, toID } from './dex';
 import { DEFAULT_FORMAT, type Format } from './format';
-import { pokedexOf, speciesInPokedex, teraAllowed } from './formats';
+import { pokedexOf, speciesInPokedex, teraAllowedIn } from './formats';
 import { enables } from './synergy';
 import { teamFieldCombos, teamFieldSources, type FieldSource } from './partner';
 import { mostCommonSet, type TeamSet } from './sets';
@@ -191,7 +191,7 @@ function hitsOf(set: TeamSet, data: EngineData, targets: CoverageTarget[], kind:
   // Nei tipi copre chi ha il vantaggio di tipo (solo i colpi super efficaci); nel meta conta il colpo migliore di qualunque tipo.
   // Come nel resto dell'Offesa: il meteo che il membro porta con la sua abilità è sempre attivo, Tera e mosse Z contano un quarto
   const conditions = ownConditions(set);
-  const teraOk = teraAllowed({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' }) && !!set.teraType;
+  const teraOk = teraAllowedIn(data.formatId) && !!set.teraType;
   const zOk = hasZMove(set);
   const superEffectiveOnly = kind !== 'meta';
   // Doppio: le mosse a più bersagli fanno meno danno (in ogni colpo qui sotto)

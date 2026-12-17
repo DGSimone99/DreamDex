@@ -25,7 +25,7 @@ import { PIVOT_POINTS } from './pivotBonus';
 import type { ScoredArea, TeamGain, TypeShift } from './teamGain';
 import { teamOffense } from './offense';
 import { DEFENSE_DEPTH } from './defense';
-import { LOST_FOR_ZERO } from './breakthrough';
+import { noAnswer } from './breakthrough';
 import { defensiveMultiplier, superEffectiveMove, type TypeName } from './types';
 import { withUsableMoves } from './lockedMoves';
 import { duplicateSpecies, missingFormeItem, voteTeam } from './legalTeam';
@@ -267,7 +267,7 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // regola del malus). Le difficili con una risposta no: ci si arriva da "Chi la ferma?" del Matchup
   if (rating?.breakthrough) {
     for (const row of rating.breakthrough.rows) {
-      if (row.lost < LOST_FOR_ZERO) continue;
+      if (!noAnswer(row)) continue;
       add('meta', true, t(lang, 'coach.problem.threatNone', { species: row.species }), [], `meta:${row.species}`, undefined, [row.species]);
     }
     return [...serious, ...minor];

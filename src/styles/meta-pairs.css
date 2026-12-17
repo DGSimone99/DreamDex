@@ -57,7 +57,6 @@
 @container rcb (max-width: 760px) {
   .pb-board .rc-say { display: none; }
   .pb-slot { --pb-share: .5; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pb-slot.swapped .pb-end .rc-say { display: none; }
   .pb-slot.swapped .pb-end { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; row-gap: var(--sp-2); }
   .pb-slot.swapped .pb-end .rc-mon { grid-row: 1 / 3; }
   .pb-slot.swapped .pb-end .rc-who { align-self: end; }
@@ -73,7 +72,6 @@
   .pb-start { display: contents; }
   .pb-start .rc-mon { grid-row: 1 / 3; }
   .pb-start .rc-who { align-self: end; }
-  .pb-board .rc-say { display: none; }
   .pb-end { align-self: start; justify-content: flex-start; padding: var(--sp-2) 0 0; }
   .pb-card .rc-hp { display: flex; flex: none; }
   .pb-card .rc-bar { display: none; }
@@ -87,8 +85,5 @@
   .pb-slot.swapped .pb-start .rc-mon { flex: none; width: 52px; }
   .pb-node { display: none; }
   .pb-slot.swapped .pb-end { grid-template-columns: 52px minmax(0, 1fr); padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--sp-3); }
-  .pb-slot.swapped .pb-end .rc-mon { grid-row: 1 / 3; }
-  .pb-slot.swapped .pb-end .rc-who { align-self: end; }
-  .pb-slot.swapped .pb-out { grid-column: 2; align-self: start; justify-content: flex-start; }
   .pb-slot.swapped .pb-end { padding-left: var(--sp-3); column-gap: var(--sp-4); }
 }

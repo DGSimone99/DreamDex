@@ -379,7 +379,6 @@ export const hasZMove = (set: TeamSet): boolean => set.moves.some(name => {
   return !!move && zPowered(set, move);
 });
 
-/** Il colpo migliore del set contro il difensore (mai terastallizzato); null senza mosse d'attacco o se la libreria non conosce i Pokémon. */
 /**
  * Le opzioni nella chiave dei colpi già calcolati, scritte in un modo solo: un'opzione spenta o assente è la stessa cosa,
  * `incoming` non cambia il danno, e la quota del primo colpo conta solo se il difensore ha quell'effetto. Così Offesa,
@@ -393,9 +392,14 @@ function optionsKey(defender: Target, o: HitOptions): string {
   ].join(';');
 }
 
+/** Come bestHit, ma senza tenerlo in memoria: per chi ha già le sue tabelle (clashArena.ts). */
+export const freshHit = (attacker: TeamSet, defender: Target, options: HitOptions = {}): Hit | null =>
+  withFirstHit(defender, options, target => bestHitOn(attacker, target, options));
+
+/** Il colpo migliore del set contro il difensore (mai terastallizzato); null senza mosse d'attacco o se la libreria non conosce i Pokémon. */
 export function bestHit(attacker: TeamSet, defender: Target, options: HitOptions = {}): Hit | null {
   return cached(hits, `best|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
-    () => withFirstHit(defender, options, target => bestHitOn(attacker, target, options)));
+    () => freshHit(attacker, defender, options));
 }
 
 function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hit | null {

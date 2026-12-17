@@ -89,6 +89,9 @@ export function teraAllowed(format: Format): boolean {
   return FORMATS[format.formatId].tera;
 }
 
+/** Lo stesso dall'id del formato (per i dati, che conoscono solo l'id). */
+export const teraAllowedIn = (formatId: FormatId = 'ou'): boolean => FORMATS[formatId].tera;
+
 /** Pokédex del formato: National Dex o solo Scarlatto/Violetto. */
 export const pokedexOf = (format: Format): Pokedex => FORMATS[format.formatId].pokedex;
 /** Pokédex di un formato dal suo id (per i dati, che conoscono solo l'id). */

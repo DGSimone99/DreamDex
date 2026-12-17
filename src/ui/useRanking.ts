@@ -109,6 +109,12 @@ export class RankingClient {
   private lists = 0;
   /** Completa team in corso sull'ultimo calcolo: intanto i voti della lista vanno agli altri. */
   private fills = 0;
+  /** Lavori lunghi senza pause in corso sull'ultimo calcolo (i consigli della Sfida): un voto dato a lui li aspetterebbe fino alla fine. */
+  private long = 0;
+  /** L'ultimo calcolo è occupato: i voti vanno agli altri. Completa team fa pause, quindi con due calcoli aiuta ancora. */
+  private get lastBusy(): boolean {
+    return (this.long > 0 && this.workers.length > 1) || (this.fills > 0 && this.workers.length > 2);
+  }
   /** Conta le liste chieste: una lista (e la sua correzione in sottofondo) si ferma appena ne arriva un'altra. */
   private run = 0;
   /** Lo stesso per i consigli del Coaching. */
@@ -119,24 +125,34 @@ export class RankingClient {
    */
   private saved = [new Map<string, GainValue>(), new Map<string, GainValue>()];
 
-  /** Liste in calcolo (con la loro correzione in sottofondo): il Coaching preparato in anticipo aspetta che finiscano. */
+  /** Liste in calcolo (con la loro correzione in sottofondo): Coaching e Migliora i set preparati in anticipo aspettano che finiscano. */
   private listsActive = 0;
   private listWaiters: (() => void)[] = [];
   private listDone() {
     if (--this.listsActive > 0) return;
-    this.wakeAdvice();
+    this.wakeWaiting();
   }
-  /** Sveglia il Coaching in attesa (le liste sono finite, o il Coaching è stato aperto e non aspetta più). */
-  wakeAdvice(): void {
+  /** Sveglia chi aspetta le liste (sono finite, o il Coaching o Migliora i set sono stati aperti e non aspettano più). */
+  wakeWaiting(): void {
     const waiters = this.listWaiters;
     this.listWaiters = [];
     for (const wake of waiters) wake();
   }
-  /** Prima di ogni pezzo di voti del Coaching preparato in anticipo: se una lista si sta calcolando, aspetta. */
+  /** Prima di ogni lavoro preparato in anticipo (un pezzo di voti del Coaching, Migliora i set): se una lista si sta calcolando, o Migliora i set è aperto, aspetta. */
   private afterLists(background: () => boolean): Promise<void> {
-    if (!background() || this.listsActive === 0) return Promise.resolve();
+    if (!background() || (this.listsActive === 0 && !this.improveOpen)) return Promise.resolve();
     return new Promise<void>(resolve => this.listWaiters.push(resolve)).then(() => this.afterLists(background));
   }
+  /** I giri di Migliora i set in corso: ognuno dice se è solo preparato in anticipo. */
+  private improves = new Set<() => boolean>();
+  /** Migliora i set è aperto e aspetta i suoi voti (2026-12-17): la correzione della lista e il Coaching in anticipo lo lasciano passare. */
+  private get improveOpen(): boolean { return [...this.improves].some(background => !background()); }
+  private afterImprove(): Promise<void> {
+    if (!this.improveOpen) return Promise.resolve();
+    return new Promise<void>(resolve => this.listWaiters.push(resolve)).then(() => this.afterImprove());
+  }
+  /** Il primo calcolo sta facendo i consigli del Coaching (nel doppio anche 4 secondi senza pause). */
+  private advising = 0;
 
   /** La lista in corso non serve più: si ferma al prossimo pezzo di voti (la sua richiesta dà null). */
   cancelList(): void { this.run++; }
@@ -250,6 +266,8 @@ export class RankingClient {
     const step = this.workers.length;
     try {
       for (let at = 0; at < jobs.length && run === this.run; at += step) {
+        await this.afterImprove();
+        if (run !== this.run) return;
         const primed = await this.gains(jobs.slice(at, at + step), params.lang, params.archetype, data, () => run === this.run);
         if (run !== this.run) return;
         const { result } = await first.call<'rank'>({ kind: 'rank', params, data, primed });
@@ -268,8 +286,8 @@ export class RankingClient {
   }
 
   /**
-   * I voti richiesti, divisi fra i calcoli in parallelo, come coppie chiave → voto da mettere in cache. Con Completa
-   * team in corso (e almeno tre calcoli) l'ultimo è occupato: i voti vanno agli altri, senza aspettare dietro di lui.
+   * I voti richiesti, divisi fra i calcoli in parallelo, come coppie chiave → voto da mettere in cache. Se l'ultimo
+   * calcolo è occupato (`lastBusy`) i voti vanno agli altri, senza aspettare dietro di lui.
    */
   private async gains(jobs: GainJob[], lang: RankingParams['lang'], archetype: RankingParams['archetype'], data: WorkerData,
     live: () => boolean, quick = false, background?: () => boolean): Promise<[string, GainValue][]> {
@@ -278,7 +296,7 @@ export class RankingClient {
     const todo = jobs.filter(job => !saved.has(job.key));
     const started = performance.now();
     let fromServer = 0;
-    const busy = this.fills > 0 && this.workers.length > 2 ? last : undefined;
+    const busy = this.lastBusy ? last : undefined;
     const groups = splitJobs(todo, this.workers.length, busy);
     // Ogni calcolo fa la sua parte a pezzi di GAIN_CHUNK: fra un pezzo e l'altro, se la richiesta non serve più, si ferma.
     // Chi finisce la sua parte prende i pezzi in fondo a quella di chi è più indietro (2026-12-15): un calcolo occupato
@@ -296,8 +314,8 @@ export class RankingClient {
     // Prima i calcoli del browser (ognuno prende subito il suo primo pezzo), poi il server sul resto
     const local = this.workers.map(async (worker, i) => {
       if (i === busy) return;
-      // Se intanto parte Completa team sull'ultimo calcolo, lui smette di prendere pezzi: li fanno gli altri
-      const free = () => !(i === last && this.fills > 0 && this.workers.length > 2);
+      // Se intanto l'ultimo calcolo si occupa, lui smette di prendere pezzi: li fanno gli altri
+      const free = () => !(i === last && this.lastBusy);
       for (let part = free() ? next(i) : []; part.length; part = free() ? next(i) : []) {
         if (background) await this.afterLists(background);
         if (!live()) throw new Cancelled();
@@ -334,29 +352,73 @@ export class RankingClient {
   }
 
   /**
-   * Migliora i set in sottofondo, sull'ultimo calcolo: non aspetta in coda dietro la lista dei candidati (che fa il
-   * primo). Quel calcolo carica i learnset alla prima richiesta (i ritocchi usano solo mosse legali).
+   * Migliora i set in sottofondo: l'ultimo calcolo decide quali voti servono a ogni passo (carica i learnset alla prima
+   * richiesta: i ritocchi usano solo mosse legali; il primo può essere fermo sui consigli del Coaching, e decide solo se
+   * l'ultimo è occupato), e i voti si dividono fra tutti (2026-12-17: nel doppio uno solo ci metteva 20 secondi).
+   * Preparato in anticipo (`background`) lascia passare prima le liste, e si ferma se intanto il team è cambiato (`dropped`).
    */
-  async improve(team: TeamSet[], genLimit: number, given: EngineData): Promise<SetChange[]> {
-    if (this.broken) return improveSets(team, given, genLimit);
+  async improve(team: TeamSet[], genLimit: number, given: EngineData,
+    { background = () => false, dropped = () => false }: { background?: () => boolean; dropped?: () => boolean } = {}): Promise<SetChange[]> {
+    const turn = async () => {
+      await this.afterLists(background);
+      if (background() && dropped()) throw new Cancelled();
+    };
+    const known = new Map<string, number | null>();
+    this.improves.add(background);
     try {
-      const { changes } = await this.workers[this.workers.length - 1].call<'improve'>({ kind: 'improve', team, genLimit, data: this.wire(given) });
-      return changes;
-    } catch {
+      while (true) {
+        await turn();
+        if (this.broken) return improveSets(team, given, genLimit);
+        const data = this.wire(given);
+        const planner = this.workers[this.lastBusy && !this.advising ? 0 : this.workers.length - 1];
+        const { answer } = await planner.call<'improve'>({ kind: 'improve', team, genLimit, data, votes: [...known] });
+        if ('changes' in answer) return answer.changes;
+        await this.votes(answer.ask, data, known, turn);
+      }
+    } catch (error) {
+      if (error instanceof Cancelled) throw error;
       this.broken = true;
       return improveSets(team, given, genLimit);
+    } finally {
+      this.improves.delete(background);
+      this.wakeWaiting();
     }
   }
 
-  /** I consigli della Sfida in sottofondo, sull'ultimo calcolo come Migliora i set. */
-  async duelTips(team: TeamSet[], index: number, opp: TeamSet, pool: string[], given: EngineData): Promise<DuelTipsResult> {
-    if (this.broken) return duelTips(team, index, opp, pool, given);
+  /** I voti di questi team in `known` (per contenuto), uno alla volta al primo calcolo libero; `turn` prima di ognuno. */
+  private async votes(teams: TeamSet[][], data: WorkerData, known: Map<string, number | null>, turn: () => Promise<void>): Promise<void> {
+    const last = this.workers.length - 1;
+    const queue = teams.slice();
+    // Chi è fermo su un lavoro lungo non prende voti; se lo sono tutti, aspetta il primo
+    const busy = (i: number) => (i === last && this.lastBusy) || (i === 0 && this.advising > 0 && last > 0 && !(last === 1 && this.lastBusy));
+    await Promise.all(this.workers.map(async (worker, i) => {
+      while (queue.length && !busy(i)) {
+        await turn();
+        const team = queue.shift();
+        if (!team) return;
+        const { votes } = await worker.call<'votes'>({ kind: 'votes', teams: [team], data });
+        known.set(JSON.stringify(team), votes[0]);
+      }
+    }));
+  }
+
+  /** I consigli della Sfida in sottofondo, sull'ultimo calcolo: non aspettano in coda dietro la lista (che fa il primo). */
+  duelTips(team: TeamSet[], index: number, opp: TeamSet, pool: string[], given: EngineData): Promise<DuelTipsResult> {
+    return this.onLast(async worker =>
+      (await worker.call<'duelTips'>({ kind: 'duelTips', team, index, opp, pool, data: this.wire(given) })).result, () => duelTips(team, index, opp, pool, given));
+  }
+
+  /** Un lavoro lungo sull'ultimo calcolo, che intanto risulta occupato; senza calcoli o se si rompe, `here` lo fa sulla pagina. */
+  private async onLast<T>(ask: (worker: EngineWorker) => Promise<T>, here: () => T): Promise<T> {
+    if (this.broken) return here();
+    this.long++;
     try {
-      const { result } = await this.workers[this.workers.length - 1].call<'duelTips'>({ kind: 'duelTips', team, index, opp, pool, data: this.wire(given) });
-      return result;
+      return await ask(this.workers[this.workers.length - 1]);
     } catch {
       this.broken = true;
-      return duelTips(team, index, opp, pool, given);
+      return here();
+    } finally {
+      this.long--;
     }
   }
 
@@ -402,7 +464,7 @@ export class RankingClient {
   get isBroken(): boolean { return this.broken; }
 
   /**
-   * Completa team in sottofondo, sull'ultimo calcolo (come Migliora i set; anche i controlli "questo tipo ha proposte?":
+   * Completa team in sottofondo, sull'ultimo calcolo (come i consigli della Sfida; anche i controlli "questo tipo ha proposte?":
    * sugli altri caricherebbero i learnset, tanta memoria). Il worker fa un passo per volta, quindi le richieste in coda
    * non aspettano la fine. Le proposte arrivano una alla volta a `onProposal`; `max` lo ferma dopo tante proposte,
    * `cancel` al passo dopo; `done` dice se i Pokémon nuovi sono finiti. Un errore del calcolo (risposta non ok) non rompe
@@ -439,9 +501,14 @@ export class RankingClient {
         const { jobs } = await first.call<'advicePlan'>({ kind: 'advicePlan', params, data });
         primed = await this.gains(jobs, params.lang, undefined, data, live, false, background);
       }
+      if (background) await this.afterLists(background);
       if (!live()) return null;
-      const { advice } = await first.call<'advice'>({ kind: 'advice', params, data, primed });
-      return advice;
+      this.advising++;
+      try {
+        return (await first.call<'advice'>({ kind: 'advice', params, data, primed })).advice;
+      } finally {
+        this.advising--;
+      }
     } catch (error) {
       if (error instanceof Cancelled) return null;
       this.broken = true;
@@ -552,7 +619,7 @@ function useWorkerAdvice(input: AdviceInput | null, background = false): CoachAd
   // Preparato in anticipo (Coaching chiuso): i voti aspettano le liste; aperto, non aspetta più
   const behind = useRef(background);
   behind.current = background;
-  useEffect(() => { if (!background) worker.wakeAdvice(); }, [background, worker]);
+  useEffect(() => { if (!background) worker.wakeWaiting(); }, [background, worker]);
   useEffect(() => {
     if (!input) return;
     let live = true;
@@ -576,24 +643,35 @@ export const useAdvice: (input: AdviceInput | null, background?: boolean) => Coa
 
 /**
  * Migliora i set senza fermare la pagina: col worker in sottofondo; senza (test, browser vecchi) qui, dopo un attimo,
- * così la finestra fa in tempo a disegnarsi.
+ * così la finestra fa in tempo a disegnarsi. `ahead`: solo preparato, aspetta che la lista dei candidati sia finita.
  */
-export function improveSetsLater(team: TeamSet[], data: EngineData, genLimit: number): Promise<SetChange[]> {
+export function improveSetsLater(team: TeamSet[], data: EngineData, genLimit: number, ahead = false): Promise<SetChange[]> {
   // L'ultimo calcolo resta pronto: passando sul pulsante parte prima del clic, e riaprendo la finestra non si rifà
   const key = JSON.stringify([team, genLimit]);
-  if (lastImprove && lastImprove.key === key && lastImprove.data === data) return lastImprove.result;
   const worker = rankingClient();
-  const result = worker ? worker.improve(team, genLimit, data)
+  if (lastImprove && lastImprove.key === key && lastImprove.data === data) {
+    lastImprove.dropped = false;
+    if (!ahead && lastImprove.ahead) { lastImprove.ahead = false; worker?.wakeWaiting(); }
+    return lastImprove.result;
+  }
+  const run: ImproveRun = { key, data, ahead, dropped: false, result: Promise.resolve([]) };
+  run.result = worker ? worker.improve(team, genLimit, data, { background: () => run.ahead, dropped: () => run.dropped })
     : new Promise<SetChange[]>(resolve => setTimeout(() => resolve(improveSets(team, data, genLimit)), 30));
-  lastImprove = { key, data, result };
-  result.catch(() => { if (lastImprove?.result === result) lastImprove = null; });
-  return result;
+  lastImprove = run;
+  run.result.catch(() => { if (lastImprove === run) lastImprove = null; });
+  return run.result;
 }
-let lastImprove: { key: string; data: EngineData; result: Promise<SetChange[]> } | null = null;
+/** Un giro di Migliora i set: `ahead` finché è solo preparato, `dropped` se il team è cambiato prima che partisse. */
+interface ImproveRun { key: string; data: EngineData; ahead: boolean; dropped: boolean; result: Promise<SetChange[]> }
+let lastImprove: ImproveRun | null = null;
 
 /** Prepara Migliora i set in anticipo, solo se c'è il calcolo in sottofondo (senza, fermerebbe la pagina a ogni modifica). */
 export function prepareImproveSets(team: TeamSet[], data: EngineData, genLimit: number): void {
-  if (rankingClient()) void improveSetsLater(team, data, genLimit).catch(() => undefined);
+  if (rankingClient()) void improveSetsLater(team, data, genLimit, true).catch(() => undefined);
+}
+/** Il team è cambiato: la preparazione che non è ancora partita non serve più. */
+export function dropPreparedImprove(): void {
+  if (lastImprove) lastImprove.dropped = true;
 }
 
 /** I consigli della Sfida senza fermare la pagina: col worker in sottofondo; senza (test, browser vecchi) qui, dopo un attimo. */

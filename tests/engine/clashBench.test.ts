@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clash, clashPlans, playClash, type PairLog, type SidePlan } from '../../src/engine/pairClash';
+import type { PairLog, SidePlan } from '../../src/engine/clashTypes';
+import { clash, clashPlans, playClash } from '../../src/engine/pairClash';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 
 type Evs = TeamSet['evs'];
@@ -11,13 +12,13 @@ describe('chi entra dalla panchina, per la scheda (2026-12-14)', () => {
   const foe = mk('Ting-Lu', 'Vessel of Ruin', ['Stone Edge', 'Throat Chop'], 'Leftovers', 'Adamant', { hp: 252, spd: 252, spe: 4 });
   const foeMate = mk('Amoonguss', 'Regenerator', ['Pollen Puff', 'Spore'], 'Rocky Helmet', 'Calm', { hp: 252, def: 252, spe: 4 });
   const hitter = mk('Iron Hands', 'Quark Drive', ['Close Combat'], 'Assault Vest', 'Adamant', { hp: 252, atk: 252, spe: 4 });
-  const filler = mk('Indeedee-F', 'Psychic Surge', ['Psychic', 'Dazzling Gleam'], '', 'Sassy', { hp: 252, def: 252, spe: 4 });
+  const filler = mk('Indeedee-F', 'Psychic Surge', ['Psychic', 'Dazzling Gleam', 'Teleport'], '', 'Sassy', { hp: 252, def: 252, spe: 4 });
   const sub = mk('Sinistcha', 'Heatproof', ['Matcha Gotcha', 'Rage Powder'], 'Sitrus Berry', 'Bold', { hp: 252, def: 252, spe: 4 });
 
   it('un cambio del piano: il posto dice chi è entrato, quando, e che chi c’era è uscito', () => {
-    const r = playClash({ mine: [hitter, filler], foes: [foe, foeMate], helps: true, bench: [sub] }, P({ swap: { slot: 1, to: 0, turn: 2 } }), P());
+    const r = playClash({ mine: [hitter, filler], foes: [foe, foeMate], helps: true, bench: [sub] }, P({ swap: { slot: 1, to: 0, turn: 1 } }), P());
     expect(r.enter?.[0]).toBeNull();
-    expect(r.enter?.[1]).toMatchObject({ set: sub, turn: 2, ko: false, out: 2 });
+    expect(r.enter?.[1]).toMatchObject({ set: sub, turn: 1, ko: false, out: 1 });
   });
 
   it('senza nessuno che entra non c’è niente da dire', () => {

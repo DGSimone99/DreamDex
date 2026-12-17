@@ -29,6 +29,20 @@ export function coreMoves(set: TeamSet, data: EngineData, genLimit: number, game
     .map(c => c.name);
 }
 
+/** Il voto di un team; null se non c'è (dati mancanti). */
+type Vote = number | null;
+/**
+ * Una scelta fatta coi voti: a ogni passo chiede insieme i voti di una lista di team e li riceve nello stesso ordine. Così
+ * la stessa scelta si fa qui, un voto dopo l'altro (`decide`), o coi voti divisi fra i calcoli in sottofondo (`improveWith`).
+ */
+type Choosing<T> = Generator<TeamSet[][], T, Vote[]>;
+function decide<T>(steps: Choosing<T>, data: EngineData): T {
+  let next = steps.next();
+  while (!next.done) next = steps.next(next.value.map(team => rateTeam(team, data, 'en')?.overall ?? null));
+  return next.value;
+}
+const swapped = (team: TeamSet[], index: number, set: TeamSet) => team.map((s, j) => (j === index ? set : s));
+
 /** Il set con le mosse quasi obbligatorie che gli mancano, ognuna al posto della mossa meno usata (o in uno slot vuoto). */
 function withCoreMoves(set: TeamSet, data: EngineData, genLimit = LATEST_GEN): TeamSet {
   const core = coreMoves(set, data, genLimit, data.game ?? null);
@@ -56,6 +70,10 @@ function withCoreMoves(set: TeamSet, data: EngineData, genLimit = LATEST_GEN): T
  * Solo mosse e abilità legali (tranne con Custom Skillset); senza statistiche il set resta com'è.
  */
 export function tuneSet(team: TeamSet[], index: number, data: EngineData, genLimit = LATEST_GEN): TeamSet {
+  return decide(tuneSteps(team, index, data, genLimit), data);
+}
+
+function* tuneSteps(team: TeamSet[], index: number, data: EngineData, genLimit: number): Choosing<TeamSet> {
   let current = team[index];
   if (!data.stats) return current;
   const common = commonChoices(data, current);
@@ -67,17 +85,11 @@ export function tuneSet(team: TeamSet[], index: number, data: EngineData, genLim
   const locked = !!forme && forme.name !== getSpecies(current.species)?.name;
   const allowed = custom ? null : legalAbilities(current.species, genLimit);
   const abilities = locked ? [] : common.abilities.map(c => c.name).filter(name => !allowed || allowed.includes(name));
-  const grade = (set: TeamSet) => rateTeam(team.map((s, j) => (j === index ? set : s)), data, 'en')?.overall ?? -Infinity;
   // Le mosse quasi obbligatorie non si toccano, anche se il voto preferirebbe altro (Surging Strikes col sole del team)
   const core = coreMoves(current, data, genLimit, data.game ?? null).map(family);
-  let score = grade(current);
+  let score: number | undefined;
   for (let step = 0; step < MAX_TUNES; step++) {
-    let best: TeamSet | null = null;
-    let bestScore = score;
-    const consider = (set: TeamSet) => {
-      const value = grade(set);
-      if (value > bestScore) { best = set; bestScore = value; }
-    };
+    const options: TeamSet[] = [];
     const slots = Math.max(current.moves.length, Math.min(4, current.moves.filter(Boolean).length + 1));
     for (const move of moves) {
       if (current.moves.some(m => family(m) === family(move))) continue;
@@ -85,10 +97,18 @@ export function tuneSet(team: TeamSet[], index: number, data: EngineData, genLim
         if (current.moves[slot] && core.includes(family(current.moves[slot]))) continue;
         const next = [...current.moves];
         next[slot] = move;
-        consider({ ...current, moves: next });
+        options.push({ ...current, moves: next });
       }
     }
-    for (const ability of abilities) if (ability !== current.ability) consider({ ...current, ability });
+    for (const ability of abilities) if (ability !== current.ability) options.push({ ...current, ability });
+    // Al primo passo anche il voto del set di partenza, insieme alle sue varianti
+    const asked = score === undefined ? [current, ...options] : options;
+    if (!asked.length) break;
+    const votes = (yield asked.map(set => swapped(team, index, set))).map(vote => vote ?? -Infinity);
+    if (score === undefined) score = votes.shift()!;
+    let best: TeamSet | null = null;
+    let bestScore: number = score;
+    options.forEach((set, i) => { if (votes[i] > bestScore) { best = set; bestScore = votes[i]; } });
     if (!best) break;
     current = best;
     score = bestScore;
@@ -118,22 +138,25 @@ interface BestPreset {
 /** Il preset con il voto del team più alto per il membro `index`; a pari voto vince il primo in ordine. */
 /** Solo la scelta tra i preset (senza ritocco), resi legali fino a `genLimit`. */
 /** Con `accept`, i preset scartati non si considerano (il migliore fra i rimasti è "il successivo"). */
-function pickPreset(team: TeamSet[], index: number, data: EngineData, genLimit: number, accept: (set: TeamSet) => boolean = () => true): BestPreset {
+function pickPreset(team: TeamSet[], index: number, data: EngineData, genLimit: number, accept?: (set: TeamSet) => boolean): BestPreset {
+  return decide(pickSteps(team, index, data, genLimit, accept), data);
+}
+
+function* pickSteps(team: TeamSet[], index: number, data: EngineData, genLimit: number, accept: (set: TeamSet) => boolean = () => true): Choosing<BestPreset> {
   const member = team[index];
   let best: BestPreset = { index: null, set: member, overall: -Infinity };
-  presetsForSet(data, member, genLimit).forEach((preset, i) => {
-    const set = presetSet(member, preset.set);
-    if (!accept(set)) return;
-    const overall = rateTeam(team.map((s, j) => (j === index ? set : s)), data, 'en')?.overall ?? -Infinity;
-    if (overall > best.overall) best = { index: i, set, overall };
-  });
+  const presets = presetsForSet(data, member, genLimit).map((preset, i) => ({ index: i, set: presetSet(member, preset.set) })).filter(p => accept(p.set));
+  if (presets.length) {
+    const votes = yield presets.map(p => swapped(team, index, p.set));
+    presets.forEach((p, i) => { const overall = votes[i] ?? -Infinity; if (overall > best.overall) best = { ...p, overall }; });
+  }
   if (best.index !== null || !referenceOnly(data, member)) return best;
   // Niente preset del doppio (quelli del singolo lì non si usano): il set di adesso contro quello di riferimento del doppio
   const forme = battleSpecies(member);
-  const overallOf = (set: TeamSet) => rateTeam(team.map((s, j) => (j === index ? set : s)), data, 'en')?.overall ?? -Infinity;
   const options = [member, presetSet(member, defaultSet(data, forme && forme.name !== member.species && member.item ? forme.name : member.species, genLimit))].filter(accept);
   if (!options.length) return best;
-  const rated = options.map(set => ({ set, overall: overallOf(set) }));
+  const votes = yield options.map(set => swapped(team, index, set));
+  const rated = options.map((set, i) => ({ set, overall: votes[i] ?? -Infinity }));
   const top = rated.reduce((a, b) => (b.overall > a.overall ? b : a));
   return { index: null, set: top.set, overall: top.overall, reference: true };
 }
@@ -181,25 +204,29 @@ export function bestCoherentPreset(team: TeamSet[], index: number, data: EngineD
  * Un secondo giro corregge le scelte dei primi membri alla luce degli ultimi (si ferma se non cambia nulla).
  */
 export function bestPresets(team: TeamSet[], data: EngineData, genLimit = LATEST_GEN): TeamSet[] {
+  return decide(presetsSteps(team, data, genLimit), data);
+}
+
+function* presetsSteps(team: TeamSet[], data: EngineData, genLimit: number): Choosing<TeamSet[]> {
   let current = team;
   for (let round = 0; round < 2; round++) {
     let changed = false;
-    current.forEach((_, i) => {
-      const best = pickPreset(current, i, data, genLimit);
+    for (let i = 0; i < current.length; i++) {
+      const best = yield* pickSteps(current, i, data, genLimit);
       if ((best.index !== null || best.reference) && best.set !== current[i]) {
         const before = JSON.stringify(current[i]);
         current = current.map((s, j) => (j === i ? best.set : s));
         if (JSON.stringify(best.set) !== before) changed = true;
       }
-    });
+    }
     if (!changed) break;
   }
   // Un solo ritocco per membro, alla fine, con i preset degli altri già scelti
-  current.forEach((_, i) => {
-    if (!presetsForSet(data, current[i]).length && !referenceOnly(data, current[i])) return;
-    const tuned = tuneSet(current, i, data, genLimit);
+  for (let i = 0; i < current.length; i++) {
+    if (!presetsForSet(data, current[i]).length && !referenceOnly(data, current[i])) continue;
+    const tuned = yield* tuneSteps(current, i, data, genLimit);
     if (tuned !== current[i]) current = current.map((s, j) => (j === i ? tuned : s));
-  });
+  }
   return current;
 }
 
@@ -231,13 +258,38 @@ export function alignMoves(before: string[], after: string[]): string[] {
  * I guadagni dei singoli possono non sommarsi al totale: i set lavorano insieme.
  */
 export function improveSets(team: TeamSet[], data: EngineData, genLimit = LATEST_GEN): SetChange[] {
-  const after = bestPresets(team, data, genLimit);
-  const base = rateTeam(team, data, 'en')?.overall ?? null;
-  return team.map((before, i) => {
+  return decide(improveSteps(team, data, genLimit), data);
+}
+
+function* improveSteps(team: TeamSet[], data: EngineData, genLimit: number): Choosing<SetChange[]> {
+  const after = yield* presetsSteps(team, data, genLimit);
+  const changes = team.map((before, i) => {
     const proposed = after[i] ?? before;
     const next = { ...proposed, moves: alignMoves(before.moves, proposed.moves) };
-    const changed = !sameSet(before, next);
-    const overall = changed && base !== null ? rateTeam(team.map((s, j) => (j === i ? next : s)), data, 'en')?.overall ?? base : base;
-    return { before, after: next, changed, gain: overall === null || base === null ? 0 : overall - base };
+    return { before, after: next, changed: !sameSet(before, next), gain: 0 };
   });
+  const changed = changes.flatMap((c, i) => (c.changed ? [i] : []));
+  const [base, ...votes] = yield [team, ...changed.map(i => swapped(team, i, changes[i].after))];
+  if (base !== null) changed.forEach((i, k) => { changes[i].gain = (votes[k] ?? base) - base; });
+  return changes;
+}
+
+/** Migliora i set a metà strada: i team di cui serve il voto (`ask`), o il risultato. */
+export type ImproveAnswer = { ask: TeamSet[][] } | { changes: SetChange[] };
+
+/**
+ * Migliora i set coi voti calcolati altrove (2026-12-17, velocità: nel doppio sono 100-150 voti, un calcolo solo ci metteva
+ * 20 secondi). Riparte da capo coi voti già noti (per contenuto del team) e si ferma al primo passo in cui ne mancano: chi
+ * chiama li calcola, li aggiunge e richiama. Le scelte sono le stesse di improveSets.
+ */
+export function improveWith(team: TeamSet[], data: EngineData, genLimit: number, votes: ReadonlyMap<string, Vote>): ImproveAnswer {
+  const steps = improveSteps(team, data, genLimit);
+  let next = steps.next();
+  while (!next.done) {
+    const keys = next.value.map(asked => JSON.stringify(asked));
+    const ask = next.value.filter((_, i) => !votes.has(keys[i]) && keys.indexOf(keys[i]) === i);
+    if (ask.length) return { ask };
+    next = steps.next(keys.map(key => votes.get(key)!));
+  }
+  return { changes: next.value };
 }

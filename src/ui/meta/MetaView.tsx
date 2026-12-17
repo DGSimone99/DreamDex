@@ -343,7 +343,7 @@ function ThreatBody({ row, roles, team, data, heading: H, lead, score, stacked =
   }
   /** Il piano di una scelta: i passi, quanti membri perdi, chi entra prima (le alternative di chi la chiude). */
   const planOf = (c: Choice) => {
-    // Doppio: il voto della riga mescola i tre compagni, la scheda ne mostra uno: il costo è quello della coppia mostrata
+    // Doppio: il voto della riga mescola due nostre coppie: il costo è quello della coppia mostrata
     const route = c.pick === null ? (pairMode ? row.routes[0] : undefined) : routeOf.get(c.pick);
     const baseSteps = route?.steps ?? row.steps;
     const closerName = baseSteps[baseSteps.length - 1]?.species;
@@ -562,7 +562,7 @@ function ThreatBody({ row, roles, team, data, heading: H, lead, score, stacked =
   // Sul computer (2026-12-05, utente, mockup strade-lista): il banner della minaccia e una scheda per ogni membro che la
   // chiude; i turni in una finestra. Dal 2026-12-05 anche nel foglio di telefono e tablet (`sheet`); solo il dettaglio
   // stretto del computer resta col piano a carte e i turni sotto
-  // Doppio (2026-12-13, utente, mockup due-coppie-singolo E): i compagni della minaccia e le due coppie del voto
+  // Doppio (2026-12-13, utente, mockup due-coppie-singolo E): il compagno della minaccia e le due coppie del voto
   if (pairMode) {
     const lvl = threatLevel(row, t, lang);
     return (

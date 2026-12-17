@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { setEditing } from './editing';
 import { bestPreset, bestPresetIndex } from '../engine/bestPreset';
 import { ImproveSetsDialog } from './ImproveSetsDialog';
-import { cancelPrepareFill, prepareFill, prepareImproveSets } from './useRanking';
+import { cancelPrepareFill, prepareFill, prepareImproveSets, dropPreparedImprove } from './useRanking';
 import { ImportDialog } from './ImportDialog';
 import type { ImportReview } from './importReview';
 import { FillPanel } from './FillPanel';
@@ -224,7 +224,7 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   useEffect(() => {
     if (team.length < 6 || !data.stats) return;
     const timer = setTimeout(() => prepareImproveSets(team, data, format.genLimit), 1500);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); dropPreparedImprove(); };
   }, [team, data, format.genLimit]);
   // Team incompleto e fermo da un secondo e mezzo: le proposte di partenza di Completa team si preparano in sottofondo.
   // Appena il team cambia, la preparazione vecchia si ferma subito (non fa aspettare i voti della lista)

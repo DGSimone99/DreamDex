@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clash, plansOf, playClash, type ClashSetup, type PairLog, type SidePlan } from '../../src/engine/pairClash';
+import { plansOf } from '../../src/engine/clashPlans';
+import type { ClashSetup, PairLog, SidePlan } from '../../src/engine/clashTypes';
+import { clash, playClash } from '../../src/engine/pairClash';
 import type { TeamSet } from '../../src/engine/sets';
 
 const mk = (species: string, ability: string, moves: string[], item = ''): TeamSet => ({ species, ability, moves, item, nature: 'Serious', evs: {} });
@@ -47,7 +49,7 @@ describe('coppia vera: i due del meta contano alla pari', () => {
     expect(log.events.some(e => e.kind === 'enter' && e.at >= 2)).toBe(false);
     // Chi la prende fa meno danno
     const hurt = (p: SidePlan) => playClash({ ...setup, turns: 2 }, P(), p).threatHp;
-    expect(hurt(P({ swap: { slot: 0, to: 0, turn: 1, pivot: true } }))).toBeGreaterThan(hurt(P()));
+    expect(hurt(P({ swap: { slot: 0, to: 0, turn: 1 } }))).toBeGreaterThan(hurt(P()));
   });
 
   describe('tre Pokémon per fermarne due', () => {

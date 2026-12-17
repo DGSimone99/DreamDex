@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { plansOf, playClash, type ClashSetup, type FoeState, type SidePlan } from '../../src/engine/pairClash';
+import { plansOf } from '../../src/engine/clashPlans';
+import type { ClashSetup, FoeState, SidePlan } from '../../src/engine/clashTypes';
+import { playClash } from '../../src/engine/pairClash';
 import { singleBreakAgainst } from '../../src/engine/singleBreak';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 

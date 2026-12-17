@@ -5,7 +5,7 @@ import { battleAbility, battleName, battleSpecies, dex, getMove, toID } from './
 import { memberPower, teamPower, type MemberPower } from './power';
 import { OFFENSE_SHARES, teamOffense, type TeamOffense } from './offense';
 import { DEFENSE_SHARES, teamDefense, type TeamDefense } from './defense';
-import { LOST_FOR_ZERO, teamBreakthrough, type TeamBreakthrough } from './breakthrough';
+import { teamBreakthrough, noAnswer, type TeamBreakthrough } from './breakthrough';
 import { BALANCE_SPAN, resistPoints, typeSafety } from './typeSafety';
 
 export { BALANCE_SPAN, resistPoints, typeSafety };
@@ -478,7 +478,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export const CORE_TRIO_POINTS = 3;
 
 /** I trii fra i core dell'Analisi (al massimo due): quelli che il voto conta. */
-export const coreTrios = (team: TeamSet[], held?: HeldBy): Core[] => teamCores(team, 2, held).filter(core => core.members.length === 3);
+const coreTrios = (team: TeamSet[], held?: HeldBy): Core[] => teamCores(team, 2, held).filter(core => core.members.length === 3);
 
 
 /**
@@ -720,7 +720,7 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
     // Col Meta a sé (2026-11-29, utente): un Pokémon del meta che porta via almeno due membri (zero nella prova di
     // sfondamento) è senza risposta. Nel Meta da solo valeva meno di un punto: troppo poco per un team che non lo ferma.
     // Con le strade (2026-12-01) il voto della minaccia mescola altre giocate: il malus guarda la giocata migliore
-    ...(complete && breakthrough ? breakthrough.rows.filter(row => row.lost >= LOST_FOR_ZERO) : []).map(row => ({
+    ...(complete && breakthrough ? breakthrough.rows.filter(noAnswer) : []).map(row => ({
       text: row.pair ? t(lang, 'rating.redundancy.unansweredPair', { species: row.species, partner: row.pair.partner ?? '' }) : t(lang, 'rating.redundancy.unansweredBreak', { species: row.species }),
       points: UNANSWERED_META_POINTS, catalog: 'unanswered' as const, key: `unanswered:meta:${row.species}`,
     })),

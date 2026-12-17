@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clash, playClash, plansOf, type SidePlan } from '../../src/engine/pairClash';
+import { plansOf } from '../../src/engine/clashPlans';
+import type { SidePlan } from '../../src/engine/clashTypes';
+import { clash, playClash } from '../../src/engine/pairClash';
 import { fieldSpeed } from '../../src/engine/duel';
 import { afterHit, dropImmune, holdsChoice, pranksterBlocked, PROTECT_MOVES, SASH_LEFT, tauntImmune } from '../../src/engine/clashRules';
 import { emptySet, type TeamSet } from '../../src/engine/sets';

@@ -6,10 +6,12 @@ import { bestHit, setKey, type FieldCondition } from './damage';
 import type { EngineData } from './data';
 import { hazardRemover } from './defense';
 import { battleSpecies, getMove, toID } from './dex';
-import { DEFAULT_FORMAT } from './format';
-import { teraAllowed } from './formats';
+import { teraAllowedIn } from './formats';
 import { conditionsOf } from './offense';
-import { openingFacts, plansOf, playClash, type ClashResult, type ClashSetup, type ClashStart, type FieldState, type FoeState, type OpeningFacts, type SidePlan } from './pairClash';
+import { openingFacts, type OpeningFacts } from './clashArena';
+import { plansOf } from './clashPlans';
+import type { ClashResult, ClashSetup, ClashStart, FieldState, FoeState, SidePlan } from './clashTypes';
+import { playClash } from './pairClash';
 import {
   LOST_FOR_ZERO, openingOf, routeScore, roleOf, type BreakRoute, type BreakStep, type DuelEvent, type DuelFacts, type DuelLog, type HitRange, type MemberRole, rangeFrom, type OpeningKind, type RollRisk, type RouteOption,
 } from './breakthrough';
@@ -511,7 +513,7 @@ const screenCovers = (set: TeamSet, physical: boolean) => {
 
 /** I contesti di un team contro le minacce (uno per minaccia, con le sue memorie): li usano la prova e i ruoli. */
 function contexts(known: TeamSet[], data: EngineData): (threat: TeamSet) => Ctx {
-  const tera = teraAllowed({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' });
+  const tera = teraAllowedIn(data.formatId);
   const wonder = wonderOf(data);
   const remover = hazardRemover(known);
   return threat => {
@@ -578,18 +580,20 @@ export function singleBreakthrough(team: TeamSet[], data: EngineData): SingleBre
   return { value: total, rows };
 }
 
+/** Per i test: una minaccia contro il team, senza dati del formato. */
+function bareCtx(team: TeamSet[], threat: TeamSet, tera = false): Ctx {
+  const ctx: Ctx = { team, threat, tera, wonder: undefined, remover: hazardRemover(team), scope: NO_DATA, foePlans: [], local: new Map() };
+  ctx.foePlans = foePlansOf(ctx);
+  return ctx;
+}
 /** Per i test: lo sfondamento di una minaccia col motore unico. */
 export function singleBreakAgainst(team: TeamSet[], threat: TeamSet, opts: { tera?: boolean } = {}): { lost: number; steps: BreakStep[] } {
-  const ctx: Ctx = { team, threat, tera: !!opts.tera, wonder: undefined, remover: hazardRemover(team), scope: NO_DATA, foePlans: [], local: new Map() };
-  ctx.foePlans = foePlansOf(ctx);
-  const r = breakOf(ctx);
-  return { lost: r.lost, steps: r.steps };
+  const { lost, steps } = breakOf(bareCtx(team, threat, opts.tera));
+  return { lost, steps };
 }
 
 /** Per i test: le strade contro una minaccia col motore unico (per ogni membro che la chiude, il costo e la giocata). */
 export function singleRoutesAgainst(team: TeamSet[], threat: TeamSet, opts: { tera?: boolean } = {}): { lost: number; steps: BreakStep[]; routes: Map<number, FoundRoute> } {
-  const ctx: Ctx = { team, threat, tera: !!opts.tera, wonder: undefined, remover: hazardRemover(team), scope: NO_DATA, foePlans: [], local: new Map() };
-  ctx.foePlans = foePlansOf(ctx);
-  const r = breakOf(ctx, -1, { routes: true });
+  const r = breakOf(bareCtx(team, threat, opts.tera), -1, { routes: true });
   return { lost: r.lost, steps: r.steps, routes: r.routes! };
 }

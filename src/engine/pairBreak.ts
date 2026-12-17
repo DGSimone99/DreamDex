@@ -4,10 +4,10 @@ import { setNumbering } from './damage';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { metaPairs } from './metaPairs';
-import { clash, clashPlans, playClash, type ClashResult, type ClashSetup, type PairLog } from './pairClash';
+import type { ClashResult, ClashSetup, PairLog } from './clashTypes';
+import { clash, clashPlans, playClash } from './pairClash';
 import { DUO_LOST_FOR_ZERO, wonderOf } from './clashRules';
-import { DEFAULT_FORMAT } from './format';
-import { teraAllowed } from './formats';
+import { teraAllowedIn } from './formats';
 import type { TeamSet } from './sets';
 
 /**
@@ -38,17 +38,12 @@ export const isQuickMeta = () => quick;
  */
 const PAIR_ROUTE_WEIGHTS = { first: 0.7, second: 0.3 } as const;
 
-
 /** Il punteggio di una coppia del team dai membri persi: zero quando cadono tutti e tre (DUO_LOST_FOR_ZERO). */
 export const pairScore = (lost: number): number => breakScore(lost, DUO_LOST_FOR_ZERO);
-/** Il voto contro una coppia del meta dai membri persi di ogni coppia del team (`a`, `b`: i posti dei due membri): le due coppie separate che rendono di più. */
-export function pairRouteScore(pairs: { a: number; b: number; lost: number }[]): number {
-  return pairPick(pairs).score;
-}
 
 /**
  * Le due coppie che fanno il voto (quelle della scheda): la prima e la seconda senza membri in comune che insieme
- * rendono di più. `first` null se nessuna coppia la ferma, `second` null se nessun'altra coppia separata la ferma.
+ * rendono di più (`a`, `b`: i posti dei due membri), e il voto che danno. `first` null se nessuna coppia la ferma, `second` null se nessun'altra coppia separata la ferma.
  */
 export function pairPick<P extends { a: number; b: number; lost: number }>(pairs: P[]): { first: P | null; second: P | null; score: number } {
   const { first, second } = PAIR_ROUTE_WEIGHTS;
@@ -119,12 +114,16 @@ const setId = setNumbering(20_000);
 const clashCache = new WeakMap<object, Map<string, Played>>();
 /** Di uno scontro si tiene solo quello che le righe leggono: lo stato finale della minaccia e del campo occuperebbe memoria per niente. */
 type Played = Pick<ClashResult, 'lost' | 'shownLost' | 'closer' | 'hp' | 'enter'>;
-const playedOf = ({ lost, shownLost, closer, hp, enter }: ClashResult): Played => ({ lost, closer, hp, ...(shownLost !== undefined ? { shownLost } : {}), ...(enter ? { enter } : {}) });
+const playedOf = ({ lost, shownLost, closer, hp, enter }: ClashResult): Played => ({ lost, shownLost, closer, hp, ...(enter ? { enter } : {}) });
 const nameOf = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
+/** La nostra panchina quando giocano `a` e `b`: gli altri del team, o nessuno nel conto veloce. */
+const benchOf = <T,>(known: T[], a: number, b: number): T[] => (RULE_B && !quick ? known.filter((_, q) => q !== a && q !== b) : []);
+/** Le regole del singolo che dipendono dal formato: la Tera del meta, Wonder Guard coi set della minaccia. */
+const rulesFor = (data: EngineData) => ({ tera: teraAllowedIn(data.formatId), wonder: wonderOf(data) });
 /** Lo scontro della coppia `a`+`b` del team contro la minaccia e il compagno, con le regole del Meta (la nostra panchina, la coppia vera). */
-function pairSetup(known: TeamSet[], a: number, b: number, set: TeamSet, partner: TeamSet | null, tera: boolean, wonder: ReturnType<typeof wonderOf>): ClashSetup {
-  const bench = RULE_B && !quick ? known.filter((_, q) => q !== a && q !== b) : [];
-  return { mine: [known[a], known[b]], foes: [set, partner], helps: true, duo: true, tera, wonder, ...(bench.length ? { bench } : {}) };
+function pairSetup(known: TeamSet[], a: number, b: number, set: TeamSet, partner: TeamSet | null, rules: ReturnType<typeof rulesFor>): ClashSetup {
+  const bench = benchOf(known, a, b);
+  return { mine: [known[a], known[b]], foes: [set, partner], helps: true, duo: true, ...rules, ...(bench.length ? { bench } : {}) };
 }
 
 /**
@@ -141,9 +140,7 @@ export function teamPairBreakthrough(team: TeamSet[], data: EngineData, only?: r
   if (!played) { played = new Map(); clashCache.set(threats, played); }
   const keys = known.map(setId);
   const slotOf = new Map(keys.map((key, q) => [key, q]));
-  // Le regole del singolo che dipendono dal formato: la Tera del meta, Wonder Guard coi set della minaccia
-  const tera = teraAllowed({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' });
-  const wonder = wonderOf(data);
+  const rules = rulesFor(data);
   const picked = only ?? threats.map((_, i) => i);
   const rows = picked.map((i): BreakRow => {
     const { set } = threats[i];
@@ -151,10 +148,10 @@ export function teamPairBreakthrough(team: TeamSet[], data: EngineData, only?: r
     const plays: PairPlay[] = [];
     for (let a = 0; a < known.length; a++) {
       for (let b = a + 1; b < known.length; b++) {
-        const id = `${i}|${keys[a]}|${keys[b]}${RULE_B && !quick ? `|${keys.filter((_, q) => q !== a && q !== b).sort().join(',')}` : ''}`;
+        const id = `${i}|${keys[a]}|${keys[b]}|${benchOf(keys, a, b).sort().join(',')}${quick ? '|quick' : ''}`;
         let r = played!.get(id);
         if (!r) {
-          r = playedOf(clash(pairSetup(known, a, b, set, partner, tera, wonder)));
+          r = playedOf(clash(pairSetup(known, a, b, set, partner, rules), quick));
           if (played!.size >= CLASH_LIMIT) played!.clear();
           played!.set(id, r);
         }
@@ -166,19 +163,18 @@ export function teamPairBreakthrough(team: TeamSet[], data: EngineData, only?: r
         };
         const enter: [PairEnter | null, PairEnter | null] = [entry(0), entry(1)];
         const ends = [enter[0]?.member ?? a, enter[1]?.member ?? b];
-        plays.push({ a, b, lost: r.lost, ...(r.shownLost !== undefined ? { shown: r.shownLost } : {}), closer: r.closer === null ? null : ends[r.closer], hp: r.hp, ...(enter[0] || enter[1] ? { enter } : {}) });
+        plays.push({ a, b, lost: r.lost, shown: r.shownLost, closer: r.closer === null ? null : ends[r.closer], hp: r.hp, ...(enter[0] || enter[1] ? { enter } : {}) });
       }
     }
     plays.sort((x, y) => x.lost - y.lost);
     const pair: PairRow = { partner: partner ? nameOf(partner) : null, pairs: plays };
-    const score = pairRouteScore(plays);
+    const { score } = pairPick(plays);
     const routes = pairRoutes(pair, known.map(nameOf));
     // `lost` si ricava dal voto, sulla scala del singolo: LOST_FOR_ZERO (senza risposta) solo quando nessuna coppia la ferma
     const lost = LOST_FOR_ZERO * (1 - score / 100);
-    return { species: set.species, set, weight, lost, score, steps: routes[0]?.steps ?? [], front: [], routes, ...(pair.partner ? { partner: pair.partner } : {}), pair };
+    return { species: set.species, set, weight, lost, score, steps: routes[0]?.steps ?? [], front: [], routes, pair };
   });
-  const result: TeamBreakthrough = { value: rows.length ? rows.reduce((acc, row) => acc + row.score, 0) / rows.length : 0, rows };
-  return result;
+  return { value: rows.length ? rows.reduce((acc, row) => acc + row.score, 0) / rows.length : 0, rows };
 }
 
 /**
@@ -193,7 +189,7 @@ export function pairPlayLog(team: TeamSet[], data: EngineData, species: string, 
   if (i < 0 || !known[a] || !known[b]) return null;
   const mate = metaPairs(data)[i].partner;
   if ((mate ? nameOf(mate) : null) !== partner) return null;
-  const setup = pairSetup(known, a, b, threats[i].set, mate, teraAllowed({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' }), wonderOf(data));
+  const setup = pairSetup(known, a, b, threats[i].set, mate, rulesFor(data));
   const plans = clashPlans(clash(setup));
   if (!plans) return null;
   const log: PairLog = { events: [], start: [] };

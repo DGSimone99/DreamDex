@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bestPresetIndex, improveSets } from '../../src/engine/bestPreset';
+import { bestPresetIndex, improveSets, improveWith } from '../../src/engine/bestPreset';
 import { commonChoices } from '../../src/engine/common';
 import type { EngineData } from '../../src/engine/data';
+import { rateTeam } from '../../src/engine/rating';
 import { generatedSet } from '../../src/engine/generatedSet';
 import { defaultSet, ownDataOnly, presetsFor, presetsForSet, type Preset, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
@@ -191,5 +192,30 @@ describe('doppio: le "più usate" non vengono dal singolo per chi ha dati di dop
   it('una specie senza dati di doppio le prende ancora dal formato in cui è più giocata', () => {
     const dragonite = mk('Dragonite', 'Heavy-Duty Boots', 'Multiscale', ['Dragon Dance', 'Extreme Speed']);
     expect(moves(data('natdexdoubles'), dragonite)).toContain('Roost');
+  });
+});
+
+describe('Migliora i set coi voti calcolati altrove', () => {
+  it('chiede i voti che mancano, un passo alla volta, e arriva agli stessi set e guadagni', () => {
+    const team: TeamSet[] = [
+      { ...mk('Garchomp', '', 'Rough Skin', ['Sand Attack', 'Cut', 'Rock Smash', 'Strength']), evs: {} },
+      mk('Incineroar', 'Sitrus Berry', 'Intimidate', ['Fake Out', 'Flare Blitz', 'Knock Off', 'Parting Shot']),
+    ];
+    const votes = new Map<string, number | null>();
+    let answer = improveWith(team, doubles, 9, votes);
+    let widest = 0;
+    while ('ask' in answer) {
+      // Mai un voto già dato, mai due volte lo stesso: altrimenti il giro non finirebbe
+      const keys = answer.ask.map(asked => JSON.stringify(asked));
+      expect(keys.length).toBeGreaterThan(0);
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const key of keys) expect(votes.has(key)).toBe(false);
+      widest = Math.max(widest, keys.length);
+      answer.ask.forEach((asked, i) => votes.set(keys[i], rateTeam(asked, doubles, 'en')?.overall ?? null));
+      answer = improveWith(team, doubles, 9, votes);
+    }
+    expect(answer.changes).toEqual(improveSets(team, doubles, 9));
+    // Le varianti di un ritocco si chiedono insieme: è questo che si può dividere fra i calcoli
+    expect(widest).toBeGreaterThan(1);
   });
 });

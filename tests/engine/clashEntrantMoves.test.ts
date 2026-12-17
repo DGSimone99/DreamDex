@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { playClash, type PairLog, type SidePlan } from '../../src/engine/pairClash';
+import type { PairLog, SidePlan } from '../../src/engine/clashTypes';
+import { playClash } from '../../src/engine/pairClash';
 import type { TeamSet } from '../../src/engine/sets';
 
 const mk = (species: string, ability: string, moves: string[], item = ''): TeamSet => ({ species, ability, moves, item, nature: 'Serious', evs: {} });

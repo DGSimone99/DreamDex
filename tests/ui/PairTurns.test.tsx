@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { ClashResult, PairLog } from '../../src/engine/pairClash';
+import type { ClashResult, PairLog } from '../../src/engine/clashTypes';
 import { beatsOf, PairTurns } from '../../src/ui/meta/PairTurns';
 import { renderIt } from '../helpers/italian';
 
@@ -19,7 +19,7 @@ const LOG: PairLog = {
     { kind: 'act', at: 1, move: 'Grassy Glide', to: 2, before: [1, 0.23, 0.1, 1], after: [1, 0.23, 0, 1] },
   ],
 };
-const RESULT = { stopped: true, turns: 2, closer: 1, threatHp: 0, lost: 1.95, hp: [0.45, 0.29] } as unknown as ClashResult;
+const RESULT = { stopped: true, turns: 2, closer: 1, threatHp: 0, lost: 1.95, shownLost: 1.95, hp: [0.45, 0.29] } as unknown as ClashResult;
 const open = () => renderIt(<PairTurns log={LOG} result={RESULT} setOf={() => undefined} />);
 
 describe('PairTurns: i turni del doppio', () => {

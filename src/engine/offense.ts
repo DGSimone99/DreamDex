@@ -7,8 +7,7 @@ import { defenderPanel, isDefensiveSet } from './defenders';
 // Import circolare con defense.ts: si usano solo funzioni, chiamate dopo il caricamento
 import { firstHitShare } from './defense';
 import { battleAbility, battleSpecies, dex, getMove, toID } from './dex';
-import { DEFAULT_FORMAT } from './format';
-import { teraAllowed } from './formats';
+import { teraAllowedIn } from './formats';
 import { metaIsSeparate, hitRules, rulesOf } from './formatRules';
 import { attackStyle } from './roles';
 import { mostCommonSet, type TeamSet } from './sets';
@@ -343,7 +342,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   const combos = fieldCombos(own, all);
   const moveOnly = new Set(conditions.moveOnly);
   // Poteri da una volta a partita (Tera, mossa Z): il valore base è senza, a parte la variante con
-  const teraOk = teraAllowed({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' }) && !!set.teraType;
+  const teraOk = teraAllowedIn(data.formatId) && !!set.teraType;
   const zItem = dex.items.get(set.item);
   const zOk = hasZMove(set);
   const oneUseVariants = [...(teraOk ? [{ tera: true, z: false }] : []), ...(zOk ? [{ tera: false, z: true }] : [])];

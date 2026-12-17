@@ -7,7 +7,7 @@ import type { GainJob, TeamGain } from './teamGain';
 import type { CoachAdvice, CoachProblem } from './coach';
 import type { Format } from './format';
 import type { TeamSet } from './sets';
-import type { SetChange } from './bestPreset';
+import type { ImproveAnswer } from './bestPreset';
 import type { DuelTipsResult } from './duelTips';
 import type { FillChoice, Proposal } from './fillProposals';
 import type { BreakRow } from './breakthrough';
@@ -41,7 +41,10 @@ export type WorkerRequest =
   | { kind: 'rank'; id: number; params: RankingParams; data: WorkerData; primed: [string, GainValue][] }
   | { kind: 'advicePlan'; id: number; params: AdviceParams; data: WorkerData }
   | { kind: 'advice'; id: number; params: AdviceParams; data: WorkerData; primed: [string, GainValue][] }
-  | { kind: 'improve'; id: number; team: TeamSet[]; genLimit: number; data: WorkerData }
+  /** Migliora i set coi voti già noti: dà i team da votare al passo dopo, o il risultato (bestPreset.ts, improveWith). */
+  | { kind: 'improve'; id: number; team: TeamSet[]; genLimit: number; data: WorkerData; votes: [string, number | null][] }
+  /** I voti di team interi (per Migliora i set). */
+  | { kind: 'votes'; id: number; teams: TeamSet[][]; data: WorkerData }
   | { kind: 'duelTips'; id: number; team: TeamSet[]; index: number; opp: TeamSet; pool: string[]; data: WorkerData }
   | { kind: 'fill'; id: number; team: TeamSet[]; choice: FillChoice; shown: string[][]; format: Format; data: WorkerData; max?: number }
   /** Il Meta del doppio di alcune minacce (i loro numeri): la prova si divide fra i calcoli (2026-12-14). */
@@ -59,7 +62,8 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'rank'; result: RankingResult }
   | { id: number; ok: true; kind: 'advicePlan'; jobs: GainJob[] }
   | { id: number; ok: true; kind: 'advice'; advice: CoachAdvice }
-  | { id: number; ok: true; kind: 'improve'; changes: SetChange[] }
+  | { id: number; ok: true; kind: 'improve'; answer: ImproveAnswer }
+  | { id: number; ok: true; kind: 'votes'; votes: (number | null)[] }
   | { id: number; ok: true; kind: 'duelTips'; result: DuelTipsResult }
   | { id: number; ok: true; kind: 'pairMeta'; rows: BreakRow[] }
   | WorkerProgress

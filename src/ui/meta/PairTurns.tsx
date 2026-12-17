@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { PROTECT_MOVES } from '../../engine/clashRules';
 import { getMove, toID } from '../../engine/dex';
-import type { ClashResult, PairEvent, PairLog } from '../../engine/pairClash';
+import type { ClashResult, PairEvent, PairLog } from '../../engine/clashTypes';
 import type { TeamSet } from '../../engine/sets';
 import { useLang, useT } from '../../i18n/react';
 import { Icon } from '../icons';
@@ -225,7 +225,7 @@ export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashR
   const closer = result.closer === null ? null : beats[beats.length - 1].seats[result.closer];
   // Prima chi dei tuoi cade in quello che hai appena visto, coi nomi; il totale dei membri persi (vita compresa) solo se
   // dice qualcosa in più (critique 2026-12-15: "perdi 0,44 membri" dopo una partita senza KO non si capiva)
-  const lostN = result.shownLost ?? result.lost;
+  const lostN = result.shownLost;
   const fallen = [...new Set(beats.flatMap(x => [0, 1].filter(q => x.seats[q] && x.before[q] > 0 && x.after[q] <= 0).map(q => x.seats[q])))];
   const members = (n: number) => (Math.abs(n - 1) < 0.005 ? t('pt.member1') : t('pt.members', { n: new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(n) }));
   const falls = fallen.length ? t(fallen.length > 1 ? 'pt.fallMany' : 'pt.falls', { names: fallen.join(` ${t('pt.and')} `) }) : t('pt.noneFalls');

@@ -5,7 +5,7 @@ import { bestHit, FIRST_HIT_SHARE, hasZMove, FIRST_HIT_SHARE_RECOVERY, hitRange,
 import { hitRules, metaIsSeparate } from './formatRules';
 import { conditionsOf, fieldCombos, ONE_USE_SHARE, rankWeighted } from './offense';
 import { DEFAULT_FORMAT } from './format';
-import { pokedexOf, teraAllowed } from './formats';
+import { pokedexOf, teraAllowedIn } from './formats';
 import { bestAttackMultiplier, effectiveness, moveAttackMultiplier, TYPES } from './types';
 import type { EngineData } from './data';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
@@ -524,7 +524,7 @@ function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField
   const conditions = own;
   const incoming = { incoming: true, firstHitShare: firstHit, ...hitRules(data) };
   const base = bestHit(threat, member, { conditions, ...incoming });
-  const teraOk = teraAllowed({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' }) && !!threat.teraType;
+  const teraOk = teraAllowedIn(data.formatId) && !!threat.teraType;
   const zOk = hasZMove(threat);
   const once = [teraOk && bestHit(threat, member, { conditions, tera: true, ...incoming }), zOk && bestHit(threat, member, { conditions, z: true, ...incoming })]
     .filter((h): h is Hit => !!h);
@@ -544,7 +544,7 @@ function threatHit(threat: TeamSet, member: TeamSet, data: EngineData, teamField
 const threatCache = new Map<string, (Hit | null)[]>();
 /** `fieldShare`: quanto conta il campo dei compagni (metà; 1 = acceso davvero); `screens: false`: senza gli schermi a quota di partita. */
 interface ThreatHitOptions { fieldShare?: number; screens?: boolean; fieldWins?: boolean }
-export function threatHitsOf(member: TeamSet, data: EngineData, team: TeamSet[] = [member], options: ThreatHitOptions = {}): (Hit | null)[] {
+function threatHitsOf(member: TeamSet, data: EngineData, team: TeamSet[] = [member], options: ThreatHitOptions = {}): (Hit | null)[] {
   const teamField = conditionsOf(member, team).all;
   // Le mosse non contano, salvo per la quota del primo colpo (con un recupero metà invece di un quarto)
   const firstHit = firstHitShare(member, team);

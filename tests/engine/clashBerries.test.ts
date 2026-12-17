@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { playClash, plansOf, type SidePlan } from '../../src/engine/pairClash';
+import { plansOf } from '../../src/engine/clashPlans';
+import type { SidePlan } from '../../src/engine/clashTypes';
+import { playClash } from '../../src/engine/pairClash';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 
 type Evs = TeamSet['evs'];
@@ -65,9 +67,9 @@ describe('Aiuti al compagno nel doppio (2026-12-11)', () => {
   it('Hospitality: chi entra cura il compagno in campo di un quarto', () => {
     const host = (ability: string) => mk('Sinistcha', ability, ['Matcha Gotcha', 'Rage Powder'], 'Sitrus Berry', 'Bold', { hp: 252, def: 252, spe: 4 });
     const weak = mk('Iron Hands', 'Quark Drive', ['Close Combat'], 'Assault Vest', 'Adamant', { hp: 252, atk: 252, spe: 4 });
-    const filler = mk('Indeedee-F', 'Psychic Surge', ['Psychic', 'Dazzling Gleam'], '', 'Sassy', { hp: 252, def: 252, spe: 4 });
-    // Al turno 2 esce Indeedee ed entra Sinistcha: con Hospitality Iron Hands (già colpito) riprende un quarto
-    const from = (ability: string) => playClash({ mine: [weak, filler], foes: [foe, foeMate], helps: true, bench: [host(ability)] }, P({ swap: { slot: 1, to: 0, turn: 2 } }), P({ target: 'first' }));
+    const filler = mk('Indeedee-F', 'Psychic Surge', ['Psychic', 'Dazzling Gleam', 'Teleport'], '', 'Sassy', { hp: 252, def: 252, spe: 4 });
+    // Al turno 1 esce Indeedee (Teleport) ed entra Sinistcha: con Hospitality Iron Hands (già colpito) riprende un quarto
+    const from = (ability: string) => playClash({ mine: [weak, filler], foes: [foe, foeMate], helps: true, bench: [host(ability)] }, P({ swap: { slot: 1, to: 0, turn: 1 } }), P({ target: 'first' }));
     const a = from('Hospitality'), b = from('Heatproof');
     expect(a.lost).toBeLessThan(b.lost);
   });

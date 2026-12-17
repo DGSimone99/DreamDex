@@ -18,7 +18,7 @@ import type { TeamSet } from './sets';
 import { collectGainJobs, computeGains, primeGains } from './teamGain';
 import { coachAdvice } from './coach';
 import { rateTeam } from './rating';
-import { improveSets } from './bestPreset';
+import { improveWith } from './bestPreset';
 import { duelTips } from './duelTips';
 import { fillProposals } from './fillProposals';
 import { pairMetaRows, primePairMeta } from './breakthrough';
@@ -80,8 +80,9 @@ function handle(message: Exclude<WorkerRequest, { kind: 'parts' | 'names' | 'war
     primeGains(message.primed);
     return { id: message.id, ok: true, kind: 'advice', advice: run() };
   }
-  // Migliora i set: i set nuovi e il guadagno di ogni membro (qualche secondo la prima volta: qui non ferma la pagina)
-  if (message.kind === 'improve') return { id: message.id, ok: true, kind: 'improve', changes: improveSets(message.team, engineData(message.data), message.genLimit) };
+  // Migliora i set: un passo alla volta, i voti li fanno tutti i calcoli ('votes')
+  if (message.kind === 'improve') return { id: message.id, ok: true, kind: 'improve', answer: improveWith(message.team, engineData(message.data), message.genLimit, new Map(message.votes)) };
+  if (message.kind === 'votes') return { id: message.id, ok: true, kind: 'votes', votes: message.teams.map(team => rateTeam(sameTeam(team), engineData(message.data), 'en')?.overall ?? null) };
   // I consigli della Sfida dell'editor: varianti, voti del team ed effetti sul meta
   // Il Meta del doppio: solo le minacce chieste (le altre le fanno gli altri calcoli)
   if (message.kind === 'pairMeta') return { id: message.id, ok: true, kind: 'pairMeta', rows: pairMetaRows(sameTeam(message.team), engineData(message.data), message.only) };
@@ -102,7 +103,7 @@ const pause = () => new Promise<void>(resolve => {
 
 /**
  * Completa team un passo per volta: ogni proposta parte appena trovata; fra un passo e l'altro una pausa, così le altre
- * richieste (voti della lista, Migliora i set) non aspettano la fine e `cancel` può fermarla. Alla fine la storia delle proposte
+ * richieste (voti della lista, di Migliora i set) non aspettano la fine e `cancel` può fermarla. Alla fine la storia delle proposte
  * e se i Pokémon nuovi sono finiti (solo arrivando in fondo: fermata da `cancel` o da `max` non lo sa).
  */
 async function fill(message: Extract<WorkerRequest, { kind: 'fill' }>): Promise<WorkerResponse> {
@@ -148,7 +149,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     try { rateTeam(sameTeam(message.team), engineData(message.data), message.lang); } catch { /* lo rifarà il voto vero */ }
     return;
   }
-  if (message.kind !== 'gains' && message.kind !== 'pairMeta') await (learnsets ??= initLearnsets());
+  if (message.kind !== 'gains' && message.kind !== 'votes' && message.kind !== 'pairMeta') await (learnsets ??= initLearnsets());
   let response: WorkerResponse;
   try {
     response = message.kind === 'fill' ? await fill(message) : handle(message);

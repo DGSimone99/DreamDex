@@ -101,6 +101,8 @@ export interface BreakStep {
   /** Un membro qualsiasi che cade senza fare niente (l'alternativa 'any' delle strade): non ha un nome né un diario. */
   anon?: true;
 }
+/** "Senza risposta": per fermarla si perdono LOST_FOR_ZERO membri o più. Una regola sola per malus, Coaching e schermate. */
+export const noAnswer = (row: { lost: number }): boolean => row.lost >= LOST_FOR_ZERO;
 export interface BreakRow {
   species: string;
   set: TeamSet;
@@ -119,7 +121,6 @@ export interface BreakRow {
   /** Le strade: per ogni membro che la chiude (posto fra i membri conosciuti), il costo e la giocata; dalla più economica. */
   routes: BreakRoute[];
   /** Solo doppio: il compagno con cui gioca la minaccia, e i risultati delle coppie del team contro di loro. */
-  partner?: string;
   pair?: PairRow;
 }
 /** `shown` (doppio): i membri persi davvero, da mostrare; `lost` è quello del voto (col costo del muro). */
