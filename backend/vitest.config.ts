@@ -1,9 +1,12 @@
 import path from 'node:path'
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
+import { calcVersion, learnsetTable } from '../scripts/enginePlugins'
 
 export default defineConfig({
   plugins: [
+    // Il plugin viene dal Vite della cartella principale (un'altra copia di Vite): stesso oggetto, tipi diversi
+    learnsetTable() as never,
     // I test girano dentro lo stesso ambiente di Cloudflare, con la configurazione di cloudflare.config.ts
     cloudflareTest(async () => ({
       config: true,
@@ -23,6 +26,7 @@ export default defineConfig({
       },
     })),
   ],
+  define: { __CALC_VERSION__: JSON.stringify(calcVersion('..')) },
   test: {
     setupFiles: ['./test/apply-migrations.ts'],
   },

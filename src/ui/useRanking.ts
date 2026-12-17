@@ -11,6 +11,8 @@ import type { Format } from '../engine/format';
 import { exactFirst, EXACT_FIRST, type GainJob } from '../engine/teamGain';
 import { currentGameNames, gameNamesVersion } from '../i18n/game';
 import { pairMetaPending, pairMetaThreatCount, primePairMeta, type BreakRow } from '../engine/breakthrough';
+import type { EffectiveLists } from '../engine/lists';
+import { logCalcTime, SERVER_CHUNK, SERVER_LANES, ServerCalc } from '../engine/serverCalc';
 
 /**
  * Quello che decide la lista: i parametri e i dati del formato. `source` è la parte che cambia col team (senza worker
@@ -98,7 +100,7 @@ class EngineWorker {
  * cache. Le parti grandi dei dati si mandano una volta (per identità), i nomi italiani quando cambiano. Senza worker
  * (test, browser vecchi) o se uno si rompe, il calcolo si fa qui come prima.
  */
-class RankingClient {
+export class RankingClient {
   private workers: EngineWorker[];
   private broken = false;
   private ids = new WeakMap<object, number>();
@@ -147,7 +149,8 @@ class RankingClient {
    */
   private metaWorkers: EngineWorker[];
 
-  constructor(make: (role: 'lead' | 'gains' | 'meta') => Worker, count: number, metaCount: number) {
+  /** `server`: il calcolo sul server (spento finché serverCalcEnabled non dice di sì). */
+  constructor(make: (role: 'lead' | 'gains' | 'meta') => Worker, count: number, metaCount: number, private server = new ServerCalc()) {
     this.workers = Array.from({ length: count }, (_, i) => new EngineWorker(make(i === 0 ? 'lead' : 'gains'), () => { this.broken = true; }));
     this.metaWorkers = Array.from({ length: metaCount }, () => new EngineWorker(make('meta'), () => { this.broken = true; }));
   }
@@ -273,6 +276,8 @@ class RankingClient {
     const saved = this.saved[quick ? 1 : 0];
     const last = this.workers.length - 1;
     const todo = jobs.filter(job => !saved.has(job.key));
+    const started = performance.now();
+    let fromServer = 0;
     const busy = this.fills > 0 && this.workers.length > 2 ? last : undefined;
     const groups = splitJobs(todo, this.workers.length, busy);
     // Ogni calcolo fa la sua parte a pezzi di GAIN_CHUNK: fra un pezzo e l'altro, se la richiesta non serve più, si ferma.
@@ -284,7 +289,12 @@ class RankingClient {
       const from = queues.reduce((best, queue, k) => (queue.length > queues[best].length ? k : best), i);
       return queues[from].length > GAIN_CHUNK ? queues[from].splice(queues[from].length - GAIN_CHUNK, GAIN_CHUNK) : queues[from].splice(0, GAIN_CHUNK);
     };
-    await Promise.all(this.workers.map(async (worker, i) => {
+    // Il server, se acceso, è un calcolo in più (SERVER_LANES richieste insieme): prende pezzi dalla coda più lunga,
+    // dal fondo; se una richiesta non va, il suo pezzo torna in coda e lo fa il browser (2026-12-15, fase 2 backend)
+    const lists = this.values.get(data.userLists) as EffectiveLists | undefined;
+    const longest = () => queues.reduce((best, queue, k) => (queue.length > queues[best].length ? k : best), 0);
+    // Prima i calcoli del browser (ognuno prende subito il suo primo pezzo), poi il server sul resto
+    const local = this.workers.map(async (worker, i) => {
       if (i === busy) return;
       // Se intanto parte Completa team sull'ultimo calcolo, lui smette di prendere pezzi: li fanno gli altri
       const free = () => !(i === last && this.fills > 0 && this.workers.length > 2);
@@ -295,7 +305,27 @@ class RankingClient {
         if (saved.size >= SAVED_LIMIT) saved.clear();
         part.forEach((job, j) => saved.set(job.key, answer.values[j]));
       }
-    }));
+    });
+    const remote = Array.from({ length: this.server.available() ? SERVER_LANES : 0 }, async () => {
+      while (this.server.available()) {
+        if (background) await this.afterLists(background);
+        if (!live()) return;
+        const from = longest();
+        const part = queues[from].splice(Math.max(0, queues[from].length - SERVER_CHUNK), SERVER_CHUNK);
+        if (!part.length) return;
+        try {
+          const values = await this.server.gains({ data, lists, lang, archetype, quick }, part);
+          fromServer += part.length;
+          if (saved.size >= SAVED_LIMIT) saved.clear();
+          part.forEach((job, j) => saved.set(job.key, values[j]));
+        } catch {
+          queues[from].push(...part);
+          return;
+        }
+      }
+    });
+    await Promise.all([...local, ...remote]);
+    if (todo.length) logCalcTime(todo.length, fromServer, performance.now() - started, quick);
     if (!live()) throw new Cancelled();
     // Un voto appena salvato può essere sparito solo svuotando la memoria piena: in quel caso si rifà
     const missing = jobs.filter(job => !saved.has(job.key));

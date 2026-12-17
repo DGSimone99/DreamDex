@@ -10,7 +10,8 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "types": [
-      "@cloudflare/vitest-plugin/types"
+      "@cloudflare/vitest-plugin/types",
+      "vite/client"
     ],
     "lib": [
       "ESNext"
@@ -22,6 +23,7 @@
     "cloudflare.config.ts",
     "vitest.config.ts",
     ".cloudflare/types",
-    "../shared"
+    "../shared",
+    "../src/virtual.d.ts"
   ]
 }

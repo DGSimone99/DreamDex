@@ -132,7 +132,8 @@ describe('scheda Meta su telefono e tablet', () => {
     expect(document.querySelector('.meta-main')).toHaveAttribute('inert');
     await user.click(screen.getByRole('button', { name: 'Torna al meta' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.querySelector('.meta-main')).not.toHaveAttribute('inert');
+    // La griglia torna attiva a fine chiusura (la scheda esce con la sua animazione): sotto carico arriva un attimo dopo
+    await waitFor(() => expect(document.querySelector('.meta-main')).not.toHaveAttribute('inert'));
   });
 
   it('tablet: un clic fuori dalla scheda (sul velo) la chiude', async () => {
