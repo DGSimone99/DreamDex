@@ -32,7 +32,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      # I calcoli del server usano il motore del sito (src/engine), con le sue librerie
+      - run: npm ci --ignore-scripts
+        working-directory: .
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
