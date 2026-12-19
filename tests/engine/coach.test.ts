@@ -12,9 +12,6 @@ import { rateTeam, ratingThreats } from '../../src/engine/rating';
 import { fixtureData, fixtureStats, gholdengo, tusk } from '../fixtures/data';
 import { megaData } from '../fixtures/megaData';
 
-/** Il doppio: il Meta non è un'area a sé, il Coaching usa ancora la regola delle Coverage meta. */
-const doublesData = { ...fixtureData, formatId: 'natdexdoubles' as const };
-const DOUBLES = { ...DEFAULT_FORMAT, formatId: 'natdexdoubles' as const };
 import { adviceOf } from '../helpers/coach';
 
 const junk = (species: string): TeamSet => ({ ...emptySet(species), moves: ['Splash'] });
@@ -35,11 +32,11 @@ describe('coachTeam', () => {
   });
 
   it('punti di forza', () => {
-    // Nessun tipo retto da due membri; 16 tipi coperti in attacco dal livello 60
+    // Nessun tipo retto da due membri; 14 tipi coperti in attacco dal livello 60 (2026-12-18, Attacco a due turni:
+    // erano 16), sotto la soglia del punto di forza
     expect(coaching.strengths).toEqual([
       // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero e Hazard); fisico, speciale e rimozione sono importanti
       'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero',
-      'Copre 16/18 tipi in attacco',
     ]);
   });
 
@@ -83,9 +80,9 @@ describe('coachTeam', () => {
     const half = rows.filter(r => r.level < HELD_LEVEL && !weak.includes(r.type)).map(r => r.type);
     expect(half).toEqual(['Ice', 'Psychic', 'Dragon', 'Dark', 'Steel', 'Fairy']);
     expect(coaching.problems.some(p => p.category === 'defense' && half.includes(p.subjects![0]))).toBe(false);
-    // In attacco: Bug e Dragon sotto 60 ma non buchi (due membri arrivano al massimo a 90): nessun problema
+    // In attacco: Water, Ground, Bug e Dragon sotto 60 ma non buchi: nessun problema
     const offense = teamOffense([tusk, gholdengo], { ...fixtureData, formatId: DEFAULT_FORMAT.formatId }).types;
-    expect(offense.rows.filter(r => r.level < COVERED_LEVEL).map(r => r.label)).toEqual(['Bug', 'Dragon']);
+    expect(offense.rows.filter(r => r.level < COVERED_LEVEL).map(r => r.label)).toEqual(['Water', 'Ground', 'Bug', 'Dragon']);
     expect(offense.holes).toEqual([]);
     expect(coaching.problems.some(p => p.category === 'coverage')).toBe(false);
     expect(coaching.problems.some(p => p.text.startsWith('Coperto poco'))).toBe(false);
@@ -228,47 +225,9 @@ describe('chiavi dei problemi e minacce del meta', () => {
     expect(problems.filter(p => p.category !== 'defense').every(p => p.counts === undefined)).toBe(true);
   });
 
-  it.skip('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta da un lato solo non è un problema', () => {
-    const coaching = coachTeam(team, DOUBLES, doublesData);
-    const rating = rateTeam(team, doublesData, 'it');
-    const open = ratingThreats(rating, doublesData).filter(t => !t.handledBy.length);
-    // Nessuno regge Great Tusk e Gholdengo (Coverage meta della Difesa), ma qualcuno li manda KO in due colpi
-    expect(open.map(t => t.name)).toEqual(['Great Tusk', 'Gholdengo']);
-    expect(rating!.offense.coverageMeta!.holes).toEqual([]);
-    expect(coaching.problems.some(p => p.category === 'meta')).toBe(false);
-    // I rimedi delle minacce restano (threatFixes)
-    expect(Object.keys(coaching.threatFixes)).toEqual(open.map(t => t.name));
-  });
-
-  it.skip('in doppio (Meta non a sé, regola vecchia), una minaccia scoperta dai due lati (nessuno la regge, nessuno la manda KO in due colpi) è un problema minore, uno solo', () => {
-    // Set vuoti: nessuna mossa, nessuno manda KO nessuno; Snorlax e Tyranitar reggono qualcuno
-    const weak = [emptySet('Snorlax'), emptySet('Tyranitar')];
-    const coaching = coachTeam(weak, DOUBLES, doublesData);
-    const rating = rateTeam(weak, doublesData, 'it');
-    const open = ratingThreats(rating, doublesData).filter(t => !t.handledBy.length).map(t => t.name);
-    // I buchi sono combinazioni di tipi: si nomina il Pokémon che le rappresenta (come la Coverage meta dell'Offesa)
-    const meta = rating!.offense.coverageMeta!;
-    const unhit = meta.holes.map(label => meta.rows.find(r => r.label === label)!.species);
-    const both = open.filter(name => unhit.includes(name));
-    expect(both).toEqual(['Great Tusk', 'Kingambit']);
-    // Scoperte da un lato solo (qualcuno le regge, nessuno le manda KO): nessun problema
-    expect(unhit.filter(name => !open.includes(name)).length).toBeGreaterThan(0);
-    expect(coaching.problems.filter(p => p.category === 'meta').map(p => p.key)).toEqual(both.map(s => `meta:${s}`));
-    for (const species of both) {
-      const problem = coaching.problems.find(p => p.key === `meta:${species}`)!;
-      expect(problem).toMatchObject({ severity: 'minor', subjects: [species],
-        text: `Minaccia scoperta: ${species}. Nessuno regge bene i suoi colpi e nessuno lo manda KO in due colpi` });
-      expect(problem.fixes).toEqual(coaching.threatFixes[species]);
-    }
-    // Niente più problemi "Scoperto in attacco" a parte
-    expect(coaching.problems.some(p => p.category === 'metaHit')).toBe(false);
-    expect(coachTeam(weak, DOUBLES, doublesData, 'en').problems.find(p => p.key === 'meta:Great Tusk')!.text)
-      .toBe('Unanswered threat: Great Tusk. Nobody takes its hits well and nobody 2HKOs it');
-  });
-
   it('senza meta, nessun problema minaccia', () => {
     const { problems } = coachTeam(team, DEFAULT_FORMAT, { ...fixtureData, ignoreMeta: true });
-    expect(problems.some(p => p.category === 'meta' || p.category === 'metaHit')).toBe(false);
+    expect(problems.some(p => p.category === 'meta')).toBe(false);
   });
 
   it("coverage: un problema per buco del pacchetto dei tipi dell'Offesa (nessuno lo manda KO in due colpi); i coperti poco no", () => {

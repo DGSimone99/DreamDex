@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { defenseSharesOf } from '../../src/engine/defense';
 import { metaIsSeparate } from '../../src/engine/formatRules';
-import { offenseSharesOf } from '../../src/engine/offense';
 import { DOUBLES_META_WEIGHTS, rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -28,8 +27,7 @@ describe('il Meta è un\'area a sé anche in doppio', () => {
     expect(metaIsSeparate(noStats)).toBe(false);
   });
 
-  it('Offesa solo sui tipi, Difesa solo sui tipi: il Recupero in doppio non conta (2026-12-08)', () => {
-    expect(offenseSharesOf(doublesData)).toEqual({ types: 1, meta: 0 });
+  it('Difesa solo sui tipi: il Recupero in doppio non conta (2026-12-08)', () => {
     expect(defenseSharesOf(doublesData)).toEqual({ types: 1, meta: 0, sustain: 0 });
   });
 

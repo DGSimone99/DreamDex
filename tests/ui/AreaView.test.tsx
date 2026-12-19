@@ -238,11 +238,11 @@ describe('vista di un\'area sulla pagina', () => {
 describe('problemi delle aree', () => {
   it('le stesse colonne della mappa del Coaching: le minacce del meta (scoperte dai due lati) in Difesa e in Offesa, le condizioni in Ruoli e Bonus, niente debolezze in comune né regole', () => {
     const p = (category: CoachProblem['category'], key: string): CoachProblem => ({ severity: 'minor', category, text: key, fixes: [], key });
-    const all = [p('defense', 'defense:Fire'), p('meta', 'meta:Zapdos'), p('coverage', 'coverage:Fairy'), p('metaHit', 'metaHit:Toxapex'),
+    const all = [p('defense', 'defense:Fire'), p('meta', 'meta:Zapdos'), p('coverage', 'coverage:Fairy'),
       p('roles', 'roles:important'), p('conditions', 'conditions:pivot'), p('redundancy', 'redundancy:hazards'), p('redundancy', 'redundancy:sharedWeak:Ice'), p('rules', 'rules:ban')];
     const keys = (area: Parameters<typeof problemsOf>[1]) => problemsOf(all, area).map(x => x.key);
     expect(keys('defense')).toEqual(['defense:Fire', 'meta:Zapdos']);
-    expect(keys('strength')).toEqual(['meta:Zapdos', 'coverage:Fairy', 'metaHit:Toxapex']);
+    expect(keys('strength')).toEqual(['meta:Zapdos', 'coverage:Fairy']);
     expect(keys('bonusMalus')).toEqual(['roles:important', 'conditions:pivot', 'redundancy:hazards']);
     expect(keys('speed')).toEqual([]);
     // Col Meta a sé le minacce del meta non stanno nelle strisce di Offesa e Difesa (regola vecchia, fuori dal voto)
@@ -287,13 +287,9 @@ describe('problemi delle aree', () => {
 });
 
 describe('dai problemi delle aree a dove si sistemano', () => {
-  const threatOf = (side: 'defense' | 'strength') => {
-    const rating = metaInside();
-    const rows = side === 'defense' ? rating.defense.coverageMeta!.rows : rating.offense.coverageMeta!.rows;
-    return rows.at(-1)!.species;
-  };
-  const metaProblem = (species: string, category: 'meta' | 'metaHit' = 'meta'): CoachProblem =>
-    ({ severity: 'minor', category, text: `Senza check contro ${species}`, fixes: [], key: `${category}:${species}`, subjects: [species] });
+  const threatOf = () => metaInside().defense.coverageMeta!.rows.at(-1)!.species;
+  const metaProblem = (species: string): CoachProblem =>
+    ({ severity: 'minor', category: 'meta', text: `Senza check contro ${species}`, fixes: [], key: `meta:${species}`, subjects: [species] });
   const fireProblem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
   const adviceFor = (...keys: string[]): CoachAdvice =>
     ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [], steps: [] });
@@ -308,7 +304,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     const second = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem]} />);
     expect(screen.queryByRole('button', { name: 'Sistemalo nel Coaching' })).toBeNull();
     second.unmount();
-    const zap = metaProblem(threatOf('defense'));
+    const zap = metaProblem(threatOf());
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem, zap]} advice={adviceFor(zap.key)} onCoaching={onCoaching} />);
     const link = screen.getByRole('button', { name: 'Sistemalo nel Coaching' });
     expect(link.closest('.area-head')).not.toBeNull();
@@ -329,9 +325,9 @@ describe('dai problemi delle aree a dove si sistemano', () => {
   it.skip('una minaccia nella testata porta a Coverage meta con la minaccia accesa (prima colonna), non al Coaching', async () => {
     const user = userEvent.setup();
     const onCoaching = vi.fn();
-    for (const area of ['defense', 'strength'] as const) {
-      const species = threatOf(area);
-      const problem = metaProblem(species, area === 'defense' ? 'meta' : 'metaHit');
+    for (const area of ['defense'] as const) {
+      const species = threatOf();
+      const problem = metaProblem(species);
       const { unmount } = renderIt(<AreaView rating={metaInside()} area={area} team={team} analysis={analysis} problems={[problem]} advice={adviceFor(problem.key)} onCoaching={onCoaching} />);
       const chip = within(screen.getByRole('list', { name: /^Problemi in / })).getByRole('button', { name: new RegExp(species) });
       expect(chip).toHaveAccessibleDescription(`${problem.text} · Vai a Coverage meta`);
@@ -364,7 +360,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 100 * this.children.length : 0; });
     try {
       const user = userEvent.setup();
-      const species = threatOf('defense');
+      const species = threatOf();
       const water: CoachProblem = { ...fireProblem, key: 'defense:Water', text: 'Nessuno regge Acqua', subjects: ['Water'] };
       renderIt(<AreaView rating={metaInside()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, metaProblem(species)]} onCoaching={() => {}} />);
       const more = screen.getByRole('button', { name: /^Altri 2 problemi:/ });

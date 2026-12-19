@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FocusEvent } from 'react';
 import { GRID_CELLS, useRoving } from '../useRoving';
 import { COVERED_LEVEL } from '../../engine/coach';
 import { battleSpecies } from '../../engine/dex';
-import type { MemberOffense, TeamOffense } from '../../engine/offense';
+import type { TargetHit, TeamOffense } from '../../engine/offense';
 import { STRONG_CREDIT } from '../../engine/offense';
 import { typeAverage } from '../../engine/coverage';
 import { DEFAULT_FORMAT } from '../../engine/format';
@@ -17,8 +17,9 @@ import { TypeStatsTip } from '../TypeStatsTip';
 import { FloatTip, keyboardFocus, useFloatAnchor } from '../FloatTip';
 import { Sprite, typeColor } from '../Sprite';
 import { useMemberTip } from '../MemberCard';
-import { FocusNote, inBand, koBandOf } from './KoBadges';
+import { FocusNote, inBand, koRank } from './KoBadges';
 import { TypeHitTip } from './TypeHitTip';
+import { onceName } from './onceName';
 import { offenseSlots } from './slots';
 import { PokemonIcon } from '../PokemonName';
 import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
@@ -29,20 +30,24 @@ import type { CSSProperties } from 'react';
 import { AreaHero, HeroCount } from '../AreaHero';
 import { SheetRow } from '../analysisRows';
 
-/** Da qui il danno si scrive anche se non conta (3HKO, la soglia di Coverage meta), in una casella grigia. */
+/** Da qui il danno si scrive anche se non conta (3HKO), in una casella grigia. */
 const LOW_PCT = 34;
+
+/** La fascia di una casella: KO in un colpo, forte, media, non conta (grigia), vuota (''). */
+const tierOf = (hit: TargetHit | undefined): string => (!hit ? ''
+  : hit.credit > 0 ? (hit.ko.vote === 'ohko' ? 'ok-full ok-ohko' : hit.credit >= STRONG_CREDIT ? 'ok-full' : 'ok-half') : hit.pct >= LOW_PCT ? 'ok-low' : '');
 
 /** Colore della riga Copertura: rosso a 0, giallo sotto il livello coperto (COVERED_LEVEL, 60), verde da lì. */
 const coverTone = (value: number) => (value === 0 ? 'bad' : value < COVERED_LEVEL ? 'warn' : 'good');
 
 /**
  * Il pacchetto dei tipi dell'Offesa: stessa griglia della Difesa (un membro per riga, 18 tipi in colonna) con, per ogni tipo,
- * il danno del colpo migliore del membro sul Pokémon medio (verde = dal 66%; giallo = dal 50%, KO in due colpi,
- * conta; vuota = non conta). Il filo sotto l'icona è rosso sui tipi che nessuno manda KO in due colpi (scoperti); in fondo la riga
+ * il danno del colpo che apre la giocata del voto sul Pokémon medio (verde acceso = KO in un colpo; verde = forte; giallo =
+ * KO in due turni, conta; grigia o vuota = non conta). Il filo sotto l'icona è rosso sui tipi che nessuno manda KO in due colpi (scoperti); in fondo la riga
  * Copertura. Chi il motore ha scartato resta con le caselle vuote. In basso a sinistra ×2 (o ×4) se è superefficace la mossa
  * che fa il danno della casella; "Solo superefficaci" (`ctx.effOnly`) spegne le altre caselle. Col puntatore la colonna si accende e sotto l'icona compare il tipo; sulla casella il tooltip DreamDex con la
  * mossa e quanti colpi servono. Le colonne dei tipi scoperti hanno un velo rosso. Sotto Copertura la riga "Il migliore": la
- * sprite di chi colpisce più forte ogni tipo. In alto a destra la legenda dei colori.
+ * sprite di chi colpisce meglio ogni tipo per il voto. In alto a destra la legenda dei colori.
  */
 export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: AreaContext }) {
   // Aperta da una tessera della Generale: la riga del membro e i tipi di quella fascia accesi, il resto spento
@@ -68,18 +73,15 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
   const tip = useFloatAnchor<{ slot: number; type: string }>();
   // Sulla sprite del migliore la carta del Pokémon col suo set
   const card = useMemberTip(400, undefined, true);
-  const onceName = (m: MemberOffense) => (m.oneUse
-    ? m.oneUse.kind === 'tera' ? t('detail.withTera', { type: typeName(m.oneUse.name, lang) }) : t('detail.withZ', { item: gameName('item', m.oneUse.name, lang) })
-    : null);
   const memberAt = (slot: number) => (slots[slot] === null ? null : offense.members[slots[slot]!]);
-  // Chi colpisce più forte ogni tipo (colpo semplice); niente sotto il 50%, dove il colpo non conta
+  // Chi colpisce meglio ogni tipo per il voto (a parità chi fa più danno); niente sui tipi scoperti
   const best = TYPES.map(type => {
-    let top: { slot: number; pct: number } | null = null;
+    let top: { slot: number; hit: TargetHit } | null = null;
     team.forEach((_, slot) => {
-      const pct = memberAt(slot)?.hits.find(h => h.label === type)?.plainPct ?? 0;
-      if (pct > (top?.pct ?? 49)) top = { slot, pct };
+      const hit = memberAt(slot)?.hits.find(h => h.label === type);
+      if (hit?.ko.vote && (!top || hit.credit > top.hit.credit || (hit.credit === top.hit.credit && hit.pct > top.hit.pct))) top = { slot, hit };
     });
-    return top as { slot: number; pct: number } | null;
+    return top as { slot: number; hit: TargetHit } | null;
   });
   // slot -1: il tooltip del tipo in testata (le statistiche medie del bersaglio)
   const open = tip.anchor && tip.anchor.key.slot >= 0 ? { ...tip.anchor.key, member: memberAt(tip.anchor.key.slot) } : null;
@@ -122,26 +124,23 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
     const found = member?.hits.find(h => h.label === type);
     const tag = effLabel(found?.move ? moveAttackMultiplier(set, found.move, [type], '', field) : null, 'offense');
     const hit = found && found.credit > 0 ? found : undefined;
-    // Dal 34% (3HKO, come Coverage meta) al 49%: non conta, ma il danno si vede in una casella grigia; sotto la casella è
+    // Dal 34% (3HKO) in su, se non conta, ma il danno si vede in una casella grigia; sotto la casella è
     // vuota e senza ×2 (un ×2 senza numero non dice niente)
     const low = !hit && found && found.pct >= LOW_PCT ? found : undefined;
-    const strong = !!hit && hit.credit >= STRONG_CREDIT;
-    // Il 100%: un verde a parte, più acceso (come i pezzi OHKO della Generale)
-    const ohko = !!hit && hit.pct >= 100;
+    const tier = tierOf(found);
     // Il triangolo del setup, come nella Generale: solo se la danza fa salire di fascia (fino al 2HKO o all'OHKO)
-    const rank = (pct: number | null | undefined) => { const b = pct == null ? null : koBandOf(pct); return b === 'ohko' ? 2 : b === 'two' ? 1 : 0; };
-    const lifted = !!found && found.setupPct !== null && rank(found.setupPct) > rank(found.plainPct);
+    const lifted = !!found && koRank(found.ko.setup) > koRank(found.ko.base);
     // Il triangolo azzurro: il meteo o il campo di un compagno lo fa salire di fascia
-    const teamUp = !!found && found.teamPct !== null && rank(found.teamPct) > rank(found.plainPct);
+    const teamUp = !!found && found.teamPct !== null && koRank(found.ko.base) > koRank(found.ko.plain);
     // Solo coi due insieme (setup e meteo del team): tutti e due i triangoli, il tooltip dice che servono entrambi
-    const bothUp = !!found && !lifted && !teamUp && found.comboPct !== null && rank(found.comboPct) > rank(found.plainPct);
+    const bothUp = !!found && !lifted && !teamUp && koRank(found.ko.combo) > koRank(found.ko.base);
     return (
-      <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${hit ? (ohko ? ' ok-full ok-ohko' : strong ? ' ok-full' : ' ok-half') : low ? ' ok-low' : ''}${lifted || bothUp ? ' has-setup' : ''}${teamUp || bothUp ? ' has-team' : ''}${effClass(tag, 'offense', ctx.effOnly)}${focus ? (slot === focus.slot && found && inBand(found.plainPct, focus.band) ? ' kf-hit' : ' kf-dim') : typeFocus ? (type === typeFocus ? ' kf-hit' : ' kf-dim') : ''}`)}
+      <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${tier && ` ${tier}`}${lifted || bothUp ? ' has-setup' : ''}${teamUp || bothUp ? ' has-team' : ''}${effClass(tag, 'offense', ctx.effOnly)}${focus ? (slot === focus.slot && found && inBand(found.ko.base, focus.band) ? ' kf-hit' : ' kf-dim') : typeFocus ? (type === typeFocus ? ' kf-hit' : ' kf-dim') : ''}`)}
         onMouseEnter={e => { setHover({ row: slot, col: i }); if (hit || low) tip.open({ slot, type }, e.currentTarget); else tip.leave(); }} onMouseLeave={tip.close}
         {...focusAt(slot, i, hit || low ? { slot, type } : undefined)}>
         {hit && <>
           <span className="ct-num">{hit.pct}<i>%</i></span>
-          <span className="visually-hidden"> {ohko ? 'OHKO' : t(strong ? 'odetail.types.covers' : 'odetail.types.half')}</span>
+          <span className="visually-hidden"> {hit.ko.vote === 'ohko' ? 'OHKO' : t(tier === 'ok-full' ? 'odetail.types.covers' : 'odetail.types.half')}</span>
         </>}
         {low && <span className="ct-num">{low.pct}<i>%</i></span>}
         {(hit || low) && <EffTag label={tag} side="offense" />}
@@ -162,18 +161,16 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
       const found = member?.hits.find(h => h.label === type);
       if (!found || slots[slot] === null) return null;
       const tag = effLabel(found.move ? moveAttackMultiplier(team[slot], found.move, [type], '', field) : null, 'offense');
-      const hit = found.credit > 0;
-      const cls = hit ? (found.pct >= 100 ? 'ok-full ok-ohko' : found.credit >= STRONG_CREDIT ? 'ok-full' : 'ok-half') : found.pct >= LOW_PCT ? 'ok-low' : 'ok-none';
-      return { found, tag, hit, cls };
+      return { found, tag, cls: tierOf(found) };
     };
     const covered = TYPES.length - holes.length;
-    const ohkos = best.filter(b => b !== null && b.pct >= 100).length;
+    const ohkos = best.filter(b => b?.hit.ko.vote === 'ohko').length;
     // Aperta da una barra della Generale: si accendono i tipi che quel membro manda KO in quella fascia
     const lit = (type: (typeof TYPES)[number]) => {
       if (typeFocus) return type === typeFocus;
       if (!focus) return null;
-      const pct = memberAt(focus.slot)?.hits.find(h => h.label === type)?.plainPct;
-      return pct !== undefined && inBand(pct, focus.band);
+      const ko = memberAt(focus.slot)?.hits.find(h => h.label === type)?.ko.base;
+      return ko !== undefined && inBand(ko, focus.band);
     };
     const open = sheetType;
     const openIndex = open ? TYPES.indexOf(open) : -1;
@@ -210,7 +207,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
             <ul className="ct-sheet-rows">
               {team.map((_, slot) => {
                 const h = hitOf(slot, open);
-                const show = h && (h.hit || h.cls === 'ok-low');
+                const show = !!h?.cls;
                 const dim = ctx.effOnly && !h?.tag;
                 return (
                   <SheetRow key={`${nameOf(slot)}-${slot}`} className={show ? h!.cls : 'ok-none'} dim={dim} name={nameOf(slot)}>
@@ -286,7 +283,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
       )}
       {open?.member && openHit && tip.anchor && (
         <FloatTip rect={tip.anchor.rect} tone={typeColor(open.type)} className="tht">
-          <TypeHitTip species={open.member.species} set={team[open.slot]} type={open.type} hit={openHit} setupMove={open.member.setupMove} onceName={onceName(open.member)} />
+          <TypeHitTip species={open.member.species} set={team[open.slot]} type={open.type} hit={openHit} setupMove={open.member.setupMove} onceName={onceName(open.member, t, lang)} />
         </FloatTip>
       )}
       <div className="rob-legend ht-foot">{focus

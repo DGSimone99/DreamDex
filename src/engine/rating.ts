@@ -3,7 +3,7 @@ import { metaThreats } from './attackers';
 import type { EngineData } from './data';
 import { battleAbility, battleName, battleSpecies, dex, getMove, toID } from './dex';
 import { memberPower, teamPower, type MemberPower } from './power';
-import { OFFENSE_SHARES, teamOffense, type TeamOffense } from './offense';
+import { teamOffense, type TeamOffense } from './offense';
 import { DEFENSE_SHARES, teamDefense, type TeamDefense } from './defense';
 import { teamBreakthrough, noAnswer, type TeamBreakthrough } from './breakthrough';
 import { BALANCE_SPAN, resistPoints, typeSafety } from './typeSafety';
@@ -45,7 +45,7 @@ const VOTE_AREAS: VoteArea[] = ['defense', 'strength', 'speed', 'meta'];
  * l'Offesa (50%). Con i pesi 25/50/25 di un Hyper Offense: Difesa 15, Offesa 25, Velocità 25, Meta 35. È il punto di
  * partenza neutro (lo stesso peso che il confronto col meta aveva già); i pesi veri si decidono alla fine.
  */
-const META_FROM = { defense: DEFENSE_SHARES.meta, strength: OFFENSE_SHARES.meta };
+const META_FROM = { defense: DEFENSE_SHARES.meta, strength: 0.5 }; // 0,5: la quota che la Coverage meta aveva nell'Offesa (tolta)
 /** I pesi delle aree con il Meta a sé, dai pesi del tipo di team. */
 export function withMetaWeight(table: Record<BaseArea, number>): Record<VoteArea, number> {
   return {
@@ -124,8 +124,8 @@ export const NATDEX_OU_META_WEIGHTS: Record<Exclude<Archetype, 'doubles'>, Recor
   balance: { defense: 25, strength: 20, speed: 20, meta: 35 },
   // 2026-11-29 (utente): 35 / 15 / 15 invece di 40 / 15 / 10. Coi pesi di prima lo stesso team di muri prendeva 6–8 punti
   // in più appena letto Semi-stall o Stall invece di Balance; così 4–5, e i Semi-stall da torneo restano sopra 80
-  semiStall: { defense: 35, strength: 15, speed: 15, meta: 35 },
-  stall: { defense: 35, strength: 15, speed: 15, meta: 35 },
+  semiStall: { defense: 40, strength: 10, speed: 15, meta: 35 }, // 2026-12-18, era 35 / 15
+  stall: { defense: 40, strength: 10, speed: 15, meta: 35 }, // 2026-12-18, era 35 / 15
 };
 
 /**

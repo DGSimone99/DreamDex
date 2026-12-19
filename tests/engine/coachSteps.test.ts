@@ -14,9 +14,9 @@ const move = (index: number, gain: number, solves: string[], reduces: string[] =
 
 describe('columnOf', () => {
   it('colonna della mappa per categoria', () => {
-    // Le minacce del meta: chi nessuno regge in Difesa, chi nessuno manda KO in Offesa; le Regole da sole
+    // Le minacce del meta: in Difesa; le Regole da sole
     for (const c of ['defense', 'meta'] as const) expect(columnOf(c)).toBe('defense');
-    for (const c of ['coverage', 'metaHit'] as const) expect(columnOf(c)).toBe('offense');
+    expect(columnOf('coverage')).toBe('offense');
     for (const c of ['roles', 'conditions', 'redundancy'] as const) expect(columnOf(c)).toBe('roles');
     expect(columnOf('rules')).toBe('rules');
   });

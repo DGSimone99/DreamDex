@@ -1,7 +1,8 @@
 import { battleName, battleSpecies, toID } from './dex';
-import { parries, type HeldBy } from './cores';
+import { handledTypes, parries, type HeldBy } from './cores';
 import { enables, teamEnabler, usesCondition, type Condition } from './synergy';
 import type { TeamSet } from './sets';
+import type { TypeKos } from './offense';
 import { REDIRECT_MOVES } from './clashRules';
 import { defensiveMultiplier, TYPES, type TypeName } from './types';
 
@@ -28,8 +29,6 @@ export const CONTROL_CORE_POINTS = 2;
 export const SYNERGY_MIN_ATTACKED = 14;
 /** Debolezze in comune ammesse nel Core di sinergia. */
 export const SYNERGY_MAX_SHARED = 1;
-/** Un membro "attacca" un tipo se manda KO in due colpi il bersaglio di quel tipo dell'Offesa e non gli è debole. */
-const BREAK = 50;
 
 /** `from` para a `to` questi tipi reggendoli davvero (per il disegno: una freccia per verso). */
 interface SynergyParry { from: string; to: string; types: TypeName[] }
@@ -63,13 +62,13 @@ const FAKE_OUT = new Set(['fakeout']);
 const moveOf = (set: TeamSet, ids: ReadonlySet<string>) => set.moves.find(m => ids.has(toID(m)));
 
 /** Le coppie del Core di sinergia, migliori prima (più tipi attaccati, meno debolezze in comune, i nomi). */
-function synergyPairs(team: TeamSet[], held: HeldBy, offense: { members: { hits: { label: string; pct: number }[] }[] }): SynergyCore[] {
+function synergyPairs(team: TeamSet[], held: HeldBy, offense: TypeKos): SynergyCore[] {
   const present = team.filter(set => battleSpecies(set) !== null);
   if (offense.members.length !== present.length) return [];
   const names = present.map(battleName);
   const holds = (i: number, type: TypeName) => !!held.get(type)?.has(names[i]);
   const weak = present.map(set => TYPES.filter(t => defensiveMultiplier(t, set) > 1));
-  const handles = present.map((set, k) => offense.members[k].hits.map(hit => hit.pct >= BREAK && defensiveMultiplier(hit.label as TypeName, set) <= 1));
+  const handles = handledTypes(present, offense);
   const out: SynergyCore[] = [];
   for (let a = 0; a < present.length; a++) {
     for (let b = a + 1; b < present.length; b++) {
@@ -112,7 +111,7 @@ export function controlPairs(team: TeamSet[]): ControlCore[] {
  * I core del doppio che il voto conta: il miglior Core di sinergia e un Core di controllo, scelti in modo che insieme
  * abbiano almeno 3 Pokémon diversi. Se ogni scelta di controllo usa la stessa coppia della sinergia, conta solo la sinergia.
  */
-export function doublesCores(team: TeamSet[], held: HeldBy, offense: { members: { hits: { label: string; pct: number }[] }[] }): { synergy: SynergyCore | null; control: ControlCore | null } {
+export function doublesCores(team: TeamSet[], held: HeldBy, offense: TypeKos): { synergy: SynergyCore | null; control: ControlCore | null } {
   const synergies = synergyPairs(team, held, offense);
   const controls = controlPairs(team);
   const apart = (s: SynergyCore, c: ControlCore) => new Set([...s.members, ...c.members]).size >= 3;

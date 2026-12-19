@@ -4,6 +4,7 @@ import type { PctRange } from './damage';
 import type { EngineData } from './data';
 import { battleName, toID } from './dex';
 import { ownersOf } from './needs';
+import type { KoBand } from './offense';
 import { summarizeTeam } from './overviewSummary';
 import { ratingThreats, type TeamRating } from './rating';
 import { LEVEL_KEYS, type LevelKey } from './roleLevels';
@@ -32,7 +33,7 @@ export type CellState = 'ok' | 'minor' | 'bad';
 export interface TypeCell {
   type: string; defense: CellState; offense: CellState; defenseNote: string; offenseNote: string; resist: number;
   offenseLevel: number; defenseLevel: number;
-  hits: { species: string; move: string | null; pct: number; range?: PctRange | null }[];
+  hits: { species: string; move: string | null; pct: number; ko: KoBand | null; range?: PctRange | null }[];
   members: { species: string; mult: number; pct: number | null; range?: PctRange | null }[];
 }
 /** soft: una mancanza che non toglie punti (team con meno di 6 membri). I minori non si mostrano più (2026-11-22, utente). */
@@ -57,23 +58,19 @@ export function speedItem(set: TeamSet): string | undefined {
 interface ThreatPod { species: string; usage: number }
 
 /**
- * Perché una minaccia del meta è gestita male, da un lato: `side` dice dove (Difesa: chi la regge, Offesa: chi la manda
- * KO in due colpi), `by` chi lo fa (vuoto: nessuno; uno solo: lo fa solo lui).
+ * Perché una minaccia del meta è gestita male: `side` dice dove (oggi solo la Difesa: chi la regge), `by` chi lo fa
+ * (vuoto: nessuno; uno solo: lo fa solo lui). La Coverage meta dell'Offesa è stata tolta (2026-12-18).
  */
-interface ThreatReason { side: 'defense' | 'offense'; by: string[] }
+interface ThreatReason { side: 'defense'; by: string[] }
 /**
- * Una minaccia della carta "Minacce del meta" della Panoramica. `status`: 'open' (scoperta: nessuno la regge o nessuno la
- * manda KO in due colpi) o 'thin' (a fatica: lo fa un membro solo). `reasons`: i lati che la rendono tale, dal peggiore;
- * il primo decide dove porta il clic (`side`).
+ * Una minaccia della carta "Minacce del meta" della Panoramica. `status`: 'open' (scoperta: nessuno la regge) o 'thin'
+ * (a fatica: la regge un membro solo). `reasons`: la ragione; `side` dove porta il clic.
  */
-export interface MetaThreat { species: string; usage: number; status: 'open' | 'thin'; side: 'defense' | 'offense'; reasons: ThreatReason[] }
+export interface MetaThreat { species: string; usage: number; status: 'open' | 'thin'; side: 'defense'; reasons: ThreatReason[] }
 
 /** Difesa: chi regge del tutto il colpo migliore della minaccia (la regola di metaThreats e del Coaching). */
 const defenseHandlers = (row: { heldBy: { species: string; partial: boolean }[] }): string[] =>
   row.heldBy.filter(h => !h.partial).map(h => h.species);
-/** Offesa: chi manda il Pokémon del meta KO in due colpi (la regola di metaThreats). */
-const offenseHandlers = (row: { coveredBy: { species: string }[] }): string[] =>
-  [...new Set(row.coveredBy.map(c => c.species))];
 
 /**
  * L'ordine di Coverage meta (prima le minacce coperte peggio), con la regola delle carte della Panoramica (metaThreats) su un lato solo: prima
@@ -90,44 +87,29 @@ export const byUsage = <R extends { species: string; weight: number }>(rows: rea
   [...rows].sort((a, b) => b.weight - a.weight || a.species.localeCompare(b.species));
 
 /**
- * Le minacce del meta che il team gestisce peggio, dai dati del voto (Coverage meta della Difesa e dell'Offesa).
+ * Le minacce del meta che il team gestisce peggio, dai dati del voto (Coverage meta della Difesa).
  *
- * Regola: in Difesa una minaccia è scoperta se nessun membro regge del tutto il suo colpo migliore (`heldBy` senza
- * `partial`, la stessa regola del Coaching e della scheda), a fatica se lo regge uno solo; in Offesa è scoperta se
- * nessuno la manda KO in due colpi (`coveredBy` vuoto, i buchi della Coverage meta), a fatica se lo fa uno solo. Un
- * Pokémon che compare in tutti e due i lati è una minaccia sola con le due ragioni (prima la peggiore; a parità la
- * Difesa). Ordine: prima le scoperte, poi quelle a fatica; dentro, prima chi è scoperta su tutti e due i lati, poi la
- * più usata nel meta, poi il nome. Vuota senza meta.
+ * Regola: una minaccia è scoperta se nessun membro regge del tutto il suo colpo migliore (`heldBy` senza `partial`, la
+ * stessa regola del Coaching e della scheda), a fatica se lo regge uno solo. Ordine: prima le scoperte, poi quelle a
+ * fatica; dentro, la più usata nel meta, poi il nome. Vuota senza meta.
  */
 export function metaThreats(rating: TeamRating, data: EngineData): MetaThreat[] {
-  const bySpecies = new Map<string, ThreatReason[]>();
-  const add = (species: string, reason: ThreatReason) => bySpecies.set(species, [...(bySpecies.get(species) ?? []), reason]);
+  const list: MetaThreat[] = [];
   for (const row of rating.defense.coverageMeta?.rows ?? []) {
     const by = defenseHandlers(row);
-    if (by.length <= 1) add(row.species, { side: 'defense', by });
+    if (by.length > 1) continue;
+    list.push({ species: row.species, usage: usageOf(data.stats, row.species), status: by.length ? 'thin' : 'open', side: 'defense', reasons: [{ side: 'defense', by }] });
   }
-  for (const row of rating.offense.coverageMeta?.rows ?? []) {
-    const by = offenseHandlers(row);
-    if (by.length <= 1) add(row.species, { side: 'offense', by });
-  }
-  const list = [...bySpecies].map(([species, found]) => {
-    // La ragione peggiore per prima (nessuno prima di uno solo); a parità la Difesa, che viene prima nella mappa
-    const reasons = [...found].sort((a, b) => a.by.length - b.by.length);
-    return { species, usage: usageOf(data.stats, species), status: reasons[0].by.length ? 'thin' as const : 'open' as const, side: reasons[0].side, reasons };
-  });
-  const openSides = (x: MetaThreat) => x.reasons.filter(r => !r.by.length).length;
-  return list.sort((a, b) => Number(a.status === 'thin') - Number(b.status === 'thin') || openSides(b) - openSides(a) || b.usage - a.usage || a.species.localeCompare(b.species));
+  return list.sort((a, b) => Number(a.status === 'thin') - Number(b.status === 'thin') || b.usage - a.usage || a.species.localeCompare(b.species));
 }
 /**
  * Un Pokémon del meta contro il tuo team, per il blocco "Contro il tuo team" della scheda Meta: le stesse righe e le
- * stesse regole di `metaThreats` (Difesa: chi regge del tutto il suo colpo migliore; Offesa: chi lo manda KO in due
- * colpi), niente calcoli nuovi. `defense` / `offense`: i membri, o null se il Pokémon non è fra le righe di quel lato
- * (le righe dell'Offesa sono una per combinazione di tipi: chi non la rappresenta non c'è). `status` come le carte
- * della Panoramica: 'open' se un lato ha nessuno, 'thin' se ne ha uno solo, altrimenti 'held'.
+ * stesse regole di `metaThreats` (chi regge del tutto il suo colpo migliore), niente calcoli nuovi. `defense`: i membri.
+ * `status` come le carte della Panoramica: 'open' se nessuno, 'thin' se uno solo, altrimenti 'held'.
  * `own`: è un tuo membro; allora le righe dicono come se la cava il RESTO del team contro una copia avversaria (il
  * membro stesso è tolto dai conti). Null se non è in nessuna riga (meta spento, niente statistiche, fuori dai bersagli).
  */
-export interface MetaVersus { defense: string[] | null; offense: string[] | null; status: 'open' | 'thin' | 'held'; own: boolean }
+export interface MetaVersus { defense: string[]; status: 'open' | 'thin' | 'held'; own: boolean }
 
 export function metaVersus(rating: TeamRating | null, species: string, team: TeamSet[]): MetaVersus | null {
   if (!rating) return null;
@@ -135,13 +117,10 @@ export function metaVersus(rating: TeamRating | null, species: string, team: Tea
   const own = team.some(set => toID(battleName(set)) === id || toID(set.species) === id);
   const rest = (names: string[]) => [...new Set(names)].filter(name => !own || toID(name) !== id);
   const def = rating.defense.coverageMeta?.rows.find(row => toID(row.species) === id);
-  const off = rating.offense.coverageMeta?.rows.find(row => toID(row.species) === id);
-  if (!def && !off) return null;
-  const defense = def ? rest(def.heldBy.filter(h => !h.partial).map(h => h.species)) : null;
-  const offense = off ? rest(off.coveredBy.map(c => c.species)) : null;
-  const counts = [defense, offense].filter((x): x is string[] => x !== null).map(x => x.length);
-  const status = counts.some(n => n === 0) ? 'open' : counts.some(n => n === 1) ? 'thin' : 'held';
-  return { defense, offense, status, own };
+  if (!def) return null;
+  const defense = rest(def.heldBy.filter(h => !h.partial).map(h => h.species));
+  const status = defense.length === 0 ? 'open' : defense.length === 1 ? 'thin' : 'held';
+  return { defense, status, own };
 }
 
 export interface DashboardData {
@@ -178,7 +157,7 @@ export function dashboardData(team: TeamSet[], analysis: TeamAnalysis, rating: T
       resist: row.heldBy.length,
       offenseLevel: off?.level ?? 0,
       defenseLevel: row.level,
-      hits: (off?.best ?? []).map(b => ({ species: b.species, move: b.move, pct: b.pct, range: b.range })),
+      hits: (off?.best ?? []).map(b => ({ species: b.species, move: b.move, pct: b.pct, ko: b.ko, range: b.range })),
       members: team.map((set, m) => {
         const species = battleName(set);
         const typed = rating.defense.typed.find(x => x.species === species);

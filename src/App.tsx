@@ -339,7 +339,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
         <TabPanel id="meta" active={shownTab}>
           {metaOpened && booted && <MetaTab team={team} data={rated} rating={rating}
             onCoverage={(side, species) => {
-              setAnalysisJump(j => ({ view: side === 'defense' ? 'defense' : 'strength', sub: 'coverageMeta', focus: { kind: 'threat', side, species }, nonce: (j?.nonce ?? 0) + 1 }));
+              setAnalysisJump(j => ({ view: 'defense', sub: 'coverageMeta', focus: { kind: 'threat', side, species }, nonce: (j?.nonce ?? 0) + 1 }));
               setTab('analysis');
             }}
             onMetaThreat={species => {

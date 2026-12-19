@@ -21,7 +21,7 @@ const rating = () => rateTeam(team, { ...fixtureData, formatId: 'natdexdoubles' 
 const heads = () => [...within(screen.getByRole('tabpanel')).getByRole('table').querySelectorAll('thead th[aria-label]')].map(th => th.getAttribute('aria-label'));
 const byUsage = <R extends { species: string; weight: number }>(rows: R[]) => [...rows].sort((a, b) => b.weight - a.weight || a.species.localeCompare(b.species));
 
-async function openMeta(area: 'strength' | 'defense') {
+async function openMeta(area: 'defense') {
   const user = userEvent.setup();
   const r = rating();
   renderIt(<AreaView rating={r} area={area} team={team} analysis={analysis} problems={[]} />);
@@ -30,30 +30,13 @@ async function openMeta(area: 'strength' | 'defense') {
 }
 
 describe('Coverage meta: un ordine solo, prima le minacce coperte peggio', () => {
-  for (const area of ['strength', 'defense'] as const) {
-    const label = area === 'strength' ? 'Offesa' : 'Difesa';
-    it.skip(`${label}: niente scelta dell'ordine; la prima pagina parte dalle meno coperte`, async () => {
-      const { r } = await openMeta(area);
-      expect(screen.queryByRole('group', { name: 'Ordine' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Uso' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Minaccia' })).toBeNull();
-      const meta = area === 'strength' ? r.offense.coverageMeta! : r.defense.coverageMeta!;
-      const count = area === 'strength'
-        ? (row: { cells?: { pct: number }[] }) => (row.cells ?? []).filter(c => c.pct >= 50).length
-        : (row: { heldBy: { partial?: boolean }[] }) => row.heldBy.filter(h => !h.partial).length;
-      const rows = meta.rows as unknown as ({ species: string; weight: number } & Parameters<typeof count>[0])[];
-      expect(heads()).toEqual(byThreat(rows, row => count(row as never)).slice(0, 8).map(row => row.species));
-    });
-  }
-
-  it.skip('aperta da una minaccia (Evidenziato): la sua colonna per prima', async () => {
-    const r = rating();
-    const rows = r.offense.coverageMeta!.rows;
-    const species = byUsage(rows).at(-1)!.species;
-    renderIt(<AreaView rating={r} area="strength" team={team} analysis={analysis} problems={[]}
-      picked="coverageMeta" initialFocus={{ kind: 'threat', side: 'offense', species }} />);
-    expect(heads()[0]).toBe(species);
-    expect(screen.getByText(`Evidenziato: ${species}`)).toBeInTheDocument();
+  it.skip("Difesa: niente scelta dell'ordine; la prima pagina parte dalle meno coperte", async () => {
+    const { r } = await openMeta('defense');
+    expect(screen.queryByRole('group', { name: 'Ordine' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Uso' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Minaccia' })).toBeNull();
+    const rows = r.defense.coverageMeta!.rows;
+    expect(heads()).toEqual(byThreat(rows, row => row.heldBy.filter(h => !h.partial).length).slice(0, 8).map(row => row.species));
   });
 });
 
@@ -79,14 +62,9 @@ describe('Riga riassuntiva per i lettori di schermo prima delle griglie', () => 
       new RegExp(`^${names.length ? `Non retti: ${names.join(', ')}` : 'Ogni tipo è retto da almeno un membro'}`));
   });
 
-  it.skip('Coverage meta: chi nessuno manda KO in due colpi (Offesa), chi nessuno regge (Difesa), di tutte le pagine', async () => {
+  it.skip('Coverage meta della Difesa: chi nessuno regge, di tutte le pagine', async () => {
     const r = rating();
     const list = (rows: { species: string; weight: number }[]) => byUsage(rows).map(row => row.species).join(', ');
-    const { unmount } = renderIt(<AreaView rating={r} area="strength" team={team} analysis={analysis} problems={[]} picked="coverageMeta" />);
-    const offOpen = r.offense.coverageMeta!.rows.filter(row => !(row.cells ?? []).some(c => c.pct >= 50));
-    expect(screen.getByRole('table', { name: 'Offesa: Coverage meta' })).toHaveAccessibleDescription(offOpen.length
-      ? `Nessuno li manda KO in due colpi: ${list(offOpen)}` : 'Ogni Pokémon del meta va KO in due colpi con almeno un membro');
-    unmount();
     renderIt(<AreaView rating={r} area="defense" team={team} analysis={analysis} problems={[]} picked="coverageMeta" />);
     const defOpen = r.defense.coverageMeta!.rows.filter(row => !row.heldBy.some(h => !h.partial));
     expect(defOpen.length).toBeGreaterThan(0);

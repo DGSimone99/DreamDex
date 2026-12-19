@@ -31,7 +31,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
   team: TeamSet[];
   data?: EngineData;
   rating?: TeamRating | null;
-  onCoverage?: (side: 'defense' | 'offense', species: string) => void;
+  onCoverage?: (side: 'defense', species: string) => void;
   /** Dove il Meta è un'area a sé (`rating.breakthrough`): "Contro il tuo team" porta alla scheda Meta dell'Analisi su questo Pokémon, al posto della Coverage meta. */
   onMetaThreat?: (species: string) => void;
   onCollapseTeam?: () => void;
@@ -69,7 +69,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
   const sheetModal = small && sheetOpen && !!profile;
   useSheet(sheetModal, section, '.sheet-scrim, .meta-back, .meta-profile', closeSheet);
   // Dalla scheda alla Coverage meta: la finestra si chiude subito (la sezione cambia)
-  const toCoverage = onCoverage && ((side: 'defense' | 'offense', species: string) => {
+  const toCoverage = onCoverage && ((side: 'defense', species: string) => {
     if (sheetModal) sheet.drop();
     onCoverage(side, species);
   });

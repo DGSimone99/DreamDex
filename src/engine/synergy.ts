@@ -325,12 +325,6 @@ const MITIGATIONS: Partial<Record<Condition, { type: TypeName; groundedOnly: boo
   mistyterrain: { type: 'Dragon', groundedOnly: true },
 };
 
-function isGrounded(set: TeamSet): boolean {
-  const species = battleSpecies(set);
-  return !(species?.types as readonly string[] | undefined)?.includes('Flying')
-    && toID(battleAbility(set)) !== 'levitate' && toID(set.item) !== 'airballoon';
-}
-
 export interface WeatherMitigation {
   condition: Condition;
   /** Chi porta la condizione, es. "Ninetales (Drought)". */
@@ -348,7 +342,7 @@ export function weatherMitigations(team: TeamSet[]): WeatherMitigation[] {
     seen.add(e.condition);
     const members = team
       .filter(m => !isPrimal(e) || m === enabler)
-      .filter(m => !effect.groundedOnly || isGrounded(m))
+      .filter(m => !effect.groundedOnly || grounded(m))
       .map(m => ({ species: battleName(m), from: defensiveMultiplier(effect.type, m) }))
       .filter(m => m.from > 1)
       .map(m => ({ ...m, to: m.from / 2 }));

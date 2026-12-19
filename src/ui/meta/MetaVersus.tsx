@@ -17,10 +17,9 @@ const VS_SPRITE = 28;
  * gli stessi dati e le stesse parole della Coverage meta e delle minacce della Panoramica (`metaVersus`). In testa
  * l'etichetta e una targhetta inclinata: "scoperta" (rossa, un lato senza nessuno), "a fatica" (gialla, uno solo),
  * "gestito" (verde); per un tuo membro "nel tuo team" (ciano) e una riga che dice che i conti sono del resto del team.
- * Poi le righe dello scudo (chi lo regge) e della spada (chi lo manda KO in due colpi), con le sprite dei membri e il
- * conto colorato (0 rosso, 1 giallo, 2+ verde); un lato che non ha la riga (l'Offesa ha un bersaglio per combinazione di
- * tipi) non c'è, e nemmeno il suo link. I link aprono la Coverage meta di quell'area con la minaccia accesa; dove il Meta è
- * un'area a sé (`onMeta`) un link solo, alla scheda Meta dell'Analisi su questo Pokémon.
+ * Poi la riga dello scudo (chi lo regge), con le sprite dei membri e il conto colorato (0 rosso, 1 giallo, 2+ verde). Il
+ * link apre la Coverage meta della Difesa con la minaccia accesa; dove il Meta è un'area a sé (`onMeta`) la scheda Meta
+ * dell'Analisi su questo Pokémon.
  * Col Meta a sé (`row`, la riga della prova di sfondamento) i conti sono quelli del voto: il punteggio della minaccia col
  * colore delle soglie del voto, quanto ti costa e la giocata migliore in piccolo (BreakVersus).
  */
@@ -31,7 +30,7 @@ export function MetaVersus({ name, versus, row, team = [], onCoverage, onMeta }:
   row?: BreakRow | null;
   /** Il team, per la sprite dei membri della giocata col loro strumento (le mega). */
   team?: TeamSet[];
-  onCoverage: (side: 'defense' | 'offense') => void;
+  onCoverage: (side: 'defense') => void;
   onMeta?: () => void;
 }) {
   const t = useT();
@@ -42,14 +41,12 @@ export function MetaVersus({ name, versus, row, team = [], onCoverage, onMeta }:
     : versus.status === 'open' ? { cls: 'open', word: t('dash.threatOpen') }
       : versus.status === 'thin' ? { cls: 'thin', word: t('dash.threatThin') }
         : { cls: 'held', word: t('meta.vsHeld') };
-  const line = (side: 'defense' | 'offense', who: string[]) => {
-    const label = side === 'defense'
-      ? t(who.length > 1 ? 'meta.vsHoldsMany' : 'meta.vsHolds')
-      : t(who.length > 1 ? 'meta.vsKosMany' : 'meta.vsKos');
+  const line = (who: string[]) => {
+    const label = t(who.length > 1 ? 'meta.vsHoldsMany' : 'meta.vsHolds');
     const level = who.length === 0 ? 'open' : who.length === 1 ? 'thin' : 'held';
     return (
-      <li className={`mvs-row ${side}`}>
-        <Icon name={side === 'defense' ? 'shield' : 'sword'} />
+      <li className="mvs-row defense">
+        <Icon name="shield" />
         <span className="mvs-who">
           {who.length === 0
             ? <b className="mvs-none">{t('meta.vsNobody')}</b>
@@ -73,8 +70,7 @@ export function MetaVersus({ name, versus, row, team = [], onCoverage, onMeta }:
       </div>
       {versus.own && <p className="mvs-note">{t('meta.vsOwnNote', { name })}</p>}
       <ul className="mvs-rows">
-        {versus.defense && line('defense', versus.defense)}
-        {versus.offense && line('offense', versus.offense)}
+        {line(versus.defense)}
       </ul>
       <div className="mvs-links">
         {onMeta && (
@@ -82,14 +78,9 @@ export function MetaVersus({ name, versus, row, team = [], onCoverage, onMeta }:
             {t('meta.vsMeta')}<Icon name="next" />
           </button>
         )}
-        {!onMeta && versus.defense && (
+        {!onMeta && (
           <button type="button" className="dash-link" onClick={() => onCoverage('defense')} aria-label={t('meta.vsDefenseSr', { name })}>
             {t('meta.vsDefense')}<Icon name="next" />
-          </button>
-        )}
-        {!onMeta && versus.offense && (
-          <button type="button" className="dash-link" onClick={() => onCoverage('offense')} aria-label={t('meta.vsOffenseSr', { name })}>
-            {t(versus.defense ? 'meta.vsOffense' : 'meta.vsOffenseAlone')}<Icon name="next" />
           </button>
         )}
       </div>

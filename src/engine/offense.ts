@@ -1,15 +1,15 @@
 import { usesMeta } from './analysis';
 import { teamFieldSources, type FieldSource } from './partner';
-import { coverageTargets, META_DEPTH, teamCoverage, type CoverageRow } from './coverage';
+import { coverageTargets } from './coverage';
 import { bestHit, hasZMove, hitRange, setKey, type FieldCondition, type Hit, type HitOptions, type PctRange, type Target, recordingHits } from './damage';
 import type { EngineData } from './data';
 import { defenderPanel, isDefensiveSet } from './defenders';
 // Import circolare con defense.ts: si usano solo funzioni, chiamate dopo il caricamento
 import { firstHitShare } from './defense';
-import { battleAbility, battleSpecies, dex, getMove, toID } from './dex';
+import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import { teraAllowedIn } from './formats';
-import { metaIsSeparate, hitRules, rulesOf } from './formatRules';
-import { attackStyle } from './roles';
+import { hitRules, rulesOf } from './formatRules';
+import { afterSwitch, better, EPS, planPlays, type Play, type Plays } from './offensePlan';
 import { mostCommonSet, type TeamSet } from './sets';
 import { setupBoosts } from './setupBoosts';
 import { topThreats } from './stats';
@@ -35,39 +35,21 @@ const REFERENCE_SCAN = 40;
 const isChoiceItem = (item: string | undefined): boolean => toID(item ?? '').startsWith('choice');
 /** Resta su una mossa: uno strumento Scelta o Gorilla Tactics. */
 const isLocked = (set: TeamSet): boolean => isChoiceItem(set.item) || toID(battleAbility(set)) === 'gorillatactics';
-/** Una mossa che chiede di uscire e rientrare costa un turno in più: il danno x (un KO è un KO, al massimo 1) vale x / (1 + x). */
-const afterSwitch = (x: number): number => { const hit = Math.min(1, Math.max(0, x)); return hit / (1 + hit); };
 /** Solo per i Ruoli (wallbreaker, sweeper): il vecchio valore del membro, Potenza e Wallbreaking 50 e 35. */
 const ROLES_WEIGHTS = { power: 0.5, wallbreaking: 0.35 };
 
 /**
- * Offesa del team: il pacchetto dei tipi 50% e la Coverage del meta 50% (2026-11-13, era 70/30: il meta è quello che si
- * incontra davvero); senza meta il pacchetto vale tutto.
- * Il pacchetto ha preso il posto di Potenza e Coverage tipi, che misuravano quasi la stessa cosa sugli stessi bersagli.
- */
-export const OFFENSE_SHARES = { types: 0.5, meta: 0.5 };
-/** Le quote dell'Offesa nel formato: col Meta a sé (formatRules.ts metaIsSeparate) solo i tipi. */
-export const offenseSharesOf = (data: EngineData): { types: number; meta: number } => (metaIsSeparate(data) ? { types: 1, meta: 0 } : OFFENSE_SHARES);
-/**
- * Il credito di un colpo è il suo danno vero (quota dei PS, al massimo 1), ma solo dal KO in due colpi: sotto il 50% vale 0.
- * 50% vale 0,5, 80% vale 0,8, l'OHKO 1. Uguale nella Coverage del meta (2026-11-15, era: dal 33% in linea fino all'OHKO,
- * 50% valeva 0,25): su 535 team National Dex OU separa meglio i team da torneo dai medi e dai brutti.
- */
-export const CREDIT_FLOOR = 0.5;
-/**
- * Per ogni tipo, il 1°, 2° e 3° membro che lo colpisce meglio valgono 70, 20 e 10%, come nella Coverage del meta
- * (2026-11-15, era 50/30/20): una regola sola per le due schede, e più team da torneo arrivano alla S.
+ * Per ogni tipo, il 1°, 2° e 3° membro che lo colpisce meglio valgono 70, 20 e 10%
+ * (2026-11-15, era 50/30/20): così più team da torneo arrivano alla S.
  */
 export const OFFENSE_DEPTH = [0.7, 0.2, 0.1];
-/** Un colpo è forte dai due terzi dei PS (le caselle verdi piene della Coverage tipi); sotto, dal 50%, conta come medio. */
+/** Un colpo è forte dai due terzi dei PS (le caselle verdi piene della Coverage tipi); sotto, se conta, è medio. */
 export const STRONG_CREDIT = 2 / 3;
-/** Un tipo è scoperto se nessun membro lo manda KO in due colpi (danno sotto il 50%): un problema grave del Coaching. */
-export const HOLE_HIT = TWO_HIT;
-/**
- * Il setup costa un turno libero e ripaga dal terzo turno: in tre turni un +2 fa quattro colpi invece di tre, e se il membro
- * esce perde il potenziamento. Nell'Offesa entra un terzo del guadagno dopo una danza, per ogni setup (+1 e +2 allo stesso modo).
- */
-export const SETUP_SHARE = 1 / 3;
+/** In quanti colpi va KO il bersaglio: uno, due, o null (di più). Lo dice il credito della giocata, la stessa regola del voto. */
+export type KoBand = 'ohko' | 'two';
+const koOf = (credit: number): KoBand | null => (credit >= 1 - EPS ? 'ohko' : credit > 0 ? 'two' : null);
+/** Dopo una danza: in quanti colpi ancora (quanto può fare, il turno della danza non conta). Solo da mostrare. */
+const koAfter = (x: number): KoBand | null => (x >= 1 ? 'ohko' : x >= TWO_HIT ? 'two' : null);
 /** I Ruoli (wallbreaker, sweeper) tengono il setup a tre quarti: le loro soglie sono tarate su questo. */
 export const ROLES_SETUP_SHARE = 0.75;
 /**
@@ -75,58 +57,26 @@ export const ROLES_SETUP_SHARE = 0.75;
  * L'Offesa non li usa più: il pacchetto pesa i membri per bersaglio (OFFENSE_DEPTH).
  */
 const RANK_WEIGHTS = [1, 1, 1, 1, 1, 1].map(w => w / 6);
-/** Tera e mosse Z si usano una volta a partita: nel voto entra un quarto di quello che aggiungono. */
+/** Tera e mosse Z si usano una volta a partita: nel Meta e nei Ruoli entra un quarto di quello che aggiungono (l'Offesa li gioca nei due turni). */
 export const ONE_USE_SHARE = 0.25;
-
-/** Il credito di un colpo da x (quota dei PS del bersaglio): 0 sotto il 50%, poi il danno stesso fino a 1 con l'OHKO. */
-export function offenseCredit(x: number): number {
-  return x >= CREDIT_FLOOR ? Math.min(1, x) : 0;
-}
-
-/**
- * Il logoramento (2026-12-03, utente: stall e semi-stall vincono quanto gli altri ma l'Offesa li dava a zero): veleno,
- * scottatura, Leech Seed, Salt Cure, danno fisso e trappole in WEAR_TURNS turni contano come un colpo che la manda KO in
- * quei turni. Il credito è quello di offenseCredit sul danno ogni due turni: 0,5 chi la manda KO in 6 turni, come un 2HKO.
- * Banco ladder: stall alto 65,2 → 67,6, 49 team su e nessuno giù, torneo 82,2 → 82,4.
- */
-export const WEAR_TURNS = 6;
-/** Le mosse che colpiscono ogni turno senza contare sulla statistica d'attacco: le trappole e Salt Cure (oltre al danno fisso). */
-const WEAR_HITS = ['infestation', 'magmastorm', 'whirlpool', 'firespin', 'sandtomb', 'saltcure'];
-/** Il credito del logoramento del set sul bersaglio (0 senza mosse che logorano). */
-export function wearCredit(set: TeamSet, target: Target): number {
-  const ids = set.moves.map(m => toID(m));
-  const types = target.types ?? [...(battleSpecies(target)?.types ?? [])];
-  const has = (type: string) => types.includes(type);
-  const hits = set.moves.filter(m => { const move = dex.moves.get(m); return move.exists && (!!move.damage || WEAR_HITS.includes(move.id)); });
-  const fixed = hits.length ? (bestHit({ ...set, moves: hits }, target)?.expected ?? 0) : 0;
-  const poisons = toID(battleAbility(set)) === 'corrosion' || (!has('Poison') && !has('Steel'));
-  const toxic = ids.includes('toxic') && poisons ? 0.9 : ids.includes('toxicspikes') && poisons ? 1 : 0;
-  const burn = !toxic && ids.includes('willowisp') && !has('Fire') ? 0.85 : 0;
-  const seed = ids.includes('leechseed') && !has('Grass') ? 0.9 : 0;
-  const salt = ids.includes('saltcure') ? (has('Water') || has('Steel') ? 1 / 4 : 1 / 8) : 0;
-  if (!toxic && !burn && !seed && !fixed && !salt) return 0;
-  // Un turno per mettere lo stato e uno per Leech Seed; negli altri colpisce col danno fisso
-  const busy = (toxic || burn ? 1 : 0) + (seed ? 1 : 0);
-  let total = Math.max(0, WEAR_TURNS - busy) * fixed;
-  for (let turn = 1; turn <= WEAR_TURNS; turn++) {
-    total += toxic * Math.min(15, turn) / 16 + burn / 16 + salt + (turn >= 2 ? seed / 8 : 0);
-  }
-  // Il recupero del bersaglio a ogni turno
-  if (['leftovers', 'blacksludge'].includes(toID(target.item))) total -= WEAR_TURNS / 16;
-  return offenseCredit(total / (WEAR_TURNS / 2));
-}
-
-/** Il colpo di un membro su uno dei 18 Pokémon medi: danno (con un terzo del setup e un quarto di Tera/Z) e credito. */
+/** Il colpo di un membro su uno dei 18 Pokémon medi: danno del colpo semplice e credito della giocata migliore. */
 export interface TargetHit {
   /** Il tipo del bersaglio. */
   label: string;
-  /** La mossa migliore senza setup né Tera/Z (null se nessuna lo colpisce). */
+  /** Il colpo che apre la giocata del voto: la mossa (null se nessuna lo colpisce), il danno % arrotondato in basso, al massimo 100. */
   move: string | null;
-  /** Danno % arrotondato in basso, al massimo 100. */
   pct: number;
-  /** 0–1. */
+  /** 0–1: la giocata migliore nei primi due turni. */
   credit: number;
-  /** Danno % del colpo semplice (senza setup né Tera/Z), dopo una danza (null senza setup) e con Tera/Z (null senza): per la Generale. */
+  /**
+   * In quanti colpi va KO: `vote` con la giocata del voto (danza, Tera/Z e campo dei compagni compresi), `base` senza danza né
+   * Tera/Z, `plain` anche senza il campo dei compagni, `once` con Tera/Z, `setup` e `combo` contando i colpi dopo la danza.
+   */
+  ko: Record<'vote' | 'base' | 'plain' | 'once' | 'setup' | 'combo', KoBand | null>;
+  /** La mossa del colpo semplice, e quella della giocata base (col campo dei compagni). */
+  plainMove: string | null;
+  baseMove: string | null;
+  /** Danno % del colpo semplice (senza setup, Tera/Z né campo dei compagni), dopo una danza (null senza setup) e con Tera/Z (null senza). */
   plainPct: number;
   setupPct: number | null;
   oncePct: number | null;
@@ -141,8 +91,7 @@ export interface TargetHit {
   /**
    * La forbice dei tiri (da minimo a massimo, in % dei PS, anche oltre 100) del colpo vero dietro ogni numero: `range` di
    * `pct`, poi semplice, dopo una danza, con Tera/Z, col meteo/campo del team, e danza + meteo insieme. Null senza quel
-   * colpo e quando il numero non è un colpo solo (media col meteo di un compagno, setup o Tera/Z a quota, precisione sotto
-   * 100, Multiscale, sconto di Band/Specs: hitRange): allora si mostra il numero solo. Il voto usa i danni medi.
+   * colpo e quando il numero non è un colpo solo (precisione sotto 100, Multiscale, sconto di Band/Specs: hitRange): allora si mostra il numero solo. Il voto usa i danni medi.
    */
   range: PctRange | null;
   plainRange: PctRange | null;
@@ -152,6 +101,9 @@ export interface TargetHit {
   comboRange: PctRange | null;
 }
 
+/** Quello che serve ai core: per ogni membro, quali tipi manda KO con la giocata base. */
+export interface TypeKos { members: { hits: { label: string; ko: Pick<TargetHit['ko'], 'base'> }[] }[] }
+
 export interface MemberOffense {
   species: string;
   /** La mossa più spesso migliore contro i 18 Pokémon medi; null senza mosse d'attacco. */
@@ -160,7 +112,7 @@ export interface MemberOffense {
   setupMove: string | null;
   /** Tera o mossa Z del membro (una volta a partita), null se non ne ha. */
   oneUse: { kind: 'tera' | 'z'; name: string } | null;
-  /** 0–100: la media dei crediti sui 18 Pokémon medi, setup (un terzo) e Tera/Z (un quarto) compresi. */
+  /** 0–100: la media dei crediti sui 18 Pokémon medi (la giocata migliore nei primi due turni, setup e Tera/Z compresi). */
   value: number;
   /** Punti di `value` che vengono dal setup. */
   setupGain: number;
@@ -168,58 +120,34 @@ export interface MemberOffense {
   oneUseGain: number;
   /** I 18 bersagli, nell'ordine di `coverageTargets(data, 'types')`. */
   hits: TargetHit[];
-  /** Quota (0–100) dei bersagli del meta che il membro manda KO in due colpi da solo (null senza meta). */
-  coverMeta: number | null;
-  /** Quanto il membro porta all'Offesa coi pesi della squadra: 50% `value` + 50% `coverMeta`; senza meta `value`. */
+  /** Quanto il membro porta all'Offesa: `value`. */
   total: number;
 }
 
-/** Un tipo del pacchetto: il livello del team (0–100) e i migliori tre membri che lo mandano KO in due colpi (dal 50%). */
+/** Un tipo del pacchetto: il livello del team (0–100) e i migliori tre membri che lo mandano KO nei primi due turni. */
 interface TypeRow {
   label: string;
   level: number;
-  /** `range`: la forbice dei tiri dietro `pct` (TargetHit.range), null quando `pct` è una media col setup o Tera/Z a quota. */
-  best: { species: string; move: string | null; pct: number; credit: number; range: PctRange | null }[];
-}
-
-interface CoverageDetail {
-  value: number;
-  /** Bersagli che nessuno manda KO in due colpi. */
-  holes: string[];
-  /** Per ogni bersaglio: tipi, Pokémon, peso, quanto è coperto e chi lo copre (con quale mossa). */
-  rows: CoverageRow[];
+  /** `range`: la forbice dei tiri dietro `pct` (TargetHit.range). */
+  best: { species: string; move: string | null; pct: number; credit: number; ko: KoBand | null; range: PctRange | null }[];
 }
 
 export interface TeamOffense {
-  /** Quanti attaccanti fisici, speciali e misti (solo informazione, non entra nel voto). */
-  attackers: { physical: number; special: number; mixed: number };
-  /** Pacchetto 50% + Coverage meta 50% (senza meta il pacchetto). */
+  /** Il pacchetto dei tipi. */
   value: number;
   /** Il pacchetto dei tipi: valore, una riga per tipo, e i buchi (i tipi che nessuno manda KO in due colpi). */
   types: { value: number; rows: TypeRow[]; holes: string[] };
-  /** null senza meta. */
-  coverageMeta: CoverageDetail | null;
-  /** Punti di Offesa finale che vengono dal setup. */
-  setupGain: number;
   setters: { species: string; move: string }[];
   members: MemberOffense[];
-  /** Per ogni membro (ordine di `members`): cosa copre e quanto porta davvero al voto; i `points` sommati fanno `value`. */
+  /** Per ogni membro (ordine di `members`): quanto porta davvero al voto; i `points` sommati fanno `value`. */
   shares: MemberShare[];
-  /** La Coverage meta conta nell'Offesa (no dove il Meta è un'area a sé: lì resta solo come informazione). */
-  metaCounts: boolean;
 }
 
-/** Il membro nella Generale: i tipi per fascia (senza doppioni), i bersagli del meta mandati KO in due colpi, i punti che porta. */
+/** Il membro nella Generale: i punti che porta. */
 export interface MemberShare {
   species: string;
-  /** Su 18: KO in un colpo, forti (dal 66%, senza KO), contano (dal 50%, sotto il 66%). */
-  types: { ohko: number; strong: number; counts: number };
-  /** null senza meta. */
-  meta: { covered: number; total: number } | null;
-  /** Punti di Offesa che porta al team: 50% di quanto porta ai tipi + 50% di quanto porta al meta (senza meta solo i tipi). */
+  /** Punti di Offesa che porta al team. */
   points: number;
-  /** Da dove vengono i punti: la parte dei tipi e quella del meta (0 senza meta), sommate fanno `points`. */
-  parts: { types: number; meta: number };
 }
 
 /**
@@ -263,7 +191,6 @@ export function stepValue(hit: Hit | null): number {
   return hit.expected >= TWO_HIT ? STEP_2HKO : hit.expected >= THREE_HIT ? STEP_3HKO : 0;
 }
 
-
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 /** Dal rapporto col riferimento al punteggio: lineare, il riferimento vale 100 (solo misura dei Ruoli). */
 const toScore = (x: number, full: number) => softScore(x / full);
@@ -278,22 +205,32 @@ export function conditionsOf(set: TeamSet, team: TeamSet[]) {
   return { own: [...new Set(own)], all, moveOnly: all.filter(c => !fromAbility.has(c)) };
 }
 
+/** Gli strumenti che allungano meteo e terreni (8 turni invece di 5). */
+const EXTENDER: Partial<Record<FieldCondition, string>> = {
+  sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock',
+  electricterrain: 'terrainextender', grassyterrain: 'terrainextender', psychicterrain: 'terrainextender', mistyterrain: 'terrainextender',
+};
+/** Meteo e terreni che nel team qualcuno allunga con la roccia (o il Terrain Extender): durano anche al secondo turno. */
+function extendedField(team: TeamSet[]): FieldCondition[] {
+  return (Object.keys(EXTENDER) as FieldCondition[]).filter(c => team.some(member => toID(member.item) === EXTENDER[c]
+    && enables(member).some(l => l.condition === c)));
+}
 const WEATHERS: FieldCondition[] = ['sun', 'rain', 'sand', 'snow'];
+const isWeather = (c: FieldCondition) => WEATHERS.includes(c);
 
-/** Il meteo o il campo del team vale metà del colpo (non è sempre attivo); il resto è il colpo senza. */
-export const FIELD_SHARE = 0.5;
+/** Solo per i Ruoli (il voto gioca il campo turno per turno): il meteo o il campo del team vale metà del colpo (non è sempre attivo); il resto è il colpo senza. */
+const FIELD_SHARE = 0.5;
 /**
  * Un quarto se nel team arriva solo da una mossa (Sunny Day, Rain Dance, Electric Terrain…): costa un turno e dura
  * poco. Prima valeva metà come quello da abilità e una mossa meteo alzava l'Offesa di 1–4 punti (2026-11-09, controllo 2 punto 3.1).
  */
-export const MOVE_FIELD_SHARE = 0.25;
+const MOVE_FIELD_SHARE = 0.25;
 
 /**
  * Le combinazioni di campo che il team può dare al membro, oltre alle sue: un meteo e un terreno alla volta
  * (due meteo non stanno insieme). Quelli che il membro porta con la sua abilità restano sempre.
  */
 export function fieldCombos(own: FieldCondition[], all: FieldCondition[]): FieldCondition[][] {
-  const isWeather = (c: FieldCondition) => WEATHERS.includes(c);
   const options = (pick: (c: FieldCondition) => boolean) => {
     const mine = own.filter(pick);
     return mine.length ? [mine] : [[], ...all.filter(pick).map(c => [c])];
@@ -302,8 +239,28 @@ export function fieldCombos(own: FieldCondition[], all: FieldCondition[]): Field
   return combos.filter(c => c.length > own.length);
 }
 
+/**
+ * I campi che il membro può avere addosso quando il team ne porta: il suo meteo, se no uno di quelli dei compagni (due non
+ * stanno insieme), e lo stesso per il terreno.
+ */
+function activeFields(own: FieldCondition[], all: FieldCondition[]): FieldCondition[][] {
+  const pick = (test: (c: FieldCondition) => boolean): FieldCondition[][] => {
+    const mine = own.filter(test);
+    const theirs = all.filter(test);
+    return mine.length || !theirs.length ? [mine] : theirs.map(c => [c]);
+  };
+  return pick(isWeather).flatMap(w => pick(c => !isWeather(c)).map(t => [...w, ...t]));
+}
+
+/** Un colpo da mostrare: la mossa, il danno (al massimo 1) e la forbice dei tiri se è un colpo vero. */
+interface Shown { move: string | null; expected: number; range: PctRange | null }
+
 /** Per ognuno dei 18 bersagli del pacchetto: danno senza niente, dopo una danza e con Tera/Z (al massimo 1), e la mossa migliore. */
 interface PerTarget { plain: number[]; danced: number[] | null; once: number[] | null; moves: (string | null)[];
+  /** Le giocate migliori nei primi due turni (offensePlan.ts) e il credito di quella base senza il campo dei compagni. */
+  plays: Plays[]; alone: number[];
+  /** Il colpo che apre la giocata del voto. */
+  vote: Shown[];
   /** Le forbici dei tiri dei colpi veri dietro `plain`, `danced`, `once`, `team` e `combo` (solo da mostrare). */
   ranges: { plain: (PctRange | null)[]; danced: (PctRange | null)[] | null; once: (PctRange | null)[] | null; team: (PctRange | null)[]; combo: (PctRange | null)[] | null };
   /** Il colpo intero col meteo o il campo del team che fa di più (null se non ce n'è) e quali condizioni lo danno. */
@@ -319,10 +276,8 @@ interface Raw {
   species: string; expected: number; setupMove: string | null; bestMove: string | null;
   /** Con Tera o mossa Z (null se il set non ne ha): danno medio e valore dei colpi contro ogni muro. */
   oneUse: { kind: 'tera' | 'z'; name: string; expected: number; steps: number[] } | null;
-  /** Per ogni muro: valore del colpo migliore e danno (0–1), senza e con il setup. */
-  steps: number[]; hits: number[]; setupSteps: number[] | null; setupHits: number[] | null;
-  /** Danno medio dopo una danza (null senza mossa di potenziamento). */
-  setupExpected: number | null;
+  /** Per ogni muro: valore del colpo migliore, senza e con il setup. */
+  steps: number[]; setupSteps: number[] | null;
   /** Solo nel pacchetto: i 18 bersagli uno per uno. */
   perTarget: PerTarget | null;
 }
@@ -336,7 +291,11 @@ type Measure = 'power' | 'roles';
 function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure): Raw | null {
   const species = battleSpecies(set);
   if (!species) return null;
-  const attacks = set.moves.some(m => (getMove(m)?.category ?? 'Status') !== 'Status');
+  const attackMoves = attacksOf(set);
+  const attacks = attackMoves.length > 0;
+  // Il set con una mossa sola
+  const single = new Map(attackMoves.map((m): [string, TeamSet] => [m, { ...set, moves: [m] }]));
+  const withMove = (m: string): TeamSet => single.get(m)!;
   const conditions = conditionsOf(set, team);
   const { own, all } = conditions;
   const combos = fieldCombos(own, all);
@@ -347,78 +306,104 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   const zOk = hasZMove(set);
   const oneUseVariants = [...(teraOk ? [{ tera: true, z: false }] : []), ...(zOk ? [{ tera: false, z: true }] : [])];
   let known = false;
-  // Chi attacca: il set, o il set con una mossa sola (strumento Scelta, vedi sotto)
-  let attacker = set;
-
-  // Contro un bersaglio: il meteo del team vale metà, un quarto se arriva solo da una mossa (mai sotto il danno senza);
+  // Contro un bersaglio, il colpo migliore di `attacker`. Con `field` il campo è quello (la giocata dei turni). Senza, il
+  // colpo è senza il campo dei compagni, che sta a parte (`team`); nei Ruoli vale metà, un quarto se arriva solo da una mossa.
   // `oneUse` prova Tera/Z e tiene il meglio
-  const against = (target: Target, boosts?: HitOptions['boosts'], oneUse = false) => {
-    const expected: number[] = [];
-    const steps: number[] = [];
-    // La forbice dei tiri, per variante (solo da mostrare): c'è solo se il numero è il colpo col campo del membro, così com'è;
-    // quando vince il meteo di un compagno il numero è una media pesata (metà senza, metà con) e la forbice non c'è
-    const ranges: (PctRange | null)[] = [];
+  type Against = { boosts?: HitOptions['boosts']; oneUse?: boolean | 'tera' | 'z'; attacker?: TeamSet; field?: FieldCondition[] };
+  const against = (target: Target, { boosts, oneUse = false, attacker = set, field }: Against = {}) => {
+    let best: { expected: number; step: number; range: PctRange | null; acc: number } | null = null;
     let move: string | null = null;
-    let teamHit: { expected: number; conditions: FieldCondition[]; move: string | null; range: PctRange | null } | null = null;
-    // Multiscale, Tera Shell, Air Balloon del bersaglio: un quarto, metà se si cura (damage.ts)
+    let team: { expected: number; conditions: FieldCondition[]; move: string | null; range: PctRange | null } | null = null;
     const firstHit = firstHitShare(target);
-    for (const variant of oneUse ? oneUseVariants : [{ tera: false, z: false }]) {
-      const base = { ...variant, boosts, firstHitShare: firstHit, ...hitRules(data) };
-      const off = bestHit(attacker, target, { ...base, conditions: own });
-      // Col meteo del team: ogni combinazione possibile (un meteo e un terreno alla volta), quella che conviene di più
-      // Un KO è un KO: oltre il 100% dei PS il danno non conta di più. Il meteo vale `share` del colpo, il resto è senza
+    const variants = oneUse === true ? oneUseVariants : oneUse ? oneUseVariants.filter(v => v[oneUse]) : [{ tera: false, z: false }];
+    for (const variant of variants) {
+      const base = { ...variant, boosts, firstHitShare: firstHit, ...hitRules(data), ...(measure === 'power' ? { turnByTurn: true } : {}) };
+      const off = bestHit(attacker, target, { ...base, conditions: field ?? own });
+      // Un KO è un KO: oltre il 100% dei PS il danno non conta di più
       const mix = (hit: Hit | null, share: number) => ({
         expected: (1 - share) * Math.min(1, off?.expected ?? 0) + share * Math.min(1, hit?.expected ?? 0),
         step: (1 - share) * stepValue(off) + share * stepValue(hit),
+        acc: (1 - share) * (off?.accuracy ?? 1) + share * (hit?.accuracy ?? 1),
       });
-      let pick = mix(off, FIELD_SHARE);
-      let pure = true;
+      // La forbice dei tiri (solo da mostrare) c'è se il numero è un colpo vero, non la media col meteo di un compagno
+      let pick = { ...mix(off, 0), range: hitRange(off) };
       let on: Hit | null = null;
-      for (const conditions of combos) {
+      // Ogni combinazione possibile (un meteo e un terreno alla volta), quella che conviene di più
+      for (const conditions of field ? [] : combos) {
         const hit = bestHit(attacker, target, { ...base, conditions });
         if ((hit?.expected ?? 0) > (on?.expected ?? 0)) on = hit;
-        if ((hit?.expected ?? 0) > Math.max(off?.expected ?? 0, teamHit?.expected ?? 0)) teamHit = { expected: hit!.expected, conditions: conditions.filter(c => !own.includes(c)), move: hit!.move ?? null, range: hitRange(hit) };
+        if ((hit?.expected ?? 0) > Math.max(off?.expected ?? 0, team?.expected ?? 0)) team = { expected: hit!.expected, conditions: conditions.filter(c => !own.includes(c)), move: hit!.move ?? null, range: hitRange(hit) };
+        // Il voto gioca il campo turno per turno: la media serve solo ai Ruoli
+        if (measure === 'power') continue;
         const value = mix(hit, conditions.some(c => moveOnly.has(c)) ? MOVE_FIELD_SHARE : FIELD_SHARE);
-        if (value.expected > pick.expected) { pick = value; pure = false; }
+        if (value.expected > pick.expected) pick = { ...value, range: null };
       }
       if (off || on) known = true;
       move ??= off?.move ?? on?.move ?? null;
-      expected.push(pick.expected);
-      steps.push(pick.step);
-      ranges.push(pure ? hitRange(off) : null);
+      if (!best || pick.expected > best.expected) best = pick;
     }
-    const best = expected.indexOf(Math.max(...expected));
-    return { expected: expected[best] ?? 0, step: steps[best] ?? 0, move, team: teamHit, range: ranges[best] ?? null };
+    return { expected: 0, step: 0, range: null, acc: 1, ...best, move, team };
   };
 
   const targets = measure === 'power' ? coverageTargets(data, 'types') : coverageTargets(data);
   const setup = attacks ? setupBoosts(set) : null;
   const withOneUse = attacks && oneUseVariants.length > 0;
   // Bersaglio per bersaglio: senza niente, dopo una danza, con Tera/Z (mai sotto il danno senza)
-  let plainHits = targets.map(target => against(target.set));
   // Strumento Scelta (2026-11-28, utente): il membro resta sulla mossa che sceglie. La principale (la migliore in media
   // sui bersagli) vale piena; per usarne un'altra deve uscire e rientrare, un turno in più: il danno x vale x / (1 + x).
-  if (isLocked(set)) {
-    const perMove = set.moves.filter(m => (getMove(m)?.category ?? 'Status') !== 'Status')
-      .map(m => { attacker = { ...set, moves: [m] }; return targets.map(target => against(target.set)); });
-    attacker = set;
-    if (perMove.length > 1) {
-      const average = perMove.map(hits => targets.reduce((acc, target, i) => acc + target.weight * Math.min(1, hits[i].expected), 0));
-      const main = average.indexOf(Math.max(...average));
-      plainHits = targets.map((_, i) => perMove.reduce((best, hits, k) => {
-        if (k === main) return best;
-        const x = afterSwitch(hits[i].expected);
-        // Il numero non è più un colpo vero: niente forbice dei tiri, e il passo dei Ruoli scende con lui
-        return x > best.expected ? { ...hits[i], expected: x, step: hits[i].expected > 0 ? hits[i].step * x / hits[i].expected : 0, range: null, team: null } : best;
-      }, perMove[main][i]));
-    }
-  }
-  const plain = plainHits.map(h => h.expected);
-  const dancedHits = setup ? targets.map(target => against(target.set, setup.boosts)) : null;
+  const perMove = isLocked(set) && attackMoves.length > 1 ? attackMoves.map(m => targets.map(target => against(target.set, { attacker: withMove(m) }))) : null;
+  const lockedHits = (perMove: ReturnType<typeof against>[][], main: number) => targets.map((_, i) => perMove.reduce((best, hits, k) => {
+    if (k === main) return best;
+    const x = afterSwitch(hits[i].expected);
+    // Il numero non è più un colpo vero: niente forbice dei tiri, e il passo dei Ruoli scende con lui
+    return x > best.expected ? { ...hits[i], expected: x, step: hits[i].expected > 0 ? hits[i].step * x / hits[i].expected : 0, range: null, team: null } : best;
+  }, perMove[main][i]));
+  const average = perMove?.map(hits => targets.reduce((acc, target, i) => acc + target.weight * Math.min(1, hits[i].expected), 0));
+  // Il danno mostrato resta la media con la precisione, come prima (2026-12-18): turno per turno il colpo arriva
+  // senza, e la precisione la gioca la giocata dei turni
+  const shown = <H extends { expected: number; acc: number }>(h: H): H => (measure === 'power' && h.acc < 1 ? { ...h, expected: h.expected * h.acc } : h);
+  let plainHits = (perMove && average ? lockedHits(perMove, average.indexOf(Math.max(...average))) : targets.map(target => against(target.set))).map(shown);
+  const dancedHits = setup ? targets.map(target => shown(against(target.set, { boosts: setup.boosts }))) : null;
   const danced = dancedHits ? dancedHits.map(h => h.expected) : null;
-  const onceHits = withOneUse ? targets.map(target => against(target.set, undefined, true)) : null;
-  const once = onceHits ? onceHits.map((h, i) => Math.max(plain[i], h.expected)) : null;
+  const onceHits = withOneUse ? targets.map(target => shown(against(target.set, { oneUse: true }))) : null;
   const weighted = (xs: number[]) => targets.reduce((acc, target, i) => acc + target.weight * xs[i], 0);
+  // Meteo e terreno dei compagni (regola dell'utente): attivi al primo turno, anche al secondo se chi li porta ha la roccia
+  // (Heat Rock…, Terrain Extender), perché prima deve uscire. In doppio sono in campo insieme: attivi nei due turni anche
+  // senza roccia. Quelli del membro valgono sempre. Il campo è attivo: vale anche quando fa male (Fuoco nella pioggia)
+  const teamField = all.some(c => !own.includes(c));
+  const extended = extendedField(team);
+  const lasting = (c: FieldCondition) => own.includes(c) || !!hitRules(data).doubles || extended.includes(c);
+  const input: Parameters<typeof planPlays>[0] = {
+    set, targets, own, teamField, locked: isLocked(set), setup: setup?.boosts ?? null,
+    fields: teamField ? activeFields(own, all).map(f => [f, f.filter(lasting)]) : [[own, own]],
+    plain: plainHits.map(h => h.expected), danced,
+    z: zOk && attacks ? (i, field) => against(targets[i].set, { oneUse: 'z', field }).expected : null,
+    tera: teraOk && attacks ? targets.map(target => against(target.set, { oneUse: 'tera' }).expected) : null,
+    hit: (m, i, { boosts, tera, noItem, field }) => {
+      const target = noItem ? { ...targets[i].set, item: '' } : targets[i].set;
+      const { expected, acc } = against(target, { boosts, oneUse: tera ? 'tera' : false, attacker: withMove(m), field });
+      return { d: expected, acc: Math.min(1, acc) };
+    },
+  };
+  const plays = measure === 'power' ? planPlays(input) : [];
+  // Senza il campo dei compagni: il colpo semplice delle schede
+  const alone = !teamField ? plays : measure === 'power' ? planPlays({ ...input, teamField: false, fields: [[own, own]], setup: null, danced: null, z: null, tera: null }) : [];
+  // Strumento Scelta: la mossa principale è quella del voto, anche nei colpi che il voto non conta
+  const main = alone.find(p => p.base.credit && p.base.move && !p.base.switched)?.base.move;
+  if (perMove && main) plainHits = lockedHits(perMove, attackMoves.indexOf(main)).map(shown);
+  const plain = plainHits.map(h => h.expected);
+  const once = onceHits ? onceHits.map((h, i) => Math.max(plain[i], h.expected)) : null;
+  // Il colpo che apre una giocata, col danno medio (precisione compresa); senza KO in due turni il colpo che fa più danno
+  const opening = ({ mode, move, field, switched }: Play, i: number): Shown => {
+    const hit = against(targets[i].set, {
+      field, attacker: move ? withMove(move) : set, boosts: mode === 'dance' ? setup?.boosts : undefined, oneUse: mode === 'z' || mode === 'tera' ? mode : false,
+    });
+    return shown(switched ? { ...hit, expected: afterSwitch(hit.expected), range: null } : hit);
+  };
+  const voted = plays.map(p => better(better(p.base, p.one), p.dance)!);
+  // Il colpo semplice è quello della giocata base; se non manda KO in due turni resta il colpo che fa più danno
+  const plainShown: Shown[] = plainHits.map((hit, i) => (alone[i]?.base.credit && alone[i].base.move ? opening(alone[i].base, i) : hit));
+  const vote = voted.map((p, i) => (!p.credit || (p.mode === 'none' && !teamField) ? plainShown[i] : opening(p, i)));
   // Quale mossa è più spesso la migliore (per le schede)
   const byMove = new Map<string, number>();
   plainHits.forEach((hit, i) => { if (hit.move) byMove.set(hit.move, (byMove.get(hit.move) ?? 0) + targets[i].weight); });
@@ -427,22 +412,21 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   const plainWalls = defenders.map(defender => against(defender));
   // Ha mosse d'attacco ma la libreria non sa calcolarne nessuna: Pokémon sconosciuto, non conta
   if (attacks && !known) return null;
-  const boosted = setup ? defenders.map(defender => against(defender, setup.boosts)) : null;
+  const boosted = setup ? defenders.map(defender => against(defender, { boosts: setup.boosts })) : null;
   const oneUse = withOneUse ? {
     kind: teraOk ? 'tera' as const : 'z' as const,
     name: teraOk ? set.teraType! : zItem.name,
     expected: weighted(once!),
-    steps: defenders.map((defender, d) => Math.max(plainWalls[d].step, against(defender, undefined, true).step)),
+    steps: defenders.map((defender, d) => Math.max(plainWalls[d].step, against(defender, { oneUse: true }).step)),
   } : null;
   return {
     species: species.name, expected: weighted(plain), setupMove: setup?.move ?? null, bestMove, oneUse,
-    setupExpected: danced ? weighted(danced) : null,
-    steps: plainWalls.map(r => r.step), hits: plainWalls.map(r => r.expected),
-    setupSteps: boosted?.map(r => r.step) ?? null, setupHits: boosted?.map(r => r.expected) ?? null,
+    steps: plainWalls.map(r => r.step),
+    setupSteps: boosted?.map(r => r.step) ?? null,
     perTarget: measure === 'power' ? {
-      plain, danced, once, moves: plainHits.map(h => h.move),
+      plain: plainShown.map(h => h.expected), danced, once, moves: plainShown.map(h => h.move), plays, alone: alone.map(p => p.base.credit), vote,
       ranges: {
-        plain: plainHits.map(h => h.range),
+        plain: plainShown.map(h => h.range),
         danced: dancedHits ? dancedHits.map(h => h.range) : null,
         // Con Tera/Z solo se fa di più del colpo semplice (come `once`), altrimenti il colpo semplice
         once: onceHits ? onceHits.map((h, i) => (h.expected > plain[i] ? h.range : plainHits[i].range)) : null,
@@ -463,7 +447,7 @@ const conditionKey = ({ all, moveOnly }: ReturnType<typeof conditionsOf>) => all
 const RAW_LIMIT = 5000;
 
 function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure = 'power'): Raw | null {
-  const key = `${measure}|${setKey(set)}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${conditionKey(conditionsOf(set, team))}`;
+  const key = `${measure}|${setKey(set)}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${conditionKey(conditionsOf(set, team))}|${extendedField(team).join(',')}`;
   if (raws.has(key) && !recordingHits()) return raws.get(key)!;
   if (raws.size >= RAW_LIMIT) raws.clear();
   const value = measureSet(set, team, data, measure);
@@ -471,28 +455,17 @@ function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure
   return value;
 }
 
-/** I danni dei 18 bersagli con le quote date di setup e di Tera/Z (al massimo 1). */
-function shareDamage(p: PerTarget, setupShare: number, oneShare: number): number[] {
-  return p.plain.map((x, i) => Math.min(1, x + setupShare * Math.max(0, (p.danced?.[i] ?? x) - x) + oneShare * Math.max(0, (p.once?.[i] ?? x) - x)));
-}
-/** I crediti sui bersagli: il colpo o, se vale di più, il logoramento (`wear`, per bersaglio). */
-const creditsOf = (p: PerTarget, setupShare: number, oneShare: number, wear: number[]) => shareDamage(p, setupShare, oneShare).map((d, i) => Math.max(offenseCredit(d), wear[i] ?? 0));
-const wearCache = new Map<string, number[]>();
-/** Il logoramento del set su ognuno dei bersagli di tipo. */
-function wearOf(set: TeamSet, data: EngineData): number[] {
-  const key = `${setKey(set)}|${data.formatId ?? 'ou'}|${!!data.stats}`;
-  let wear = wearCache.get(key);
-  if (!wear) { if (wearCache.size >= RAW_LIMIT) wearCache.clear(); wear = coverageTargets(data, 'types').map(t => wearCredit(set, t.set)); wearCache.set(key, wear); }
-  return wear;
-}
+/** Il credito di ogni bersaglio: la giocata migliore nei primi due turni (offensePlan.ts), con la danza e con Tera/Z se valgono di più. */
+const creditsOf = (p: PerTarget, withSetup: boolean, withOne: boolean) =>
+  p.plays.map(x => Math.max(x.base.credit, withSetup ? x.dance?.credit ?? 0 : 0, withOne ? x.one?.credit ?? 0 : 0));
+/** Il danno in % da mostrare: arrotondato in basso, al massimo 100. */
+const pctOf = (x: number) => Math.floor(100 * Math.min(1, x));
 const meanScore = (credits: number[]) => Math.round(100 * mean(credits));
 
 interface OffenseReference {
   /** Solo per i Ruoli: danno medio contro i bersagli della Coverage e valore medio dei colpi sui muri che valgono 100. */
   rolesPower: number;
   step: number;
-  /** Gli attaccanti più usati del formato, dal miglior Wallbreaking (vuoto senza statistiche). */
-  attackers: string[];
 }
 
 const references = new Map<string, OffenseReference>();
@@ -510,64 +483,63 @@ function offenseReference(data: EngineData): OffenseReference {
   const sets = topThreats(data.stats, REFERENCE_SCAN, [])
     .map(name => mostCommonSet(data.stats, name))
     .filter((set): set is TeamSet => !!set
-      && set.moves.filter(m => (getMove(m)?.category ?? 'Status') !== 'Status').length >= 2 && !isDefensiveSet(set, rules));
+      && attacksOf(set).length >= 2 && !isDefensiveSet(set, rules));
   const forRoles = sets.map(set => rawOf(set, [set], data, 'roles'))
     .filter((raw): raw is Raw => raw !== null)
-    .map(raw => ({ species: raw.species, expected: raw.expected, step: mean(raw.steps) }));
+    .map(raw => ({ expected: raw.expected, step: mean(raw.steps) }));
   const nth = (values: number[]) => values.sort((a, b) => b - a)[Math.min(REFERENCE_RANK, values.length) - 1];
   const rolesPower = forRoles.length ? nth(forRoles.map(r => r.expected)) : 0;
   const step = forRoles.length ? nth(forRoles.map(r => r.step)) : 0;
   reference = {
     rolesPower: rolesPower > 0 ? rolesPower : ROLES_POWER_FULL,
     step: step > 0 ? step : STEP_FULL,
-    attackers: [...forRoles].sort((a, b) => b.step - a.step).map(r => r.species),
   };
   references.set(key, reference);
   return reference;
 }
 
 /**
- * Offesa di un membro: per ognuno dei 18 Pokémon medi il danno del colpo migliore (un terzo del setup, un quarto di
- * Tera/Z, il meteo di un compagno a metà), poi il credito (il danno stesso dal 50%, 0 sotto) e la media.
+ * Offesa di un membro: per ognuno dei 18 Pokémon medi la giocata migliore nei primi due turni (setup, Tera/Z, meteo dei
+ * compagni, precisione e mosse speciali turno per turno), poi il credito (planCredit) e la media.
  * Null se la libreria non conosce il Pokémon.
  */
 export function memberOffense(set: TeamSet, team: TeamSet[], data: EngineData): MemberOffense | null {
   const raw = rawOf(set, team, data, 'power');
   if (!raw?.perTarget) return null;
   const p = raw.perTarget;
-  const damage = shareDamage(p, SETUP_SHARE, ONE_USE_SHARE);
-  const wear = wearOf(set, data);
-  const credits = creditsOf(p, SETUP_SHARE, ONE_USE_SHARE, wear);
+  const credits = creditsOf(p, true, true);
   const value = meanScore(credits);
-  const setupGain = value - meanScore(creditsOf(p, 0, ONE_USE_SHARE, wear));
-  const oneUseGain = value - meanScore(creditsOf(p, SETUP_SHARE, 0, wear));
+  const setupGain = value - meanScore(creditsOf(p, false, true));
+  const oneUseGain = value - meanScore(creditsOf(p, true, false));
   const labels = coverageTargets(data, 'types').map(t => t.label);
   const sources = teamFieldSources(set, team);
-  const coverMeta = usesMeta(data) ? teamCoverage([set], data, 'meta').perMember[0] : null;
   return {
     species: raw.species, bestMove: raw.bestMove, setupMove: raw.setupMove,
     oneUse: raw.oneUse && { kind: raw.oneUse.kind, name: raw.oneUse.name },
     value, setupGain, oneUseGain,
     hits: labels.map((label, i) => ({
-      label, move: p.moves[i], pct: Math.floor(100 * damage[i]), credit: credits[i],
-      plainPct: Math.floor(100 * Math.min(1, p.plain[i])),
-      setupPct: p.danced ? Math.floor(100 * Math.min(1, p.danced[i])) : null,
-      oncePct: p.once ? Math.floor(100 * Math.min(1, p.once[i])) : null,
-      teamPct: p.team[i] === null ? null : Math.floor(100 * p.team[i]!),
+      label, move: p.vote[i].move, pct: pctOf(p.vote[i].expected), credit: credits[i],
+      ko: {
+        vote: koOf(credits[i]), base: koOf(p.plays[i].base.credit), plain: koOf(p.alone[i]), once: koOf(p.plays[i].one?.credit ?? 0),
+        setup: p.danced && koAfter(p.danced[i]), combo: p.combo?.[i] == null ? null : koAfter(p.combo[i]!),
+      },
+      plainMove: p.moves[i], baseMove: p.plays[i].base.move ?? p.moves[i],
+      plainPct: pctOf(p.plain[i]),
+      setupPct: p.danced ? pctOf(p.danced[i]) : null,
+      oncePct: p.once ? pctOf(p.once[i]) : null,
+      teamPct: p.team[i] === null ? null : pctOf(p.team[i]!),
       teamVia: p.teamConditions[i] ? sources.filter(s => p.teamConditions[i]!.includes(s.condition)) : null,
       teamMove: p.teamMoves[i],
-      comboPct: p.combo?.[i] == null ? null : Math.floor(100 * p.combo[i]!),
+      comboPct: p.combo?.[i] == null ? null : pctOf(p.combo[i]!),
       comboMove: p.comboMoves?.[i] ?? null,
-      // `pct` è il colpo semplice solo se setup e Tera/Z non aggiungono niente (shareDamage), se no una media pesata
-      range: damage[i] === Math.min(1, p.plain[i]) ? p.ranges.plain[i] : null,
+      range: p.vote[i].range,
       plainRange: p.ranges.plain[i],
       setupRange: p.ranges.danced?.[i] ?? null,
       onceRange: p.ranges.once?.[i] ?? null,
       teamRange: p.team[i] === null ? null : p.ranges.team[i],
       comboRange: p.combo?.[i] == null ? null : p.ranges.combo?.[i] ?? null,
     })),
-    coverMeta,
-    total: coverMeta === null ? value : Math.round(offenseSharesOf(data).types * value + offenseSharesOf(data).meta * coverMeta),
+    total: value,
   };
 }
 
@@ -617,76 +589,36 @@ const packOf = (lists: number[][], targets: number) =>
 
 /**
  * Offesa del team: il pacchetto dei tipi (per ognuno dei 18 Pokémon medi i crediti dei membri con la profondità 70/20/10,
- * poi la media) 50% e la Coverage del meta 50%; senza meta il pacchetto vale tutto. Un membro che non attacca non porta
- * crediti ma non abbassa il team.
+ * poi la media). Il meta è l'area Meta a sé. Un membro che non attacca non porta crediti ma non abbassa il team.
  */
 export function teamOffense(team: TeamSet[], data: EngineData): TeamOffense {
   const labels = coverageTargets(data, 'types').map(t => t.label);
-  const metaCoverage = usesMeta(data) ? teamCoverage(team, data, 'meta') : null;
-  const measured = team
-    .map(set => ({ set, member: memberOffense(set, team, data) }))
-    .filter((x): x is { set: TeamSet; member: MemberOffense } => x.member !== null);
-  const members = measured.map(x => x.member);
-  const final = (types: number) => (!members.length ? 0 : metaCoverage
-    ? Math.round(offenseSharesOf(data).types * types + offenseSharesOf(data).meta * metaCoverage.value)
-    : types);
-  const typesValue = packOf(members.map(m => m.hits.map(h => h.credit)), labels.length);
-  const value = final(typesValue);
-  // Quanto vale il setup sull'Offesa finale: lo stesso conto con i membri senza la parte del setup
-  const withoutSetup = final(packOf(measured.map(({ set }) => creditsOf(rawOf(set, team, data, 'power')!.perTarget!, 0, ONE_USE_SHARE, wearOf(set, data))), labels.length));
+  const members = team.map(set => memberOffense(set, team, data)).filter((m): m is MemberOffense => m !== null);
+  const value = packOf(members.map(m => m.hits.map(h => h.credit)), labels.length);
   const rows = labels.map((label, i) => {
     const best = members
-      .map(m => ({ species: m.species, move: m.hits[i].move, pct: m.hits[i].pct, credit: m.hits[i].credit, range: m.hits[i].range }))
+      .map(m => ({ species: m.species, move: m.hits[i].move, pct: m.hits[i].pct, credit: m.hits[i].credit, ko: m.hits[i].ko.vote, range: m.hits[i].range }))
       .filter(b => b.credit > 0)
       .sort((a, b) => b.credit - a.credit)
       .slice(0, OFFENSE_DEPTH.length);
     return { label, level: Math.round(100 * depthOf(members.map(m => m.hits[i].credit))), best };
   });
-  const styles = team.filter(set => battleSpecies(set)).map(attackStyle);
   return {
-    attackers: { physical: styles.filter(s => s === 'physical').length, special: styles.filter(s => s === 'special').length, mixed: styles.filter(s => s === 'mixed').length },
     value,
-    types: { value: typesValue, rows, holes: labels.filter((_, i) => !members.some(m => m.hits[i].pct >= 100 * HOLE_HIT)) },
-    coverageMeta: metaCoverage && { value: metaCoverage.value, holes: metaCoverage.holes, rows: metaCoverage.rows },
-    setupGain: value - withoutSetup,
+    types: { value, rows, holes: labels.filter((_, i) => !members.some(m => m.hits[i].ko.vote)) },
     setters: members.filter(m => m.setupMove).map(m => ({ species: m.species, move: m.setupMove! })),
     members,
-    shares: memberShares(members, labels.length, metaCoverage?.rows ?? null, value, offenseSharesOf(data)),
-    metaCounts: !!metaCoverage && offenseSharesOf(data).meta > 0,
+    shares: memberShares(members, labels.length, value),
   };
 }
 
 /**
- * Cosa copre e quanto porta ogni membro. Tipi: per ogni bersaglio la sua parte della profondità 70/20/10, poi la media.
- * Meta: lo stesso coi bersagli del meta (il credito di chi lo manda KO in due colpi è il suo danno), pesati per uso.
+ * Quanto porta ogni membro: per ogni bersaglio la sua parte della profondità 70/20/10, poi la media.
  * I punti sommati fanno l'Offesa del team.
  */
-/** I punti di un membro divisi fra tipi e meta in proporzione alle due parti (sommati tornano `points`). */
-function splitPoints(points: number, types: number, meta: number): { types: number; meta: number } {
-  const sum = types + meta;
-  const fromTypes = sum > 0 ? Math.round((points * types) / sum) : points;
-  return { types: fromTypes, meta: points - fromTypes };
-}
-
-function memberShares(members: MemberOffense[], targets: number, metaRows: CoverageRow[] | null, value: number, shares: { types: number; meta: number }): MemberShare[] {
+function memberShares(members: MemberOffense[], targets: number, value: number): MemberShare[] {
   const typePart = members.map(() => 0);
   for (let i = 0; i < targets; i++) depthShares(members.map(m => m.hits[i].credit), OFFENSE_DEPTH).forEach((x, k) => { typePart[k] += (100 * x) / targets; });
-  const metaPart = members.map(() => 0);
-  for (const row of metaRows ?? []) {
-    const credits = members.map(m => row.coveredBy.find(c => c.species === m.species)?.credit ?? 0);
-    depthShares(credits, META_DEPTH).forEach((x, k) => { metaPart[k] += 100 * row.weight * x; });
-  }
-  const raw = members.map((_, k) => (metaRows ? shares.types * typePart[k] + shares.meta * metaPart[k] : typePart[k]));
-  const points = roundToTotal(raw, value);
-  return members.map((m, k) => ({
-    species: m.species,
-    types: {
-      ohko: m.hits.filter(h => h.credit >= 1).length,
-      strong: m.hits.filter(h => h.credit >= STRONG_CREDIT && h.credit < 1).length,
-      counts: m.hits.filter(h => h.credit > 0 && h.credit < STRONG_CREDIT).length,
-    },
-    meta: metaRows && { covered: metaRows.filter(r => r.coveredBy.some(c => c.species === m.species)).length, total: metaRows.length },
-    points: points[k],
-    parts: splitPoints(points[k], shares.types * typePart[k], metaRows ? shares.meta * metaPart[k] : 0),
-  }));
+  const points = roundToTotal(typePart, value);
+  return members.map((m, k) => ({ species: m.species, points: points[k] }));
 }

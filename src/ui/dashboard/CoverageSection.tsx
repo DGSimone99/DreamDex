@@ -44,9 +44,8 @@ function Cell({ state, label, gentle, onEnter, onLeave }: { state: CellState; la
   );
 }
 
-/** Il lato di una minaccia e la sua scheda: l'Offesa si chiama "strength" fra le schede. */
+/** Il lato di una casella dei tipi. */
 type Side = 'offense' | 'defense';
-const areaOf = (side: Side): AnalysisView => (side === 'defense' ? 'defense' : 'strength');
 /** La larghezza minima di una piastrella della scheda Meta e lo stacco fra due: quante ne stanno in fila. */
 const TILE_MIN = 96;
 const TILE_GAP = 6;
@@ -67,10 +66,10 @@ const TILES_DEFAULT = 7;
  * - Tipi: i 18 tipi, una riga per l'Offesa e una per la Difesa (l'ordine delle schede); non si comprime mai.
  * - Meta (solo col meta, e solo dove il Meta non è un'area a sé: lì le minacce stanno nella scheda Meta dell'Analisi): le sole minacce del meta che il team gestisce peggio (regola di `metaThreats`), come piastrelle
  *   in fila: l'icona del Box su un piedistallo rosso (scoperta) o giallo (a fatica), il nome sotto e in alto a destra lo
- *   scudo (Difesa) e la spada (Offesa) nel colore di quel lato (rosso nessuno, giallo uno solo, verde due o più). Quelle
- *   che non stanno nel "+N". Senza minacce un segno verde. Le due schede sono alte uguali.
- * Al passaggio sulla minaccia il tooltip con i due lati e l'uso; il clic apre la Coverage meta del lato non coperto
- * (la Difesa se lo sono tutti e due) con la colonna della minaccia accesa.
+ *   scudo (Difesa) nel suo colore (rosso nessuno, giallo uno solo). Quelle che non stanno nel "+N". Senza minacce un
+ *   segno verde. Le due schede sono alte uguali.
+ * Al passaggio sulla minaccia il tooltip con la ragione e l'uso; il clic apre la Coverage meta della Difesa con la
+ * colonna della minaccia accesa.
  */
 export function CoverageSection({ coverage, threats, gentle = false, incomplete = false, both = false, weak = {}, onView }: {
   /** Offesa e Difesa deboli (C, D) a team completo: i loro numeri nella testata nel colore del voto. */
@@ -112,8 +111,8 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
   const reasonText = useReasonText();
   const thrTip = useFloatAnchor<string>();
   const moreTip = useFloatAnchor<true>();
-  const goIds = { defense: useId(), offense: useId() };
-  const places = { defense: `${t('area.defense')} › ${t('dash.threatFoot')}`, offense: `${t('area.strength')} › ${t('dash.threatFoot')}` };
+  const goId = useId();
+  const place = `${t('area.defense')} › ${t('dash.threatFoot')}`;
   const list = threats?.list ?? [];
 
   // Quante piastrelle stanno in fila: dalla larghezza del pannello
@@ -135,20 +134,11 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
 
   const word = (x: MetaThreat) => t(x.status === 'open' ? 'dash.threatOpen' : 'dash.threatThin');
   const usage = (x: MetaThreat) => t('dash.threatUsage', { pct: formatPercent(lang, x.usage) });
-  /** Lo stato di una minaccia su un lato: nessuno la gestisce (rosso), uno solo (giallo), due o più (verde). */
-  const stateOf = (x: MetaThreat, side: Side): CellState => {
-    const reason = x.reasons.find(r => r.side === side);
-    return !reason ? 'ok' : reason.by.length ? 'minor' : 'bad';
-  };
-  /** La frase di un lato: la ragione se c'è, altrimenti "Lo gestiscono 2 o più membri". */
-  const sideText = (x: MetaThreat, side: Side) => {
-    const i = x.reasons.findIndex(r => r.side === side);
-    return i >= 0 ? reasonText(x)[i] : t('dash.threatSideOk');
-  };
-  /** Il lato da aprire col clic: la Difesa se lì non è coperta (anche se non lo è nemmeno in Offesa), altrimenti l'Offesa. */
-  const sideOf = (x: MetaThreat): Side => (x.reasons.some(r => r.side === 'defense') ? 'defense' : 'offense');
-  const openThreat = (side: Side, x?: MetaThreat) =>
-    (x ? onView(areaOf(side), 'coverageMeta', { kind: 'threat', side, species: x.species }) : onView(areaOf(side), 'coverageMeta'));
+  /** Lo stato di una minaccia in Difesa: nessuno la regge (rosso), uno solo (giallo). */
+  const stateOf = (x: MetaThreat): CellState => (x.reasons[0]?.by.length ? 'minor' : 'bad');
+  /** Il clic apre la Coverage meta della Difesa (quella dell'Offesa è stata tolta). */
+  const openThreat = (x?: MetaThreat) =>
+    (x ? onView('defense', 'coverageMeta', { kind: 'threat', side: 'defense', species: x.species }) : onView('defense', 'coverageMeta'));
   const tipThreat = thrTip.anchor ? list.find(x => x.species === thrTip.anchor!.key) : undefined;
   const tipCell = tip.anchor ? coverage.cells[tip.anchor.key.i] : null;
   const nav = useRoving<HTMLDivElement>();
@@ -197,8 +187,8 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
   const narrowHead = useMediaQuery(NARROW_HEAD);
   // Il fumetto dice cos'è un check (parola di Smogon che resta)
   const threatsMeta = list.length > 0 && <span {...hint(t('dash.checkHint'))}><b className={openCount && !gentle && !incomplete ? 'bad' : undefined}>{openCount}</b> {t('dash.headOpen')} · <b>{thinCount}</b> {t(narrowHead ? 'dash.headThinShort' : 'dash.headThin')}</span>;
-  const sideMark = (x: MetaThreat, side: Side) => (
-    <span className={`cov-side ${gentle && stateOf(x, side) !== 'ok' ? 'soft' : stateOf(x, side)}`}><Icon name={side === 'defense' ? 'shield' : 'sword'} /></span>
+  const sideMark = (x: MetaThreat) => (
+    <span className={`cov-side ${gentle ? 'soft' : stateOf(x)}`}><Icon name="shield" /></span>
   );
 
   return (
@@ -207,8 +197,8 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
       links={<>
         {/* Tipi: ognuno porta alla sua Coverage tipi; Meta: alla sua Coverage meta. Tipi e Meta insieme: alla Coverage tipi
             (la griglia è subito sotto; ogni piastrella del Meta porta già alla sua Coverage meta) */}
-        <DashLink label={t('area.strength')} area={t('area.strength')} onClick={() => (meta && !stacked ? openThreat('offense') : onView('strength', 'types'))} />
-        <DashLink label={t('area.defense')} area={t('area.defense')} onClick={() => (meta && !stacked ? openThreat('defense') : onView('defense', 'coverageTypes'))} />
+        <DashLink label={t('area.strength')} area={t('area.strength')} onClick={() => onView('strength', 'types')} />
+        <DashLink label={t('area.defense')} area={t('area.defense')} onClick={() => (meta && !stacked ? openThreat() : onView('defense', 'coverageTypes'))} />
       </>}>
       <p id={summaryId} hidden>{summary}</p>
       <div ref={panel} role={threats && !stacked ? 'tabpanel' : undefined} className={`dash-cov-panel${stacked ? ' both' : ''}`} aria-describedby={meta ? summaryId : undefined}>
@@ -262,15 +252,15 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
                 {shownThreats.map(x => (
                   <li key={x.species}>
                     <button type="button" className={`cov-tile ${x.status}${gentle ? ' soft' : ''}`}
-                      aria-label={t('dash.threatLabel', { species: x.species, word: word(x), reasons: (['defense', 'offense'] as const).map(side => `${t(side === 'defense' ? 'area.defense' : 'area.strength')}: ${sideText(x, side)}`).join('. '), usage: usage(x) })}
-                      aria-describedby={goIds[sideOf(x)]}
-                      onClick={() => { thrTip.close(); openThreat(sideOf(x), x); }}
+                      aria-label={t('dash.threatLabel', { species: x.species, word: word(x), reasons: `${t('area.defense')}: ${reasonText(x)[0]}`, usage: usage(x) })}
+                      aria-describedby={goId}
+                      onClick={() => { thrTip.close(); openThreat(x); }}
                       onMouseEnter={e => thrTip.open(x.species, e.currentTarget)} onMouseLeave={thrTip.close}
                       onFocus={e => { if (keyboardFocus(e.currentTarget)) thrTip.open(x.species, e.currentTarget); }} onBlur={thrTip.close}>
                       {/* Quanto si usa nel meta, piccolo nell'angolo libero; dove la piastrella è stretta lo nasconde il CSS
                           (resta nel tooltip e nell'aria-label) */}
                       <span className="cov-pct" aria-hidden="true">{formatPercent(lang, x.usage, x.usage >= 0.01 ? 0 : 1)}</span>
-                      <span className="cov-sides" aria-hidden="true">{sideMark(x, 'defense')}{sideMark(x, 'offense')}</span>
+                      <span className="cov-sides" aria-hidden="true">{sideMark(x)}</span>
                       <span className="cov-mon" aria-hidden="true"><PokemonIcon name={x.species} /></span>
                       {/* Il nome come sulle carte della scheda Pokémon: la specie e accanto la forma piccola o il segno della Mega
                           (Charizard ◆Y), così le forme lunghe stanno nella piastrella; il nome intero è nell'aria-label */}
@@ -282,8 +272,8 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
                   <li>
                     <button type="button" className="cov-tile more"
                       aria-label={t('dash.threatsMoreSr', { n: hiddenThreats.length, list: hiddenThreats.map(x => `${x.species} (${word(x)})`).join(', ') })}
-                      aria-describedby={goIds.defense}
-                      onClick={() => { moreTip.close(); openThreat('defense'); }}
+                      aria-describedby={goId}
+                      onClick={() => { moreTip.close(); openThreat(); }}
                       onMouseEnter={e => moreTip.open(true, e.currentTarget)} onMouseLeave={moreTip.close}
                       onFocus={e => { if (keyboardFocus(e.currentTarget)) moreTip.open(true, e.currentTarget); }} onBlur={moreTip.close}>
                       <span className="more-n" aria-hidden="true">{t('dash.threatsMore', { n: hiddenThreats.length })}</span>
@@ -295,15 +285,11 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
         )}
       </div>
       {/* Dove porta il clic sulle minacce, per i lettori di schermo */}
-      {threats && (['defense', 'offense'] as const).map(side => <span key={side} id={goIds[side]} hidden>{goText(t, places[side])}</span>)}
-      {/* Il tooltip della minaccia, lo stesso ovunque (ThreatTip): i due lati, quello che il clic apre per primo; lo scudo per
-          la Difesa (reggerla), la spada per l'Offesa (mandarla KO) */}
+      {threats && <span id={goId} hidden>{goText(t, place)}</span>}
+      {/* Il tooltip della minaccia, lo stesso ovunque (ThreatTip): lo scudo della Difesa (reggerla) */}
       {thrTip.anchor && tipThreat && (
-        <ThreatTip rect={thrTip.anchor.rect} species={tipThreat.species} status={tipThreat.status} usage={tipThreat.usage} go={places[sideOf(tipThreat)]}
-          reasons={([sideOf(tipThreat), sideOf(tipThreat) === 'defense' ? 'offense' : 'defense'] as const).map(side => {
-            const state = stateOf(tipThreat, side);
-            return { side, text: sideText(tipThreat, side), state: state === 'bad' ? 'open' : state === 'minor' ? 'thin' : 'ok' };
-          })} />
+        <ThreatTip rect={thrTip.anchor.rect} species={tipThreat.species} status={tipThreat.status} usage={tipThreat.usage} go={place}
+          reasons={[{ side: 'defense', text: reasonText(tipThreat)[0], state: stateOf(tipThreat) === 'bad' ? 'open' : 'thin' }]} />
       )}
       {moreTip.anchor && (
         <FloatTip rect={moreTip.anchor.rect} tone={hiddenThreats.some(x => x.status === 'open') ? 'var(--bad)' : 'var(--warn)'} className="thr-tip tip-w-m">
@@ -313,7 +299,7 @@ export function CoverageSection({ coverage, threats, gentle = false, incomplete 
               {hiddenThreats.map(x => <li key={x.species} className={x.status === 'open' ? 'open' : 'thin'}><b>{x.species}</b> {word(x)}</li>)}
             </ul>
           </TipSec>
-          <TipGo place={places.defense} />
+          <TipGo place={place} />
         </FloatTip>
       )}
       {tip.anchor && tipCell && (

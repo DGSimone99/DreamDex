@@ -170,7 +170,7 @@ function metaMoveShares(team: TeamSet[], rows: BreakRow[]): MoveShare[][] {
       const top = [...dealt].sort((a, b) => b[1] - a[1])[0];
       if (top) best.set(row.species, top[0]);
     }
-    const targets = [...best.keys()].map(label => ({ label, kind: 'mon' as const, plain: 100, setup: null, once: null }));
+    const targets = [...best.keys()].map(label => ({ label, kind: 'mon' as const, plain: 'ohko' as const, setup: null, once: null }));
     return moveShares(set.moves, targets, x => best.get(x.label));
   });
 }

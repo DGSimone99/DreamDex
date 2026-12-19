@@ -1,7 +1,7 @@
 import { usesMeta } from './analysis';
 import type { EngineData } from './data';
 import { metaIsSeparate } from './formatRules';
-import { getMove } from './dex';
+import { attacksOf } from './dex';
 import { mostCommonSet, type TeamSet } from './sets';
 import { topThreats, usageOf, type StatsData } from './stats';
 
@@ -21,7 +21,7 @@ export function threatCount(stats: StatsData | null): number {
   return Math.min(THREATS_MAX, Math.max(THREATS_MIN, common));
 }
 
-const damaging = (set: TeamSet) => set.moves.filter(m => (getMove(m)?.category ?? 'Status') !== 'Status').length;
+const damaging = (set: TeamSet) => attacksOf(set).length;
 
 const threatsCache = new Map<string, { set: TeamSet; weight: number }[]>();
 

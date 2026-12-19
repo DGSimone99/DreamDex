@@ -14,12 +14,12 @@ import { LangProvider } from '../../src/i18n/react';
 import { densityFor, OverviewDashboard, RICH_FROM, TIGHT_BELOW, type Density } from '../../src/ui/OverviewDashboard';
 import { renderIt } from '../helpers/italian';
 
-/** Sette minacce: tre senza check, quattro con un solo check (una dal lato dell'Offesa). */
+/** Sette minacce: tre senza check, quattro con un solo check. */
 const THREATS: MetaThreat[] = [
   { species: 'Raging Bolt', usage: 0.172, status: 'open', side: 'defense', reasons: [{ side: 'defense', by: [] }] },
   { species: 'Tapu Koko', usage: 0.114, status: 'open', side: 'defense', reasons: [{ side: 'defense', by: [] }] },
   { species: 'Diancie-Mega', usage: 0.089, status: 'open', side: 'defense', reasons: [{ side: 'defense', by: [] }] },
-  { species: 'Zamazenta', usage: 0.148, status: 'thin', side: 'offense', reasons: [{ side: 'offense', by: ['Iron Valiant'] }] },
+  { species: 'Zamazenta', usage: 0.148, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Iron Valiant'] }] },
   { species: 'Ogerpon-Wellspring', usage: 0.093, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Toxapex'] }] },
   { species: 'Latios-Mega', usage: 0.061, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Kingambit'] }] },
   { species: 'Kyurem', usage: 0.05, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Heatran'] }] },
@@ -37,7 +37,7 @@ function sample(overrides: Partial<DashboardData> = {}): DashboardData {
         offenseNote: type === 'Normal' ? 'Nessuno lo colpisce forte' : 'Colpito forte da Great Tusk, Dragapult',
         resist: type === 'Ground' ? 0 : 2,
         offenseLevel: type === 'Normal' ? 0 : 90, defenseLevel: type === 'Ground' ? 10 : 85,
-        hits: type === 'Normal' ? [] : [{ species: 'Great Tusk', move: 'Headlong Rush', pct: 86 }, { species: 'Dragapult', move: 'Shadow Ball', pct: 45 }],
+        hits: type === 'Normal' ? [] : [{ species: 'Great Tusk', move: 'Headlong Rush', pct: 86, ko: 'two' }, { species: 'Dragapult', move: 'Shadow Ball', pct: 45, ko: null }],
         members: [{ species: 'Corviknight', mult: type === 'Ground' ? 0 : 1, pct: 30 }, { species: 'Toxapex', mult: type === 'Ground' ? 2 : 0.5, pct: 100 }],
       })),
       defense: '17/18', offense: '17/18',
@@ -1121,7 +1121,7 @@ describe('Copertura › schede Tipi e Meta', () => {
     expect(within(cov()).getByRole('table')).toBeInTheDocument();
   });
 
-  it('Meta: solo le minacce problematiche come piastrelle, rosse senza check e gialle con un solo check; scudo e spada nel colore del lato', async () => {
+  it('Meta: solo le minacce problematiche come piastrelle, rosse senza check e gialle con un solo check; lo scudo nel colore del lato', async () => {
     const user = userEvent.setup();
     mount();
     await toMeta(user);
@@ -1135,9 +1135,9 @@ describe('Copertura › schede Tipi e Meta', () => {
     expect(tile(/^Raging Bolt/).querySelector('.cov-pct')).toHaveAttribute('aria-hidden', 'true');
     expect(tile(/^Raging Bolt/)).toHaveClass('open');
     expect(tile(/^Zamazenta/)).toHaveClass('thin');
-    expect([...tile(/^Raging Bolt/).querySelectorAll('.cov-side')].map(el => el.className)).toEqual(['cov-side bad', 'cov-side ok']);
-    expect([...tile(/^Zamazenta/).querySelectorAll('.cov-side')].map(el => el.className)).toEqual(['cov-side ok', 'cov-side minor']);
-    expect(tile(/^Zamazenta/)).toHaveAttribute('aria-label', 'Zamazenta, un solo check: Difesa: Lo gestiscono 2 o più membri. Offesa: Lo manda KO solo Iron Valiant. 14,8% nel meta');
+    expect([...tile(/^Raging Bolt/).querySelectorAll('.cov-side')].map(el => el.className)).toEqual(['cov-side bad']);
+    expect([...tile(/^Zamazenta/).querySelectorAll('.cov-side')].map(el => el.className)).toEqual(['cov-side minor']);
+    expect(tile(/^Zamazenta/)).toHaveAttribute('aria-label', 'Zamazenta, un solo check: Difesa: Lo regge solo Iron Valiant. 14,8% nel meta');
   });
 
   it('più minacce di quante ne stanno (7 senza misura): le prime 6 e "+N"', async () => {
@@ -1151,46 +1151,43 @@ describe('Copertura › schede Tipi e Meta', () => {
     expect(more).toHaveAttribute('aria-label', 'Altre 4 minacce: Mon6 (un solo check), Mon7 (un solo check), Mon8 (un solo check), Mon9 (un solo check)');
   });
 
-  it('tooltip col fuoco: i due lati (prima quello che il clic apre) e dove porta il clic', async () => {
+  it('tooltip col fuoco: la ragione della Difesa e dove porta il clic', async () => {
     const user = userEvent.setup();
     mount();
     await toMeta(user);
     const zama = tile(/^Zamazenta/);
     await user.tab();
     await act(async () => { zama.focus(); });
-    const tip = await screen.findByText(/Lo manda KO solo Iron Valiant/, { selector: '.thr-tip li' }, { timeout: 1000 });
+    const tip = await screen.findByText(/Lo regge solo Iron Valiant/, { selector: '.thr-tip li' }, { timeout: 1000 });
     const ftip = tip.closest('.ftip')!;
     // Lo stesso tooltip di ogni minaccia (ThreatTip): la sprite e il nome in testata, sotto lo stato, larghezza M
     expect(ftip).toHaveClass('tip-w-m');
     expect(ftip.querySelector('.tip-head.has-sprite')).toHaveTextContent('Zamazenta');
     expect(ftip.querySelector('.tip-sub')).toHaveTextContent('Minaccia con un solo check');
-    // I due lati, prima quello che il clic apre, ognuno con lo scudo o la spada
-    expect([...tip.closest('ul')!.querySelectorAll('li')].map(li => li.textContent)).toEqual(['Offesa Lo manda KO solo Iron Valiant', 'Difesa Lo gestiscono 2 o più membri']);
-    expect([...tip.closest('ul')!.querySelectorAll('li')].map(li => li.className)).toEqual(['thin', 'ok']);
+    // La ragione della Difesa, con lo scudo
+    expect([...tip.closest('ul')!.querySelectorAll('li')].map(li => li.textContent)).toEqual(['Difesa Lo regge solo Iron Valiant']);
+    expect([...tip.closest('ul')!.querySelectorAll('li')].map(li => li.className)).toEqual(['thin']);
     expect(tip.querySelector('.icon')).not.toBeNull();
     // L'uso nel meta a destra della testata: il numero, sotto la parola che lo spiega
     expect(ftip.querySelector('.tip-num')).toHaveTextContent('14,8%');
     expect(ftip.querySelector('.tip-qual')).toHaveTextContent('nel meta');
     // In fondo dove porta il clic sulla piastrella (TipGo)
-    expect(ftip.querySelector('.ftip-go')).toHaveTextContent('Clic: vai a Offesa › Coverage meta');
+    expect(ftip.querySelector('.ftip-go')).toHaveTextContent('Clic: vai a Difesa › Coverage meta');
     expect(tile(/^Raging Bolt/)).toHaveAccessibleDescription('Clic: vai a Difesa › Coverage meta');
   });
 
-  it('clic: la Coverage meta del lato non coperto (Difesa se lo sono tutti e due) con la minaccia accesa; i link vanno alla Coverage meta', async () => {
+  it('clic: la Coverage meta della Difesa con la minaccia accesa; il link della Difesa va alla Coverage meta, quello dell’Offesa alla Coverage tipi', async () => {
     const user = userEvent.setup();
-    const both = { species: 'Darkrai', usage: 0.12, status: 'open' as const, side: 'offense' as const, reasons: [{ side: 'offense' as const, by: [] }, { side: 'defense' as const, by: ['Toxapex'] }] };
-    const { onView } = mount({ data: sample({ threats: { pods: [], list: [both, ...THREATS], total: 20, available: true, metaOff: false } }) });
+    const { onView } = mount({ data: sample({ threats: { pods: [], list: THREATS, total: 20, available: true, metaOff: false } }) });
     await user.click(within(cov()).getByRole('button', { name: 'Difesa' }));
     expect(onView).toHaveBeenLastCalledWith('defense', 'coverageTypes');
     await toMeta(user);
     await user.click(tile(/^Raging Bolt/));
     expect(onView).toHaveBeenLastCalledWith('defense', 'coverageMeta', { kind: 'threat', side: 'defense', species: 'Raging Bolt' });
     await user.click(tile(/^Zamazenta/));
-    expect(onView).toHaveBeenLastCalledWith('strength', 'coverageMeta', { kind: 'threat', side: 'offense', species: 'Zamazenta' });
-    await user.click(tile(/^Darkrai/));
-    expect(onView).toHaveBeenLastCalledWith('defense', 'coverageMeta', { kind: 'threat', side: 'defense', species: 'Darkrai' });
+    expect(onView).toHaveBeenLastCalledWith('defense', 'coverageMeta', { kind: 'threat', side: 'defense', species: 'Zamazenta' });
     await user.click(within(cov()).getByRole('button', { name: 'Offesa' }));
-    expect(onView).toHaveBeenLastCalledWith('strength', 'coverageMeta');
+    expect(onView).toHaveBeenLastCalledWith('strength', 'types');
   });
 
   it('nessuna minaccia: Meta mostra il segno verde, senza numero; meta spento o senza statistiche: niente schede', async () => {

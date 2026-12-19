@@ -39,11 +39,10 @@ type MapColumn = 'defense' | 'offense' | 'roles' | 'rules';
 
 export function columnOf(category: ProblemCategory): MapColumn {
   switch (category) {
-    // Le minacce del meta: chi nessuno regge sta con la Difesa, chi nessuno manda KO con l'Offesa; le Regole da sole
+    // Le minacce del meta: stanno con la Difesa; le Regole da sole
     case 'defense':
     case 'meta': return 'defense';
-    case 'coverage':
-    case 'metaHit': return 'offense';
+    case 'coverage': return 'offense';
     case 'rules': return 'rules';
     default: return 'roles';
   }

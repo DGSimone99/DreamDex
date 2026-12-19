@@ -2,6 +2,7 @@ import { battleName, battleSpecies } from './dex';
 import type { TeamSet } from './sets';
 import { defensiveMultiplier, effectiveness, TYPES } from './types';
 import type { TypeName } from './types';
+import type { TypeKos } from './offense';
 
 /** `from` para `type` per `to`: resiste ciò che colpirebbe forte `to` (nomi di battaglia). */
 interface CoreSide {
@@ -227,12 +228,11 @@ export function defensiveCore(team: TeamSet[], held: HeldBy): DefensiveCore | nu
 
 /**
  * Il core offensivo del voto in singolo (2026-11-30, utente): uno solo, da due. Un membro "gestisce" un tipo se manda KO
- * in due colpi il bersaglio di quel tipo dell'Offesa (almeno 50%, per tutti: anche chi non ha il ruolo d'attacco) e non
+ * in due colpi il bersaglio di quel tipo dell'Offesa (la giocata del voto senza danza né Tera/Z; anche chi non ha il ruolo d'attacco) e non
  * gli è debole; i tipi che non gestisce lo "fermano". È un core quando ognuno gestisce almeno metà dei tipi che fermano
  * l'altro. Sui tipi e non sul meta, come il core difensivo; riconosce le coppie da manuale di Smogon (Keldeo + Mega
  * Metagross, Mega Gallade + Diggersby).
  */
-const OFF_CORE_BREAK = 50;
 const OFF_CORE_COVER = 0.5;
 
 /** Un verso del core offensivo: i tipi che fermano `to`, e quelli fra questi che `from` attacca (gestisce). */
@@ -246,11 +246,15 @@ export interface OffensiveCore {
   ways: [OffenseWay, OffenseWay];
 }
 
+/** Per ogni membro, tipo per tipo: lo "gestisce" se lo manda KO in due colpi (giocata base) e non gli è debole. */
+export const handledTypes = (present: TeamSet[], offense: TypeKos): boolean[][] =>
+  present.map((set, k) => offense.members[k].hits.map(hit => hit.ko.base !== null && defensiveMultiplier(hit.label as TypeName, set) <= 1));
+
 /** Vuoto se i membri dell'Offesa non combaciano con le specie riconosciute del team. */
-export function offensiveCore(team: TeamSet[], offense: { members: { hits: { label: string; pct: number }[] }[] }): OffensiveCore | null {
+export function offensiveCore(team: TeamSet[], offense: TypeKos): OffensiveCore | null {
   const present = team.filter(set => battleSpecies(set) !== null);
   if (offense.members.length !== present.length) return null;
-  const handles = present.map((set, k) => offense.members[k].hits.map(hit => hit.pct >= OFF_CORE_BREAK && defensiveMultiplier(hit.label as TypeName, set) <= 1));
+  const handles = handledTypes(present, offense);
   const share = (x: boolean[], y: boolean[]) => {
     const stopped = x.filter(v => !v).length;
     return stopped ? x.filter((v, i) => !v && y[i]).length / stopped : 1;

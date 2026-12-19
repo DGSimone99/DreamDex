@@ -119,7 +119,7 @@ describe('core difensivo: senza trio, una coppia', () => {
 
 /** Un'Offesa finta: per membro, i tipi che manda KO in due colpi. */
 const offenseOf = (rows: [string, TypeName[]][]): TeamOffense =>
-  ({ members: rows.map(([species, breaks]) => ({ species, hits: TYPES.map(label => ({ label, pct: breaks.includes(label) ? 60 : 30 })) })) }) as unknown as TeamOffense;
+  ({ members: rows.map(([species, breaks]) => ({ species, hits: TYPES.map(label => ({ label, ko: { base: breaks.includes(label) ? 'two' : null } })) })) }) as unknown as TeamOffense;
 
 describe('core offensivo: due membri, ognuno gestisce metà dei tipi che fermano l\'altro', () => {
   // Garchomp è debole a Ice, Dragon, Fairy; Scizor a Fire
@@ -147,8 +147,8 @@ describe('core offensivo: due membri, ognuno gestisce metà dei tipi che fermano
     expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', sciz]]))).toMatchObject({ cover: 0.5 });
   });
 
-  it('vale il 50% per tutti, anche per chi non ha il ruolo d\'attacco', () => {
-    // Toxapex (un muro) col 60% sui tipi che servono conta come gli altri
+  it('vale per tutti, anche per chi non ha il ruolo d\'attacco', () => {
+    // Toxapex (un muro) che manda KO in due colpi i tipi che servono conta come gli altri
     const toxapex = mk('Toxapex', ['Scald', 'Recover', 'Haze', 'Toxic'], 'Regenerator');
     const core = offensiveCore([garchomp, toxapex], offenseOf([['Garchomp', all], ['Toxapex', all]]));
     expect(core).not.toBeNull();

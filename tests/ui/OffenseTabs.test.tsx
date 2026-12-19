@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
@@ -9,7 +9,6 @@ import { LangProvider } from '../../src/i18n/react';
 import { AreaView } from '../../src/ui/AreaView';
 import { gameName, typeName } from '../../src/i18n/game';
 import { offenseSlots } from '../../src/ui/offense/slots';
-import { countClass } from '../../src/ui/CardsLegend';
 import { fixtureData } from '../fixtures/data';
 import { renderIt } from '../helpers/italian';
 
@@ -32,93 +31,6 @@ describe('Offesa: navigazione e guida', () => {
     renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} problems={[]} />);
     expect(screen.getByRole('tab', { name: /^Generale/ })).toHaveAttribute('aria-selected', 'true');
     expect(document.querySelector('.ad-how')).toBeNull();
-  });
-
-  it.skip('ordine delle sottoschede: Potenza e Coverage tipi sono una scheda sola', () => {
-    const { unmount } = renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} problems={[]} />);
-    expect(names()).toEqual(['Generale', 'Coverage tipi', 'Coverage meta']);
-    unmount();
-    renderIt(<AreaView rating={noMeta()} area="strength" team={team} analysis={analysis} problems={[]} />);
-    expect(names()).toEqual(['Generale', 'Coverage tipi']);
-  });
-
-  it.skip('il "?" della sottoscheda aperta apre la guida su quella sezione', async () => {
-    const user = userEvent.setup();
-    renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Coverage tipi/ }));
-    const help = screen.getByRole('button', { name: 'Come funziona Coverage tipi' });
-    await user.click(help);
-    const dialog = screen.getByRole('dialog', { name: 'Guida: Offesa' });
-    // Una pagina sola per le due Coverage (stesse regole), coi bersagli di tutte e due in alto
-    expect(within(dialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Come funziona']);
-    const panel = within(dialog).getByRole('tabpanel');
-    expect(panel).toHaveTextContent(/^Come funzionaBersagli.*Coverage tipi.*Pokémon medio.*Coverage meta.*Il test.*Colpo.*contano meno.*Quanti lo coprono/);
-    // La regola del credito nella riga del Colpo; quello che vale meno in una riga sola; niente ×2·×4 né righe della legenda
-    expect(panel).toHaveTextContent('Per ogni membro, il suo colpo migliore contro ogni bersaglio che fa almeno il 50%');
-    // Quello che conta meno: a capo sotto il Colpo, senza un titolo suo
-    expect(panel).not.toHaveTextContent('Valgono meno');
-    expect(panel.querySelector('.guide-sub')).toHaveTextContent('I boost da Setup, meteo o campo e le mosse Z contano meno (pieni se il meteo o il campo lo porta il membro stesso).');
-    for (const gone of ['Scoperto', 'Non conta', 'Dal 66%', 'Statistiche medie', '×2 · ×4']) expect(panel).not.toHaveTextContent(gone);
-    // Il "?" dei tipi: le medie dei 18 tipi nel tooltip; quello del meta: le sprite delle minacce
-    await user.hover(within(panel).getByRole('button', { name: 'Il Pokémon medio dei 18 tipi' }));
-    await waitFor(() => expect(document.querySelector('.ftip.gat .gat-table')).not.toBeNull());
-    const avg = document.querySelector('.ftip.gat')!;
-    expect(avg.querySelectorAll('tbody tr')).toHaveLength(18);
-    // La tabella dei 18 tipi dice "di ogni tipo", il tooltip di un tipo solo "di questo tipo"
-    expect(avg.querySelector('.tip-sub')).toHaveTextContent('Il Pokémon medio di ogni tipo');
-    await user.unhover(within(panel).getByRole('button', { name: 'Il Pokémon medio dei 18 tipi' }));
-    // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-    expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
-    const metaAsk = within(panel).getByRole('button', { name: /^I \d+ Pokémon più usati$/ });
-    await user.hover(metaAsk);
-    await waitFor(() => expect(document.querySelector('.ftip.gat .gat-mons')).not.toBeNull());
-    expect(document.querySelectorAll('.ftip.gat .gat-mons > span').length).toBe(withMeta().offense.coverageMeta!.rows.length);
-    await user.unhover(metaAsk);
-    // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-    expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
-    // Una sezione sola anche se il "?" c'è in tutte e tre le schede
-    expect(within(dialog).queryByRole('tab', { name: 'Generale' })).toBeNull();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(help).toHaveFocus();
-  });
-
-  it.skip('anche la Generale ha il "?": apre la stessa pagina Come funziona', async () => {
-    const user = userEvent.setup();
-    renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('button', { name: 'Come funziona Generale' }));
-    expect(within(screen.getByRole('dialog', { name: 'Guida: Offesa' })).getByRole('tab', { name: 'Come funziona' })).toHaveAttribute('aria-selected', 'true');
-    await user.keyboard('{Escape}');
-    // Accanto alle testate Tipi e Meta il "?" dei bersagli: la tabella intera dei 18 tipi (come nella guida) con un
-    // solo piede, "Clic: apri la guida"; il clic apre la guida
-    const typesAsk = screen.getByRole('button', { name: 'Il Pokémon medio dei 18 tipi' });
-    // Per i lettori di schermo la tabella intera in parole (18 tipi), poi dove porta il clic; la descrizione sta accanto al
-    // "?" (dentro la testata), non nel body
-    expect(typesAsk).toHaveAccessibleDescription(/^(Normale|Normal): PS \d+, Dif \d+, DifSp \d+; (Fuoco|Fire): PS \d+, .*; (Folletto|Fairy): PS \d+, Dif \d+, DifSp \d+\. Clic: apri la guida$/);
-    const typesDesc = document.getElementById(typesAsk.getAttribute('aria-describedby')!)!;
-    expect(typesDesc.textContent!.split('; ')).toHaveLength(18);
-    expect(typesDesc.closest('th')).not.toBeNull();
-    const metaAsk = screen.getByRole('button', { name: /^I \d+ Pokémon più usati$/ });
-    expect(document.getElementById(metaAsk.getAttribute('aria-describedby')!)!.textContent).toMatch(/: [A-Z][^,]+(, [^,]+){4,}\. Clic: apri la guida$/);
-    await user.hover(typesAsk);
-    await waitFor(() => expect(document.querySelectorAll('.ftip.gat tbody tr')).toHaveLength(18));
-    expect(document.querySelectorAll('.ftip.gat .ftip-go, .ftip.gat .ftip-foot')).toHaveLength(1);
-    expect(document.querySelector('.ftip.gat .ftip-go')).toHaveTextContent('Clic: apri la guida');
-    await user.click(typesAsk);
-    const guide = screen.getByRole('dialog', { name: 'Guida: Offesa' });
-    expect(within(guide).getByRole('tab', { name: 'Come funziona' })).toHaveAttribute('aria-selected', 'true');
-    // Nella guida lo stesso "?" ha la tabella intera dei 18 tipi, senza piede
-    await user.hover(within(guide).getByRole('button', { name: 'Il Pokémon medio dei 18 tipi' }));
-    await waitFor(() => expect(document.querySelectorAll('.ftip.gat tbody tr')).toHaveLength(18));
-    expect(document.querySelector('.ftip.gat .ftip-go')).toBeNull();
-    await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: /^I \d+ Pokémon più usati$/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    // Il "?" di Coverage meta apre la stessa pagina di Coverage tipi
-    await user.click(screen.getByRole('button', { name: 'Come funziona Coverage meta' }));
-    const dialog = screen.getByRole('dialog', { name: 'Guida: Offesa' });
-    expect(within(dialog).getByRole('tab', { name: 'Come funziona' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialog).getByRole('tabpanel')).toHaveTextContent('contano meno');
   });
 
   it('il Wallbreaking e la Potenza non compaiono più, né nelle schede né nella guida', async () => {
@@ -159,31 +71,22 @@ describe('Offesa: Generale', () => {
   /** Le righe dei membri, senza la riga che riempie lo spazio in fondo. */
   const memberRows = () => [...document.querySelectorAll<HTMLElement>('.def-members tbody tr:not(.og-fill)')];
 
-  // I conti attesi, rifatti qui dai dati del motore: OHKO dal 100%, 2HKO dal 50%; col setup chi sale di fascia
+  // I conti attesi, rifatti qui dalle fasce del motore; col setup chi sale di fascia
   type Rating = ReturnType<typeof withMeta>;
-  type Hit = { plain: number; setup: number | null };
   type Band = 'ohko' | 'two';
-  const bandOf = (p: number): Band | null => (p >= 100 ? 'ohko' : p >= 50 ? 'two' : null);
+  type Hit = { plain: Band | null; setup: Band | null };
   const rank = (b: Band | null) => (b === 'ohko' ? 2 : b === 'two' ? 1 : 0);
   const count = (hits: Hit[]) => {
     const out = { ohko: 0, two: 0, setupOhko: 0, setupTwo: 0 };
     for (const h of hits) {
-      const base = bandOf(h.plain);
+      const base = h.plain;
       if (base) out[base]++;
-      const up = h.setup === null ? null : bandOf(h.setup);
+      const up = h.setup;
       if (up && rank(up) > rank(base)) out[up === 'ohko' ? 'setupOhko' : 'setupTwo']++;
     }
     return out;
   };
-  const typeHits = (rating: Rating, i: number): Hit[] => rating.offense.members[i].hits.map(h => ({ plain: h.plainPct, setup: h.setupPct }));
-  const metaHits = (rating: Rating, slot: number): Hit[] =>
-    rating.offense.coverageMeta!.rows.map(r => ({ plain: Math.max(0, r.cells![slot].pct), setup: r.cells![slot].setupPct }));
-  /** Il team su ogni bersaglio: il membro migliore (col setup il meglio fra semplice e setup). */
-  const best = (per: Hit[][]): Hit[] => per[0].map((_, k) => {
-    const plain = Math.max(...per.map(l => l[k].plain));
-    const setups = per.map(l => l[k].setup).filter((x): x is number => x !== null);
-    return { plain, setup: setups.length ? Math.max(plain, ...setups) : null };
-  });
+  const typeHits = (rating: Rating, i: number): Hit[] => rating.offense.members[i].hits.map(h => ({ plain: h.ko.base, setup: h.ko.setup }));
   /** I due badge di una casella: numero, spento a zero, "+N" del setup e aria-label. */
   const expectBadges = (cell: Element, hits: Hit[]) => {
     const c = count(hits);
@@ -207,7 +110,7 @@ describe('Offesa: Generale', () => {
     }
     // In fondo, grigio, quelli che non manda KO in due colpi (niente pezzo se non ce ne sono): a vista una lineetta (nella
     // riga del team, in rosso, il numero degli scoperti), il conto nel nome per i lettori di schermo
-    const rest = hits.filter(h => h.plain < 50).length;
+    const rest = hits.filter(h => !h.plain).length;
     const restEl = cell.querySelector('.kob.rest');
     if (rest === 0) expect(restEl).toBeNull();
     else {
@@ -217,68 +120,11 @@ describe('Offesa: Generale', () => {
     return c;
   };
   const tipOf = async () => vi.waitFor(() => { const el = document.querySelector<HTMLElement>('body > .ftip.kot'); if (!el) throw new Error('no tip'); return el; });
-  /** Il primo elenco del tooltip (il colpo semplice), non quelli delle righe in più. */
-  const mainList = (tip: HTMLElement) => [...tip.querySelectorAll('.kot-list')].find(l => !l.closest('.kot-extra'));
-
-  it.skip('le colonne: Pokémon, Tipi, Meta (solo col meta), Offesa, coi titoli sulla stessa riga; i punti dei membri sommati fanno il voto', () => {
-    const rating = withMeta();
-    const { unmount } = view(team, rating);
-    // Le testate di Meta e Tipi possono avere sotto le etichette OHKO / 2HKO: si guarda come iniziano
-    let heads = screen.getAllByRole('columnheader').map(h => h.textContent!);
-    expect(heads).toHaveLength(4);
-    expect(heads[0]).toBe('Pokémon');
-    expect(heads[1].startsWith('Tipi')).toBe(true);
-    expect(heads[2].startsWith('Meta')).toBe(true);
-    // L'ultima con sopra l'unità del +N (punti nel voto)
-    expect(heads[3]).toBe('Offesa punti nel voto');
-    // Le testate con la spada (solo per gli occhi) e solo la parola: "Tipi", "Meta"
-    expect(screen.getByRole('columnheader', { name: /^Tipi$/ }).querySelector('.bar-head-ic svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('columnheader', { name: /^Meta$/ }).querySelector('.guide-ask')).not.toBeNull();
-    expect(memberRows().map(r => r.querySelector('.def-mon-name')!.textContent)).toEqual(['Great Tusk', 'Gholdengo']);
-    expect(rating.offense.shares.reduce((a, s) => a + s.points, 0)).toBe(rating.offense.value);
-    unmount();
-    view(team, noMeta());
-    heads = screen.getAllByRole('columnheader').map(h => h.textContent!);
-    expect(heads).toHaveLength(3);
-    expect(heads[0]).toBe('Pokémon');
-    expect(heads[1].startsWith('Tipi')).toBe(true);
-    expect(heads[2]).toBe('Offesa punti nel voto');
-    expect(document.querySelector('.def-members tfoot th')).toHaveTextContent('Team Coverage');
-    expect(document.querySelectorAll('.def-members tfoot td')).toHaveLength(2);
-  });
 
   it('niente tessere sotto la tabella', () => {
     view();
     expect(document.querySelector('.def-tile')).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Coverage tipi|Coverage meta)/ })).toBeNull();
-  });
-
-  it.skip('ogni membro: badge OHKO e 2HKO sul meta e sui 18 tipi, col conto dei bersagli dal colpo semplice (spenti a zero); poi quanto porta al team col titolo', () => {
-    const rating = withMeta();
-    view(team, rating);
-    const rows = memberRows();
-    expect(rows).toHaveLength(2);
-    const slots = offenseSlots(team, rating.offense.members);
-    rows.forEach((row, slot) => {
-      const i = slots[slot]!;
-      const cells = row.querySelectorAll('td');
-      expect(cells).toHaveLength(3);
-      expectBadges(cells[0], typeHits(rating, i));
-      expectBadges(cells[1], metaHits(rating, slot));
-      // Niente più barre né tooltip del browser nelle caselle Meta e Tipi
-      for (const c of [cells[0], cells[1]]) {
-        expect(c.querySelector('.def-bar')).toBeNull();
-        expect(c.querySelector('[title]')).toBeNull();
-      }
-      // Quanto porta al team: il testo come nome (e nel tooltip DreamDex, col mouse e col fuoco), niente title del browser
-      expect(cells[2]).toHaveTextContent(new RegExp(`^[+]${rating.offense.shares[i].points}$`));
-      expect(cells[2].querySelector('.og-share')!.getAttribute('aria-label')).toBe(`Porta +${rating.offense.shares[i].points} all'Offesa del team`);
-      expect(cells[2].querySelector('[title]')).toBeNull();
-      // Solo il numero, niente barra a scalini
-      expect(cells[2].querySelector('.og-share-bar, .def-bar')).toBeNull();
-    });
-    // A squadra aperta niente dettagli sotto la barra
-    expect(document.querySelector('.og-detail')).toBeNull();
   });
 
   it('clic su una tessera dei Tipi: si apre Coverage tipi con la riga del membro e i tipi di quella fascia accesi; "Mostra tutti" li spegne', async () => {
@@ -305,30 +151,13 @@ describe('Offesa: Generale', () => {
     expect(document.querySelector('.kf-note')).toBeNull();
   });
 
-  it.skip('clic su un pezzo dei Meta: Coverage meta acceso; le frecce delle pagine non spengono l’evidenziazione, un altro clic sì', async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    view(team, rating);
-    const tile = memberRows()[0].querySelectorAll('td')[1].querySelector<HTMLElement>('.kob.rest, .kob.two, .kob.ohko')!;
-    await user.click(tile);
-    expect(screen.getByRole('tab', { name: /^Coverage meta/ })).toHaveAttribute('aria-selected', 'true');
-    expect(document.querySelector('.kf-note')).not.toBeNull();
-    const next = screen.getByRole('button', { name: 'Bersagli successivi' });
-    if (!(next as HTMLButtonElement).disabled) {
-      await user.click(next);
-      expect(document.querySelector('.kf-note')).not.toBeNull();
-    }
-    await user.click(document.querySelector<HTMLElement>('.def-frame')!);
-    expect(document.querySelector('.kf-note')).toBeNull();
-  });
-
   it('clic sul pezzo grigio: Coverage tipi coi tipi che il membro non manda KO in due colpi accesi; un clic in qualunque punto li spegne', async () => {
     const user = userEvent.setup();
     const rating = noMeta();
     view(team, rating);
     const slots = offenseSlots(team, rating.offense.members);
-    const slot = slots.findIndex(i => i !== null && typeHits(rating, i).some(h => h.plain < 50));
-    const n = typeHits(rating, slots[slot]!).filter(h => h.plain < 50).length;
+    const slot = slots.findIndex(i => i !== null && typeHits(rating, i).some(h => !h.plain));
+    const n = typeHits(rating, slots[slot]!).filter(h => !h.plain).length;
     const rest = memberRows()[slot].querySelectorAll('td')[0].querySelector<HTMLElement>('.kob.rest')!;
     expect(rest).toHaveAttribute('role', 'button');
     await user.click(rest);
@@ -380,77 +209,6 @@ describe('Offesa: Generale', () => {
     expect(extra.querySelectorAll('.kot-type')).toHaveLength(more);
   });
 
-  it.skip('passando su un badge si apre il tooltip DreamDex coi bersagli: i tipi con icona e nome, le minacce con la sprite', async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    view(team, rating);
-    const cells = memberRows()[0].querySelectorAll('td');
-    const types = count(typeHits(rating, 0));
-    const band = types.ohko > 0 ? 'ohko' : 'two';
-    expect(types[band]).toBeGreaterThan(0);
-    const badge = cells[0].querySelector(`.kob.${band}`)!;
-    await user.hover(badge);
-    let tip = await tipOf();
-    expect(tip).toHaveAttribute('aria-hidden', 'true');
-    expect(tip.querySelector('.tip-head')).toHaveTextContent('Great Tusk');
-    // Un tooltip su un Pokémon: la sua sprite in testata; il conto "N/18" nel posto del valore, sotto la parola "tipi"
-    expect(tip.querySelector('.tip-head.has-sprite .tip-mon .sprite')).not.toBeNull();
-    expect(tip.querySelector('.tip-head .tip-num')).toHaveTextContent(`${types[band]}/18`);
-    expect(tip.querySelector('.tip-head .tip-qual')).toHaveTextContent('tipi');
-    const list = mainList(tip)!;
-    expect(list.querySelectorAll('.kot-type')).toHaveLength(types[band]);
-    expect(list.querySelector('.kot-type img')).not.toBeNull();
-    await user.unhover(badge);
-    // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-    expect(document.querySelector('.ftip')).toBeNull();
-    // Il meta: le minacce come sprite
-    const meta = count(metaHits(rating, 0));
-    const mBand = meta.ohko > 0 ? 'ohko' : 'two';
-    expect(meta[mBand]).toBeGreaterThan(0);
-    await user.hover(cells[1].querySelector(`.kob.${mBand}`)!);
-    tip = await tipOf();
-    expect(tip.querySelector('.tip-head .tip-num')).toHaveTextContent(`${meta[mBand]}/${rating.offense.coverageMeta!.rows.length}`);
-    expect(tip.querySelector('.tip-head .tip-qual')).toHaveTextContent('del meta');
-    expect(mainList(tip)).toHaveClass('mons');
-    expect(mainList(tip)!.querySelectorAll('.kot-mon')).toHaveLength(meta[mBand]);
-  });
-
-  it.skip('la riga Team Coverage: per ogni bersaglio il membro migliore, in fondo gli scoperti in rosso col tooltip (niente se non ce ne sono); in fondo la barra del team', async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    view(team, rating);
-    const foot = document.querySelector('.def-members tfoot tr.og-total')!;
-    expect(foot.querySelector('th')).toHaveTextContent('Team Coverage');
-    const cells = foot.querySelectorAll('td');
-    expect(cells).toHaveLength(3);
-    const per = [best([typeHits(rating, 0), typeHits(rating, 1)]), best([metaHits(rating, 0), metaHits(rating, 1)])];
-    for (const [k, hits] of per.entries()) {
-      expectBadges(cells[k], hits);
-      const open = hits.filter(h => h.plain < 50).length;
-      expect(cells[k]).not.toHaveTextContent('tutti');
-      // A destra della barra il conto "17/18": quanti KO in due colpi o meglio, colori dei conti delle carte (verde pieno, giallo da 85%, rosso sotto)
-      const count = cells[k].querySelector('.kob-count')!;
-      expect(count).toHaveTextContent(`${hits.length - open}/${hits.length}`);
-      expect(count).toHaveClass(countClass(hits.length - open, hits.length));
-      expect(count).toHaveAttribute('aria-label', `${hits.length - open} su ${hits.length} KO in due colpi o meglio`);
-      if (open === 0) {
-        expect(cells[k].querySelector('.kob.bad')).toBeNull();
-      } else {
-        const bad = cells[k].querySelector('.kob.rest.bad')!;
-        expect(bad.querySelector('b')).toHaveTextContent(new RegExp(`^${open}$`));
-        await user.hover(bad);
-        const tip = await tipOf();
-        expect(tip.querySelector('.tip-head')).toHaveTextContent('Nessuno li manda KO in due colpi');
-        expect(mainList(tip)!.children).toHaveLength(open);
-        await user.unhover(bad);
-        // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-        expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
-      }
-    }
-    // Nell'ultima colonna niente: il voto dell'Offesa sta nella testata dell'area
-    expect(cells[2]).toBeEmptyDOMElement();
-  });
-
   it.skip('membro che il motore non conosce: la riga resta con "—" e senza badge', () => {
     const t = [team[0], { ...emptySet('Notamon'), moves: ['Tackle'] }];
     view(t);
@@ -477,40 +235,6 @@ describe('Offesa: Generale', () => {
     expect(document.querySelector('.def-general')!.textContent).not.toContain('NaN');
   });
 
-  it.skip('squadra chiusa: sotto le barre quanto lavora ogni mossa d’attacco (i numeri sommati fanno i pezzi verdi); niente tipi per fascia né Pokémon del meta mandati KO', async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    view(team, rating, true);
-    const slots = offenseSlots(team, rating.offense.members);
-    memberRows().forEach((row, slot) => {
-      const i = slots[slot]!;
-      const cells = row.querySelectorAll('td');
-      expect(cells[2]).toHaveTextContent(new RegExp(`^[+]${rating.offense.shares[i].points}$`));
-      expect(cells[0].querySelector('.kob.ohko')).not.toBeNull();
-      for (const [k, hits] of [[0, typeHits(rating, i)], [1, metaHits(rating, slot)]] as const) {
-        const chips = [...cells[k].querySelectorAll('.mcs .mcp')];
-        expect(chips.length).toBeGreaterThan(0);
-        const sum = chips.reduce((acc, c) => acc + Number(c.querySelector('.mvp-tail')!.textContent), 0);
-        expect(sum).toBe(count(hits).ohko + count(hits).two);
-        // Dalla più utile; il nome c'è (si apre passandoci sopra)
-        const ns = chips.map(c => Number(c.querySelector('.mvp-tail')!.textContent));
-        expect(ns).toEqual([...ns].sort((a, b) => b - a));
-        for (const c of chips) expect(c.querySelector('.mvp-nm')!.textContent).not.toBe('');
-      }
-    });
-    // Il tooltip di una mossa elenca i bersagli su cui è la migliore
-    const chip = memberRows()[0].querySelectorAll('td')[0].querySelector<HTMLElement>('.mcs .mcp:not(.z)')!;
-    await user.hover(chip);
-    const tip = await tipOf();
-    expect(tip.querySelector('.tip-title')).toHaveTextContent(chip.querySelector('.mvp-nm')!.textContent!);
-    expect(tip.querySelector('.tip-head .tip-num')).toHaveTextContent(chip.querySelector('.mvp-tail')!.textContent!);
-    expect(mainList(tip)!.children).toHaveLength(Number(chip.querySelector('.mvp-tail')!.textContent));
-    await user.unhover(chip);
-    // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-    expect(document.querySelector('.og-bands')).toBeNull();
-    expect(document.querySelector('.og-meta')).toBeNull();
-    expect(document.querySelector('.og-detail')).toBeNull();
-  });
 });
 
 describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
@@ -535,10 +259,10 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
     expect(within(bestRow).getByRole('rowheader')).toHaveTextContent('Il migliore');
     const slots = offenseSlots(team, rating.offense.members);
     within(bestRow).getAllByRole('cell').forEach((cell, i) => {
-      const pcts = team.map((_, slot) => rating.offense.members[slots[slot]!].hits.find(h => h.label === TYPES[i])!.plainPct);
-      const top = Math.max(...pcts);
-      if (top < 50) expect(cell.querySelector('.ct-best-mon')).toBeNull();
-      else expect(cell).toHaveTextContent(rating.offense.members[slots[pcts.indexOf(top)]!].species);
+      const credits = team.map((_, slot) => rating.offense.members[slots[slot]!].hits.find(h => h.label === TYPES[i])!.credit);
+      const top = Math.max(...credits);
+      if (!top) expect(cell.querySelector('.ct-best-mon')).toBeNull();
+      else expect(cell).toHaveTextContent(rating.offense.members[slots[credits.indexOf(top)]!].species);
     });
   });
 
@@ -561,14 +285,14 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
     const rating = await open();
     const rows = document.querySelectorAll('.ct-table tbody tr');
     const slots = offenseSlots(team, rating.offense.members);
-    const rank = (pct: number | null) => (pct === null ? 0 : pct >= 100 ? 2 : pct >= 50 ? 1 : 0);
+    const rank = (b: string | null) => (b === 'ohko' ? 2 : b === 'two' ? 1 : 0);
     let lifted = 0;
     team.forEach((_, slot) => {
       const m = rating.offense.members[slots[slot]!];
       const cells = rows[slot].querySelectorAll('td');
       TYPES.forEach((type, i) => {
         const hit = m.hits.find(h => h.label === type)!;
-        const up = rank(hit.setupPct) > rank(hit.plainPct);
+        const up = rank(hit.ko.setup) > rank(hit.ko.base);
         if (up) lifted++;
         expect(cells[i].classList.contains('has-setup')).toBe(up);
       });
@@ -619,8 +343,8 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
           expect(cell).toHaveTextContent(`${hit.pct}%`);
           expect(cell).toHaveClass(hit.credit >= 2 / 3 ? 'ok-full' : 'ok-half');
           // Il 100% ha il suo verde (OHKO); poi forte e medio
-          expect(cell.classList.contains('ok-ohko')).toBe(hit.pct >= 100);
-          expect(cell).toHaveTextContent(hit.pct >= 100 ? 'OHKO' : hit.credit >= 2 / 3 ? 'forte' : 'medio');
+          expect(cell.classList.contains('ok-ohko')).toBe(hit.ko.vote === 'ohko');
+          expect(cell).toHaveTextContent(hit.ko.vote === 'ohko' ? 'OHKO' : hit.credit >= 2 / 3 ? 'forte' : 'medio');
         }
       });
     });
@@ -660,164 +384,6 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
   it('la legenda: Forte e Conta', async () => {
     await open();
     expect(document.querySelector('.area-legend')).toHaveTextContent('OHKOForteMedio');
-  });
-});
-
-describe('Offesa: Coverage meta', () => {
-  const ko = (pct: number) => (pct >= 100 ? 'ohko' : pct >= 50 ? 'two' : pct >= 34 ? 'three' : 'none');
-  const open = async (t: TeamSet[] = team) => {
-    const user = userEvent.setup();
-    const rating = rateTeam(t, metaIn, 'it')!;
-    renderIt(<AreaView rating={rating} area="strength" team={t} analysis={analyzeTeam(t, fixtureData)} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    // L'ordine di Coverage meta (uno solo), la regola della Panoramica: prima chi nessuno manda KO in due colpi, poi chi uno
-    // solo, poi gli altri; dentro, il più usato
-    const n = (r: { cells: { pct: number }[] | null }) => Math.min(2, (r.cells ?? []).filter(c => c.pct >= 50).length);
-    const sorted = [...rating.offense.coverageMeta!.rows].sort((a, b) => n(a) - n(b) || b.weight - a.weight || a.species.localeCompare(b.species));
-    return { user, rating, sorted };
-  };
-  const table = () => within(screen.getByRole('tabpanel')).getByRole('table');
-  const heads = () => [...table().querySelectorAll('thead th[aria-label]')].map(th => th.getAttribute('aria-label'));
-  const bodyRows = () => [...table().querySelectorAll('tbody tr:not(.og-fill)')] as HTMLElement[];
-
-  it.skip('una riga per membro, 8 bersagli per pagina dal meno coperto, e in fondo la riga Team Coverage con Lo coprono', async () => {
-    const { user, sorted } = await open();
-    expect(heads()).toEqual(sorted.slice(0, 8).map(r => r.species));
-    const rows = bodyRows();
-    expect(rows).toHaveLength(team.length);
-    expect(rows.map(r => r.querySelector('.def-mon-name')!.textContent)).toEqual(['Great Tusk', 'Gholdengo']);
-    expect(within(document.querySelector<HTMLElement>('tfoot tr.cm-total')!).getByRole('rowheader')).toHaveTextContent(/^Team CoverageLo coprono/);
-    // Le pagine "‹ 1/N ›" nella casella in alto a sinistra, al posto di "Pokémon"
-    const corner = table().querySelector<HTMLElement>('thead th.def-mon-h')!;
-    expect(within(corner).getByRole('navigation', { name: 'Pagine dei bersagli' })).toHaveTextContent(`1/${Math.ceil(sorted.length / 8)}`);
-    expect(corner).not.toHaveTextContent('Pokémon');
-    const next = within(corner).getByRole('button', { name: 'Bersagli successivi' });
-    if (sorted.length > 8) {
-      await user.click(next);
-      expect(heads()).toEqual(sorted.slice(8, 16).map(r => r.species));
-    } else {
-      // Una sola pagina: la freccia è spenta
-      expect(next).toBeDisabled();
-    }
-  });
-
-  it.skip('ogni casella: il danno del colpo semplice, colorato per soglia e scritto anche a parole', async () => {
-    const { sorted } = await open();
-    const rows = bodyRows();
-    sorted.slice(0, 8).forEach((target, col) => {
-      team.forEach((_, m) => {
-        const cell = rows[m].querySelectorAll('td')[col];
-        const { pct } = target.cells![m];
-        expect(cell).toHaveClass(`ko-${ko(pct)}`);
-        if (ko(pct) === 'ohko') {
-          // In un colpo: il timbro KO al posto del numero (il % e la fascia a parole per chi legge lo schermo), niente barra
-          expect(cell.querySelector('.cm-ko')!.textContent).toBe('OHKO');
-          expect(cell.querySelector('.wall-pct')).toBeNull();
-          expect(cell.querySelector('.cm-hp')).toBeNull();
-          expect(cell).toHaveTextContent(`${pct}% OHKO`);
-        } else {
-          expect(cell.querySelector('.wall-pct')!.textContent).toBe(`${pct}%`);
-          // Sotto il danno la barra dei PS che restano
-          expect((cell.querySelector<HTMLElement>('.cm-hp-bar i')!).style.width).toBe(`${100 - pct}%`);
-          if (ko(pct) !== 'none') expect(cell.querySelector('.visually-hidden')!.textContent!.trim()).toBe({ two: '2HKO', three: '3HKO' }[ko(pct) as 'two']);
-        }
-      });
-    });
-  });
-
-  it.skip('triangolo del setup solo se la danza fa salire fino al 2HKO o all’OHKO (detto a parole nel testo nascosto); niente tooltip del browser', async () => {
-    const { sorted } = await open();
-    const rank = (pct: number | null) => (pct === null ? 0 : pct >= 100 ? 2 : pct >= 50 ? 1 : 0);
-    const rows = bodyRows();
-    let lifted = 0;
-    sorted.slice(0, 8).forEach((target, col) => {
-      team.forEach((_, m) => {
-        const c = target.cells![m];
-        const cell = rows[m].querySelectorAll('td')[col];
-        const up = c.setupPct !== null && rank(c.setupPct) > rank(c.pct);
-        if (up) lifted++;
-        expect(cell.classList.contains('has-setup')).toBe(up);
-        if (up) expect(cell).toHaveTextContent(`setup ${c.setupPct}%`);
-        expect(cell).not.toHaveAttribute('title');
-      });
-    });
-    expect(lifted).toBeGreaterThan(0);
-  });
-
-  it.skip('×2 / ×4 dove il membro ha una mossa superefficace sul Pokémon; sulla sprite in testata la carta del Pokémon', async () => {
-    const { user, sorted } = await open();
-    const rows = bodyRows();
-    let tags = 0;
-    sorted.slice(0, 8).forEach((target, col) => {
-      team.forEach((_, m) => {
-        const mult = target.cells![m].mult;
-        const tag = rows[m].querySelectorAll('td')[col].querySelector('.eff-tag');
-        if (mult !== null && mult > 1) { tags++; expect(tag).toHaveTextContent(mult >= 4 ? '×4' : '×2'); } else expect(tag).toBeNull();
-      });
-    });
-    expect(tags).toBeGreaterThan(0);
-    const head = table().querySelector<HTMLElement>('thead th[aria-label]')!;
-    expect(head).not.toHaveAttribute('title');
-    await user.hover(head.querySelector<HTMLElement>('.cm-head-mon')!);
-    const card = await vi.waitFor(() => { const el = document.querySelector<HTMLElement>('body > .ftip.member'); if (!el) throw new Error('no card'); return el; });
-    expect(card).toHaveTextContent(sorted[0].species);
-    expect(head.querySelector('.col-name')).toBeNull();
-  });
-
-  it.skip('sulla casella il tooltip DreamDex: la minaccia col badge dei colpi, il membro, la sua mossa e il danno %', async () => {
-    const { user, sorted } = await open();
-    const cell = bodyRows()[0].querySelectorAll<HTMLElement>('td')[0];
-    await user.hover(cell);
-    const tip = await vi.waitFor(() => { const el = document.querySelector<HTMLElement>('body > .ftip.tht'); if (!el) throw new Error('no tip'); return el; });
-    expect(tip.querySelector('.tip-head')).toHaveTextContent(sorted[0].species);
-    expect(tip.querySelector('.tip-head .ko-badge.off')!.textContent).toMatch(/^(OHKO|2HKO|3HKO|4HKO\+)$/);
-    expect(tip.querySelector('.tht-row .tip-dmg-pct')!.textContent).toMatch(/^[0-9]+–[0-9]+%$/);
-    expect(tip.querySelector('.tht-row .tip-dmg > :last-child')).toHaveClass('ko-badge');
-    await user.unhover(cell);
-    // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-    expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
-  });
-
-  it.skip('Lo coprono conta chi lo manda KO in due colpi', async () => {
-    const { sorted } = await open();
-    const counts = [...document.querySelectorAll('tfoot tr.cm-total td')].map(td => Number(td.querySelector('.ct-pill')!.firstChild!.textContent));
-    expect(counts).toEqual(sorted.slice(0, 8).map(r => r.cells!.filter(c => c.pct >= 50).length));
-  });
-
-  it.skip('la riga Team Coverage in fondo: la linguetta e le pastiglie di Lo coprono, niente barra né conteggi', async () => {
-    await open();
-    const row = document.querySelector('tfoot tr.cm-total')!;
-    expect(row.querySelector('.og-plate')).toHaveTextContent('Team Coverage');
-    expect(row.querySelectorAll('td .ct-pill').length).toBeGreaterThan(0);
-    expect(document.querySelector('.cm-summary')).toBeNull();
-    expect(document.querySelector('.def-walls .kob-row')).toBeNull();
-    expect(screen.getByRole('tabpanel')).not.toHaveTextContent(/un quarto/);
-  });
-
-  it.skip('un bersaglio immune a tutti: 0% ovunque e nessuno lo copre', async () => {
-    const lax = [{ ...emptySet('Snorlax'), ability: 'Thick Fat', moves: ['Body Slam', 'Double-Edge'], evs: { atk: 252, hp: 252 } }];
-    const { user, sorted } = await open(lax);
-    const ghost = sorted.findIndex(r => r.cells![0].pct === 0 && r.level === 0);
-    expect(ghost).toBeGreaterThanOrEqual(0);
-    for (let p = 0; p < Math.floor(ghost / 8); p++) await user.click(screen.getByRole('button', { name: 'Bersagli successivi' }));
-    const rows = bodyRows();
-    expect(rows[0].querySelectorAll('td')[ghost % 8].querySelector('.wall-pct')!.textContent).toBe('0%');
-    expect(document.querySelectorAll('tfoot tr.cm-total td')[ghost % 8]).toHaveTextContent('0');
-  });
-
-  it.skip('un membro che il motore non conosce resta con "—"', async () => {
-    const t = [team[0], { ...emptySet('Notamon'), moves: ['Tackle'] }];
-    await open(t);
-    const cells = bodyRows()[1].querySelectorAll('td');
-    expect(cells).toHaveLength(8);
-    cells.forEach(td => expect(td).toHaveTextContent('—'));
-  });
-
-  it.skip('in inglese', async () => {
-    const user = userEvent.setup();
-    render(<LangProvider lang="en"><AreaView rating={rateTeam(team, metaIn, 'en')!} area="strength" team={team} analysis={analysis} problems={[]} /></LangProvider>);
-    await user.click(screen.getByRole('tab', { name: /^Meta coverage/ }));
-    expect(within(table()).getByRole('rowheader', { name: /^Team Coverage\s*Covered by/ })).toBeInTheDocument();
   });
 });
 

@@ -901,7 +901,7 @@ describe('CoachingView', () => {
 
   describe('classifica', () => {
     const slow: CoachProblem = { severity: 'minor', category: 'redundancy', text: 'Due membri lenti', fixes: [], key: 'redundancy:slow' };
-    const hit: CoachProblem = { severity: 'minor', category: 'metaHit', text: 'Senza risposta in attacco contro Dragonite', fixes: [], key: 'metaHit:Dragonite', subjects: ['Dragonite'] };
+    const hit: CoachProblem = { severity: 'minor', category: 'meta', text: 'Dragonite: senza risposta', fixes: [], key: 'meta:Dragonite', subjects: ['Dragonite'] };
     const ranked = () => view(advice([swap('Zapdos', 5, 5, [pivot.key, steel.key]), swap('Rotom-Wash', 4, 4, [fire.key, zapdos.key]), swap('Heatran', 1, 1, [fire.key])]),
       { coaching: coachingOf([...problems, slow, hit]) });
 

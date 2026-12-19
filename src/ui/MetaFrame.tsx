@@ -8,11 +8,6 @@ const META_PAGE = 8;
 const META_PAGE_NARROW = 6;
 const META_NARROW_QUERY = '(min-width: 1100px) and (max-width: 1279px)';
 
-/** Pastiglia con il conteggio di un gruppo (grigia a zero), come nella barra di Coverage meta. */
-export function MetaCount({ n, tone, label }: { n: number; tone: 'good' | 'warn' | 'bad'; label: string }) {
-  return <span className={`ct-pill ${n ? tone : 'zero'}`}>{n} {label}</span>;
-}
-
 /** Le etichette della navigazione tra le pagine: minacce per la Difesa, bersagli per l'Offesa. */
 type MetaLabels = { pages: string; prev: string; next: string; page: (from: number, to: number) => string };
 

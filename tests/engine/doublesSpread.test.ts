@@ -54,6 +54,15 @@ describe('doppio: le mosse a più bersagli al 75%', () => {
     expect(bestHit(z, target, { z: true, doubles: true })).toEqual(bestHit(z, target, { z: true }));
   });
 
+  it('Expanding Force colpisce tutti e due solo col Campo Psichico e a terra', () => {
+    const lele = mk('Tapu Lele', 'Psychic Surge', ['Expanding Force']);
+    const latios = mk('Latios', 'Levitate', ['Expanding Force']);
+    const terrain = { conditions: ['psychicterrain' as const] };
+    expect(bestHit(lele, target, { ...terrain, doubles: true })!.expected).toBeCloseTo(bestHit(lele, target, terrain)!.expected * 0.75, 10);
+    expect(bestHit(lele, target, { doubles: true })).toEqual(bestHit(lele, target));
+    expect(bestHit(latios, target, { ...terrain, doubles: true })).toEqual(bestHit(latios, target, terrain));
+  });
+
   it('hitRules: doubles solo nei formati di doppio', () => {
     expect(hitRules(doublesData)).toEqual({ doubles: true });
     expect(hitRules(ouData)).toEqual({});

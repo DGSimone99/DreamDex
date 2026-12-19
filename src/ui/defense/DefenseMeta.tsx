@@ -23,7 +23,7 @@ import { GRID_CELLS, useRoving } from '../useRoving';
 import { useMemberTip } from '../MemberCard';
 import { MetaFrame } from '../MetaFrame';
 import { byThreat, byUsage } from '../../engine/overviewDashboard';
-import { HpLeft, HpLegend } from '../offense/OffenseMeta';
+import { HpLeft, HpLegend } from '../HpLeft';
 import { Sprite, typeColor } from '../Sprite';
 import { SPRITE_TIP_ROW } from '../spriteSizes';
 import { KO_TAG, KoBadge } from '../KoBadge';

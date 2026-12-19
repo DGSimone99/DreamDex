@@ -1,4 +1,4 @@
-import { battleAbility, battleSpecies, effectiveStats, getMove, hasPriorityAttack, isDefined, toID } from './dex';
+import { attacksOf, battleAbility, battleSpecies, effectiveStats, getMove, hasPriorityAttack, isDefined, toID } from './dex';
 import type { TeamSet } from './sets';
 import { isOneType, type FormatRules } from './formatRules';
 import { rolesListFor, setSubRoles, type SubRole } from './subRoles';
@@ -76,7 +76,7 @@ const isSetupBreaker = (roles: LegacyRole[]) => roles.includes('setup') && roles
  */
 export function isPassive(set: TeamSet, rules: FormatRules): boolean {
   const roles = legacyRoles(set, rules);
-  const attacks = set.moves.filter(m => (getMove(m)?.category ?? 'Status') !== 'Status').length;
+  const attacks = attacksOf(set).length;
   if (attacks > 2 || isFastSetupSweeper(set, roles) || isSetupBreaker(roles)) return false;
   const heals = set.moves.some(m => RECOVERY_MOVES.has(toID(m))) || RECOVERY_ABILITIES.has(toID(battleAbility(set)));
   if (heals || roles.some(r => WALLS.includes(r))) return true;

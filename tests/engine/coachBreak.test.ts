@@ -18,7 +18,6 @@ describe('Coaching col Meta a sé (prova di sfondamento): "Senza risposta" è un
     const meta = problems.filter(p => p.category === 'meta');
     expect(meta.map(p => p.key)).toEqual(none.map(s => `meta:${s}`));
     for (const p of meta) expect(p).toMatchObject({ severity: 'serious', subjects: [p.key.slice(5)], text: `${p.key.slice(5)}: senza risposta` });
-    expect(problems.some(p => p.category === 'metaHit')).toBe(false);
   });
 
   it('una minaccia difficile ma con risposta non è un problema', () => {

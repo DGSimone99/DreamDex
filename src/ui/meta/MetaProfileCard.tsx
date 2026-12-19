@@ -33,7 +33,7 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, break
   /** Il team (le sprite della giocata col loro strumento). */
   team?: TeamSet[];
   /** Apre la Coverage meta dell'area con questo Pokémon acceso. */
-  onCoverage?: (side: 'defense' | 'offense', species: string) => void;
+  onCoverage?: (side: 'defense', species: string) => void;
   /** Al posto di `onCoverage`, dove il Meta è un'area a sé: apre la scheda Meta dell'Analisi su questo Pokémon. */
   onMetaThreat?: (species: string) => void;
   /** Riduce il team (c'è solo col team aperto): le parti che non stanno vanno nel pulsante in fondo. */

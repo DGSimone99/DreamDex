@@ -1,5 +1,6 @@
 import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { getMove } from '../../engine/dex';
+import type { KoBand } from '../../engine/offense';
 import type { TypeName } from '../../engine/types';
 import { gameName, typeName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
@@ -11,31 +12,28 @@ import { countClass } from '../CardsLegend';
 import { TipGlyph, TipHead, TipSec } from '../TipHead';
 import { TypeTile } from '../typeIcons';
 
-/** Le due fasce che contano per la Coverage: KO in un colpo e in due (il 3HKO quasi non conta: ignorato). */
-type KoBand = 'ohko' | 'two';
-const bandOf = (pct: number): KoBand | null => (pct >= 100 ? 'ohko' : pct >= 50 ? 'two' : null);
+/** Un bersaglio (tipo o minaccia del meta) e in quanti colpi va KO (null: più di due): senza niente, dopo una danza, con Tera/Z. */
+export interface KoTarget { label: string; kind: 'type' | 'mon'; plain: KoBand | null; setup: KoBand | null; once: KoBand | null }
 
-/** Un bersaglio (tipo o minaccia del meta) col danno del colpo semplice, dopo una danza e con Tera/Z (null se non c'è). */
-export interface KoTarget { label: string; kind: 'type' | 'mon'; plain: number; setup: number | null; once: number | null }
+/** Per confrontare due fasce: OHKO 2, 2HKO 1, niente 0. */
+export const koRank = (b: KoBand | null): number => (b === 'ohko' ? 2 : b === 'two' ? 1 : 0);
 
-/** Le fasce di un membro: i bersagli del colpo semplice e quelli che entrano solo col setup o con Tera/Z. */
+/** Le fasce di un membro: i bersagli della giocata base e quelli che entrano solo col setup o con Tera/Z. */
 export interface KoBands { plain: Record<KoBand, KoTarget[]>; setup: Record<KoBand, KoTarget[]>; once: Record<KoBand, KoTarget[]>;
-  /** Quelli che il colpo semplice non manda KO in due colpi. */
+  /** Quelli che la giocata base non manda KO in due colpi. */
   rest: KoTarget[] }
 
-/** Per fascia: il colpo semplice; col setup (o Tera/Z) quelli che salgono a quella fascia da una più bassa. */
+/** Per fascia: la giocata base; col setup (o Tera/Z) quelli che salgono a quella fascia da una più bassa. */
 export function koBands(targets: KoTarget[]): KoBands {
   const empty = (): Record<KoBand, KoTarget[]> => ({ ohko: [], two: [] });
   const out: KoBands = { plain: empty(), setup: empty(), once: empty(), rest: [] };
-  const rank = (b: KoBand | null) => (b === 'ohko' ? 2 : b === 'two' ? 1 : 0);
   for (const target of targets) {
-    const base = bandOf(target.plain);
+    const base = target.plain;
     if (base) out.plain[base].push(target);
     else out.rest.push(target);
     for (const key of ['setup', 'once'] as const) {
-      const value = target[key];
-      const up = value === null ? null : bandOf(value);
-      if (up && rank(up) > rank(base)) out[key][up].push(target);
+      const up = target[key];
+      if (up && koRank(up) > koRank(base)) out[key][up].push(target);
     }
   }
   return out;
@@ -58,8 +56,8 @@ const TAG: Record<KoBand, string> = { ohko: 'OHKO', two: '2HKO' };
 export const pieceSize = (n: number) => ({ '--n': Math.max(0, n) } as CSSProperties);
 
 /**
- * Una barra a pezzi larga quanto la colonna: OHKO (verde pieno), 2HKO (verde col bordo) e in fondo, grigio, quelli che il
- * colpo semplice non manda KO in due colpi; ogni pezzo col minimo più una parte in proporzione al suo conto (pieceSize), un pezzo a zero
+ * Una barra a pezzi larga quanto la colonna: OHKO (verde pieno), 2HKO (verde col bordo) e in fondo, grigio, quelli che la
+ * giocata base non manda KO in due colpi; ogni pezzo col minimo più una parte in proporzione al suo conto (pieceSize), un pezzo a zero
  * non c'è (salvo che il setup ci porti qualcuno: allora resta, spento, col triangolo). `alarm` (la riga del team): il
  * pezzo che resta è in rosso, sono gli scoperti. Passando su un pezzo il tooltip DreamDex elenca i bersagli, poi in righe a
  * parte quelli in più dopo la danza o con Tera/Z. A destra della barra il conto "11/18": quanti ne manda KO in due colpi o
@@ -103,7 +101,7 @@ export function KoBadges({ bands, who, mon, of, total, setupMove, onceName, onPi
   const list = (items: KoTarget[]) => <div className={`kot-list${items[0]?.kind === 'mon' ? ' mons' : ''}`}>{items.map(x => <Target key={x.label} target={x} />)}</div>;
   const rest = bands.rest.length;
   const restBad = alarm && rest > 0;
-  // Quanti bersagli manda KO in due colpi o meglio (colpo semplice): "11/18", da leggere al volo
+  // Quanti bersagli manda KO in due colpi o meglio (giocata base): "11/18", da leggere al volo
   const hit = bands.plain.ohko.length + bands.plain.two.length;
   // Solo il conto del team ha i colori (countClass: verde pieno, giallo da 85%, rosso sotto); quello di un membro è neutro
   const ratio = total ? hit / total : 0;
@@ -176,10 +174,8 @@ function Extra({ icon, label, badge, children }: { icon?: ReactNode; label: stri
   );
 }
 
-/** Fascia di un danno % (null sotto il 2HKO): la stessa delle tessere della Generale. */
-export const koBandOf = bandOf;
-/** Il danno % sta nella fascia evidenziata? 'rest' = non KO in due colpi. */
-export const inBand = (pct: number, band: KoBand | 'rest') => (band === 'rest' ? bandOf(pct) === null : bandOf(pct) === band);
+/** Il colpo sta nella fascia evidenziata? 'rest' = non KO in due colpi. */
+export const inBand = (ko: KoBand | null, band: KoBand | 'rest') => (band === 'rest' ? ko === null : ko === band);
 
 /**
  * Nella riga bassa di Coverage tipi / meta, al posto della legenda mentre una tessera della Generale tiene acceso un

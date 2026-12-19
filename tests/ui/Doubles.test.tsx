@@ -207,10 +207,10 @@ describe('doppio: le guide di Velocità, Offesa e Difesa', () => {
     const rating = rateTeam(full, doublesData, 'it')!;
     const line = tr('guide.off.doubles.spread');
     expect(line).not.toMatch(/\d/);
-    expect(renderIt(<OffenseGuide offense={rating.offense} formatId="natdexdoubles" />).container).toHaveTextContent(line);
+    expect(renderIt(<OffenseGuide formatId="natdexdoubles" />).container).toHaveTextContent(line);
     expect(renderIt(<DefenseGuideSection section="general" defense={rating.defense} meta formatId="natdexdoubles" />).container).toHaveTextContent(line);
     const ou = rateTeam(full, ouData, 'it')!;
-    expect(renderIt(<OffenseGuide offense={ou.offense} formatId="ou" />).container).not.toHaveTextContent(line);
+    expect(renderIt(<OffenseGuide formatId="ou" />).container).not.toHaveTextContent(line);
     expect(renderIt(<DefenseGuideSection section="general" defense={ou.defense} meta formatId="ou" />).container).not.toHaveTextContent(line);
   });
 });

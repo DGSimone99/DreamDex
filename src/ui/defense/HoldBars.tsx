@@ -88,7 +88,7 @@ export function HoldBars({ targets, who, mon, of, alarm = false, onPick, pickPla
   // In testata il membro con la sua sprite (un tooltip su un Pokémon), la riga del team con lo scudo
   const lead = mon ? { sprite: mon } : { lead: <TipGlyph icon="shield" /> };
   const countTone = alarm ? ` ${countClass(n, total)}` : '';
-  const list = (items: HoldTarget[]) => <div className={`kot-list${items[0]?.kind === 'mon' ? ' mons' : ''}`}>{items.map(x => <Target key={x.label} target={{ label: x.label, kind: x.kind, plain: 0, setup: null, once: null }} />)}</div>;
+  const list = (items: HoldTarget[]) => <div className={`kot-list${items[0]?.kind === 'mon' ? ' mons' : ''}`}>{items.map(x => <Target key={x.label} target={{ label: x.label, kind: x.kind, plain: null, setup: null, once: null }} />)}</div>;
   return (
     <span className="kob-line hb-line">
       <span className="kob-row">

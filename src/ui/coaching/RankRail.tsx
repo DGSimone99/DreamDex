@@ -31,7 +31,7 @@ function SolvedPill({ entry }: { entry: ProblemEntry }) {
   let body: ReactNode;
   // Un ruolo: solo il nome (la spunta verde dice già che ora è coperto)
   if (role) body = needLabel(role as Need, lang);
-  else if ((problem.category === 'meta' || problem.category === 'metaHit') && subjects[0]) body = <><PokemonIcon name={subjects[0]} />{subjects[0]}</>;
+  else if (problem.category === 'meta' && subjects[0]) body = <><PokemonIcon name={subjects[0]} />{subjects[0]}</>;
   else if ((problem.category === 'defense' || problem.category === 'coverage') && subjects.length > 0) body = <><TypeIcons types={subjects.slice(0, 2)} />{subjects.slice(0, 2).map(t => typeName(t as TypeName, lang)).join(' / ')}</>;
   // Il resto in breve: la parte prima dei due punti ("3 membri di tipo Acciaio"; una regola prima della parentesi: "Più Mega
   // nel team", così sta nella riga anche se viene per prima), il testo intero è nella descrizione della riga
@@ -69,7 +69,7 @@ function RankPills({ solved, sharedOnly = false }: { solved: ProblemEntry[]; sha
  */
 function shortProblem(problem: CoachProblem, tr: ReturnType<typeof useT>, lang: ReturnType<typeof useLang>): string {
   const subjects = problem.subjects ?? [];
-  if (isThreat(problem) && subjects[0]) return tr(problem.category === 'metaHit' ? 'coach.filter.threatHit' : 'coach.filter.threat', { species: subjects[0] });
+  if (isThreat(problem) && subjects[0]) return tr('coach.filter.threat', { species: subjects[0] });
   const types = subjects.slice(0, 2).map(t => typeName(t as TypeName, lang)).join(' / ');
   if (problem.category === 'defense' && subjects.length) return tr('coach.filter.notHeld', { type: types });
   if (problem.category === 'coverage' && subjects.length) return tr('coach.filter.uncovered', { type: types });

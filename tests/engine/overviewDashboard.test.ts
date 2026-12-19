@@ -97,20 +97,18 @@ describe('dashboardData', () => {
     for (let i = 1; i < dash.threats.pods.length; i++) expect(dash.threats.pods[i - 1].usage).toBeGreaterThanOrEqual(dash.threats.pods[i].usage);
   });
 
-  it('metaThreats: senza check (nessuno regge / nessuno KO in due) prima, poi con un solo check, poi dalla più usata', () => {
+  it('metaThreats: senza check (nessuno regge) prima, poi con un solo check, poi dalla più usata', () => {
     const { rating, dash } = build();
     const list = metaThreats(rating, fixtureData);
     expect(dash.threats.list).toEqual(list);
     const defense = new Map((rating.defense.coverageMeta?.rows ?? []).map(r => [r.species, r.heldBy.filter(h => !h.partial).length]));
-    const offense = new Map((rating.offense.coverageMeta?.rows ?? []).map(r => [r.species, new Set(r.coveredBy.map(c => c.species)).size]));
-    // Ogni minaccia della lista ha davvero zero o un solo membro che la gestisce, su ogni lato che cita
+    // Ogni minaccia della lista ha davvero zero o un solo membro che la regge
     for (const x of list) {
-      for (const r of x.reasons) expect((r.side === 'defense' ? defense : offense).get(x.species)).toBe(r.by.length);
+      for (const r of x.reasons) expect(defense.get(x.species)).toBe(r.by.length);
       expect(x.status).toBe(x.reasons[0].by.length ? 'thin' : 'open');
     }
     // E nessuna ne manca
     for (const [species, n] of defense) if (n <= 1) expect(list.some(x => x.species === species)).toBe(true);
-    for (const [species, n] of offense) if (n <= 1) expect(list.some(x => x.species === species)).toBe(true);
     const rank = (x: (typeof list)[number]) => (x.status === 'open' ? 0 : 1);
     for (let i = 1; i < list.length; i++) expect(rank(list[i - 1])).toBeLessThanOrEqual(rank(list[i]));
   });
@@ -118,7 +116,7 @@ describe('dashboardData', () => {
   it('metaVersus: le stesse righe e regole di metaThreats; un tuo membro tolto dai conti', () => {
     const { rating } = build();
     const list = metaThreats(rating, fixtureData);
-    const species = new Set([...(rating.defense.coverageMeta?.rows ?? []), ...(rating.offense.coverageMeta?.rows ?? [])].map(r => r.species));
+    const species = new Set((rating.defense.coverageMeta?.rows ?? []).map(r => r.species));
     expect(species.size).toBeGreaterThan(0);
     for (const name of species) {
       const vs = metaVersus(rating, name, [])!;
@@ -132,7 +130,7 @@ describe('dashboardData', () => {
     const own = [...species].find(name => team.some(set => set.species === name))!;
     const mine = metaVersus(rating, own, team)!;
     expect(mine.own).toBe(true);
-    expect([...(mine.defense ?? []), ...(mine.offense ?? [])]).not.toContain(own);
+    expect(mine.defense).not.toContain(own);
     expect(metaVersus(rating, 'Magikarp', team)).toBeNull();
     expect(metaVersus(null, own, team)).toBeNull();
   });

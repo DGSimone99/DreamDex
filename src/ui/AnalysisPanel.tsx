@@ -26,10 +26,9 @@ import { PHONE_QUERY, useMediaQuery } from './useMediaQuery';
  * `metaApart`: il Meta è un'area a sé (la scheda Meta): le minacce del meta non stanno nelle strisce di Offesa e Difesa
  * (sono problemi del Coaching con la regola vecchia, fuori dal voto; restano nel Coaching).
  */
-const AREA_PROBLEMS: Record<AreaKey, ProblemCategory[]> = { defense: ['defense', 'meta'], strength: ['coverage', 'metaHit', 'meta'], speed: [], meta: [], bonusMalus: ['roles', 'conditions', 'redundancy'] };
-const META_CATEGORIES: ProblemCategory[] = ['meta', 'metaHit'];
+const AREA_PROBLEMS: Record<AreaKey, ProblemCategory[]> = { defense: ['defense', 'meta'], strength: ['coverage', 'meta'], speed: [], meta: [], bonusMalus: ['roles', 'conditions', 'redundancy'] };
 export const problemsOf = (problems: CoachProblem[] | undefined, area: AreaKey, metaApart = false) => (problems ?? [])
-  .filter(p => AREA_PROBLEMS[area].includes(p.category) && !(metaApart && META_CATEGORIES.includes(p.category)) && !p.key.startsWith('redundancy:sharedWeak:'));
+  .filter(p => AREA_PROBLEMS[area].includes(p.category) && !(metaApart && p.category === 'meta') && !p.key.startsWith('redundancy:sharedWeak:'));
 
 /** Il problema su cui si apre il Coaching; con `threat` solo i cambi che sistemano quella minaccia del Meta. */
 interface CoachFocus { key: string; nonce: number; threat?: { species: string; from: number; vote: number } }

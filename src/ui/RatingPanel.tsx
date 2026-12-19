@@ -151,7 +151,7 @@ export function GradeBadge({ rating: computed, grading = false, ruleIssues = [],
             ...(rating?.notes ?? []).map(text => ({ level: 'warn' as const, text })),
           ]} />}
           {/* Col team ridotto il "?" sta nella tendina delle aree */}
-          {rating && !withPop && <RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}
+          {rating && !withPop && <RatingHelp incomplete={incomplete} teamType={rating.teamType} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}
           {/* Telefono e tablet: la freccetta che apre e chiude le righe delle aree, ultima della fila (per la tastiera e i
               lettori di schermo; toccare la targa fa lo stesso) */}
           {foldable && (
@@ -166,7 +166,7 @@ export function GradeBadge({ rating: computed, grading = false, ruleIssues = [],
       {rating && !collapsed && (!foldable || areasOpen) && <span id={foldable ? areasId : undefined} className="grade-areas-wrap"><GradeAreaRows rating={rating} onOpen={onOpen} /></span>}
       {withPop && popOpen && (
         <GradePopover id={popId} button={popButton} onClose={closePop}
-          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
+          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
           <GradeAreaRows rating={rating} onOpen={area => { onOpen?.(area); closePop(true); }} />
         </GradePopover>
       )}
@@ -215,7 +215,7 @@ export function TabsGrade({ rating, team = [], broken = false, incomplete = fals
       </button>
       {open && (
         <GradePopover id={id} button={button} onClose={close}
-          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} trickRoom={rating.trickRoom} meta={rating.offense.coverageMeta !== null} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
+          help={<RatingHelp incomplete={incomplete} teamType={rating.teamType} metaApart={!!rating.breakthrough} weights={rating.weightTable} typeRule={rating.needs.rules.typeRule} />}>
           {identity && <p className="grade-pop-id">{identity}</p>}
           <GradeAreaRows rating={rating} onOpen={area => { onOpen(area); close(false); }} />
         </GradePopover>

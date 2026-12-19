@@ -1,7 +1,7 @@
 import { calculate, Field, Generations, Move as CalcMove, Pokemon } from '@smogon/calc';
 import { battleAbility, battleSpecies, dex, getMove, movePriority, toID } from './dex';
 import type { TeamSet } from './sets';
-import type { Condition } from './synergy';
+import { grounded, type Condition } from './synergy';
 import { installFastClone } from './fastCalc';
 import { LATEST_GEN } from './format';
 
@@ -40,10 +40,19 @@ export interface HitOptions {
    * (il danno vero del doppio). Lo passa il voto nei formati di doppio (formatRules.ts hitRules); la Sfida no.
    */
   doubles?: boolean;
+  /**
+   * 2026-12-18 (Attacco turno per turno): il colpo com'è, senza le quote dei turni (due turni, ricarica, KO di chi
+   * la usa) né lo STAB a metà di Protean/Libero, e senza la precisione (il danno quando colpisce; `accuracy` dice quanto
+   * spesso): la giocata dei turni in offensePlan.ts conta cosa succede davvero. Le multicolpo tengono la loro media esatta.
+   */
+  turnByTurn?: boolean;
 }
 
 /** Bersagli di una mossa che in doppio colpisce i due avversari o tutti i vicini. */
 export const SPREAD_TARGETS = new Set(['allAdjacentFoes', 'allAdjacent']);
+/** In doppio la mossa colpisce più bersagli: sempre, o Expanding Force col Campo Psichico se chi la usa è a terra. */
+const hitsMany = (attacker: TeamSet, move: { id: string; target: string }, conditions: readonly FieldCondition[] = []): boolean =>
+  SPREAD_TARGETS.has(move.target) || (move.id === 'expandingforce' && conditions.includes('psychicterrain') && grounded(attacker));
 /**
  * In doppio una mossa a più bersagli fa il 75% del danno su ciascuno (2026-11-21, scelta dell'autore: il danno dev'essere
  * quello vero; il premio per averla è il ruolo "Mossa a più bersagli"). Contarla di più peggiorava il voto sulle partite.
@@ -116,7 +125,7 @@ function superEffective(type: string, moveId: string, types: string[]): boolean 
 }
 
 /** La mossa a due turni parte subito: Solar Beam/Blade al sole, Electro Shot con la pioggia, o con la Power Herb. */
-function instantCharge(id: string, conditions: FieldCondition[], item: string): boolean {
+export function instantCharge(id: string, conditions: FieldCondition[], item: string): boolean {
   if (toID(item) === 'powerherb') return true;
   if ((id === 'solarbeam' || id === 'solarblade') && conditions.includes('sun')) return true;
   return id === 'electroshot' && conditions.includes('rain');
@@ -304,7 +313,7 @@ function tryPokemon(name: string, set: Target, options: HitOptions): Pokemon | n
       ivs: set.ivs,
       boosts: withEntryBoost(set, options.boosts),
       // Protosynthesis / Quark Drive: la libreria li accende solo con questo campo. Statistica più alta ×1,3 (×1,5 la Velocità) con la
-      // Booster Energy o col sole / campo elettrico del calcolo (il campo dei compagni vale metà: vedi offense.ts)
+      // Booster Energy o col sole / campo elettrico del calcolo (il campo dei compagni: vedi offense.ts)
       boostedStat: 'auto',
       status: orbStatus(set) ?? undefined,
       teraType: options.tera && set.teraType ? set.teraType as Pokemon['teraType'] : undefined,
@@ -400,7 +409,7 @@ function zPowered(set: TeamSet, move: NonNullable<ReturnType<typeof getMove>>): 
   return !!species && (item.itemUser ?? []).some(user => user === species.name || user === species.baseSpecies);
 }
 
-/** Il set ha una mossa Z (Tera e mossa Z valgono un quarto: offense.ts, coverage.ts, defense.ts). */
+/** Il set ha una mossa Z (come contano Tera e mossa Z: offensePlan.ts, defense.ts). */
 export const hasZMove = (set: TeamSet): boolean => set.moves.some(name => {
   const move = getMove(name);
   return !!move && zPowered(set, move);
@@ -415,7 +424,7 @@ function optionsKey(defender: Target, o: HitOptions): string {
   const some = (boosts?: Partial<Record<string, number>>) => (boosts && Object.values(boosts).some(Boolean) ? JSON.stringify(boosts) : '');
   return [
     o.conditions?.join(',') ?? '', o.tera ? 1 : 0, o.z ? 1 : 0, some(o.boosts), some(o.targetBoosts), o.moveType ?? '',
-    o.superEffectiveOnly ? 1 : 0, o.priorityOnly ? 1 : 0, firstHitOf(defender, o) ?? '', o.doubles ? 1 : 0,
+    o.superEffectiveOnly ? 1 : 0, o.priorityOnly ? 1 : 0, firstHitOf(defender, o) ?? '', o.doubles ? 1 : 0, o.turnByTurn ? 1 : 0,
   ].join(';');
 }
 
@@ -447,7 +456,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
     // Una mossa Z non manca mai (2026-11-08: prima teneva la precisione della mossa di base)
     const useZ = !!options.z && !data.ohko && zPowered(attacker, data);
     // Doppio: una mossa a più bersagli fa meno danno su ciascuno (la mossa Z che ne nasce colpisce un bersaglio solo)
-    const spread = options.doubles && !useZ && SPREAD_TARGETS.has(data.target) ? SPREAD_SHARE : 1;
+    const spread = options.doubles && !useZ && hitsMany(attacker, data, options.conditions) ? SPREAD_SHARE : 1;
     const accuracy = useZ || data.accuracy === true ? 1 : data.ohko
       ? (toID(battleAbility(attacker)) === 'noguard' ? 1 : data.accuracy / 100)
       : modifiedAccuracy(weatherAccuracy(data.id, data.accuracy / 100, options.conditions ?? [], defender.item), attacker, defender, data.category);
@@ -455,7 +464,8 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
     if (data.ohko) {
       if (options.superEffectiveOnly && !superEffective(data.type, data.id, types)) continue;
       const immune = !dex.getImmunity(data.type, types) || (data.ohko === 'Ice' && types.includes('Ice'));
-      const hit: Hit = { move: data.name, expected: immune ? 0 : accuracy, min: immune ? 0 : 1, max: immune ? 0 : 1, exact: accuracy === 1, ...(accuracy < 1 ? { accuracy } : {}) };
+      // Turno per turno la precisione la gioca offensePlan.ts (colpisce o manca): qui il colpo quando colpisce
+      const hit: Hit = { move: data.name, expected: immune ? 0 : options.turnByTurn ? 1 : accuracy, min: immune ? 0 : 1, max: immune ? 0 : 1, exact: accuracy === 1, ...(accuracy < 1 ? { accuracy } : {}) };
       if (!best || hit.expected > best.expected) best = hit;
       continue;
     }
@@ -482,15 +492,16 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
       // Ricarica (Hyper Beam, Giga Impact): un colpo ogni due turni, metà. KO di chi la usa (Explosion, Final Gambit):
       // una volta a partita, un quarto come Tera e mosse Z
       // La mossa Z non carica, non ricarica e non manda KO chi la usa (Bloom Doom da Solar Beam, Breakneck Blitz da Explosion)
-      const charge = useZ ? 1 : twoTurn * (data.flags.recharge ? RECHARGE_SHARE : 1) * (data.selfdestruct ? SELF_KO_SHARE : 1);
+      const charge = useZ || options.turnByTurn ? 1 : twoTurn * (data.flags.recharge ? RECHARGE_SHARE : 1) * (data.selfdestruct ? SELF_KO_SHARE : 1);
       const firstTurn = !options.priorityOnly ? 1 : FIRST_TURN.has(data.id) ? 0.5 : IF_ATTACKED.has(data.id) ? IF_ATTACKED_SHARE : 1;
       // Eruption, Water Spout, Dragon Energy: piene solo a PS pieni (la libreria le calcola così); il massimo resta pieno
       const hpScaled = !useZ && HP_SCALED.has(data.id) ? HP_SCALED_SHARE : 1;
       // Supreme Overlord a metà partita, Protean/Libero con lo STAB in più a metà (vedi OVERLORD_SHARE, PROTEAN_STAB)
-      const ability = overlordScale(attacker) * proteanScale(attacker, results[0].move.type, !!options.tera && !!attacker.teraType);
+      const ability = overlordScale(attacker) * (options.turnByTurn ? 1 : proteanScale(attacker, results[0].move.type, !!options.tera && !!attacker.teraType));
       // Un colpo vero del calcolo (la forbice si può mostrare) solo senza stime sopra: precisione, turni, PS, abilità, sconto di Band/Specs
       const exact = !perHit && accuracy === 1 && charge === 1 && firstTurn === 1 && hpScaled === 1 && ability === 1 && hp === target.maxHP();
-      const hit: Hit = { move: data.name, expected: (avg / hp) * accuracy * charge * firstTurn * hpScaled * ability * spread, min: (low / hp) * charge * hpScaled * ability * spread, max: (high / hp) * charge * ability * spread, exact, ...(accuracy < 1 && !perHit ? { accuracy } : {}), type: results[0].move.type, superEffective: superEffective(results[0].move.type, data.id, types) };
+      const hitRate = options.turnByTurn && !perHit ? 1 : accuracy;
+      const hit: Hit = { move: data.name, expected: (avg / hp) * hitRate * charge * firstTurn * hpScaled * ability * spread, min: (low / hp) * charge * hpScaled * ability * spread, max: (high / hp) * charge * ability * spread, exact, ...(accuracy < 1 && !perHit ? { accuracy } : {}), type: results[0].move.type, superEffective: superEffective(results[0].move.type, data.id, types) };
       if (!best || hit.expected > best.expected) best = hit;
     } catch {
       // Una mossa che la libreria non sa calcolare non conta

@@ -28,7 +28,7 @@ const teams: { name: string; team: TeamSet[] }[] = [
 
 /** Tutte le coppie forbice / numero che i tooltip mostrano, per area; e quante forbici e quanti numeri soli. */
 function pairsOf(team: TeamSet[]) {
-  const out: Record<string, Pair[]> = { offTypes: [], offSetup: [], offOnce: [], offTeam: [], offCombo: [], offRow: [], offMeta: [], defTyped: [], threats: [], cover: [] };
+  const out: Record<string, Pair[]> = { offTypes: [], offSetup: [], offOnce: [], offTeam: [], offCombo: [], offRow: [], defTyped: [], threats: [], cover: [] };
   const off = teamOffense(team, fixtureData);
   for (const m of off.members) for (const h of m.hits) {
     const where = `${m.species} → ${h.label}`;
@@ -39,11 +39,6 @@ function pairsOf(team: TeamSet[]) {
     out.offCombo.push({ where, range: h.comboRange, pct: h.comboPct });
   }
   for (const row of off.types.rows) for (const b of row.best) out.offRow.push({ where: `${row.label}: ${b.species}`, range: b.range, pct: b.pct });
-  for (const row of off.coverageMeta?.rows ?? []) (row.cells ?? []).forEach((c, k) => {
-    const where = `${team[k]?.species} → ${row.species}`;
-    out.offMeta.push({ where, range: c.range, pct: c.pct }, { where: `${where} setup`, range: c.setupRange, pct: c.setupPct },
-      { where: `${where} team`, range: c.teamRange, pct: c.teamPct }, { where: `${where} combo`, range: c.comboRange, pct: c.comboPct });
-  });
   const def = teamDefense(team, fixtureData);
   for (const member of def.typed) member.cells.forEach((c, k) => {
     const r = member.ranges[k];
@@ -70,7 +65,7 @@ const all = teams.map(t => ({ name: t.name, pairs: pairsOf(t.team) }));
 const count = (area: string, shown: boolean) => all.reduce((acc, t) => acc + t.pairs[area].filter(p => p.pct != null && !!p.range === shown).length, 0);
 
 describe('ogni forbice mostrata racchiude il numero della sua riga', () => {
-  for (const area of ['offTypes', 'offSetup', 'offOnce', 'offTeam', 'offCombo', 'offRow', 'offMeta', 'defTyped', 'threats', 'cover']) {
+  for (const area of ['offTypes', 'offSetup', 'offOnce', 'offTeam', 'offCombo', 'offRow', 'defTyped', 'threats', 'cover']) {
     it(area, () => {
       const bad = all.flatMap(t => t.pairs[area].filter(p => !inside(p)).map(p => `${t.name}: ${p.where} ${p.pct} ∉ ${p.range}`));
       expect(bad).toEqual([]);

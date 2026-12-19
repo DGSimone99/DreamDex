@@ -197,6 +197,9 @@ export function getMove(name: string): Move | null {
   return move;
 }
 
+/** Le mosse d'attacco del set. */
+export const attacksOf = (set: { moves: string[] }): string[] => set.moves.filter(m => (getMove(m)?.category ?? 'Status') !== 'Status');
+
 export function isSelectable(species: Species): boolean {
   // Le forme Gigantamax risultano "Past" ma non esistono in National Dex
   return !excluded(species.isNonstandard) && !species.forme.endsWith('Gmax');

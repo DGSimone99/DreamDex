@@ -38,17 +38,14 @@ describe('Protosynthesis e Quark Drive alzano la statistica più alta (×1,3, la
     expect(bestHit(attacker, treads('Booster Energy'))!.expected).toBeLessThan(0.8 * bestHit(attacker, treads('Leftovers'))!.expected);
   });
 
-  it('nel team: Booster pieno, sole di un compagno a metà, niente senza nessuno dei due', () => {
+  it('nel team: il sole di un compagno accende l\'abilità come la Booster, niente senza nessuno dei due', () => {
     const team = (member: TeamSet, mate: TeamSet) => [member, mate];
-    const damage = (member: TeamSet, mate: TeamSet) =>
-      memberOffense(member, team(member, mate), noStats)!.hits.reduce((a, h) => a + h.pct, 0);
-    const none = damage(tusk('Leftovers'), pincurchin);
-    const half = damage(tusk('Leftovers'), torkoal);
-    const full = damage(tusk('Booster Energy'), pincurchin);
-    expect(half).toBeGreaterThan(none);
-    expect(full).toBeGreaterThan(half);
-    // Il sole del compagno vale circa metà della Booster (il 50% dei casi col sole)
-    expect((half - none) / (full - none)).toBeGreaterThan(0.35);
-    expect((half - none) / (full - none)).toBeLessThan(0.65);
+    const value = (member: TeamSet, mate: TeamSet) => memberOffense(member, team(member, mate), noStats)!.value;
+    const none = value(tusk('Leftovers'), pincurchin);
+    const sun = value(tusk('Leftovers'), torkoal);
+    const booster = value(tusk('Booster Energy'), pincurchin);
+    // Il sole c'è al primo turno, al secondo solo con la Heat Rock: al massimo quanto la Booster
+    expect(sun).toBeGreaterThan(none);
+    expect(booster).toBeGreaterThanOrEqual(sun);
   });
 });

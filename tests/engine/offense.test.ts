@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CREDIT_FLOOR, HOLE_HIT, memberOffense, offenseCredit, OFFENSE_DEPTH, OFFENSE_SHARES, ONE_USE_SHARE, ROLES_SETUP_SHARE, rolesMemberOffense,
-  SETUP_SHARE, stepValue, teamOffense, type MemberOffense, offenseSharesOf, wearCredit, WEAR_TURNS } from '../../src/engine/offense';
-import { bestHit } from '../../src/engine/damage';
-import { coverageTargets, teamCoverage } from '../../src/engine/coverage';
+  memberOffense, OFFENSE_DEPTH, ONE_USE_SHARE, ROLES_SETUP_SHARE, rolesMemberOffense,
+  stepValue, teamOffense, type MemberOffense } from '../../src/engine/offense';
+import { planCredit, selfStatChange } from '../../src/engine/offensePlan';
+import { bestHit, type FieldCondition, type HitOptions, type Target } from '../../src/engine/damage';
+import { coverageTargets } from '../../src/engine/coverage';
 import type { TeamSet } from '../../src/engine/sets';
 import { fixtureData, tusk } from '../fixtures/data';
 
@@ -11,6 +12,8 @@ const set = (species: string, item: string, ability: string, moves: string[], na
   ({ species, item, ability, moves, nature, evs, ...extra });
 
 const noStats = { stats: null, sets: null, formatId: 'ou' as const };
+/** Il danno mostrato nelle tabelle: il colpo quando va a segno (al massimo il 100%) per la precisione. */
+const shownHit = (s: TeamSet, t: Target) => { const h = bestHit(s, t, { turnByTurn: true }); return Math.min(1, h?.expected ?? 0) * (h?.accuracy ?? 1); };
 const gen9 = { stats: null, sets: null, formatId: 'gen9ou' as const };
 const chomp = set('Garchomp', 'Life Orb', 'Rough Skin', ['Earthquake', 'Stone Edge'], 'Adamant', { atk: 252, spe: 252 });
 const blissey = set('Blissey', 'Heavy-Duty Boots', 'Natural Cure', ['Soft-Boiled', 'Toxic', 'Seismic Toss', 'Stealth Rock'], 'Bold', { hp: 252, def: 252 });
@@ -31,20 +34,17 @@ describe('stepValue (misura dei Ruoli)', () => {
 
 describe('il credito', () => {
   it('il danno stesso dal KO in due colpi (50%), 0 sotto, pieno con l\'OHKO', () => {
-    expect(CREDIT_FLOOR).toBe(0.5);
-    expect(offenseCredit(0.3)).toBe(0);
-    expect(offenseCredit(0.49)).toBe(0);
-    expect(offenseCredit(0.5)).toBe(0.5);
-    expect(offenseCredit(0.8)).toBe(0.8);
-    expect(offenseCredit(1)).toBe(1);
-    expect(offenseCredit(1.4)).toBe(1);
+    expect(planCredit(0.3, 0.3)).toBe(0);
+    expect(planCredit(0.49, 0.49)).toBe(0);
+    expect(planCredit(0.5, 0.5)).toBe(0.5);
+    expect(planCredit(0.8, 0.8)).toBe(0.8);
+    expect(planCredit(1, 1)).toBe(1);
+    expect(planCredit(1.4, 1.4)).toBe(1);
   });
 
-  it('le quote: setup un terzo, Tera/Z un quarto, profondità 70/20/10, tipi 50 e meta 50; i Ruoli tengono il setup a tre quarti', () => {
-    expect(SETUP_SHARE).toBeCloseTo(1 / 3, 10);
+  it('le quote: nei tipi niente quota del setup (la giocata dei turni), Tera/Z un quarto nel Meta, profondità 70/20/10; i Ruoli tengono il setup a tre quarti', () => {
     expect(ONE_USE_SHARE).toBe(0.25);
     expect(OFFENSE_DEPTH).toEqual([0.7, 0.2, 0.1]);
-    expect(OFFENSE_SHARES).toEqual({ types: 0.5, meta: 0.5 });
     expect(ROLES_SETUP_SHARE).toBe(0.75);
   });
 });
@@ -55,13 +55,18 @@ describe('memberOffense', () => {
     expect(m.hits).toHaveLength(18);
     expect(m.hits.map(h => h.label)).toEqual(coverageTargets(noStats, 'types').map(t => t.label));
     expect(m.value).toBe(Math.round(100 * meanCredit(m)));
-    for (const h of m.hits) expect(h.credit).toBeCloseTo(offenseCredit(h.pct / 100), 1);
+    // Con una mossa che non manca il credito è il danno dal 50% (Stone Edge può mancare: lì la media dei casi)
+    for (const h of m.hits.filter(x => x.move === 'Earthquake')) expect(h.credit).toBeCloseTo(planCredit(h.pct / 100, h.pct / 100), 1);
   });
 
-  it('il danno di un bersaglio è il colpo migliore con qualunque mossa, al massimo il 100%', () => {
+  it('il danno di un bersaglio è quello della mossa che apre la giocata del voto, al massimo il 100%', () => {
     const m = memberOffense(chomp, [chomp], noStats)!;
     const targets = coverageTargets(noStats, 'types');
-    targets.forEach((t, i) => expect(m.hits[i].pct).toBe(Math.floor(100 * Math.min(1, bestHit(chomp, t.set)?.expected ?? 0))));
+    // Il danno mostrato: il colpo quando va a segno (al massimo il 100%) per la precisione; senza KO in due turni il più forte
+    targets.forEach((t, i) => {
+      const h = m.hits[i];
+      expect(h.pct).toBe(Math.floor(100 * shownHit(h.credit ? { ...chomp, moves: [h.move!] } : chomp, t.set)));
+    });
     const ninetales = set('Ninetales', 'Life Orb', 'Drought', ['Weather Ball', 'Encore'], 'Modest', { spa: 252, spe: 252 });
     for (const h of memberOffense(ninetales, [ninetales], noStats)!.hits) { expect(h.pct).toBeLessThanOrEqual(100); expect(h.credit).toBeLessThanOrEqual(1); }
   });
@@ -79,13 +84,19 @@ describe('memberOffense', () => {
     expect(memberOffense(noSetup, [noSetup], fixtureData)!.setupMove).toBeNull();
   });
 
-  it('setup a un terzo del guadagno dopo una danza; setupGain è quanto alza il valore', () => {
+  it('la danza è un turno senza danno: conta solo se poi il colpo manda KO dove senza non si arriva; setupGain è quanto alza il valore', () => {
+    // Garchomp con Earthquake manda già KO in due colpi: Swords Dance non aggiunge niente nei due turni
     const sd = { ...chomp, moves: ['Swords Dance', 'Earthquake', 'Stone Edge'] };
     const m = memberOffense(sd, [sd], noStats)!;
     expect(m.setupMove).toBe('Swords Dance');
-    expect(m.setupGain).toBeGreaterThan(0);
-    expect(m.value - m.setupGain).toBe(memberOffense(chomp, [chomp], noStats)!.value);
-    expect(memberOffense(chomp, [chomp], noStats)!.setupGain).toBe(0);
+    expect(m.setupGain).toBe(0);
+    expect(m.value).toBe(memberOffense(chomp, [chomp], noStats)!.value);
+    // Belly Drum: dopo la danza Azumarill manda KO in un colpo dove senza non arriva
+    const azu = set('Azumarill', 'Sitrus Berry', 'Huge Power', ['Belly Drum', 'Aqua Jet', 'Play Rough'], 'Adamant', { hp: 252, atk: 252 });
+    const drum = memberOffense(azu, [azu], noStats)!;
+    expect(drum.setupGain).toBeGreaterThan(0);
+    const plain = { ...azu, moves: ['Aqua Jet', 'Play Rough'] };
+    expect(drum.value - drum.setupGain).toBe(memberOffense(plain, [plain], noStats)!.value);
   });
 
   it('la pioggia del team alza il danno di chi ne gode; chi la porta con l\'abilità la ha piena', () => {
@@ -97,7 +108,7 @@ describe('memberOffense', () => {
     expect(damage(memberOffense(pelipper, [pelipper], fixtureData)!)).toBeGreaterThanOrEqual(damage(memberOffense(keenEye, [keenEye, politoed], fixtureData)!));
   });
 
-  it('il sole che arriva solo da una mossa vale un quarto: meno di Drought, più di niente', () => {
+  it('il sole di un compagno vale uguale da abilità o da mossa (Sunny Day), più di niente', () => {
     const fire = set('Arcanine', 'Leftovers', 'Intimidate', ['Flamethrower'], 'Bold', { hp: 252, def: 252 });
     const torkoal = set('Torkoal', 'Heat Rock', 'Drought', ['Lava Plume'], 'Bold', { hp: 252, def: 252 });
     const sunnyDay = set('Torkoal', 'Heat Rock', 'White Smoke', ['Lava Plume', 'Sunny Day'], 'Bold', { hp: 252, def: 252 });
@@ -105,8 +116,7 @@ describe('memberOffense', () => {
     const byMove = damage(memberOffense(fire, [fire, sunnyDay], noStats)!);
     const byAbility = damage(memberOffense(fire, [fire, torkoal], noStats)!);
     expect(byMove).toBeGreaterThan(none);
-    expect(byAbility).toBeGreaterThan(byMove);
-    // Se il sole c'è anche da abilità, la mossa non lo dimezza
+    expect(byMove).toBe(byAbility);
     expect(damage(memberOffense(fire, [fire, sunnyDay, torkoal], noStats)!)).toBe(byAbility);
   });
 
@@ -166,13 +176,10 @@ describe('memberOffense', () => {
     expect(memberOffense(snorlax, [snorlax], fixtureData)!.setupMove).toBe('Curse');
   });
 
-  it('in singolo il Meta è un’area a sé: il totale del membro è il suo valore sui tipi, col meta o senza', () => {
+  it('il totale del membro è il suo valore sui tipi, col meta o senza', () => {
     const m = memberOffense(chomp, [chomp], fixtureData)!;
-    expect(m.coverMeta).toBe(teamCoverage([chomp], fixtureData, 'meta').perMember[0]);
-    expect(offenseSharesOf(fixtureData)).toEqual({ types: 1, meta: 0 });
     expect(m.total).toBe(m.value);
     const plain = memberOffense(chomp, [chomp], { ...fixtureData, ignoreMeta: true })!;
-    expect(plain.coverMeta).toBeNull();
     expect(plain.total).toBe(plain.value);
   });
 
@@ -212,13 +219,12 @@ describe('teamOffense: il pacchetto dei tipi', () => {
 
   it('senza meta: Offesa = pacchetto', () => {
     const team = teamOffense([chomp, tusk], noStats);
-    expect(team.coverageMeta).toBeNull();
     expect(team.value).toBe(team.types.value);
   });
 
-  it('col meta: Offesa = pacchetto 50% + Coverage meta 50%', () => {
+  it('col meta: Offesa = pacchetto (il meta è l’area Meta a sé)', () => {
     const team = teamOffense([chomp, tusk], fixtureData);
-    expect(team.value).toBe(Math.round(OFFENSE_SHARES.types * team.types.value + OFFENSE_SHARES.meta * team.coverageMeta!.value));
+    expect(team.value).toBe(team.types.value);
   });
 
   it('per ogni tipo: il livello del team e i migliori tre con credito; buchi dove nessuno lo manda KO in due colpi', () => {
@@ -229,21 +235,20 @@ describe('teamOffense: il pacchetto dei tipi', () => {
     expect(electric.level).toBe(Math.round(100 * 0.7 * electric.best[0].credit));
     // Il Volante, immune a Earthquake: lo colpisce Stone Edge
     expect(team.members[0].hits.find(h => h.label === 'Flying')!.move).toBe('Stone Edge');
-    team.types.rows.forEach((row, i) => expect(team.types.holes.includes(row.label)).toBe(!team.members.some(m => m.hits[i].pct >= 100 * HOLE_HIT)));
+    team.types.rows.forEach((row, i) => expect(team.types.holes.includes(row.label)).toBe(!team.members.some(m => m.hits[i].credit > 0)));
   });
 
-  it('il setup alza l\'Offesa del team; setupGain e setters', () => {
-    const gliscor = set('Gliscor', 'Toxic Orb', 'Poison Heal', ['Swords Dance', 'Earthquake', 'Facade', 'Protect'], 'Jolly', { hp: 244, atk: 12, spe: 252 });
-    const team = teamOffense([gliscor, chomp], noStats);
-    expect(team.setupGain).toBeGreaterThan(0);
-    expect(team.setters).toEqual([{ species: 'Gliscor', move: 'Swords Dance' }]);
-    expect(teamOffense([chomp], noStats).setupGain).toBe(0);
+  it('il setup alza l\'Offesa del team; setters', () => {
+    const azu = set('Azumarill', 'Sitrus Berry', 'Huge Power', ['Belly Drum', 'Aqua Jet', 'Play Rough'], 'Adamant', { hp: 252, atk: 252 });
+    const team = teamOffense([azu, chomp], noStats);
+    expect(team.value).toBeGreaterThan(teamOffense([{ ...azu, moves: ['Aqua Jet', 'Play Rough'] }, chomp], noStats).value);
+    expect(team.setters).toEqual([{ species: 'Azumarill', move: 'Belly Drum' }]);
   });
 
   it('un team senza mosse d\'attacco vale 0, senza NaN; un team incompleto dà un numero', () => {
     const wall = set('Toxapex', 'Black Sludge', 'Regenerator', ['Recover', 'Toxic', 'Haze', 'Toxic Spikes'], 'Bold', { hp: 252, def: 252 });
     const team = teamOffense([wall], fixtureData);
-    expect([team.types.value, team.setupGain]).toEqual([0, 0]);
+    expect(team.types.value).toBe(0);
     expect(Number.isNaN(team.value)).toBe(false);
     expect(team.setters).toEqual([]);
     expect(Number.isFinite(teamOffense([chomp], fixtureData).value)).toBe(true);
@@ -273,9 +278,38 @@ describe('i Ruoli', () => {
   });
 });
 
+describe('quello che si vede segue la giocata del voto (2026-12-19)', () => {
+  const hitOn = (m: MemberOffense, type: string) => m.hits.find(h => h.label === type)!;
+  it('un tipo che cade solo con la danza o la mossa Z non è scoperto, e la casella mostra quel colpo', () => {
+    const azu = set('Azumarill', 'Sitrus Berry', 'Huge Power', ['Belly Drum', 'Aqua Jet'], 'Adamant', { hp: 252, atk: 252 });
+    const m = memberOffense(azu, [azu], noStats)!;
+    const danced = m.hits.filter(h => h.ko.vote && !h.ko.base);
+    expect(danced.length).toBeGreaterThan(0);
+    for (const h of danced) { expect(h.pct).toBe(100); expect(h.plainPct).toBeLessThan(100); }
+    const { holes } = teamOffense([azu], noStats).types;
+    danced.forEach(h => expect(holes).not.toContain(h.label));
+  });
+  it('un colpo dal 50% che non si ripete (Make It Rain a −1) non è un KO in due colpi: il tipo resta scoperto', () => {
+    const ghold = set('Gholdengo', 'Leftovers', 'Good as Gold', ['Make It Rain'], 'Modest', { spa: 252, spe: 252 });
+    const m = memberOffense(ghold, [ghold], noStats)!;
+    const once = m.hits.filter(h => h.pct >= 50 && h.credit === 0);
+    expect(once.length).toBeGreaterThan(0);
+    once.forEach(h => { expect(h.ko.vote).toBeNull(); expect(teamOffense([ghold], noStats).types.holes).toContain(h.label); });
+  });
+  it('il colpo semplice è senza il meteo del compagno; la casella e il voto lo contano intero', () => {
+    const fire = set('Arcanine', 'Leftovers', 'Intimidate', ['Flamethrower'], 'Modest', { spa: 252, spe: 252 });
+    const torkoal = set('Torkoal', 'Heat Rock', 'Drought', ['Lava Plume'], 'Bold', { hp: 252, def: 252 });
+    const alone = memberOffense(fire, [fire], noStats)!, sun = memberOffense(fire, [fire, torkoal], noStats)!;
+    sun.hits.forEach((h, i) => {
+      expect(h.plainPct).toBe(alone.hits[i].plainPct);
+      if (h.credit > 0) expect(h.pct).toBe(h.teamPct ?? h.plainPct);
+    });
+    expect(hitOn(sun, 'Grass').pct).toBeGreaterThan(hitOn(alone, 'Grass').pct - 1);
+  });
+});
+
 describe('correzioni della revisione finale', () => {
   it('scoperto: nessuno lo manda KO in due colpi (sotto il 50%), e sotto il 50% il colpo non conta', () => {
-    expect(HOLE_HIT).toBe(0.5);
     // Toxapex con Surf fa il 33,5% al Terra medio: non conta, e il Terra resta scoperto
     const pex = set('Toxapex', '', 'Regenerator', ['Surf'], 'Bold', { hp: 252, def: 252 });
     const team = teamOffense([pex], noStats);
@@ -289,17 +323,6 @@ describe('correzioni della revisione finale', () => {
 
 describe('quanto porta ogni membro (la Generale)', () => {
   const pex = set('Toxapex', 'Black Sludge', 'Regenerator', ['Surf', 'Recover'], 'Bold', { hp: 252, def: 252 });
-
-  it('tipi del membro: quanti ne manda KO, quanti colpisce forte (dal 66%) e quanti contano (dal 50%), senza doppioni', () => {
-    const team = teamOffense([chomp, tusk], noStats);
-    team.members.forEach((m, i) => {
-      const share = team.shares[i];
-      expect(share.species).toBe(m.species);
-      expect(share.types.ohko).toBe(m.hits.filter(h => h.credit >= 1).length);
-      expect(share.types.strong).toBe(m.hits.filter(h => h.credit >= 2 / 3 && h.credit < 1).length);
-      expect(share.types.counts).toBe(m.hits.filter(h => h.credit > 0 && h.credit < 2 / 3).length);
-    });
-  });
 
   it('i punti dei membri sommati danno il voto del team, col meta e senza', () => {
     for (const data of [fixtureData, noStats]) {
@@ -318,13 +341,6 @@ describe('quanto porta ogni membro (la Generale)', () => {
   it('a pari merito su un bersaglio due membri si dividono il peso: due set uguali portano uguale', () => {
     const team = teamOffense([chomp, { ...chomp }], noStats);
     expect(Math.abs(team.shares[0].points - team.shares[1].points)).toBeLessThanOrEqual(1);
-  });
-
-  it('meta del membro: quanti bersagli del meta manda KO in due colpi, sul totale; null senza meta', () => {
-    const team = teamOffense([chomp, tusk], fixtureData);
-    const rows = team.coverageMeta!.rows;
-    team.members.forEach((m, i) => expect(team.shares[i].meta).toEqual({ covered: rows.filter(r => r.coveredBy.some(c => c.species === m.species)).length, total: rows.length }));
-    expect(teamOffense([chomp], noStats).shares[0].meta).toBeNull();
   });
 });
 
@@ -348,11 +364,17 @@ describe('strumento Scelta nell\'Offesa: la mossa principale piena, le altre un 
     // Sul Volante Earthquake non fa niente: resta Stone Edge, scontata
     expect(edge.map(h => h.label)).toContain('Flying');
     for (const h of edge) {
-      const x = bestHit({ ...band, moves: ['Stone Edge'] }, targets.find(t => t.label === h.label)!.set)!.expected;
-      expect(h.plainPct).toBe(Math.floor(100 * late(x)));
+      const hit = bestHit({ ...band, moves: ['Stone Edge'] }, targets.find(t => t.label === h.label)!.set, { turnByTurn: true })!;
+      expect(h.plainPct).toBe(Math.floor(100 * late(hit.expected) * (hit.accuracy ?? 1)));
       expect(h.plainPct).toBeLessThanOrEqual(50);
       expect(h.plainRange).toBeNull();
     }
+  });
+  it('la mossa principale mostrata è quella del voto: con le Specs Iron Valiant resta su Moonblast, Focus Blast (può mancare) costa il cambio', () => {
+    const valiant = set('Iron Valiant', 'Choice Specs', 'Quark Drive', ['Moonblast', 'Focus Blast'], 'Timid', { spa: 252, spe: 252 });
+    const m = memberOffense(valiant, [valiant], noStats)!;
+    expect(m.bestMove).toBe('Moonblast');
+    for (const h of m.hits.filter(x => x.move === 'Focus Blast')) expect(h.pct).toBeLessThanOrEqual(50);
   });
   it('Gorilla Tactics blocca come uno strumento Scelta: le mosse non principali valgono al massimo metà', () => {
     const darm = (ability: string) => set('Darmanitan-Galar', 'Heavy-Duty Boots', ability, ['Icicle Crash', 'Earthquake'], 'Jolly', { atk: 252, spe: 252 });
@@ -364,48 +386,196 @@ describe('strumento Scelta nell\'Offesa: la mossa principale piena, le altre un 
   it('senza Scelta ogni mossa vale piena', () => {
     const m = memberOffense(chomp, [chomp], noStats)!;
     const flying = m.hits.find(h => h.label === 'Flying')!;
-    const x = bestHit({ ...chomp, moves: ['Stone Edge'] }, targets.find(t => t.label === 'Flying')!.set)!.expected;
     expect(flying.move).toBe('Stone Edge');
-    expect(flying.plainPct).toBe(Math.floor(100 * Math.min(1, x)));
+    expect(flying.plainPct).toBe(Math.floor(100 * shownHit({ ...chomp, moves: ['Stone Edge'] }, targets.find(t => t.label === 'Flying')!.set)));
   });
 });
 
 describe('il logoramento (2026-12-03)', () => {
-  const target = (type: string) => coverageTargets(noStats, 'types').find(t => t.label === type)!.set;
-  it('6 turni; vale 0,5 chi la manda KO in 6 turni, come un 2HKO', () => {
-    expect(WEAR_TURNS).toBe(6);
-  });
-  it('Blissey con Toxic e Seismic Toss logora: credito dal 50% in su', () => {
-    expect(wearCredit(blissey, target('Water'))).toBeGreaterThanOrEqual(CREDIT_FLOOR);
-  });
-  it('Toxic non tocca Acciaio e Veleno: resta solo il danno fisso, meno', () => {
-    const toxicOnly = { ...blissey, moves: ['Soft-Boiled', 'Toxic'] };
-    expect(wearCredit(toxicOnly, target('Steel'))).toBe(0);
-    expect(wearCredit(toxicOnly, target('Poison'))).toBe(0);
-    expect(wearCredit(blissey, target('Steel'))).toBeLessThan(wearCredit(blissey, target('Water')));
-  });
-  it('Corrosion avvelena anche Acciaio e Veleno', () => {
-    const glimmora = set('Glimmora', 'Focus Sash', 'Corrosion', ['Toxic', 'Seismic Toss'], 'Timid', { hp: 252, spe: 252 });
-    const plain = { ...glimmora, ability: 'Toxic Debris' };
-    expect(wearCredit(glimmora, target('Steel'))).toBeGreaterThan(wearCredit(plain, target('Steel')));
-  });
-  it('Will-O-Wisp non brucia il Fuoco; Leech Seed non attecchisce sull\'Erba', () => {
-    // Leech Seed, scottatura e Night Shade insieme arrivano al 50%; senza l'uno o l'altro no
-    const wear = set('Sableye', 'Leftovers', 'Prankster', ['Leech Seed', 'Will-O-Wisp', 'Night Shade'], 'Bold', { hp: 252, def: 252 });
-    expect(wearCredit(wear, target('Water'))).toBeGreaterThanOrEqual(CREDIT_FLOOR);
-    expect(wearCredit(wear, target('Fire'))).toBeLessThan(wearCredit(wear, target('Water')));
-    expect(wearCredit(wear, target('Grass'))).toBeLessThan(wearCredit(wear, target('Water')));
-  });
-  it('un attaccante senza logoramento non cambia', () => {
-    expect(wearCredit(chomp, target('Water'))).toBe(0);
-  });
-  it('memberOffense: il credito del bersaglio è il migliore fra colpo e logoramento; il setup non ne prende i punti', () => {
+  it('memberOffense (2026-12-18): il logoramento a 6 turni non conta più, Blissey in due turni non manda KO', () => {
     const m = memberOffense(blissey, [blissey], noStats)!;
     const water = m.hits.find(h => h.label === 'Water')!;
     expect(water.pct).toBeLessThan(50);
-    expect(water.credit).toBe(wearCredit(blissey, target('Water')));
+    expect(water.credit).toBe(0);
     expect(m.setupGain).toBe(0);
     expect(m.oneUseGain).toBe(0);
-    expect(teamOffense([blissey], noStats).setupGain).toBe(0);
+  });
+});
+
+describe('le giocate dei primi due turni (2026-12-18, setup senza quote)', () => {
+  it('un colpo ripetuto vale il suo danno dal 50%, un KO al primo colpo 1', () => {
+    expect(planCredit(0.7, 0.7)).toBeCloseTo(0.7);
+    expect(planCredit(0.45, 0.45)).toBe(0);
+    expect(planCredit(1.4, 0)).toBe(1);
+  });
+  it('la danza è un turno senza danno: danza + KO vale 0,5, danza + colpo che non manda KO 0', () => {
+    expect(planCredit(0, 1.2)).toBe(0.5);
+    expect(planCredit(0, 0.9)).toBe(0);
+  });
+  it('il secondo colpo tiene conto del calo: Draco Meteor 70% poi 35% vale 0,525', () => {
+    expect(planCredit(0.7, 0.35)).toBeCloseTo(0.525);
+    expect(planCredit(0.6, 0.3)).toBe(0);
+  });
+  it('quanto cambia l\'attacco di chi usa la mossa: Contrary rovescia, White Herb toglie il calo, Close Combat non tocca l\'attacco', () => {
+    const latios = set('Latios', 'Life Orb', 'Levitate', ['Draco Meteor'], 'Timid', { spa: 252, spe: 252 });
+    expect(selfStatChange(latios, 'Draco Meteor')).toEqual({ atk: 0, spa: -2 });
+    expect(selfStatChange({ ...latios, item: 'White Herb' }, 'Draco Meteor')).toBeNull();
+    const serperior = set('Serperior', 'Leftovers', 'Contrary', ['Leaf Storm'], 'Timid', { spa: 252, spe: 252 });
+    expect(selfStatChange(serperior, 'Leaf Storm')).toEqual({ atk: -0, spa: 2 });
+    expect(selfStatChange(latios, 'Close Combat')).toBeNull();
+    expect(selfStatChange(latios, 'Torch Song')).toEqual({ atk: 0, spa: 1 });
+  });
+  it('Serperior con Contrary prende più credito di quanto dica il primo colpo; Latios con Draco Meteor meno', () => {
+    const serperior = set('Serperior', 'Leftovers', 'Contrary', ['Leaf Storm', 'Glare'], 'Timid', { spa: 252, spe: 252 });
+    const plainSerp = memberOffense({ ...serperior, ability: 'Overgrow', moves: ['Energy Ball', 'Glare'] }, [serperior], noStats)!;
+    const contrary = memberOffense(serperior, [serperior], noStats)!;
+    expect(contrary.value).toBeGreaterThan(plainSerp.value);
+    const latios = set('Latios', 'Choice Specs', 'Levitate', ['Draco Meteor'], 'Timid', { spa: 252, spe: 252 });
+    const herb = { ...latios, item: 'White Herb' };
+    expect(memberOffense({ ...latios, item: 'Leftovers' }, [latios], noStats)!.value).toBeLessThan(memberOffense(herb, [herb], noStats)!.value);
+  });
+});
+
+describe('mossa Z e Tera nei primi due turni (2026-12-18)', () => {
+  it('la mossa Z una volta sola: Z al primo turno, colpo normale al secondo', () => {
+    const zama = set('Zamazenta', 'Darkinium Z', 'Dauntless Shield', ['Crunch', 'Close Combat'], 'Jolly', { atk: 252, spe: 252 });
+    const withZ = memberOffense(zama, [zama], noStats)!;
+    const noZ = memberOffense({ ...zama, item: 'Leftovers' }, [zama], noStats)!;
+    expect(withZ.value).toBeGreaterThanOrEqual(noZ.value);
+    expect(withZ.oneUseGain).toBe(withZ.value - noZ.value);
+    // Mai più di Z due volte di fila
+    const twice = coverageTargets(noStats, 'types').map(t => bestHit(zama, t.set, { z: true })?.expected ?? 0);
+    withZ.hits.forEach((h, i) => expect(h.credit).toBeLessThanOrEqual(planCredit(twice[i], twice[i]) + 1e-9));
+  });
+});
+
+describe('il danno di fine turno nei due turni (2026-12-18, al posto del logoramento a 6 turni)', () => {
+  const target = (type: string) => coverageTargets(noStats, 'types').find(t => t.label === type)!.set;
+  it('Salt Cure: il colpo più un quarto a fine turno su Acqua e Acciaio', () => {
+    const lux = set('Garganacl', 'Leftovers', 'Purifying Salt', ['Salt Cure', 'Recover'], 'Adamant', { hp: 4, atk: 252, spe: 252 });
+    const x = bestHit(lux, target('Water'))!.expected;
+    const water = memberOffense(lux, [lux], noStats)!.hits.find(h => h.label === 'Water')!;
+    expect(water.credit).toBeCloseTo(planCredit(x + 0.25, x + 0.25));
+    // Garganacl fa il 17%: con un quarto a fine turno 42% a turno, in due turni non arriva al KO (era 0,5+ col logoramento a 6 turni)
+    expect(planCredit(x + 0.25, x + 0.25)).toBe(0);
+  });
+  it('Toxic da solo nei due turni non arriva al KO', () => {
+    const pex = set('Toxapex', 'Black Sludge', 'Regenerator', ['Toxic', 'Recover'], 'Bold', { hp: 252, def: 252 });
+    expect(memberOffense(pex, [pex], noStats)!.value).toBe(0);
+  });
+});
+
+describe('le mosse speciali turno per turno (2026-12-18)', () => {
+  const targets = () => coverageTargets(noStats, 'types');
+  const raw = (s: TeamSet, t: Target, boosts?: HitOptions['boosts']) => Math.min(1, bestHit(s, t, { turnByTurn: true, boosts })?.expected ?? 0);
+  const credits = (s: TeamSet) => memberOffense(s, [s], noStats)!.hits.map(h => h.credit);
+  const acc = (s: TeamSet, t: Target) => bestHit(s, t, { turnByTurn: true })?.accuracy ?? 1;
+  it('Explosion e Hyper Beam: dopo il colpo il turno dopo è vuoto, contano solo se mandano KO al primo colpo', () => {
+    for (const s of [
+      set('Metagross', 'Life Orb', 'Clear Body', ['Explosion'], 'Adamant', { atk: 252, spe: 252 }),
+      set('Porygon-Z', 'Choice Specs', 'Adaptability', ['Hyper Beam'], 'Modest', { spa: 252, spe: 252 }),
+    ]) credits(s).forEach((c, i) => {
+      // Hyper Beam al 90%: KO al primo turno, o al secondo se il primo manca (vale metà)
+      const a = acc(s, targets()[i].set);
+      expect(c).toBeCloseTo(raw(s, targets()[i].set) >= 1 ? a + (1 - a) * a * 0.5 : 0);
+    });
+  });
+  it('Explosion conta solo dove senza di lei il bersaglio non va KO in due turni', () => {
+    const lax = set('Snorlax', 'Leftovers', 'Thick Fat', ['Body Slam', 'Self-Destruct'], 'Adamant', { hp: 252, atk: 252 });
+    const slam = { ...lax, moves: ['Body Slam'] };
+    const boom = { ...lax, moves: ['Self-Destruct'] };
+    credits(lax).forEach((c, i) => {
+      const t = targets()[i].set, x = raw(slam, t);
+      expect(c).toBeCloseTo(x >= 0.5 ? planCredit(x, x) : raw(boom, t) >= 1 ? 1 : 0);
+    });
+  });
+  it('Solar Beam senza sole: carica al primo turno, colpisce al secondo (solo un KO al colpo vale, a metà); col sole suo è piena', () => {
+    const venu = set('Venusaur', 'Life Orb', 'Overgrow', ['Solar Beam'], 'Modest', { spa: 252, spe: 252 });
+    credits(venu).forEach((c, i) => expect(c).toBeCloseTo(raw(venu, targets()[i].set) >= 1 ? 0.5 : 0));
+    const nine = set('Ninetales', 'Life Orb', 'Drought', ['Solar Beam'], 'Modest', { spa: 252, spe: 252 });
+    credits(nine).forEach((c, i) => expect(c).toBeCloseTo(planCredit(raw(nine, targets()[i].set), raw(nine, targets()[i].set))));
+  });
+  it('Meteor Beam: il turno di carica alza l’Attacco Speciale, il colpo arriva a +1', () => {
+    const s = set('Archaludon', 'Leftovers', 'Stamina', ['Meteor Beam'], 'Modest', { spa: 252, spe: 252 });
+    // Meteor Beam al 90%: il colpo del secondo turno può mancare
+    credits(s).forEach((c, i) => expect(c).toBeCloseTo(acc(s, targets()[i].set) * planCredit(0, raw(s, targets()[i].set, { spa: 1 }))));
+  });
+  it('una mossa pivot non si usa due volte di fila: dopo U-turn il Pokémon è uscito, ma U-turn può chiudere il KO', () => {
+    const solo = set('Scizor', 'Life Orb', 'Technician', ['U-turn'], 'Adamant', { hp: 252, atk: 252 });
+    const halves = targets().filter(t => raw(solo, t.set) >= 0.5 && raw(solo, t.set) < 1);
+    expect(halves.length).toBeGreaterThan(0);
+    credits(solo).forEach((c, i) => expect(c).toBeCloseTo(raw(solo, targets()[i].set) >= 1 ? 1 : 0));
+    const both = { ...solo, moves: ['U-turn', 'Bullet Punch'] };
+    const punch = { ...solo, moves: ['Bullet Punch'] };
+    credits(both).forEach((c, i) => {
+      const u = raw(solo, targets()[i].set), p = raw(punch, targets()[i].set);
+      expect(c).toBeCloseTo(Math.max(planCredit(p, p), planCredit(p, u), u >= 1 ? 1 : 0));
+    });
+  });
+  it('Fake Out solo al primo turno', () => {
+    const s = set('Mienshao', 'Life Orb', 'Regenerator', ['Fake Out'], 'Jolly', { atk: 252, spe: 252 });
+    credits(s).forEach((c, i) => expect(c).toBeCloseTo(raw(s, targets()[i].set) >= 1 ? 1 : 0));
+  });
+  it('Knock Off: il ×1,5 solo al primo colpo, poi lo strumento non c’è più', () => {
+    const s = set('Weavile', 'Life Orb', 'Pressure', ['Knock Off'], 'Jolly', { atk: 252, spe: 252 });
+    credits(s).forEach((c, i) => {
+      const t = targets()[i].set;
+      expect(c).toBeCloseTo(planCredit(raw(s, t), raw(s, { ...t, item: '' })));
+    });
+    expect(credits(s).some((c, i) => c < planCredit(raw(s, targets()[i].set), raw(s, targets()[i].set)) - 1e-9)).toBe(true);
+  });
+});
+
+describe('Future Sight nei due turni (2026-12-18)', () => {
+  it('colpisce alla fine del terzo turno: nei due turni vale 0', () => {
+    const s = set('Slowking-Galar', 'Heavy-Duty Boots', 'Regenerator', ['Future Sight'], 'Modest', { hp: 252, spa: 252 });
+    expect(memberOffense(s, [s], noStats)!.value).toBe(0);
+  });
+});
+
+describe('la precisione turno per turno (2026-12-18)', () => {
+  it('Focus Blast: ogni caso (colpisce o manca) giudicato coi due turni, poi la media pesata', () => {
+    const s = set('Alakazam', 'Life Orb', 'Magic Guard', ['Focus Blast'], 'Timid', { spa: 252, spe: 252 });
+    const targets = coverageTargets(noStats, 'types');
+    memberOffense(s, [s], noStats)!.hits.forEach((h, i) => {
+      const hit = bestHit(s, targets[i].set, { turnByTurn: true })!;
+      const x = Math.min(1, hit.expected), a = hit.accuracy ?? 1;
+      expect(a).toBeCloseTo(0.7);
+      // OHKO: al primo turno, o al secondo dopo un errore; 2HKO solo se colpisce due volte
+      expect(h.credit).toBeCloseTo(x >= 1 ? a + (1 - a) * a * 0.5 : a * a * planCredit(x, x));
+    });
+  });
+});
+
+describe('il meteo dei compagni nei due turni (2026-12-18)', () => {
+  const kingdra = set('Kingdra', 'Choice Specs', 'Swift Swim', ['Surf'], 'Modest', { spa: 252, spe: 252 });
+  const pelipper = (item: string) => set('Pelipper', item, 'Drizzle', ['Hurricane', 'U-turn', 'Roost'], 'Bold', { hp: 248, def: 252 });
+  const targets = coverageTargets(noStats, 'types');
+  const hit = (t: Target, conditions: FieldCondition[]) => Math.min(1, bestHit(kingdra, t, { turnByTurn: true, conditions })?.expected ?? 0);
+  it('dal compagno: la pioggia al primo turno, il secondo senza (chi la porta deve prima uscire)', () => {
+    memberOffense(kingdra, [kingdra, pelipper('Leftovers')], noStats)!.hits.forEach((h, i) =>
+      expect(h.credit).toBeCloseTo(planCredit(hit(targets[i].set, ['rain']), hit(targets[i].set, []))));
+  });
+  it('in doppio la pioggia del compagno dura tutti e due i turni anche senza roccia', () => {
+    const doubles = { ...noStats, formatId: 'gen9doublesou' as const };
+    const value = (item: string, data: typeof noStats | typeof doubles) => memberOffense(kingdra, [kingdra, pelipper(item)], data)!.hits.map(h => h.credit);
+    expect(value('Leftovers', doubles)).toEqual(value('Damp Rock', doubles));
+    expect(value('Leftovers', noStats)).not.toEqual(value('Damp Rock', noStats));
+  });
+  it('con la Damp Rock la pioggia dura: tutti e due i turni', () => {
+    memberOffense(kingdra, [kingdra, pelipper('Damp Rock')], noStats)!.hits.forEach((h, i) =>
+      expect(h.credit).toBeCloseTo(planCredit(hit(targets[i].set, ['rain']), hit(targets[i].set, ['rain']))));
+  });
+  it('anche la mossa Z del primo turno prende la pioggia intera', () => {
+    const z = { ...kingdra, item: 'Waterium Z' };
+    memberOffense(z, [z, pelipper('Leftovers')], noStats)!.hits.forEach((h, i) => {
+      const big = Math.min(1, bestHit(z, targets[i].set, { turnByTurn: true, z: true, conditions: ['rain'] })?.expected ?? 0);
+      const at = (conditions: FieldCondition[]) => Math.min(1, bestHit(z, targets[i].set, { turnByTurn: true, conditions })?.expected ?? 0);
+      expect(h.credit).toBeCloseTo(Math.max(planCredit(at(['rain']), at([])), planCredit(big, at([]))));
+    });
+  });
+  it('il meteo attivo vale anche quando fa male: Fuoco nella pioggia', () => {
+    const fire = set('Heatran', 'Choice Specs', 'Flash Fire', ['Fire Blast'], 'Modest', { spa: 252, spe: 252 });
+    expect(memberOffense(fire, [fire, pelipper('Damp Rock')], noStats)!.value).toBeLessThan(memberOffense(fire, [fire], noStats)!.value);
   });
 });

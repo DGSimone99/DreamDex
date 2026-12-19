@@ -22,7 +22,7 @@ function ProblemText({ text, plain = false }: { text: string; plain?: boolean })
 }
 
 /** Le minacce del meta: chi nessuno regge (Difesa) e chi nessuno manda KO (Offesa), con l'icona del Pokémon. */
-export const isThreat = (p: CoachProblem) => p.category === 'meta' || p.category === 'metaHit';
+export const isThreat = (p: CoachProblem) => p.category === 'meta';
 
 /** I problemi "ruoli mancanti" (essenziali o importanti) coi ruoli come soggetti. */
 export const isMissingRoles = (p: CoachProblem) => p.category === 'roles' && (p.key === 'roles:essential' || p.key === 'roles:important') && (p.subjects?.length ?? 0) > 0;
@@ -151,12 +151,11 @@ export function ProblemChip({ entry, onOpen, go, as: Tag = 'li' }: { entry: Prob
       {/* Il tooltip è solo visivo: le stesse parole ai lettori di schermo, e dove porta il pulsante */}
       <HiddenText id={descId}>{[full, onOpen ? (go ? t('area.problems.goTo', { place: go }) : t('overview.fix.go')) : ''].filter(Boolean).join(' · ')}</HiddenText>
       {/* Una minaccia del meta: lo stesso tooltip delle minacce della Panoramica (ThreatTip, scheda Meta della Copertura: la sprite, "Minaccia senza check"
-          sotto il nome, l'uso nel meta, la ragione "Nessuno lo regge bene" o "Nessuno lo manda KO in due colpi") */}
+          sotto il nome, l'uso nel meta, le ragioni "Nessuno lo regge bene" e "Nessuno lo manda KO in due colpi") */}
       {tip.anchor && subject.species && (
         <ThreatTip rect={tip.anchor.rect} species={subject.species} status="open" usage={problem.usage}
-          reasons={problem.category === 'metaHit' ? [{ text: t('dash.threatOffNone'), state: 'open' }]
-            // Una minaccia del Coaching è scoperta da due lati: le due ragioni
-            : [{ text: t('dash.threatDefNone'), state: 'open', side: 'defense' }, { text: t('dash.threatOffNone'), state: 'open', side: 'offense' }]}
+          // Una minaccia del Coaching è scoperta da due lati: le due ragioni
+          reasons={[{ text: t('dash.threatDefNone'), state: 'open', side: 'defense' }, { text: t('dash.threatOffNone'), state: 'open', side: 'offense' }]}
           go={onOpen ? go ?? t('analysis.view.coaching') : undefined} />
       )}
       {tip.anchor && !subject.species && (

@@ -36,7 +36,7 @@ const STRONG_COVERAGE = 15;
 /**
  * Un tipo del pacchetto dell'Offesa è coperto dal livello 60: un membro all'87% circa, o due al 67% circa (il KO di uno solo fa 70).
  * Era 40 col credito dal 33% e i pesi 50/30/20: stesso significato coi crediti uguali al danno e il 70/20/10 (2026-11-15).
- * Sotto è un problema; scoperto (grave se il tipo pesa) se nessuno lo manda KO in due colpi (HOLE_HIT, 50%).
+ * Sotto è un problema; scoperto (grave se il tipo pesa) se nessuno lo manda KO in due colpi (la giocata del voto).
  */
 export const COVERED_LEVEL = 60;
 /**
@@ -47,7 +47,7 @@ export const COVERED_LEVEL = 60;
 export const HELD_LEVEL = Math.round(100 * DEFENSE_DEPTH[0]);
 
 /** Categorie dei problemi, nell'ordine in cui si mostrano. */
-export const PROBLEM_CATEGORIES = ['rules', 'defense', 'coverage', 'roles', 'conditions', 'redundancy', 'meta', 'metaHit'] as const;
+export const PROBLEM_CATEGORIES = ['rules', 'defense', 'coverage', 'roles', 'conditions', 'redundancy', 'meta'] as const;
 export type ProblemCategory = typeof PROBLEM_CATEGORIES[number];
 
 export interface CoachProblem {
@@ -66,7 +66,7 @@ export interface CoachProblem {
   subjects?: string[];
   /** Solo per la difesa: quanti membri reggono del tutto il tipo (come nella Coverage tipi della Difesa), per le pillole corte. */
   counts?: { held: number };
-  /** Solo per le minacce del meta (meta, metaHit): l'uso del Pokémon nel meta (0..1), per il tooltip come nelle Minacce. */
+  /** Solo per le minacce del meta (meta): l'uso del Pokémon nel meta (0..1), per il tooltip come nelle Minacce. */
   usage?: number;
 }
 
@@ -257,28 +257,14 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
       fixesFor(candidates, s => Number(superEffectiveMove(s.set, type as TypeName) !== null)), `coverage:${type}`, hole ? 2 : 1, [type]);
   }
 
-  // Minacce del meta scoperte da due lati: nessuno le regge (Coverage meta della Difesa) E nessuno le manda KO in due colpi
-  // (Coverage meta dell'Offesa; i buchi sono combinazioni di tipi, nominate col Pokémon più usato che le rappresenta).
-  // Un problema solo per minaccia. Una minaccia scoperta da un lato solo è gestita dall'altro (chi la manda KO, o chi la
-  // regge) e non è più un problema del Coaching (scelta di Simone, 2026-11-24: sui team da torneo erano 5,4 a team).
-  // Le liste sono vuote senza meta. Il voto non cambia
   // Col Meta a sé (prova di sfondamento, rating.breakthrough) vale la sua regola, una sola in tutta l'app (2026-12-04,
   // utente): è un problema grave ogni minaccia "Senza risposta" (per fermarla perdi LOST_FOR_ZERO membri o più, la stessa
-  // regola del malus). Le difficili con una risposta no: ci si arriva da "Chi la ferma?" del Matchup
+  // regola del malus). Le difficili con una risposta no: ci si arriva da "Chi la ferma?" del Matchup. Senza meta niente
   if (rating?.breakthrough) {
     for (const row of rating.breakthrough.rows) {
       if (!noAnswer(row)) continue;
       add('meta', true, t(lang, 'coach.problem.threatNone', { species: row.species }), [], `meta:${row.species}`, undefined, [row.species]);
     }
-    return [...serious, ...minor];
-  }
-  const offenseMeta = rating?.offense.coverageMeta;
-  const unhit = new Set((offenseMeta?.holes ?? []).map(label => offenseMeta!.rows.find(row => row.label === label)?.species ?? label));
-  for (const threat of ratingThreats(rating, data)) {
-    if (threat.handledBy.length || !unhit.has(threat.name)) continue;
-    add('meta', false, t(lang, 'coach.problem.threatBoth', { species: threat.name }),
-      fixesFor(candidates, s => Number(s.facts.threats.checked.includes(threat.name))), `meta:${threat.name}`, undefined, [threat.name]);
-    minor[minor.length - 1].usage = threat.usage;
   }
 
   return [...serious, ...minor];

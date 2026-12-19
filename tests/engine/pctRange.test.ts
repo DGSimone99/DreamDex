@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { teamCoverage } from '../../src/engine/coverage';
 import { hitRange, pctRange, type PctRange } from '../../src/engine/damage';
 import { teamDefense } from '../../src/engine/defense';
 import { memberOffense, teamOffense } from '../../src/engine/offense';
 import type { TeamSet } from '../../src/engine/sets';
 import { TYPES } from '../../src/engine/types';
-import { fixtureData, gholdengo, tusk } from '../fixtures/data';
+import { fixtureData, gholdengo } from '../fixtures/data';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature: string, evs: TeamSet['evs']): TeamSet =>
   ({ species, item, ability, moves, nature, evs });
@@ -79,20 +78,6 @@ describe('le forbici accanto ai numeri dei tooltip', () => {
       expect(b.range).toEqual(hit.range);
       if (hit.pct !== hit.plainPct) expect(hit.range).toBeNull();
     }
-  });
-
-  it('Coverage meta: la forbice del colpo semplice racchiude il % mostrato (mosse precise al 100%)', () => {
-    const cov = teamCoverage([chomp, tusk], fixtureData, 'meta');
-    let checked = 0;
-    for (const row of cov.rows) for (const c of row.cells ?? []) {
-      [c.range, c.setupRange, c.teamRange, c.comboRange].forEach(ordered);
-      if (c.pct <= 0 || !c.range) continue;
-      // Solo i colpi del set di Garchomp (EQ e Outrage, precisi al 100%) senza mosse a più colpi
-      if (c.move !== 'Earthquake' && c.move !== 'Outrage') continue;
-      brackets(c.range, c.pct);
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(0);
   });
 
   it('Difesa: forbici dei colpi di tipo e delle minacce, null senza colpo (immune)', () => {

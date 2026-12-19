@@ -34,7 +34,7 @@ const keyLabel = (key: LevelKey): MessageKey => (isGroupKey(key) ? `need.${key}`
 /** `weights`: la tabella dei pesi del formato del team (rating.weightTable); senza, quella di sempre. */
 /** `metaApart`: il Meta è un'area a sé (rating.breakthrough), la quarta del voto. */
 /** `incomplete`: meno di sei membri, il tipo non è ancora deciso ("in analisi"): nessuna scheda è segnata come il tuo team. */
-export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYPE_WEIGHTS, typeRule, incomplete = false, metaApart = false }: { teamType: Archetype; trickRoom?: boolean; incomplete?: boolean; meta?: boolean; metaApart?: boolean; weights?: AreaWeightTable; typeRule?: FormatRules['typeRule'] }) {
+export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYPE_WEIGHTS, typeRule, incomplete = false, metaApart = false }: { teamType: Archetype; incomplete?: boolean; metaApart?: boolean; weights?: AreaWeightTable; typeRule?: FormatRules['typeRule'] }) {
   const t = useT();
   // Col team incompleto il tipo è ancora "in analisi": nessuna scheda è "il tuo team"
   const doubles = typeRule === 'oneType';

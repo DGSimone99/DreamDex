@@ -146,24 +146,29 @@ describe('Pivot sfruttato: nel voto', () => {
 
 describe('Pivot sfruttato: nel Coaching', () => {
   const ouData = { ...fixtureData, formatId: 'ou' as const };
-  // Un team d'esempio: Corviknight (posto 4) ha U-turn, regge il colpo e fa entrare i compagni fragili
-  const reference = SAMPLE_TEAMS[0].team;
-  const without = reference.map((set, i) => (i === 4 ? { ...set, moves: set.moves.map(move => (move === 'U-turn' ? 'Defog' : move)) } : set));
+  // Un team d'esempio: Pelipper ha U-turn, regge il colpo e fa entrare Barraskewda, fragile (2026-12-18: prima era
+  // Corviknight nel team di Simone, ma con l'Attacco a due turni Leafeon non è più un attaccante fragile)
+  // Barraskewda senza Flip Turn: il bonus resta solo quello del pivot lento
+  const reference = SAMPLE_TEAMS.find(s => s.name === 'A6 Rain')!.team
+    .map(set => (set.species === 'Barraskewda' ? { ...set, moves: set.moves.map(move => (move === 'Flip Turn' ? 'Psychic Fangs' : move)) } : set));
+  const pivot = reference.findIndex(set => set.species === 'Pelipper');
+  const other = reference.findIndex(set => set.species === 'Ferrothorn');
+  const without = reference.map((set, i) => (i === pivot ? { ...set, moves: set.moves.map(move => (move === 'U-turn' ? 'Surf' : move)) } : set));
   const hasBonus = (team: TeamSet[]) => rateTeam(team, ouData)!.bonus.items.some(i => i.catalog === 'pivotLink');
 
   it('il team di esempio ha il bonus; senza la mossa pivot no', () => {
-    expect(reference[4].species).toBe('Corviknight');
+    expect(reference[pivot].moves).toContain('U-turn');
     expect(hasBonus(reference)).toBe(true);
     expect(hasBonus(without)).toBe(false);
   });
 
   it('un cambio che porta il bonus lo dice, e uno che lo toglie pure', () => {
-    const [gains] = rankByTeamGain([{ set: reference[4], score: 0 }], without, 4, ouData, 'it');
+    const [gains] = rankByTeamGain([{ set: reference[pivot], score: 0 }], without, pivot, ouData, 'it');
     expect(gains.teamGain!.pivot).toBe('gained');
-    const [loses] = rankByTeamGain([{ set: without[4], score: 0 }], reference, 4, ouData, 'it');
+    const [loses] = rankByTeamGain([{ set: without[pivot], score: 0 }], reference, pivot, ouData, 'it');
     expect(loses.teamGain!.pivot).toBe('lost');
     // Un cambio che non tocca il bonus non lo nomina
-    const [same] = rankByTeamGain([{ set: { ...reference[0], moves: reference[0].moves.slice(0, 3) }, score: 0 }], reference, 0, ouData, 'it');
+    const [same] = rankByTeamGain([{ set: { ...reference[other], moves: reference[other].moves.slice(0, 3) }, score: 0 }], reference, other, ouData, 'it');
     expect(same.teamGain!.pivot).toBeUndefined();
   });
 

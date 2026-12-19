@@ -1,4 +1,5 @@
 import { holdBand, type HoldBand } from '../../engine/defense';
+import type { KoBand } from '../../engine/offense';
 import type { TypeCell } from '../../engine/overviewDashboard';
 import type { TypeName } from '../../engine/types';
 import { typeName } from '../../i18n/game';
@@ -10,6 +11,8 @@ import { MovePill } from '../MovePill';
 
 /** Il badge dei colpi (OHKO, 2HKO, 3HKO, 4HKO+) dal danno %, con le soglie della scheda Difesa. */
 const bandOf = (pct: number): HoldBand => holdBand(pct / 100);
+/** In attacco OHKO e 2HKO li dice la giocata del voto; se non va KO in due turni, 3HKO o 4HKO+ dal danno %. */
+export const offenseBand = (ko: KoBand | null, pct: number): HoldBand => ko ?? bandOf(Math.min(49, pct));
 
 /**
  * La testata unica: la tessera del tipo, il nome, sotto cosa misura il danno; a destra quanto è coperto il tipo nell'area,
@@ -42,7 +45,7 @@ export function OffenseTip({ cell }: { cell: TypeCell }) {
               {hits.map(hit => (
                 <TipRow key={hit.species} className="cov-hit" lead={<Sprite species={hit.species} size={SPRITE_TIP_ROW} />} title={hit.species}
                   sub={<MoveLine name={hit.move!} />}
-                  value={<TipDmg pct={hit.pct} range={hit.range} side="off" band={bandOf(hit.pct)} />} />
+                  value={<TipDmg pct={hit.pct} range={hit.range} side="off" band={offenseBand(hit.ko, hit.pct)} />} />
               ))}
             </TipRows>
           )

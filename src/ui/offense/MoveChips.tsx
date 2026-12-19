@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { getMove, toID } from '../../engine/dex';
+import { attacksOf, getMove, toID } from '../../engine/dex';
 import { PIVOT_ATTACKS } from '../../engine/subRoles';
 import type { TypeName } from '../../engine/types';
 import { gameName, typeName } from '../../i18n/game';
@@ -21,11 +21,11 @@ export interface MoveShare { move: string; targets: KoTarget[] }
  * dalla più utile; quelle a 0 in fondo. `best(target)` = la mossa migliore del membro su quel bersaglio.
  */
 export function moveShares(moves: string[], targets: KoTarget[], best: (target: KoTarget) => string | null | undefined): MoveShare[] {
-  const attacks = moves.filter(name => { const move = getMove(name); return !!move && move.category !== 'Status'; }).map(name => getMove(name)!.name);
+  const attacks = attacksOf({ moves }).map(name => getMove(name)!.name);
   const by = new Map<string, KoTarget[]>(attacks.map(name => [toID(name), []]));
   const names = new Map<string, string>(attacks.map(name => [toID(name), name]));
   for (const target of targets) {
-    if (target.plain < 50) continue;
+    if (!target.plain) continue;
     const move = best(target);
     if (!move) continue;
     const id = toID(move);
