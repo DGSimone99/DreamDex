@@ -9,7 +9,7 @@ import { firstHitShare } from './defense';
 import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import { teraAllowedIn } from './formats';
 import { hitRules, rulesOf } from './formatRules';
-import { afterSwitch, better, EPS, planPlays, type Play, type Plays } from './offensePlan';
+import { afterSwitch, better, EPS, PLAN_TURNS, planPlays, type Play, type Plays } from './offensePlan';
 import { mostCommonSet, type TeamSet } from './sets';
 import { setupBoosts } from './setupBoosts';
 import { topThreats } from './stats';
@@ -43,11 +43,16 @@ const ROLES_WEIGHTS = { power: 0.5, wallbreaking: 0.35 };
  * (2026-11-15, era 50/30/20): così più team da torneo arrivano alla S.
  */
 export const OFFENSE_DEPTH = [0.7, 0.2, 0.1];
-/** Un colpo è forte dai due terzi dei PS (le caselle verdi piene della Coverage tipi); sotto, se conta, è medio. */
+/**
+ * La mossa Z si usa una volta a partita, contro uno dei sei avversari: vale su un sesto dei 18 tipi, i 3 dove il team ci
+ * guadagna di più (2026-12-19, utente). La Tera resta attiva tutta la partita e vale su tutti.
+ */
+export const Z_TYPES = 3;
+/** Un colpo è forte dai due terzi dei PS (le caselle verdi piene della Coverage tipi); sotto, se va KO in due colpi, è medio. */
 export const STRONG_CREDIT = 2 / 3;
-/** In quanti colpi va KO il bersaglio: uno, due, o null (di più). Lo dice il credito della giocata, la stessa regola del voto. */
+/** In quanti colpi va KO il bersaglio: uno, due, o null (di più). Lo dice `ko` della giocata (koCredit). */
 export type KoBand = 'ohko' | 'two';
-const koOf = (credit: number): KoBand | null => (credit >= 1 - EPS ? 'ohko' : credit > 0 ? 'two' : null);
+const koOf = (ko: number): KoBand | null => (ko >= 1 - EPS ? 'ohko' : ko > 0 ? 'two' : null);
 /** Dopo una danza: in quanti colpi ancora (quanto può fare, il turno della danza non conta). Solo da mostrare. */
 const koAfter = (x: number): KoBand | null => (x >= 1 ? 'ohko' : x >= TWO_HIT ? 'two' : null);
 /** I Ruoli (wallbreaker, sweeper) tengono il setup a tre quarti: le loro soglie sono tarate su questo. */
@@ -57,7 +62,7 @@ export const ROLES_SETUP_SHARE = 0.75;
  * L'Offesa non li usa più: il pacchetto pesa i membri per bersaglio (OFFENSE_DEPTH).
  */
 const RANK_WEIGHTS = [1, 1, 1, 1, 1, 1].map(w => w / 6);
-/** Tera e mosse Z si usano una volta a partita: nel Meta e nei Ruoli entra un quarto di quello che aggiungono (l'Offesa li gioca nei due turni). */
+/** Tera e mosse Z si usano una volta a partita: nel Meta e nei Ruoli entra un quarto di quello che aggiungono (l'Offesa li gioca nei tre turni). */
 export const ONE_USE_SHARE = 0.25;
 /** Il colpo di un membro su uno dei 18 Pokémon medi: danno del colpo semplice e credito della giocata migliore. */
 export interface TargetHit {
@@ -66,8 +71,10 @@ export interface TargetHit {
   /** Il colpo che apre la giocata del voto: la mossa (null se nessuna lo colpisce), il danno % arrotondato in basso, al massimo 100. */
   move: string | null;
   pct: number;
-  /** 0–1: la giocata migliore nei primi due turni. */
+  /** 0–1: la giocata migliore nei primi tre turni (planCredit); con la mossa Z solo dove vale (`zCounts`). */
   credit: number;
+  /** La mossa Z del membro vale nel voto su questo tipo (Z_TYPES). */
+  zCounts: boolean;
   /**
    * In quanti colpi va KO: `vote` con la giocata del voto (danza, Tera/Z e campo dei compagni compresi), `base` senza danza né
    * Tera/Z, `plain` anche senza il campo dei compagni, `once` con Tera/Z, `setup` e `combo` contando i colpi dopo la danza.
@@ -112,19 +119,13 @@ export interface MemberOffense {
   setupMove: string | null;
   /** Tera o mossa Z del membro (una volta a partita), null se non ne ha. */
   oneUse: { kind: 'tera' | 'z'; name: string } | null;
-  /** 0–100: la media dei crediti sui 18 Pokémon medi (la giocata migliore nei primi due turni, setup e Tera/Z compresi). */
+  /** 0–100: la media dei crediti sui 18 Pokémon medi (la giocata migliore nei primi tre turni, setup e Tera/Z compresi). */
   value: number;
-  /** Punti di `value` che vengono dal setup. */
-  setupGain: number;
-  /** Punti di `value` che vengono da Tera/Z. */
-  oneUseGain: number;
   /** I 18 bersagli, nell'ordine di `coverageTargets(data, 'types')`. */
   hits: TargetHit[];
-  /** Quanto il membro porta all'Offesa: `value`. */
-  total: number;
 }
 
-/** Un tipo del pacchetto: il livello del team (0–100) e i migliori tre membri che lo mandano KO nei primi due turni. */
+/** Un tipo del pacchetto: il livello del team (0–100) e i tre membri che lo colpiscono meglio. */
 interface TypeRow {
   label: string;
   level: number;
@@ -137,7 +138,6 @@ export interface TeamOffense {
   value: number;
   /** Il pacchetto dei tipi: valore, una riga per tipo, e i buchi (i tipi che nessuno manda KO in due colpi). */
   types: { value: number; rows: TypeRow[]; holes: string[] };
-  setters: { species: string; move: string }[];
   members: MemberOffense[];
   /** Per ogni membro (ordine di `members`): quanto porta davvero al voto; i `points` sommati fanno `value`. */
   shares: MemberShare[];
@@ -257,10 +257,10 @@ interface Shown { move: string | null; expected: number; range: PctRange | null 
 
 /** Per ognuno dei 18 bersagli del pacchetto: danno senza niente, dopo una danza e con Tera/Z (al massimo 1), e la mossa migliore. */
 interface PerTarget { plain: number[]; danced: number[] | null; once: number[] | null; moves: (string | null)[];
-  /** Le giocate migliori nei primi due turni (offensePlan.ts) e il credito di quella base senza il campo dei compagni. */
+  /** Le giocate migliori (offensePlan.ts) e il KO in due turni di quella base senza il campo dei compagni. */
   plays: Plays[]; alone: number[];
-  /** Il colpo che apre la giocata del voto. */
-  vote: Shown[];
+  /** Il colpo che apre la giocata del voto, con e senza Tera/Z. */
+  vote: Shown[]; voteNoOne: Shown[];
   /** Le forbici dei tiri dei colpi veri dietro `plain`, `danced`, `once`, `team` e `combo` (solo da mostrare). */
   ranges: { plain: (PctRange | null)[]; danced: (PctRange | null)[] | null; once: (PctRange | null)[] | null; team: (PctRange | null)[]; combo: (PctRange | null)[] | null };
   /** Il colpo intero col meteo o il campo del team che fa di più (null se non ce n'è) e quali condizioni lo danno. */
@@ -367,15 +367,16 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   const danced = dancedHits ? dancedHits.map(h => h.expected) : null;
   const onceHits = withOneUse ? targets.map(target => shown(against(target.set, { oneUse: true }))) : null;
   const weighted = (xs: number[]) => targets.reduce((acc, target, i) => acc + target.weight * xs[i], 0);
-  // Meteo e terreno dei compagni (regola dell'utente): attivi al primo turno, anche al secondo se chi li porta ha la roccia
-  // (Heat Rock…, Terrain Extender), perché prima deve uscire. In doppio sono in campo insieme: attivi nei due turni anche
+  // Meteo e terreno dei compagni (regola dell'utente): attivi al primo turno, anche dopo se chi li porta ha la roccia
+  // (Heat Rock…, Terrain Extender), perché prima deve uscire. In doppio sono in campo insieme: attivi in tutti i turni anche
   // senza roccia. Quelli del membro valgono sempre. Il campo è attivo: vale anche quando fa male (Fuoco nella pioggia)
   const teamField = all.some(c => !own.includes(c));
   const extended = extendedField(team);
   const lasting = (c: FieldCondition) => own.includes(c) || !!hitRules(data).doubles || extended.includes(c);
+  const ownField = Array<FieldCondition[]>(PLAN_TURNS).fill(own);
   const input: Parameters<typeof planPlays>[0] = {
     set, targets, own, teamField, locked: isLocked(set), setup: setup?.boosts ?? null,
-    fields: teamField ? activeFields(own, all).map(f => [f, f.filter(lasting)]) : [[own, own]],
+    fields: teamField ? activeFields(own, all).map(f => [f, ...Array<FieldCondition[]>(PLAN_TURNS - 1).fill(f.filter(lasting))]) : [ownField],
     plain: plainHits.map(h => h.expected), danced,
     z: zOk && attacks ? (i, field) => against(targets[i].set, { oneUse: 'z', field }).expected : null,
     tera: teraOk && attacks ? targets.map(target => against(target.set, { oneUse: 'tera' }).expected) : null,
@@ -387,9 +388,9 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   };
   const plays = measure === 'power' ? planPlays(input) : [];
   // Senza il campo dei compagni: il colpo semplice delle schede
-  const alone = !teamField ? plays : measure === 'power' ? planPlays({ ...input, teamField: false, fields: [[own, own]], setup: null, danced: null, z: null, tera: null }) : [];
+  const alone = !teamField ? plays : measure === 'power' ? planPlays({ ...input, teamField: false, fields: [ownField], setup: null, danced: null, z: null, tera: null }) : [];
   // Strumento Scelta: la mossa principale è quella del voto, anche nei colpi che il voto non conta
-  const main = alone.find(p => p.base.credit && p.base.move && !p.base.switched)?.base.move;
+  const main = alone.find(p => p.base.ko && p.base.move && !p.base.switched)?.base.move;
   if (perMove && main) plainHits = lockedHits(perMove, attackMoves.indexOf(main)).map(shown);
   const plain = plainHits.map(h => h.expected);
   const once = onceHits ? onceHits.map((h, i) => Math.max(plain[i], h.expected)) : null;
@@ -400,10 +401,15 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
     });
     return shown(switched ? { ...hit, expected: afterSwitch(hit.expected), range: null } : hit);
   };
-  const voted = plays.map(p => better(better(p.base, p.one), p.dance)!);
   // Il colpo semplice è quello della giocata base; se non manda KO in due turni resta il colpo che fa più danno
-  const plainShown: Shown[] = plainHits.map((hit, i) => (alone[i]?.base.credit && alone[i].base.move ? opening(alone[i].base, i) : hit));
-  const vote = voted.map((p, i) => (!p.credit || (p.mode === 'none' && !teamField) ? plainShown[i] : opening(p, i)));
+  const plainShown: Shown[] = plainHits.map((hit, i) => (alone[i]?.base.ko && alone[i].base.move ? opening(alone[i].base, i) : hit));
+  // Il colpo da mostrare per la giocata del voto, con e senza Tera/Z (la mossa Z vale solo su alcuni tipi)
+  const shownFor = (withOne: boolean): Shown[] => plays.map((x, i) => {
+    const p = better(withOne ? better(x.base, x.one) : x.base, x.dance)!;
+    return !p.ko || (p.mode === 'none' && !teamField) ? plainShown[i] : opening(p, i);
+  });
+  const vote = shownFor(true);
+  const voteNoOne = withOneUse ? shownFor(false) : vote;
   // Quale mossa è più spesso la migliore (per le schede)
   const byMove = new Map<string, number>();
   plainHits.forEach((hit, i) => { if (hit.move) byMove.set(hit.move, (byMove.get(hit.move) ?? 0) + targets[i].weight); });
@@ -424,7 +430,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
     steps: plainWalls.map(r => r.step),
     setupSteps: boosted?.map(r => r.step) ?? null,
     perTarget: measure === 'power' ? {
-      plain: plainShown.map(h => h.expected), danced, once, moves: plainShown.map(h => h.move), plays, alone: alone.map(p => p.base.credit), vote,
+      plain: plainShown.map(h => h.expected), danced, once, moves: plainShown.map(h => h.move), plays, alone: alone.map(p => p.base.ko), vote, voteNoOne,
       ranges: {
         plain: plainShown.map(h => h.range),
         danced: dancedHits ? dancedHits.map(h => h.range) : null,
@@ -455,12 +461,14 @@ function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure
   return value;
 }
 
-/** Il credito di ogni bersaglio: la giocata migliore nei primi due turni (offensePlan.ts), con la danza e con Tera/Z se valgono di più. */
-const creditsOf = (p: PerTarget, withSetup: boolean, withOne: boolean) =>
-  p.plays.map(x => Math.max(x.base.credit, withSetup ? x.dance?.credit ?? 0 : 0, withOne ? x.one?.credit ?? 0 : 0));
+/** Dove vale la Tera o la mossa Z del membro, bersaglio per bersaglio. */
+type OnceAt = (i: number) => boolean;
+const NEVER: OnceAt = () => false, ALWAYS: OnceAt = () => true;
+/** Il valore di ogni bersaglio: la giocata migliore (offensePlan.ts), con la danza se vale di più e con Tera/Z dove contano. */
+const bestOf = (p: PerTarget, of: 'credit' | 'ko', onceAt: OnceAt) =>
+  p.plays.map((x, i) => Math.max(x.base[of], x.dance?.[of] ?? 0, onceAt(i) ? x.one?.[of] ?? 0 : 0));
 /** Il danno in % da mostrare: arrotondato in basso, al massimo 100. */
 const pctOf = (x: number) => Math.floor(100 * Math.min(1, x));
-const meanScore = (credits: number[]) => Math.round(100 * mean(credits));
 
 interface OffenseReference {
   /** Solo per i Ruoli: danno medio contro i bersagli della Coverage e valore medio dei colpi sui muri che valgono 100. */
@@ -499,28 +507,53 @@ function offenseReference(data: EngineData): OffenseReference {
 }
 
 /**
- * Offesa di un membro: per ognuno dei 18 Pokémon medi la giocata migliore nei primi due turni (setup, Tera/Z, meteo dei
+ * Offesa di un membro: per ognuno dei 18 Pokémon medi la giocata migliore nei primi tre turni (setup, Tera/Z, meteo dei
  * compagni, precisione e mosse speciali turno per turno), poi il credito (planCredit) e la media.
  * Null se la libreria non conosce il Pokémon.
  */
 export function memberOffense(set: TeamSet, team: TeamSet[], data: EngineData): MemberOffense | null {
   const raw = rawOf(set, team, data, 'power');
-  if (!raw?.perTarget) return null;
-  const p = raw.perTarget;
-  const credits = creditsOf(p, true, true);
-  const value = meanScore(credits);
-  const setupGain = value - meanScore(creditsOf(p, false, true));
-  const oneUseGain = value - meanScore(creditsOf(p, true, false));
+  return raw?.perTarget ? memberOf(raw, raw.perTarget, zPlaces([raw])[0], set, team, data) : null;
+}
+
+/**
+ * Dove vale Tera/Z di ogni membro: la Tera su tutti i tipi, la mossa Z sui Z_TYPES tipi dove il livello del team sale di più
+ * (una Z a partita: i tipi sono in tutto, e su ognuno la usa il membro che lo alza di più).
+ */
+function zPlaces(raws: Raw[]): OnceAt[] {
+  const isZ = raws.map(raw => raw.oneUse?.kind === 'z');
+  if (!isZ.includes(true)) return raws.map(() => ALWAYS);
+  const plain = raws.map((raw, k) => bestOf(raw.perTarget!, 'credit', isZ[k] ? NEVER : ALWAYS));
+  const withZ = raws.map((raw, k) => (isZ[k] ? bestOf(raw.perTarget!, 'credit', ALWAYS) : null));
+  const gains = plain[0].map((_, i) => {
+    const column = plain.map(c => c[i]);
+    const before = depthOf(column);
+    let best = { i, k: -1, gain: 0 };
+    withZ.forEach((credits, k) => {
+      if (!credits || credits[i] <= column[k] + EPS) return;
+      const gain = depthOf(column.map((x, q) => (q === k ? credits[i] : x))) - before;
+      if (gain > best.gain + EPS) best = { i, k, gain };
+    });
+    return best;
+  }).filter(g => g.k >= 0).sort((a, b) => b.gain - a.gain).slice(0, Z_TYPES);
+  return raws.map((_, k) => (isZ[k] ? i => gains.some(g => g.k === k && g.i === i) : ALWAYS));
+}
+
+function memberOf(raw: Raw, p: PerTarget, onceAt: OnceAt, set: TeamSet, team: TeamSet[], data: EngineData): MemberOffense {
+  const credits = bestOf(p, 'credit', onceAt);
+  const kos = bestOf(p, 'ko', onceAt);
+  const vote = p.plays.map((_, i) => (onceAt(i) ? p.vote[i] : p.voteNoOne[i]));
+  const value = Math.round(100 * mean(credits));
   const labels = coverageTargets(data, 'types').map(t => t.label);
   const sources = teamFieldSources(set, team);
   return {
     species: raw.species, bestMove: raw.bestMove, setupMove: raw.setupMove,
     oneUse: raw.oneUse && { kind: raw.oneUse.kind, name: raw.oneUse.name },
-    value, setupGain, oneUseGain,
+    value,
     hits: labels.map((label, i) => ({
-      label, move: p.vote[i].move, pct: pctOf(p.vote[i].expected), credit: credits[i],
+      label, move: vote[i].move, pct: pctOf(vote[i].expected), credit: credits[i], zCounts: raw.oneUse?.kind === 'z' && onceAt(i),
       ko: {
-        vote: koOf(credits[i]), base: koOf(p.plays[i].base.credit), plain: koOf(p.alone[i]), once: koOf(p.plays[i].one?.credit ?? 0),
+        vote: koOf(kos[i]), base: koOf(p.plays[i].base.ko), plain: koOf(p.alone[i]), once: koOf(p.plays[i].one?.ko ?? 0),
         setup: p.danced && koAfter(p.danced[i]), combo: p.combo?.[i] == null ? null : koAfter(p.combo[i]!),
       },
       plainMove: p.moves[i], baseMove: p.plays[i].base.move ?? p.moves[i],
@@ -532,14 +565,13 @@ export function memberOffense(set: TeamSet, team: TeamSet[], data: EngineData): 
       teamMove: p.teamMoves[i],
       comboPct: p.combo?.[i] == null ? null : pctOf(p.combo[i]!),
       comboMove: p.comboMoves?.[i] ?? null,
-      range: p.vote[i].range,
+      range: vote[i].range,
       plainRange: p.ranges.plain[i],
       setupRange: p.ranges.danced?.[i] ?? null,
       onceRange: p.ranges.once?.[i] ?? null,
       teamRange: p.team[i] === null ? null : p.ranges.team[i],
       comboRange: p.combo?.[i] == null ? null : p.ranges.combo?.[i] ?? null,
     })),
-    total: value,
   };
 }
 
@@ -593,7 +625,9 @@ const packOf = (lists: number[][], targets: number) =>
  */
 export function teamOffense(team: TeamSet[], data: EngineData): TeamOffense {
   const labels = coverageTargets(data, 'types').map(t => t.label);
-  const members = team.map(set => memberOffense(set, team, data)).filter((m): m is MemberOffense => m !== null);
+  const known = team.map(set => ({ set, raw: rawOf(set, team, data, 'power') })).filter((x): x is { set: TeamSet; raw: Raw } => !!x.raw?.perTarget);
+  const places = zPlaces(known.map(x => x.raw));
+  const members = known.map(({ set, raw }, k) => memberOf(raw, raw.perTarget!, places[k], set, team, data));
   const value = packOf(members.map(m => m.hits.map(h => h.credit)), labels.length);
   const rows = labels.map((label, i) => {
     const best = members
@@ -606,7 +640,6 @@ export function teamOffense(team: TeamSet[], data: EngineData): TeamOffense {
   return {
     value,
     types: { value, rows, holes: labels.filter((_, i) => !members.some(m => m.hits[i].ko.vote)) },
-    setters: members.filter(m => m.setupMove).map(m => ({ species: m.species, move: m.setupMove! })),
     members,
     shares: memberShares(members, labels.length, value),
   };

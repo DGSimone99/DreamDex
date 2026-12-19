@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { COVERED_LEVEL, findProblems, HELD_LEVEL, holdSeverity } from '../../src/engine/coach';
+import { findProblems, HELD_LEVEL, holdSeverity } from '../../src/engine/coach';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
-import { teamOffense } from '../../src/engine/offense';
 import { summarizeTeam } from '../../src/engine/overviewSummary';
 import { rateTeam, ratingThreats } from '../../src/engine/rating';
 import { LEVEL_KEYS } from '../../src/engine/roleLevels';
@@ -54,22 +53,17 @@ describe('summarizeTeam', () => {
     expect(defense.status).toBe('bad');
   });
 
-  it("Offesa: coperti/18 e tipi sotto il livello 40 nel pacchetto dell'Offesa, come il coach", () => {
-    // Due membri: qualche tipo resta sotto 40
-    const two = team.slice(0, 2);
-    const analysis = analyzeTeam(two, fixtureData);
-    const rating = rateTeam(two, fixtureData)!;
-    const problems = findProblems(two, DEFAULT_FORMAT, fixtureData, analysis, [], 'it', rating);
+  it("Offesa: coperti/18 e tipi che nessuno manda KO in due colpi, come il coach", () => {
+    const one = team.slice(0, 1);
+    const analysis = analyzeTeam(one, fixtureData);
+    const rating = rateTeam(one, fixtureData)!;
+    const problems = findProblems(one, DEFAULT_FORMAT, fixtureData, analysis, [], 'it', rating);
     const tile = (key: string) => summarizeTeam(analysis, rating, problems, fixtureData).find(t => t.key === key)!;
-    const rows = rating.offense.types.rows;
-    const unhit = rows.filter(r => r.level < COVERED_LEVEL);
+    const unhit = rating.offense.types.holes;
     expect(unhit.length).toBeGreaterThan(0);
     expect(tile('strength').value).toBe(`${18 - unhit.length}/18`);
-    expect(tile('strength').missing).toEqual(unhit.map(r => ({ kind: 'type', type: r.label })));
-    // Il coach dice solo i buchi veri (nessuno lo manda KO in due colpi, 2026-11-24); la tessera tutti i tipi sotto 60
-    const holes = teamOffense(two, fixtureData).types.holes;
-    expect(holes.map(type => `coverage:${type}`)).toEqual(problems.filter(p => p.category === 'coverage').map(p => p.key));
-    expect(holes.every(type => unhit.some(r => r.label === type))).toBe(true);
+    expect(tile('strength').missing).toEqual(unhit.map(type => ({ kind: 'type', type })));
+    expect(unhit.map(type => `coverage:${type}`)).toEqual(problems.filter(p => p.category === 'coverage').map(p => p.key));
     expect(tile('strength').status).toBe(unhit.length ? 'mid' : 'good');
   });
 

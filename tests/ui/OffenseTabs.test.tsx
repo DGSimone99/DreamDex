@@ -9,6 +9,7 @@ import { LangProvider } from '../../src/i18n/react';
 import { AreaView } from '../../src/ui/AreaView';
 import { gameName, typeName } from '../../src/i18n/game';
 import { offenseSlots } from '../../src/ui/offense/slots';
+import { STRONG_CREDIT } from '../../src/engine/offense';
 import { fixtureData } from '../fixtures/data';
 import { renderIt } from '../helpers/italian';
 
@@ -259,7 +260,8 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
     expect(within(bestRow).getByRole('rowheader')).toHaveTextContent('Il migliore');
     const slots = offenseSlots(team, rating.offense.members);
     within(bestRow).getAllByRole('cell').forEach((cell, i) => {
-      const credits = team.map((_, slot) => rating.offense.members[slots[slot]!].hits.find(h => h.label === TYPES[i])!.credit);
+      // Il migliore è fra chi lo manda KO in due colpi
+      const credits = team.map((_, slot) => { const h = rating.offense.members[slots[slot]!].hits.find(x => x.label === TYPES[i])!; return h.ko.vote ? h.credit : 0; });
       const top = Math.max(...credits);
       if (!top) expect(cell.querySelector('.ct-best-mon')).toBeNull();
       else expect(cell).toHaveTextContent(rating.offense.members[slots[credits.indexOf(top)]!].species);
@@ -332,19 +334,19 @@ describe('Offesa: Coverage tipi (il pacchetto dei tipi)', () => {
       TYPES.forEach((type, i) => {
         const hit = m.hits.find(h => h.label === type)!;
         const cell = cells[i];
-        if (hit.credit === 0 && hit.pct >= 34) {
-          // Dal 34% al 49%: il danno in una casella grigia (non conta), col ×2 / ×4 se la mossa è superefficace
+        if (!hit.ko.vote && hit.pct >= 34) {
+          // Dal 34%, senza KO in due colpi: il danno in una casella grigia, col ×2 / ×4 se la mossa è superefficace
           expect(cell).toHaveClass('ok-low');
           expect(cell.textContent).toMatch(new RegExp(`^${hit.pct}%(×[24] superefficace ×[24])?$`));
-        } else if (hit.credit === 0) {
+        } else if (!hit.ko.vote) {
           // Vuota sotto il 34%: niente numero e niente ×2 / ×4
           expect(cell.textContent).toBe('');
         } else {
           expect(cell).toHaveTextContent(`${hit.pct}%`);
-          expect(cell).toHaveClass(hit.credit >= 2 / 3 ? 'ok-full' : 'ok-half');
+          expect(cell).toHaveClass(hit.credit >= STRONG_CREDIT ? 'ok-full' : 'ok-half');
           // Il 100% ha il suo verde (OHKO); poi forte e medio
           expect(cell.classList.contains('ok-ohko')).toBe(hit.ko.vote === 'ohko');
-          expect(cell).toHaveTextContent(hit.ko.vote === 'ohko' ? 'OHKO' : hit.credit >= 2 / 3 ? 'forte' : 'medio');
+          expect(cell).toHaveTextContent(hit.ko.vote === 'ohko' ? 'OHKO' : hit.credit >= STRONG_CREDIT ? 'forte' : 'medio');
         }
       });
     });

@@ -91,7 +91,6 @@
 .ct-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
 .ct-tile { --tone: var(--good); position: relative; border-radius: 8px 2px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-soft);
   background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 22%, var(--panel)), var(--panel) 55%); transition: opacity 0.15s var(--ease); }
-.ct-tile.warn { --tone: var(--warn); }
 .ct-tile.bad { --tone: var(--bad); background: linear-gradient(135deg, color-mix(in srgb, var(--bad) 22%, var(--panel)), var(--panel) 60%); }
 .ct-tile::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--tone); pointer-events: none; }
 .ct-tile.kf-dim { opacity: 0.35; }
@@ -102,7 +101,6 @@
 .ct-tile-type .ti-sq { flex: none; width: 18px; height: 18px; }
 .ct-tile-pct { align-self: end; font: 800 italic var(--fs-headline)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
 .ct-tile.good .ct-tile-pct { color: color-mix(in srgb, var(--good) 70%, white); }
-.ct-tile.warn .ct-tile-pct { color: var(--warn); }
 .ct-tile.bad .ct-tile-pct { color: var(--bad); }
 .ct-tile-pct i { font-size: var(--fs-caption); color: var(--muted); }
 .ct-tile-best { position: absolute; bottom: 8px; pointer-events: none; right: 3px; }

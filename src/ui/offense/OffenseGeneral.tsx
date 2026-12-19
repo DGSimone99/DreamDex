@@ -67,7 +67,7 @@ function ShareTip({ who, share }: { who: string; share: MemberShare }) {
 
 /**
  * La scheda Generale dell'Offesa, nella stessa cornice della Difesa (`def-frame`). Per ogni membro: quanti dei 18 tipi manda KO in un colpo e in due (badge OHKO e 2HKO, con la giocata base; il setup come "▴+N" a
- * parte; il 3HKO non conta), passando su un badge i bersagli nel tooltip; poi quanto porta all'Offesa del team, solo il
+ * parte; il 3HKO non si vede), passando su un badge i bersagli nel tooltip; poi quanto porta all'Offesa del team, solo il
  * numero ("+18"). In fondo, sempre allo stesso posto, la riga Team Coverage: per ogni bersaglio il membro migliore, gli
  * scoperti in rosso; nell'ultima colonna niente (il voto sta nella testata dell'area).
  */

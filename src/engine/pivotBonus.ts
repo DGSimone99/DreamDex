@@ -23,7 +23,7 @@ const PIVOT_SLOW_BELOW = 0.35;
 /** Difensivo: regge almeno un terzo delle minacce del meta (senza meta: dei colpi di tipo). */
 const PIVOT_STURDY = { meta: 33, types: 43 };
 /** Attaccante fragile: attacca forte (Offesa del membro) e regge meno di un colpo su sei del meta (senza meta: dei tipi). */
-const FRAGILE_OFFENSE = 48;
+const FRAGILE_OFFENSE = 61;
 const FRAGILE_HOLD = { meta: 17, types: 19 };
 
 
@@ -76,7 +76,7 @@ export function pivotLinks(team: TeamSet[], { offense, defense, speed, roles }: 
       teleport: moves.includes('teleport'),
       speed: speed.members[k].raw,
       sturdy: hold >= (usesMeta ? PIVOT_STURDY.meta : PIVOT_STURDY.types),
-      fragile: roles.members[index].primary === 'attack' && offense.members[k].total >= FRAGILE_OFFENSE
+      fragile: roles.members[index].primary === 'attack' && offense.members[k].value >= FRAGILE_OFFENSE
         && hold <= (usesMeta ? FRAGILE_HOLD.meta : FRAGILE_HOLD.types),
     };
   });

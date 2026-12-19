@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rolesValue } from '../../src/engine/rolesArea';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { COVERED_LEVEL, findProblems, holdSeverity } from '../../src/engine/coach';
+import { findProblems, holdSeverity } from '../../src/engine/coach';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { dashboardData, metaThreats, metaVersus } from '../../src/engine/overviewDashboard';
 import { summarizeTeam } from '../../src/engine/overviewSummary';
@@ -30,11 +30,9 @@ describe('dashboardData', () => {
     const sev = (s: 'serious' | 'minor') => rows.filter(r => holdSeverity(rating, r.type) === s).map(r => r.type);
     expect(cells.filter(c => c.defense === 'bad').map(c => c.type)).toEqual(sev('serious'));
     expect(cells.filter(c => c.defense === 'minor').map(c => c.type)).toEqual(sev('minor'));
-    // Offesa: bad i buchi del pacchetto, minore sotto il livello 50; i non ok sono i tipi mancanti della tessera
+    // Offesa: bad i tipi scoperti, gli altri ok; i non ok sono i tipi mancanti della tessera
     const offense = rating.offense.types;
     expect(cells.filter(c => c.offense === 'bad').map(c => c.type)).toEqual(offense.holes);
-    expect(cells.filter(c => c.offense === 'minor').map(c => c.type))
-      .toEqual(offense.rows.filter(r => r.level < COVERED_LEVEL && !offense.holes.includes(r.label)).map(r => r.label));
     const missing = tile('strength').missing.map(m => (m as { type: string }).type);
     expect(cells.filter(c => c.offense !== 'ok').map(c => c.type)).toEqual(missing);
     // Quanti membri reggono del tutto ogni tipo (la vista ampia del Riassunto segna "nessuno lo regge")

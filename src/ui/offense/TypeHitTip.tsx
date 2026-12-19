@@ -38,7 +38,7 @@ function useHitEff(set: TeamSet, defTypes: readonly string[]) {
  * il campo di un compagno (triangolo azzurro, anche se cambia solo la mossa) o con Tera/Z, quando salgono di fascia:
  * l'etichetta della sezione col nome (Granfisico, "Pioggia · Pelipper"), sotto la mossa quello che cambia ("Att ×1,5").
  */
-export function TypeHitTip({ species, set, type, hit, setupMove, onceName }: { species: string; set: TeamSet; type: string; hit: TargetHit; setupMove: string | null; onceName: string | null }) {
+export function TypeHitTip({ species, set, type, hit, setupMove, onceName, onceIdle = false }: { species: string; set: TeamSet; type: string; hit: TargetHit; setupMove: string | null; onceName: string | null; /** La mossa Z su questo tipo non conta nel voto (vale solo su Z_TYPES tipi). */ onceIdle?: boolean }) {
   const t = useT();
   const lang = useLang();
   const band = offenseBand(hit.ko.plain, hit.plainPct);
@@ -70,7 +70,7 @@ export function TypeHitTip({ species, set, type, hit, setupMove, onceName }: { s
     // Danza e meteo del team insieme: solo se arrivano più in alto di ognuno dei due da solo
     // Nella riga mista solo i nomi ("Danzaspada + Sole"): chi porta il meteo è già scritto nella riga del meteo
     comboUp ? extra(hit.comboPct, hit.comboRange, `${setupName} + ${(hit.teamVia ?? []).map(v => t(`conditionName.${v.condition}`)).join(' + ')}`, hit.ko.combo, 'combo', hit.comboMove ?? move) : null,
-    extra(hit.oncePct, hit.onceRange, onceName, hit.ko.once, 'once', move),
+    extra(hit.oncePct, hit.onceRange, onceName && onceIdle ? t('tht.zIdle', { name: onceName }) : onceName, hit.ko.once, 'once', move),
   ].filter((x): x is Extra => !!x);
   return (
     <>

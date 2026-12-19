@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { coachTeam, voteDiff, COVERED_LEVEL, HELD_LEVEL, describeDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
+import { coachTeam, voteDiff, HELD_LEVEL, describeDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
 import { teamOffense } from '../../src/engine/offense';
 import { superEffectiveMoves, type TypeName } from '../../src/engine/types';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
@@ -32,11 +32,11 @@ describe('coachTeam', () => {
   });
 
   it('punti di forza', () => {
-    // Nessun tipo retto da due membri; 14 tipi coperti in attacco dal livello 60 (2026-12-18, Attacco a due turni:
-    // erano 16), sotto la soglia del punto di forza
+    // Nessun tipo retto da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
     expect(coaching.strengths).toEqual([
       // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero e Hazard); fisico, speciale e rimozione sono importanti
       'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero',
+      'Copre 18/18 tipi in attacco',
     ]);
   });
 
@@ -48,10 +48,10 @@ describe('coachTeam', () => {
     expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).strengths[0]).toBe('Regge bene Electric, Rock');
   });
 
-  it("punti di forza: \"copre n/18\" conta i tipi del pacchetto dell'Offesa dal livello 60, da 15 in su", () => {
+  it("punti di forza: \"copre n/18\" conta i tipi che almeno uno manda KO in due colpi, da 15 in su", () => {
     const team = ['Great Tusk', 'Garchomp', 'Dragapult'].map(n => mostCommonSet(fixtureStats, n)!);
     for (const members of [[tusk, gholdengo], team]) {
-      const covered = rateTeam(members, fixtureData, 'it')!.offense.types.rows.filter(r => r.level >= COVERED_LEVEL).length;
+      const covered = 18 - rateTeam(members, fixtureData, 'it')!.offense.types.holes.length;
       const line = coachTeam(members, DEFAULT_FORMAT, fixtureData).strengths.find(x => x.startsWith('Copre '));
       expect(line).toBe(covered >= 15 ? `Copre ${covered}/18 tipi in attacco` : undefined);
     }
@@ -80,9 +80,8 @@ describe('coachTeam', () => {
     const half = rows.filter(r => r.level < HELD_LEVEL && !weak.includes(r.type)).map(r => r.type);
     expect(half).toEqual(['Ice', 'Psychic', 'Dragon', 'Dark', 'Steel', 'Fairy']);
     expect(coaching.problems.some(p => p.category === 'defense' && half.includes(p.subjects![0]))).toBe(false);
-    // In attacco: Water, Ground, Bug e Dragon sotto 60 ma non buchi: nessun problema
+    // In attacco: i due membri mandano KO in due colpi tutti i tipi, nessun problema
     const offense = teamOffense([tusk, gholdengo], { ...fixtureData, formatId: DEFAULT_FORMAT.formatId }).types;
-    expect(offense.rows.filter(r => r.level < COVERED_LEVEL).map(r => r.label)).toEqual(['Water', 'Ground', 'Bug', 'Dragon']);
     expect(offense.holes).toEqual([]);
     expect(coaching.problems.some(p => p.category === 'coverage')).toBe(false);
     expect(coaching.problems.some(p => p.text.startsWith('Coperto poco'))).toBe(false);
@@ -231,17 +230,14 @@ describe('chiavi dei problemi e minacce del meta', () => {
   });
 
   it("coverage: un problema per buco del pacchetto dei tipi dell'Offesa (nessuno lo manda KO in due colpi); i coperti poco no", () => {
-    // Great Tusk e Magikarp con Splash: Bug è un buco, altri tipi sono sotto 60 ma qualcuno li manda KO in due colpi
+    // Great Tusk e Magikarp con Splash: Bug è un buco, gli altri tipi qualcuno li manda KO in due colpi
     const holed = [tusk, junk('Magikarp')];
     const { problems } = coachTeam(holed, DEFAULT_FORMAT, fixtureData);
     const data = { ...fixtureData, formatId: DEFAULT_FORMAT.formatId };
     const coverage = teamOffense(holed, data).types;
-    expect(COVERED_LEVEL).toBe(60);
     const weights = analyzeTeam(holed, data).typeWeights as Record<string, number>;
-    const open = coverage.rows.filter(r => r.level < COVERED_LEVEL);
     const found = problems.filter(p => p.category === 'coverage');
     expect(coverage.holes).toEqual(['Bug']);
-    expect(open.length).toBeGreaterThan(1);
     expect(found.map(p => p.key)).toEqual(coverage.holes.map(type => `coverage:${type}`));
     for (const type of coverage.holes) {
       const p = found.find(x => x.key === `coverage:${type}`)!;

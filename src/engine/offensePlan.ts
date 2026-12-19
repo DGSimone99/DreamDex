@@ -3,32 +3,40 @@ import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './d
 import type { TeamSet } from './sets';
 
 /**
- * La giocata dei primi due turni (2026-12-18), uguale in singolo e in doppio: contro un bersaglio si prova ogni sequenza di
- * mosse, turno per turno, e il credito è quello della migliore. Nessuna quota messa a mano: danze, mosse Z e Tera,
- * precisione, danno a fine turno, meteo dei compagni e mosse speciali contano per quello che succede in quei due turni.
+ * La giocata dei primi tre turni (2026-12-19; prima due), uguale in singolo e in doppio: contro un bersaglio si prova ogni
+ * sequenza di mosse, turno per turno, e il credito è quello della migliore. Nessuna quota messa a mano: danze, mosse Z e
+ * Tera, precisione, danno a fine turno, meteo dei compagni e mosse speciali contano per quello che succede in quei turni.
+ * A parte, sui primi due turni, se e in quanti colpi va KO: lo usano i colori delle schede, i tipi scoperti e i core.
  */
-const PLAN_TURNS = 2;
+export const PLAN_TURNS = 3;
+const KO_TURNS = 2;
 
 type Boosts = HitOptions['boosts'];
 type Field = FieldCondition[];
 
-/**
- * Il credito di una giocata dal danno di ogni turno: il danno medio per turno fin dove il bersaglio è KO, 0 se in due turni
- * non ci arriva. Un KO al primo colpo vale 1; una danza è un turno senza danno, danza + KO vale 0,5.
- */
-export function planCredit(...turns: number[]): number {
+/** Il danno di un colpo in quota dei PS: fra 0 e 1. */
+const capped = (d: number): number => Math.min(1, Math.max(0, d));
+/** Il danno medio per turno fino al KO, guardando i primi `limit` turni; se il KO non arriva, 0 o (`alive`) la media di tutti. */
+function averageDamage(turns: number[], limit: number, alive: boolean): number {
   let sum = 0, best = 0;
-  turns.slice(0, PLAN_TURNS).forEach((d, k) => {
-    sum += Math.min(1, Math.max(0, d));
-    if (sum >= 1) best = Math.max(best, Math.min(1, sum / (k + 1)));
-  });
+  for (let k = 0; k < limit; k++) {
+    sum += capped(turns[k] ?? 0);
+    if (sum >= 1 || (alive && k === limit - 1)) best = Math.max(best, Math.min(1, sum / (k + 1)));
+  }
   return best;
 }
+/**
+ * Il credito di una giocata dal danno di ogni turno: il danno medio per turno (se il KO arriva prima, la media fin lì quando
+ * è più alta). Nessuna soglia e nessun premio: un colpo da 49% vale 0,49, uno da 51% 0,51, il KO al primo colpo 1.
+ */
+export const planCredit = (...turns: number[]): number => averageDamage(turns, PLAN_TURNS, true);
+/** Se va KO nei primi due turni: il danno medio per turno fino al KO (1 = al primo colpo), 0 se non ci arriva. */
+export const koCredit = (...turns: number[]): number => averageDamage(turns, KO_TURNS, false);
 /** Lo stesso colpo a ogni turno. */
 const repeated = (d: number, turns = PLAN_TURNS): number[] => Array(turns).fill(d);
 
 /** Strumento Scelta: una mossa che non è la principale costa un turno in più (uscire e rientrare): il danno x, al massimo 1, vale x / (1 + x). */
-export const afterSwitch = (x: number): number => { const hit = Math.min(1, Math.max(0, x)); return hit / (1 + hit); };
+export const afterSwitch = (x: number): number => capped(x) / (1 + capped(x));
 
 /** Le trappole (Infestation, Magma Storm, Whirlpool…): oltre al colpo un ottavo dei PS a fine turno, un sesto con Binding Band. */
 const isTrap = (id: string): boolean => dex.moves.get(id).volatileStatus === 'partiallytrapped';
@@ -38,7 +46,7 @@ const FIRST_TURN_MOVES = new Set(['fakeout', 'firstimpression']);
 const ITEM_MOVES = new Set(['knockoff', 'poltergeist']);
 /** Mosse che funzionano una volta: chi le usa perde il tipo. */
 const ONCE_MOVES = new Set(['burnup', 'doubleshock']);
-/** Mosse che colpiscono alla fine del terzo turno, contando quello in cui si usano: nei due turni valgono 0. */
+/** Mosse che colpiscono alla fine del terzo turno, contando quello in cui si usano: un colpo solo in tre turni, mai un KO nei primi due. */
 const DELAYED_MOVES = new Set(['futuresight', 'doomdesire']);
 /** Mosse a due turni che al turno di carica alzano l'Attacco Speciale. */
 const CHARGE_BOOST = new Set(['meteorbeam', 'electroshot']);
@@ -103,13 +111,18 @@ function residualOf(set: TeamSet, m: string, target: Target, landed: boolean): R
   }
 }
 
-/** Con cosa si apre la giocata: solo le mosse, una danza, la mossa Z al primo turno, la Tera (resta attiva nei due turni). */
+/** Con cosa si apre la giocata: solo le mosse, una danza, la mossa Z al primo turno, la Tera (resta attiva nei tre turni). */
 type Mode = 'none' | 'dance' | 'z' | 'tera';
 
 /** Sotto questa differenza due crediti sono uguali (arrotondamenti del computer). */
 export const EPS = 1e-9;
-/** La giocata col credito più alto; a pari credito la prima. */
-export const better = (a: Play | null, b: Play | null): Play | null => (!a || (b && b.credit > a.credit + EPS) ? b : a);
+/** Due giocate insieme: il credito più alto, e da mostrare quella che va KO prima (a pari la prima). */
+export const better = (a: Play | null, b: Play | null): Play | null => {
+  if (!a || !b) return a ?? b;
+  const shown = b.ko > a.ko + EPS ? b : a;
+  const credit = Math.max(a.credit, b.credit);
+  return shown.credit === credit ? shown : { ...shown, credit };
+};
 
 /** Com'è messa la giocata all'inizio di un turno. */
 interface State {
@@ -120,6 +133,14 @@ interface State {
   /** Protean, Libero: il tipo preso con la prima mossa. */
   ptype: string | null;
 }
+
+/** Il valore di una giocata: il credito del voto e il KO nei primi due turni. Ognuno ha la sua giocata migliore. */
+interface Worth { credit: number; ko: number }
+/** Quanto vale una sequenza dal danno dei suoi turni. */
+const worthOf = (turns: number[]): Worth => ({ credit: planCredit(...turns), ko: koCredit(...turns) });
+const most = (a: Worth, b: Worth): Worth => ({ credit: Math.max(a.credit, b.credit), ko: Math.max(a.ko, b.ko) });
+/** La media fra il colpo che arriva e quello che manca. */
+const blend = (acc: number, hit: Worth, miss: Worth): Worth => ({ credit: acc * hit.credit + (1 - acc) * miss.credit, ko: acc * hit.ko + (1 - acc) * miss.ko });
 
 /** Il colpo di una mossa sull'i-esimo bersaglio: danno quando colpisce (al massimo 1) e precisione. */
 type PlanHit = (move: string, i: number, options: { boosts?: Boosts; tera?: boolean; noItem?: boolean; field: Field }) => { d: number; acc: number };
@@ -143,9 +164,12 @@ interface PlanInput {
   hit: PlanHit;
 }
 
-/** La giocata migliore di un tipo: il credito e il colpo che la apre, per mostrare il danno dietro il voto. */
+/** La giocata migliore su un bersaglio: il credito del voto e, da mostrare, il KO nei primi due turni col colpo che lo apre. */
 export interface Play {
-  credit: number; mode: Mode;
+  credit: number;
+  /** `koCredit` della giocata che va KO prima: 1 al primo colpo, 0 se in due turni non ci arriva. */
+  ko: number;
+  mode: Mode;
   /** Il campo del primo turno. */
   field: Field;
   /** La mossa d'attacco che apre; null: il colpo migliore del set. */
@@ -156,7 +180,7 @@ export interface Play {
 /** Le giocate migliori: senza niente, con la mossa Z o la Tera, con una danza al primo turno (null se il membro non ce l'ha). */
 export interface Plays { base: Play; one: Play | null; dance: Play | null }
 
-/** Per ogni bersaglio, le giocate migliori nei primi due turni. */
+/** Per ogni bersaglio, le giocate migliori nei primi turni. */
 export function planPlays(input: PlanInput): Plays[] {
   const { set, targets, own, fields, locked, setup, plain, danced, z, tera, hit } = input;
   const attacks = attacksOf(set);
@@ -167,7 +191,7 @@ export function planPlays(input: PlanInput): Plays[] {
   const simple = !input.teamField && !wearMoves.length && !attacks.some(m => changes.get(m) || isSpecial(m)) && !(protean && attacks.length > 1)
     && !targets.some((_, i) => attacks.some(m => hit(m, i, { field: own }).acc < 1));
   if (simple) {
-    const repeat = (mode: Mode, ...turns: number[]): Play => ({ credit: planCredit(...turns), mode, field: own, move: null, switched: false });
+    const repeat = (mode: Mode, ...turns: number[]): Play => ({ ...worthOf(turns), mode, field: own, move: null, switched: false });
     return targets.map((_, i) => ({
       base: repeat('none', ...repeated(plain[i])),
       one: better(z && repeat('z', z(i, own), ...repeated(plain[i], PLAN_TURNS - 1)), tera && repeat('tera', ...repeated(tera[i]))),
@@ -181,14 +205,14 @@ export function planPlays(input: PlanInput): Plays[] {
    * sceglie la mossa sapendo com'è andata. `sacrifice`: può usare le mosse che mandano KO chi le usa (Explosion…).
    */
   const play = (i: number, mode: Mode, field: Field[], lock: string | null, switched: boolean, sacrifice: boolean): Play => {
-    const out: Play = { credit: 0, mode, field: field[0], move: null, switched };
+    const out: Play = { credit: 0, ko: 0, mode, field: field[0], move: null, switched };
     if (lock && selfKO(lock) && !sacrifice) return out;
     let opening = 0;
-    const run = (turn: number, st: State): number => {
-      if (turn > PLAN_TURNS) return planCredit(...st.dmgs);
+    const run = (turn: number, st: State): Worth => {
+      if (turn > PLAN_TURNS) return worthOf(st.dmgs);
       const now = field[turn - 1];
       // Chiude il turno: il danno del colpo più quello a fine turno, poi il turno dopo
-      const end = (d: number, next: Partial<State> = {}, residual: Residual | null = null): number => {
+      const end = (d: number, next: Partial<State> = {}, residual: Residual | null = null): Worth => {
         const all = residual && !st.active.some(a => a.kind === residual.kind) ? [...st.active, { ...residual, from: turn }] : st.active;
         // La trappola finisce se chi la tiene non è più in campo
         const active = (next.gone ?? st.gone) ? all.filter(a => a.kind !== 'trap') : all;
@@ -199,22 +223,22 @@ export function planPlays(input: PlanInput): Plays[] {
       if (mode === 'dance' && turn === 1) return end(0, { boosts: addBoosts(st.boosts, setup ?? {}) });
       if (mode === 'z' && turn === 1) return end(z ? z(i, now) : 0);
 
-      // La mossa che apre la giocata migliore; a pari credito quella che fa più danno
-      const open = (m: string, credit: number, d: number) => {
-        if (!credit || credit < out.credit - EPS || (credit < out.credit + EPS && d <= opening)) return;
-        out.credit = credit; out.move = m; opening = d;
+      // La mossa che apre la giocata che va KO prima; a pari merito quella che fa più danno
+      const open = (m: string, { ko }: Worth, d: number) => {
+        if (!ko || ko < out.ko - EPS || (ko < out.ko + EPS && d <= opening)) return;
+        out.ko = ko; out.move = m; opening = d;
       };
-      /** Il credito usando `m` in questo turno; null se non si può usare. */
-      const use = (m: string): number | null => {
+      /** Quanto vale usare `m` in questo turno; null se non si può usare. */
+      const use = (m: string): Worth | null => {
         const move = getMove(m)!;
         if (WEAR_STATUS.has(move.id)) return end(0, {}, residualOf(set, m, targets[i].set, true));
         const charges = !st.pending && !!move.flags.charge && !instantCharge(move.id, now, '');
         const charged = addBoosts(st.boosts, charges && CHARGE_BOOST.has(move.id) ? { spa: 1 } : null);
         // Due turni: al primo carica, al secondo colpisce; con la Power Herb colpisce subito, una volta
         if (charges && !st.herb) {
-          const credit = end(0, { pending: m, boosts: charged });
-          if (turn === 1) open(m, credit, 0);
-          return credit;
+          const worth = end(0, { pending: m, boosts: charged });
+          if (turn === 1) open(m, worth, 0);
+          return worth;
         }
         const after: Partial<State> = { pending: null, herb: st.herb && !charges, boosts: charged };
         const { d: full, acc } = hit(m, i, { boosts: charged, tera: mode === 'tera', noItem: st.itemGone, field: now });
@@ -236,17 +260,18 @@ export function planPlays(input: PlanInput): Plays[] {
           ptype: st.ptype ?? (protean ? move.type : null),
         }, residualOf(set, m, targets[i].set, d > 0));
         // Se manca il turno è andato (la mossa caricata pure), senza effetti
-        const credit = acc < 1 ? acc * landed + (1 - acc) * end(0, after) : landed;
-        if (turn === 1) open(m, credit, d * acc);
-        return credit;
+        const worth = acc < 1 ? blend(acc, landed, end(0, after)) : landed;
+        if (turn === 1) open(m, worth, d * acc);
+        return worth;
       };
       const choices = (st.pending ? [st.pending] : lock ? [lock] : [...attacks, ...wearMoves]).filter(m => sacrifice || !selfKO(m));
-      const credits = choices.map(use).filter((c): c is number => c !== null);
-      return credits.length ? Math.max(...credits) : end(0);
+      let best: Worth | null = null;
+      for (const m of choices) { const worth = use(m); if (worth) best = best ? most(best, worth) : worth; }
+      return best ?? end(0);
     };
-    const credit = run(1, { boosts: undefined, dmgs: [], active: [], pending: null, rest: false, gone: false, itemGone: false, herb: toID(set.item) === 'powerherb', used: [], ptype: null });
+    const { credit, ko } = run(1, { boosts: undefined, dmgs: [], active: [], pending: null, rest: false, gone: false, itemGone: false, herb: toID(set.item) === 'powerherb', used: [], ptype: null });
     // Se apre meglio una mossa di stato (Toxic…) il danno da mostrare è quello del colpo migliore
-    return out.credit < credit - EPS ? { ...out, credit, move: null } : { ...out, credit };
+    return out.ko < ko - EPS ? { ...out, credit, ko, move: null } : { ...out, credit, ko };
   };
 
   // Strumento Scelta: la principale è la mossa col credito medio più alto, le altre valgono col turno del cambio
@@ -257,9 +282,15 @@ export function planPlays(input: PlanInput): Plays[] {
     if (!plays) {
       const moves = attacks.length ? attacks : [null];
       const perMove = moves.map(m => targets.map((_, k) => play(k, mode, fields[f], m, false, sacrifice)));
-      const average = perMove.map(c => targets.reduce((acc, target, k) => acc + target.weight * c[k].credit, 0));
-      const main = average.indexOf(Math.max(...average));
-      plays = targets.map((_, k) => moves.reduce((best, m, n) => (n === main ? best : better(best, play(k, mode, fields[f], m, true, sacrifice))!), perMove[main][k]));
+      const other = moves.map((m, n) => (moves.length > 1 ? targets.map((_, k) => play(k, mode, fields[f], m, true, sacrifice)) : perMove[n]));
+      // La principale si sceglie per il voto e, a parte, per il KO da mostrare
+      const withMain = (of: (p: Play) => number): Play[] => {
+        const average = perMove.map(c => targets.reduce((acc, target, k) => acc + target.weight * of(c[k]), 0));
+        const main = average.indexOf(Math.max(...average));
+        return targets.map((_, k) => moves.reduce((best, _m, n) => (n === main ? best : better(best, other[n][k])!), perMove[main][k]));
+      };
+      const voted = withMain(p => p.credit), shown = withMain(p => p.ko);
+      plays = shown.map((p, k) => ({ ...p, credit: voted[k].credit }));
       lockedPlays.set(key, plays);
     }
     return plays[i];
@@ -275,6 +306,6 @@ export function planPlays(input: PlanInput): Plays[] {
   const anySacrifice = attacks.some(selfKO);
   return targets.map((_, i) => {
     const safe = playsAt(i, false);
-    return anySacrifice && !safe.base.credit && !safe.one?.credit && !safe.dance?.credit ? playsAt(i, true) : safe;
+    return anySacrifice && !safe.base.ko && !safe.one?.ko && !safe.dance?.ko ? playsAt(i, true) : safe;
   });
 }

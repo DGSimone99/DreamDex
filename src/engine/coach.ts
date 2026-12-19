@@ -34,12 +34,6 @@ import { EV_TOTAL, evTotal } from './statCalc';
 export const MIN_COVERAGE_WEIGHT = 0.05;
 const STRONG_COVERAGE = 15;
 /**
- * Un tipo del pacchetto dell'Offesa è coperto dal livello 60: un membro all'87% circa, o due al 67% circa (il KO di uno solo fa 70).
- * Era 40 col credito dal 33% e i pesi 50/30/20: stesso significato coi crediti uguali al danno e il 70/20/10 (2026-11-15).
- * Sotto è un problema; scoperto (grave se il tipo pesa) se nessuno lo manda KO in due colpi (la giocata del voto).
- */
-export const COVERED_LEVEL = 60;
-/**
  * Un tipo della Coverage tipi della Difesa è retto quando almeno un membro lo regge bene: il livello del 1° posto della
  * profondità (DEFENSE_DEPTH, oggi 70; era 50 col 50/30/20, stesso significato). Sotto è un problema minore;
  * grave se nessuno ha credito sul lato peggiore (lo stesso tipo prende il malus "nessuno regge" nel voto).
@@ -120,7 +114,7 @@ function findStrengths(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRati
   const synergies = teamSynergies(team, lang);
   if (synergies.length) strengths.push(t(lang, 'coach.strength.synergies', { list: synergies.join('; ') }));
   // Tipi coperti nel pacchetto dell'Offesa
-  const covered = (rating?.offense.types.rows ?? []).filter(r => r.level >= COVERED_LEVEL).length;
+  const covered = rating ? rating.offense.types.rows.length - rating.offense.types.holes.length : 0;
   if (covered >= STRONG_COVERAGE) strengths.push(t(lang, 'coach.strength.coverage', { n: covered }));
   return strengths;
 }
@@ -239,22 +233,14 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
       `conditions:unmet:${issue.member}:${issue.via}`);
   }
 
-  // Coverage: lo stesso pacchetto dei tipi del voto, un problema per tipo sotto il livello 40 (COVERED_LEVEL).
-  // Scoperto (nessuno lo manda KO in due colpi): grave se il tipo pesa; coperto poco (nessuno lo manda KO in un colpo, pochi lo colpiscono forte): minore.
+  // Coverage: un tipo è coperto se almeno uno lo manda KO in due colpi, altrimenti è scoperto (grave se il tipo pesa).
   // Rimedi: i candidati col proprio set che ha una mossa super efficace contro il tipo (un'approssimazione, senza calcolo dei danni).
   // Cosa si risolve davvero lo dicono le proposte del Coaching, con problemChanges.
-  // Solo i buchi veri (nessuno lo manda KO in due colpi): "coperto poco" non è più un problema del Coaching (2026-11-24)
   const coverage = teamOffense(team.map(withUsableMoves), data).types;
-  for (const row of coverage.rows) {
-    if (row.level >= COVERED_LEVEL) continue;
-    const type = row.label;
-    const hole = coverage.holes.includes(type);
-    if (!hole) continue;
-    const text = hole
-      ? t(lang, 'coach.problem.uncovered', { type: typeName(type, lang) })
-      : t(lang, 'coach.problem.halfCovered', { type: typeName(type, lang) });
-    add('coverage', hole && analysis.typeWeights[type as TypeName] >= MIN_COVERAGE_WEIGHT, text,
-      fixesFor(candidates, s => Number(superEffectiveMove(s.set, type as TypeName) !== null)), `coverage:${type}`, hole ? 2 : 1, [type]);
+  for (const type of coverage.holes) {
+    const text = t(lang, 'coach.problem.uncovered', { type: typeName(type, lang) });
+    add('coverage', analysis.typeWeights[type as TypeName] >= MIN_COVERAGE_WEIGHT, text,
+      fixesFor(candidates, s => Number(superEffectiveMove(s.set, type as TypeName) !== null)), `coverage:${type}`, 2, [type]);
   }
 
   // Col Meta a sé (prova di sfondamento, rating.breakthrough) vale la sua regola, una sola in tutta l'app (2026-12-04,

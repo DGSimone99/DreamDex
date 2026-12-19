@@ -1,5 +1,5 @@
 import { usesMeta, type TeamAnalysis } from './analysis';
-import { COVERED_LEVEL, holdSeverity, type CoachProblem } from './coach';
+import { holdSeverity, type CoachProblem } from './coach';
 import type { PctRange } from './damage';
 import type { EngineData } from './data';
 import { battleName, toID } from './dex';
@@ -31,7 +31,7 @@ export type CellState = 'ok' | 'minor' | 'bad';
  * non la portano) e quando il numero è una media pesata (si mostra il numero solo).
  */
 export interface TypeCell {
-  type: string; defense: CellState; offense: CellState; defenseNote: string; offenseNote: string; resist: number;
+  type: string; defense: CellState; offense: Exclude<CellState, 'minor'>; defenseNote: string; offenseNote: string; resist: number;
   offenseLevel: number; defenseLevel: number;
   hits: { species: string; move: string | null; pct: number; ko: KoBand | null; range?: PctRange | null }[];
   members: { species: string; mult: number; pct: number | null; range?: PctRange | null }[];
@@ -147,11 +147,11 @@ export function dashboardData(team: TeamSet[], analysis: TeamAnalysis, rating: T
     const severity = holdSeverity(rating, row.type);
     const off = offense.rows.find(r => r.label === row.type);
     const hole = offense.holes.includes(row.type);
-    const hitters = (off?.best ?? []).filter(b => b.credit > 0).map(b => b.species);
+    const hitters = (off?.best ?? []).filter(b => b.ko).map(b => b.species);
     return {
       type: row.type,
       defense: severity === 'serious' ? 'bad' : severity === 'minor' ? 'minor' : 'ok',
-      offense: hole ? 'bad' : (off?.level ?? 0) < COVERED_LEVEL ? 'minor' : 'ok',
+      offense: hole ? 'bad' : 'ok',
       defenseNote: row.heldBy.length ? t(lang, 'dash.heldBy', { list: row.heldBy.join(', ') }) : t(lang, 'dash.heldNone'),
       offenseNote: hole || !hitters.length ? t(lang, 'dash.offenseNone') : t(lang, 'dash.offenseBy', { list: hitters.join(', ') }),
       resist: row.heldBy.length,

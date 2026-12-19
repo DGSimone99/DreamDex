@@ -1,6 +1,6 @@
 import type { TeamAnalysis } from './analysis';
 import { signed } from '../i18n';
-import { COVERED_LEVEL, holdSeverity, type CoachProblem } from './coach';
+import { holdSeverity, type CoachProblem } from './coach';
 import type { EngineData } from './data';
 import { ratingThreats, type TeamRating } from './rating';
 import { LEVEL_KEYS, type LevelKey } from './roleLevels';
@@ -36,13 +36,13 @@ export function summarizeTeam(analysis: TeamAnalysis, rating: TeamRating, proble
     status: problems.some(p => p.category === 'defense' && p.severity === 'serious') ? 'bad' : exposed.length ? 'mid' : 'good',
   };
 
-  // Offesa: tipi coperti nel pacchetto dell'Offesa (livello 40, come il coach)
+  // Offesa: tipi coperti (almeno uno li manda KO in due colpi, come il coach)
   const typeRows = rating.offense.types.rows;
-  const unhit = typeRows.filter(r => r.level < COVERED_LEVEL);
+  const unhit = rating.offense.types.holes;
   const strength: SummaryTile = {
     key: 'strength',
     value: `${typeRows.length - unhit.length}/${typeRows.length}`,
-    missing: unhit.map(r => ({ kind: 'type', type: r.label })),
+    missing: unhit.map(type => ({ kind: 'type', type })),
     status: unhit.length ? 'mid' : 'good',
   };
 

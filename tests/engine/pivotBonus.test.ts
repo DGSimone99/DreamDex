@@ -26,7 +26,7 @@ interface Spec {
 const build = (specs: Spec[]): { team: TeamSet[]; parts: PivotParts } => ({
   team: specs.map(m => ({ ...emptySet(m.species), moves: m.moves ?? [] })),
   parts: {
-    offense: { members: specs.map(m => ({ total: m.attack ?? 0 })) },
+    offense: { members: specs.map(m => ({ value: m.attack ?? 0 })) },
     defense: {
       members: specs.map(m => ({ metaHold: m.metaHold === undefined ? 25 : m.metaHold, hold: m.hold ?? 30 })),
       typed: specs.map(m => ({ cells: TYPES.map(type => ({ band: m.blocks?.includes(type) ? 'four' : 'two' })) })),
