@@ -211,7 +211,7 @@ export function bestAttackMultiplier(attacker: TeamSet, defTypes: readonly strin
 
 /**
  * Il moltiplicatore di tipo di una mossa precisa di `attacker` (quella che fa più danno, per l'etichetta delle caselle
- * di Coverage meta della Difesa). Una mossa che non è fra le sue (Z, ...) prende il tipo dalla libreria. Null se non è d'attacco.
+ * della scheda Meta). Una mossa che non è fra le sue (Z, ...) prende il tipo dalla libreria. Null se non è d'attacco.
  */
 export function moveAttackMultiplier(attacker: TeamSet, moveName: string, defTypes: readonly string[], defAbility = '', field?: Field): number | null {
   const own = attackingMoves(attacker, field).find(m => toID(m.name) === toID(moveName));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { metaThreats } from '../../src/engine/attackers';
 import { bestHit } from '../../src/engine/damage';
-import { attackSelfLoss } from '../../src/engine/defense';
+import { attackSelfLoss } from '../../src/engine/sustain';
 import { breakScore, duelLog, LOST_FOR_ZERO, LOST_FREE, ROUTE_WEIGHTS, routeScore, STALL_COST, teamBreakthrough } from '../../src/engine/breakthrough';
 import { transformedSet } from '../../src/engine/clashRules';
 import { plansOf } from '../../src/engine/clashPlans';

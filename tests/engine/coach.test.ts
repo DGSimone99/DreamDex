@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { coachTeam, voteDiff, HELD_LEVEL, describeDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
+import { coachTeam, voteDiff, describeDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
 import { teamOffense } from '../../src/engine/offense';
 import { superEffectiveMoves, type TypeName } from '../../src/engine/types';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import type { TeamGain } from '../../src/engine/teamGain';
 import { emptySet, importShowdown, mostCommonSet, type TeamSet } from '../../src/engine/sets';
-import { rateTeam, ratingThreats } from '../../src/engine/rating';
+import { rateTeam } from '../../src/engine/rating';
 import { fixtureData, fixtureStats, gholdengo, tusk } from '../fixtures/data';
 import { megaData } from '../fixtures/megaData';
 
@@ -57,17 +57,6 @@ describe('coachTeam', () => {
     }
   });
 
-  it('i check contro i Pokémon più usati non sono tra i problemi, ma hanno i loro rimedi', () => {
-    expect(coaching.problems.filter(p => p.category !== 'meta').some(p => p.text.includes('check') || p.text.includes('Minacce'))).toBe(false);
-    // I rimedi solo per le minacce che nessuno regge del tutto nella Coverage meta della Difesa
-    const open = ratingThreats(rateTeam([tusk, gholdengo], fixtureData, 'it'), fixtureData).filter(t => !t.handledBy.length).map(t => t.name);
-    expect(open).toEqual(['Great Tusk', 'Gholdengo']);
-    expect(Object.keys(coaching.threatFixes)).toEqual(open);
-    // Kingambit e Dragapult li regge Great Tusk: niente rimedi
-    expect(coaching.threatFixes.Kingambit).toBeUndefined();
-    expect(coaching.threatFixes.Dragapult).toBeUndefined();
-  });
-
   it('problemi minori: solo i ruoli; i tipi coperti poco in difesa e in attacco non sono problemi', () => {
     const minor = coaching.problems.filter(p => p.severity === 'minor' && p.category !== 'meta').map(p => p.text);
     expect(minor).toEqual([
@@ -75,11 +64,9 @@ describe('coachTeam', () => {
       // quindi non c'è la riga delle importanti
       'Ruoli mancanti: Muro Speciale, Hazard',
     ]);
-    // In difesa: i tipi sotto il livello 50 della Coverage tipi che qualcuno regge almeno in parte ci sono, ma non sono problemi
-    const { rows, weak } = rateTeam([tusk, gholdengo], fixtureData, 'it')!.defense.coverageTypes;
-    const half = rows.filter(r => r.level < HELD_LEVEL && !weak.includes(r.type)).map(r => r.type);
-    expect(half).toEqual(['Ice', 'Psychic', 'Dragon', 'Dark', 'Steel', 'Fairy']);
-    expect(coaching.problems.some(p => p.category === 'defense' && half.includes(p.subjects![0]))).toBe(false);
+    // In difesa: solo i tipi scoperti sono problemi
+    const { weak } = rateTeam([tusk, gholdengo], fixtureData, 'it')!.defense.coverageTypes;
+    expect(coaching.problems.filter(p => p.category === 'defense').map(p => p.subjects![0]).sort()).toEqual([...weak].sort());
     // In attacco: i due membri mandano KO in due colpi tutti i tipi, nessun problema
     const offense = teamOffense([tusk, gholdengo], { ...fixtureData, formatId: DEFAULT_FORMAT.formatId }).types;
     expect(offense.holes).toEqual([]);
@@ -97,11 +84,11 @@ describe('coachTeam', () => {
     expect(ice).toMatchObject({ severity: 'serious', text: 'Scoperto in difesa contro Ice: nessuno regge bene i suoi colpi', counts: { held: 0 } });
   });
 
-  it('difesa: un tipo retto dal livello 50 in su non è un problema', () => {
+  it('difesa: un tipo che qualcuno regge per due colpi non è un problema', () => {
     const team = ['Great Tusk', 'Garchomp', 'Dragapult'].map(n => mostCommonSet(fixtureStats, n)!);
-    const rows = rateTeam(team, fixtureData, 'it')!.defense.coverageTypes.rows;
+    const { rows, weak } = rateTeam(team, fixtureData, 'it')!.defense.coverageTypes;
     const keys = coachTeam(team, DEFAULT_FORMAT, fixtureData).problems.filter(p => p.category === 'defense').map(p => p.key);
-    for (const row of rows.filter(r => r.level >= HELD_LEVEL)) expect(keys).not.toContain(`defense:${row.type}`);
+    for (const row of rows.filter(r => !weak.includes(r.type))) expect(keys).not.toContain(`defense:${row.type}`);
     expect(keys).not.toContain('defense:Electric');
   });
 
@@ -146,7 +133,7 @@ describe('coachTeam', () => {
 
   it('0–1 membri: solo invito ad aggiungere', () => {
     expect(coachTeam([tusk], DEFAULT_FORMAT, fixtureData)).toEqual({
-      verdict: 'Aggiungi un altro Pokémon per ricevere il coaching', teamType: null, strengths: [], problems: [], threatFixes: {},
+      verdict: 'Aggiungi un altro Pokémon per ricevere il coaching', teamType: null, strengths: [], problems: [],
     });
   });
 
@@ -190,7 +177,7 @@ describe('pro e contro pesati', () => {
       losses: { roles: [], covers: [], resists: [] },
       lostResists: ['Ground' as const, 'Rock' as const],
     };
-    const shift = { offense: { Normal: -16, Ice: 8 }, defense: { Fire: 2, Water: 6 }, defenseAfter: { Ground: 75, Rock: 30 }, weakAfter: [] };
+    const shift = { offense: { Normal: -16, Ice: 8 }, defense: { Fire: 2, Water: 6 }, weakAfter: ['Rock'] };
     const kept = voteDiff(typeDiff, shift);
     expect(kept.gains.covers).toEqual(['Ice']);
     expect(kept.gains.resists).toEqual(['Water']);

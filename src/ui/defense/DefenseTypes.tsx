@@ -3,8 +3,7 @@ import { AnalysisSheet } from '../AnalysisSheet';
 import { SheetCoachLink } from '../CoachLink';
 import { countClass } from '../CardsLegend';
 import { GRID_CELLS, useRoving } from '../useRoving';
-import { HELD_LEVEL } from '../../engine/coach';
-import { dummyStats, holdBand, type HoldBand } from '../../engine/defense';
+import { dummyStats, stands, type HoldBand, type TypeCell } from '../../engine/defense';
 import { DEFAULT_FORMAT } from '../../engine/format';
 import { battleName, battleSpecies } from '../../engine/dex';
 import type { TeamDefense } from '../../engine/defense';
@@ -35,22 +34,17 @@ import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
 import { AreaHero, HeroCount } from '../AreaHero';
 import { SheetRow } from '../analysisRows';
 
-/** Colore della riga Copertura, come nell'Offesa: rosso a 0, giallo sotto il livello retto (HELD_LEVEL), verde da lì. */
-const levelTone = (level: number) => (level === 0 ? 'bad' : level < HELD_LEVEL ? 'warn' : 'good');
-/** Il membro regge il colpo (3HKO o meglio): solo allora può essere "il migliore" del tipo. */
-const holds = (band: HoldBand) => band === 'three' || band === 'four';
-/** La soglia di un danno in % (le stesse della Difesa). */
-const holdBandOf = (pct: number) => holdBand(pct / 100);
-
+/** Colore della riga Copertura, come nell'Offesa: verde se da ogni lato almeno uno resta in piedi dopo due colpi, altrimenti rosso. */
+const levelTone = (hole: boolean) => (hole ? 'bad' : 'good');
 /**
  * Coverage tipi della Difesa: un membro per riga (nello stesso punto delle altre schede), i 18 tipi in colonna. In ogni
- * casella il danno di un colpo forte di quel tipo sul lato peggiore (fisico o speciale), colorato per quanto vale
+ * casella il danno di un colpo forte di quel tipo sul lato peggiore (fisico o speciale), colorato per i colpi che regge
  * col semaforo della Generale (OHKO rosso, 2HKO giallo, 3HKO verde chiaro, 4 o più verde), con l'etichetta di efficacia
  * in basso a sinistra quando il tipo non è neutro (×4, ×2, ×½, ×¼, 0); il suggerimento dà i due lati. L'interruttore "Solo
  * efficacia" (`ctx.effOnly`) spegne le caselle neutre. Col puntatore la colonna si accende e sotto l'icona compare il tipo.
- * In fondo Regge (chi regge del tutto il lato peggiore); la Copertura del tipo sta nel suggerimento della sua pillola.
+ * In fondo Regge (chi resta in piedi dopo tre colpi); la Copertura del tipo sta nel suggerimento della sua pillola.
  * Sotto la tabella una riga bassa in fondo al pannello: a sinistra la legenda dei colori, poi le note del meteo.
- * I tipi che nessuno regge hanno il filo rosso sotto l'icona.
+ * I tipi scoperti hanno il filo rosso sotto l'icona.
  */
 export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: AreaContext }) {
   const t = useT();
@@ -88,14 +82,15 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
   const card = useMemberTip(400, undefined, true);
   const formatId = ctx.formatId ?? DEFAULT_FORMAT.formatId;
   const attackerLabel = (type: string) => { const a = dummyStats(formatId, type); return `${t('stat.atk')} ${a.atk}, ${t('stat.spa')} ${a.spa}`; };
-  // Chi regge meglio ogni tipo (danno più basso), solo se lo regge davvero (3HKO o meglio)
+  // Chi regge meglio ogni tipo (il credito più alto), solo se lo regge davvero (3HKO o meglio)
   const best = rows.map((_, i) => {
-    let top: { slot: number; pct: number } | null = null;
+    let top: { slot: number; credit: number } | null = null;
     team.forEach((__, slot) => {
-      const cell = slots[slot] === null ? null : defense.typed[slots[slot]!].cells[i];
-      if (cell && holds(cell.band) && cell.pct < (top?.pct ?? Infinity)) top = { slot, pct: cell.pct };
+      const member = slots[slot] === null ? null : defense.typed[slots[slot]!];
+      const credit = member ? member.credits[i] : 0;
+      if (member && stands(member.cells[i].band) && credit > (top?.credit ?? -1)) top = { slot, credit };
     });
-    return top as { slot: number; pct: number } | null;
+    return top as { slot: number; credit: number } | null;
   });
   const anchor = tip.anchor?.key ?? null;
   const openCell = anchor && anchor.slot >= 0 && slots[anchor.slot] !== null ? { ...defense.typed[slots[anchor.slot]!].cells[anchor.col], ...defense.typed[slots[anchor.slot]!].ranges?.[anchor.col] } : null;
@@ -145,7 +140,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
   };
   const levelCell = (row: (typeof rows)[number], i: number) => (
     <td key={`lv-${row.type}`} className={colClass(i, 'ct-level')} onMouseEnter={() => setHover({ row: -1, col: i })} {...focusAt(-1, i)}>
-      <span className={`ct-pill ${levelTone(row.level)}`}>{row.level}%</span>
+      <span className={`ct-pill ${levelTone(weak.includes(row.type))}`}>{row.level}%</span>
     </td>
   );
   const plate = (long: string, short: string) => (
@@ -174,7 +169,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
             const top = best[i];
             const on = lit(i);
             return (
-              <li key={row.type} className={`ct-tile ${levelTone(row.level)}${on === null ? '' : on ? ' kf-hit' : ' kf-dim'}`} style={{ '--tc': typeColor(row.type) } as CSSProperties}>
+              <li key={row.type} className={`ct-tile ${levelTone(weak.includes(row.type))}${on === null ? '' : on ? ' kf-hit' : ' kf-dim'}`} style={{ '--tc': typeColor(row.type) } as CSSProperties}>
                 <button type="button" className="ct-tile-open" onClick={() => setSheetCol(i)}
                   aria-label={`${typeName(row.type as TypeName, lang)}: ${t('detail.level')} ${row.level}%${top ? `, ${t('ddetail.tiles.bestHolder')} ${nameOf(top.slot)}` : `, ${t('analysis.shortfallSerious')}`}`}>
                   <span className="ct-tile-type" aria-hidden="true"><TypeIcons types={[row.type]} />{typeName(row.type as TypeName, lang)}</span>
@@ -189,7 +184,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
           {focus
             ? <FocusNote name={battleName(team[focus.slot])} band="two" text={t(`hold.focus.${focus.band}`, { name: battleName(team[focus.slot]) })} onClear={ctx.clearFocus} />
             : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus as TypeName, lang) })} onClear={ctx.clearFocus} />
-            : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend /></span>}
+            : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend note={t('ddetail.tiles.note')} /></span>}
           {!focus && !typeFocus && notes.length > 0 && <NotesLine id={notesId} notes={notes} mitigations={mitigations} />}
         </div>
         {openRow && sheetCol !== null && (
@@ -211,7 +206,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
                 );
               })}
             </ul>
-            <span className="area-legend ct-sheet-legend" aria-hidden="true"><DefenseTypesLegend /><EffLegend side="defense" /></span>
+            <span className="area-legend ct-sheet-legend" aria-hidden="true"><DefenseTypesLegend note={t('ddetail.types.note')} /><EffLegend side="defense" /></span>
           </AnalysisSheet>
         )}
       </div>
@@ -281,7 +276,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
         {focus
           ? <FocusNote name={battleName(team[focus.slot])} band="two" text={t(`hold.focus.${focus.band}`, { name: battleName(team[focus.slot]) })} onClear={ctx.clearFocus} />
           : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus as TypeName, lang) })} onClear={ctx.clearFocus} />
-          : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend /></span>}
+          : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend note={t('ddetail.types.note')} /></span>}
         {!focus && !typeFocus && notes.length > 0 && (
           <NotesLine id={notesId} notes={notes} mitigations={mitigations} />
         )}
@@ -295,13 +290,13 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
  * "debole ×2", "resiste ×½"), poi il colpo forte di quel tipo sui due lati, una riga di danno ciascuno (Fisica, Speciale:
  * il danno e la fascia).
  */
-export function DefenseHitTip({ type, species, cell, mult }: { type: string; species: string; cell: { pct: number; physical: number; special: number; band: HoldBand; physicalRange?: DmgRange | null; specialRange?: DmgRange | null }; mult: number | null | undefined }) {
+export function DefenseHitTip({ type, species, cell, mult }: { type: string; species: string; cell: TypeCell & { physicalRange?: DmgRange | null; specialRange?: DmgRange | null }; mult: number | null | undefined }) {
   const t = useT();
   const lang = useLang();
   const eff = effWord(t, mult, 'defense');
-  const side = (category: 'Physical' | 'Special', pct: number, range: DmgRange | null | undefined) => (
+  const side = (category: 'Physical' | 'Special', pct: number, band: HoldBand, range: DmgRange | null | undefined) => (
     <TipRow className="dht-side" lead={<CategoryIcon category={category} />} title={t(category === 'Physical' ? 'tip.physical' : 'tip.special')}
-      value={<TipDmg pct={pct} range={range} side="def" band={holdBandOf(pct)} immune={mult === 0} />} />
+      value={<TipDmg pct={pct} range={range} side="def" band={band} immune={mult === 0} />} />
   );
   return (
     <>
@@ -309,18 +304,19 @@ export function DefenseHitTip({ type, species, cell, mult }: { type: string; spe
       <TipSec>
         <TipRows>
           <TipRow lead={<Sprite species={species} size={SPRITE_TIP_ROW} />} title={species} sub={eff ? <span className="tip-eff">{eff}</span> : undefined} />
-          {side('Physical', cell.physical, cell.physicalRange)}
-          {side('Special', cell.special, cell.specialRange)}
+          {side('Physical', cell.physical, cell.physicalBand, cell.physicalRange)}
+          {side('Special', cell.special, cell.specialBand, cell.specialRange)}
         </TipRows>
       </TipSec>
     </>
   );
 }
 
-/** La legenda dei colori di Coverage tipi della Difesa: dalla fascia migliore (4HKO+) alla peggiore (OHKO), come le barre e Coverage meta. */
-function DefenseTypesLegend() {
+/** La legenda dei colori di Coverage tipi della Difesa: dalla fascia migliore (4HKO+) alla peggiore (OHKO), come le barre; davanti cosa sono i numeri (`note`). */
+function DefenseTypesLegend({ note }: { note: string }) {
   return (
     <>
+      <span>{note}</span>
       {[...HOLD_ORDER].reverse().map(b => <span key={b} className="area-legend-swatch"><i className={HOLD_BANDS[b].cls} />{HOLD_BANDS[b].tag}</span>)}
     </>
   );

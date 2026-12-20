@@ -56,7 +56,7 @@ import { closeTrainer, useTrainerRoute } from './trainer/route';
 /** Il Coaching mentre il voto si calcola: niente problemi, niente consigli (la riga Da sistemare resta vuota un attimo). */
 /** Quanto deve restare fermo il team prima che il Coaching si prepari da chiuso (solo sul computer). */
 const ADVICE_EARLY_MS = 3000;
-const COACHING_WAIT: Coaching = { verdict: '', teamType: null, strengths: [], problems: [], threatFixes: {} };
+const COACHING_WAIT: Coaching = { verdict: '', teamType: null, strengths: [], problems: [] };
 
 interface AppProps {
   /** Dati della fonte iniziale (National Dex OU). */
@@ -129,7 +129,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   }, [storage, setDone]);
   // Cosa mostra Analisi: la Panoramica o un'area del voto (il riquadro Voto apre le aree)
   const [analysisView, setAnalysisView] = useState<AnalysisView>('overview');
-  // Dalla scheda Meta all'Analisi: la Coverage meta con una minaccia accesa (o, col Meta a sé, la scheda Meta su di lei);
+  // Dalla scheda Meta all'Analisi: la sua scheda Meta su quella minaccia;
   // `nonce` ripete anche la stessa richiesta
   const [analysisJump, setAnalysisJump] = useState<{ view: AnalysisView; sub?: string; focus: KoFocus; nonce: number } | null>(null);
   // Scheda aperta sotto il team: col team vuoto si parte dai Pokémon, poi vale l'ultima scelta
@@ -338,10 +338,6 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
         </TabPanel>
         <TabPanel id="meta" active={shownTab}>
           {metaOpened && booted && <MetaTab team={team} data={rated} rating={rating}
-            onCoverage={(side, species) => {
-              setAnalysisJump(j => ({ view: 'defense', sub: 'coverageMeta', focus: { kind: 'threat', side, species }, nonce: (j?.nonce ?? 0) + 1 }));
-              setTab('analysis');
-            }}
             onMetaThreat={species => {
               setAnalysisJump(j => ({ view: 'meta', focus: { kind: 'metaThreat', species, open: true }, nonce: (j?.nonce ?? 0) + 1 }));
               setTab('analysis');

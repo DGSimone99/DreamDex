@@ -79,7 +79,6 @@ export function areaSnapshot(rating: TeamRating): AreaSnapshot {
 export interface TypeShift {
   offense: Record<string, number>;
   defense: Record<string, number>;
-  defenseAfter: Record<string, number>;
   /** Tipi che dopo il cambio nessuno regge (buco in Difesa). */
   weakAfter: string[];
 }
@@ -92,7 +91,6 @@ function typeShiftOf(before: TeamRating, after: TeamRating): TypeShift {
   return {
     offense: delta(off(before), off(after)),
     defense: delta(def(before), def(after)),
-    defenseAfter: Object.fromEntries(def(after).map(row => [row.key, row.level])),
     weakAfter: after.defense.coverageTypes.weak,
   };
 }

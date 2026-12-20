@@ -131,7 +131,7 @@ const moreRows = (hidden: ProblemEntry[], texts: string[], subjects: ReturnType<
  * esterno (li in una lista, span altrove).
  */
 export function ProblemChip({ entry, onOpen, go, as: Tag = 'li' }: { entry: ProblemEntry; onOpen?: () => void; as?: 'li' | 'span';
-  /** Dove porta il clic (es. "Coverage meta"); senza, il Coaching. */
+  /** Dove porta il clic (es. "Coverage tipi"); senza, il Coaching. */
   go?: string }) {
   const t = useT();
   const lang = useLang();

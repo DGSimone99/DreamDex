@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SCREEN_SHARE, SCREEN_SHARE_CLAY, teamDefense, teamScreens, typedHits } from '../../src/engine/defense';
+import { typedHits } from '../../src/engine/defense';
+import { SCREEN_SHARE, SCREEN_SHARE_CLAY, teamScreens } from '../../src/engine/metaHold';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
 
@@ -21,13 +22,9 @@ describe('schermi in Difesa', () => {
     expect(teamScreens([snow])).toEqual({ physical: SCREEN_SHARE_CLAY, special: SCREEN_SHARE_CLAY });
   });
 
-  it('i colpi ricevuti scendono e la Difesa non scende', () => {
-    const alone = typedHits(tusk, fixtureData, [tusk]).plain;
-    const screened = typedHits(tusk, fixtureData, [tusk, grimm('Light Clay')]).plain;
-    expect(screened.every((x, i) => x <= alone[i])).toBe(true);
-    expect(screened.some((x, i) => x < alone[i])).toBe(true);
-    const noScreens = { ...grimm('Light Clay'), moves: ['Spirit Break'] };
-    // In singolo la Difesa è tipi e Recupero: con gli schermi non scende (i colpi veri delle minacce stanno nel Meta)
-    expect(teamDefense([tusk, grimm('Light Clay')], fixtureData).value).toBeGreaterThanOrEqual(teamDefense([tusk, noScreens], fixtureData).value);
+  it('gli schermi non contano nei colpi di tipo, in singolo e in doppio: li gioca il Meta', () => {
+    for (const data of [fixtureData, { ...fixtureData, formatId: 'natdexdoubles' as const }]) {
+      expect(typedHits(tusk, data, [tusk, grimm('Light Clay')]).credits).toEqual(typedHits(tusk, data, [tusk]).credits);
+    }
   });
 });

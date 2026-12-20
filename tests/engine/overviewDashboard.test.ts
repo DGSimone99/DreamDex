@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { rolesValue } from '../../src/engine/rolesArea';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { findProblems, holdSeverity } from '../../src/engine/coach';
+import { findProblems, unheldType } from '../../src/engine/coach';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
-import { dashboardData, metaThreats, metaVersus } from '../../src/engine/overviewDashboard';
+import { dashboardData } from '../../src/engine/overviewDashboard';
 import { summarizeTeam } from '../../src/engine/overviewSummary';
-import { rateTeam, ratingThreats } from '../../src/engine/rating';
+import { rateTeam } from '../../src/engine/rating';
 import { LEVEL_KEYS } from '../../src/engine/roleLevels';
 import { mostCommonSet } from '../../src/engine/sets';
 import { fixtureData, fixtureStats } from '../fixtures/data';
@@ -25,11 +25,10 @@ describe('dashboardData', () => {
     const { cells } = dash.coverage;
     expect(cells.length).toBe(18);
     expect(cells.map(c => c.type)).toEqual(analysis.weakness.map(r => r.type));
-    // Difesa: grave (bad) i tipi che nessuno regge, minore sotto il livello 50 della Coverage tipi
+    // Difesa: bad i tipi scoperti, gli altri ok
     const rows = rating.defense.coverageTypes.rows;
-    const sev = (s: 'serious' | 'minor') => rows.filter(r => holdSeverity(rating, r.type) === s).map(r => r.type);
-    expect(cells.filter(c => c.defense === 'bad').map(c => c.type)).toEqual(sev('serious'));
-    expect(cells.filter(c => c.defense === 'minor').map(c => c.type)).toEqual(sev('minor'));
+    expect(cells.filter(c => c.defense === 'bad').map(c => c.type)).toEqual(rows.filter(r => unheldType(rating, r.type)).map(r => r.type));
+    expect(cells.every(c => c.defense === 'bad' || c.defense === 'ok')).toBe(true);
     // Offesa: bad i tipi scoperti, gli altri ok; i non ok sono i tipi mancanti della tessera
     const offense = rating.offense.types;
     expect(cells.filter(c => c.offense === 'bad').map(c => c.type)).toEqual(offense.holes);
@@ -39,7 +38,8 @@ describe('dashboardData', () => {
     expect(cells.map(c => c.resist)).toEqual(rows.map(r => r.heldBy.length));
     for (const c of cells) {
       const held = rows.find(r => r.type === c.type)!.heldBy;
-      expect(c.defenseNote).toBe(held.length ? `Coperto da ${held.join(', ')}` : 'Scoperto');
+      if (c.defense === 'bad') expect(c.defenseNote).toBe('Scoperto');
+      else expect(c.defenseNote).toMatch(held.length ? new RegExp(`^Coperto da ${held.join(', ')}$`) : /^Coperto da ./);
     }
     expect(dash.coverage.defense).toBe(tile('defense').value);
     expect(dash.coverage.offense).toBe(tile('strength').value);
@@ -84,61 +84,7 @@ describe('dashboardData', () => {
     expect(dash.speed.value).toBe(tile('speed').value);
   });
 
-  it('minacce: solo quelle che nessuno regge (Coverage meta della Difesa), dalla più usata', () => {
-    const { rating, dash } = build();
-    const threats = ratingThreats(rating, fixtureData);
-    const unhandled = threats.filter(t => !t.handledBy.length);
-    expect(dash.threats.available).toBe(true);
-    expect(dash.threats.metaOff).toBe(false);
-    expect(dash.threats.total).toBe(threats.length);
-    expect(dash.threats.pods.map(p => p.species).sort()).toEqual(unhandled.map(t => t.name).sort());
-    for (let i = 1; i < dash.threats.pods.length; i++) expect(dash.threats.pods[i - 1].usage).toBeGreaterThanOrEqual(dash.threats.pods[i].usage);
-  });
-
-  it('metaThreats: senza check (nessuno regge) prima, poi con un solo check, poi dalla più usata', () => {
-    const { rating, dash } = build();
-    const list = metaThreats(rating, fixtureData);
-    expect(dash.threats.list).toEqual(list);
-    const defense = new Map((rating.defense.coverageMeta?.rows ?? []).map(r => [r.species, r.heldBy.filter(h => !h.partial).length]));
-    // Ogni minaccia della lista ha davvero zero o un solo membro che la regge
-    for (const x of list) {
-      for (const r of x.reasons) expect(defense.get(x.species)).toBe(r.by.length);
-      expect(x.status).toBe(x.reasons[0].by.length ? 'thin' : 'open');
-    }
-    // E nessuna ne manca
-    for (const [species, n] of defense) if (n <= 1) expect(list.some(x => x.species === species)).toBe(true);
-    const rank = (x: (typeof list)[number]) => (x.status === 'open' ? 0 : 1);
-    for (let i = 1; i < list.length; i++) expect(rank(list[i - 1])).toBeLessThanOrEqual(rank(list[i]));
-  });
-
-  it('metaVersus: le stesse righe e regole di metaThreats; un tuo membro tolto dai conti', () => {
-    const { rating } = build();
-    const list = metaThreats(rating, fixtureData);
-    const species = new Set((rating.defense.coverageMeta?.rows ?? []).map(r => r.species));
-    expect(species.size).toBeGreaterThan(0);
-    for (const name of species) {
-      const vs = metaVersus(rating, name, [])!;
-      expect(vs.own).toBe(false);
-      const threat = list.find(x => x.species === name);
-      // Senza check / un solo check come la carta della Panoramica; chi non è fra le minacce è gestito
-      expect(vs.status).toBe(threat ? (threat.status === 'open' ? 'open' : 'thin') : 'held');
-      for (const r of threat?.reasons ?? []) expect(vs[r.side]).toEqual(r.by);
-    }
-    // Un membro del team: il resto del team, lui escluso
-    const own = [...species].find(name => team.some(set => set.species === name))!;
-    const mine = metaVersus(rating, own, team)!;
-    expect(mine.own).toBe(true);
-    expect(mine.defense).not.toContain(own);
-    expect(metaVersus(rating, 'Magikarp', team)).toBeNull();
-    expect(metaVersus(null, own, team)).toBeNull();
-  });
-
-  it('meta spento: minacce non disponibili, velocità vsMeta false', () => {
-    const { dash } = build({ ...fixtureData, ignoreMeta: true });
-    expect(dash.threats.available).toBe(false);
-    expect(dash.threats.metaOff).toBe(true);
-    expect(dash.threats.pods).toEqual([]);
-    expect(dash.threats.list).toEqual([]);
-    expect(dash.speed.vsMeta).toBe(false);
+  it('meta spento: velocità vsMeta false', () => {
+    expect(build({ ...fixtureData, ignoreMeta: true }).dash.speed.vsMeta).toBe(false);
   });
 });

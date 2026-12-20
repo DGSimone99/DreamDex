@@ -81,7 +81,7 @@
   .def-frame { padding-top: 0; }
   .ad-panel .def-frame > .rob-legend { position: static; height: auto; margin-top: var(--sp-4); justify-content: flex-start; flex-wrap: wrap; white-space: normal; row-gap: var(--sp-2); }
   .ad-panel .def-frame > .rob-legend > .area-legend { order: 0; }
-  .ad-panel .rob-legend.cm-foot, .ad-panel .rob-legend.ht-foot { height: auto; flex-wrap: wrap; white-space: normal; row-gap: var(--sp-2); }
+  .ad-panel .rob-legend.ht-foot { height: auto; flex-wrap: wrap; white-space: normal; row-gap: var(--sp-2); }
   .area-legend { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; white-space: normal; }
   /* La striscia Da sistemare della Panoramica: "Vai al Coaching" alto quanto un dito */
   .fix-row { height: auto; min-height: 44px; }
@@ -91,7 +91,7 @@
   .def-frame .def-box { --bs: 1; }
   /* relative: i testi nascosti (assoluti) delle caselle restano dentro lo scorrimento, non allargano la pagina */
   .def-frame > .ad-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
-  /* Le tabelle larghe (Recupero, le griglie dei tipi) scorrono dentro la cornice: il membro resta fermo a sinistra */
+  /* Le tabelle larghe (le griglie dei tipi) scorrono dentro la cornice: il membro resta fermo a sinistra */
   .def-frame .def-grid tbody th[scope='row'], .def-frame .def-grid thead th.def-mon-h { position: sticky; left: 0; z-index: 1; background: var(--panel); }
   .def-frame .def-mon-stats { display: none; }
   .def-frame .def-mon-tag.line { display: inline-flex; }
@@ -354,11 +354,6 @@
   .tt-types li > .tt-caption { grid-column: 1 / -1; padding-top: 0; }
   .tt-pips { flex-wrap: wrap; }
 }
-@media (max-width: 599px) {
-  /* Guide: i riquadri affiancati uno sotto l'altro, i tasti dei punti vanno a capo */
-  .guide-two, .guide-two.even { grid-template-columns: minmax(0, 1fr); }
-  .guide-keys, .guide-two .guide-keys { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); }
-}
 
 /* ── Dita, non mouse: i tasti dell'Analisi e delle sue guide almeno 44 px ── */
 @media (pointer: coarse) and (max-width: 1099px) {
@@ -393,7 +388,7 @@
   /* Anche nelle guide (la finestra sta fuori da .analysis) */
   .guide-ask::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%; }
   .analysis .help-button::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%; }
-  .dash-tabs [role='tab']::after, .analysis .dash-head:not(.is-link) .dash-link::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
+  .analysis .dash-head:not(.is-link) .dash-link::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
   /* Testata tutta cliccabile (Ruoli, Velocità): la zona sale e scende fino a 44 px */
   .analysis .dash-head.is-link .dash-link::after { inset: min(0px, calc((100% - 44px) / 2)) 0; }
   /* "Mostra tutti" nella nota di un elemento evidenziato: piccolo da vedere, 44 px col dito */
@@ -429,9 +424,9 @@
   .analysis-tabs [role='tab']:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 }
 @media (max-width: 370px) { .analysis-tabs [role='tab'] .tab-short { font-size: var(--fs-label); } }
-/* Telefono: sottoschede più strette, così anche le quattro della Difesa stanno senza scorrere */
+/* Telefono: sottoschede più strette, così stanno senza scorrere */
 @media (max-width: 599px) { .area-subs [role='tab'] { padding: 0 var(--sp-3); } }
-/* Telefono stretto (360): un filo meno ancora, così "Recupero" non sporge e la fila non scorre */
+/* Telefono stretto (360): un filo meno ancora, così la fila non scorre */
 @media (max-width: 374px) { .area-subs [role='tab'] { padding: 0 var(--sp-2); } }
 
 /* -- Telefono, Analisi come una pagina: la barra delle schede da bordo a bordo, attaccata sotto il team ridotto; subito

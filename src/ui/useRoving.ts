@@ -34,7 +34,7 @@ export function useRoving<T extends HTMLElement>(selector: string = ROVING_ITEM)
       if (el.tabIndex !== want || !el.hasAttribute('tabindex')) el.tabIndex = want;
     }
   }, [items]);
-  // A ogni disegno e quando cambiano i pezzi (pagine di Coverage meta, righe che arrivano)
+  // A ogni disegno e quando cambiano i pezzi (righe che arrivano)
   useLayoutEffect(() => { sync(); });
   useEffect(() => {
     const root = ref.current;

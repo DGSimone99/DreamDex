@@ -7,7 +7,6 @@ import type { CoachAdvice, CoachProblem } from '../../src/engine/coach';
 import type { CoachFix } from '../../src/engine/coachFixes';
 import { coachingOffer, FixRow, solvable } from '../../src/ui/dashboard/FixRow';
 import { LangProvider } from '../../src/i18n/react';
-import { chooseBattle } from '../helpers/format';
 
 // File lento (calcola le proposte o monta l'App intera): sotto il carico della suite completa supera i 15 s del default
 vi.setConfig({ testTimeout: 60000 });
@@ -296,26 +295,6 @@ describe('Panoramica: Copertura › scheda Meta', () => {
     expect(within(panel()).getByRole('tab', { name: /^Coverage tipi/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it.skip('in doppio, clic su una minaccia: la sua Coverage meta con la colonna per prima e accesa, "Mostra tutti" la spegne', async () => {
-    const user = userEvent.setup();
-    render(<App initialLang="it" data={fixtureData} loadSource={async () => fixtureData} />);
-    await chooseBattle(user, 'doubles');
-    for (const name of ['Great Tusk', 'Gholdengo', 'Kingambit']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
-    await user.click(screen.getByRole('tab', { name: /^Analisi/ }));
-    await user.click(within(panel().querySelector<HTMLElement>('.dash-coverage')!).getByRole('tab', { name: /^Meta/ }));
-    // La prima piastrella della scheda Meta: porta alla Coverage meta della Difesa se lì non è coperta, sennò dell'Offesa
-    const first = panel().querySelector<HTMLElement>('.dash-coverage .cov-tile:not(.more)')!;
-    const species = first.getAttribute('aria-label')!.split(',')[0];
-    const offense = first.querySelector('.cov-side')!.classList.contains('ok');
-    await user.click(first);
-    expect(within(views()).getByRole('tab', { name: new RegExp(`^${offense ? 'Offesa' : 'Difesa'}`) })).toHaveAttribute('aria-selected', 'true');
-    const table = within(panel()).getByRole('table', { name: `${offense ? 'Offesa' : 'Difesa'}: Coverage meta` });
-    expect(table.querySelector('thead th:nth-child(2)')).toHaveAttribute('aria-label', species);
-    expect(table.querySelectorAll('td.kf-hit').length).toBeGreaterThan(0);
-    expect(within(panel()).getByText(`Evidenziato: ${species}`)).toBeInTheDocument();
-    await user.click(within(panel()).getByRole('button', { name: 'Mostra tutti' }));
-    expect(table.querySelectorAll('td.kf-hit, td.kf-dim').length).toBe(0);
-  });
 });
 
 describe('Panoramica: la riga del Coaching', () => {

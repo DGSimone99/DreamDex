@@ -1,7 +1,7 @@
 import { ownConditions } from './coverage';
 import { bestHit, freshHit, SPREAD_SHARE, FIRST_HIT_ABILITIES, hasZMove, orbStatus, setKey, setNumbering, SPREAD_TARGETS, type FieldCondition } from './damage';
 import { ONE_USE_SHARE } from './offense';
-import { sustainParts } from './defense';
+import { sustainParts } from './sustain';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
 import { fieldSpeed } from './duel';
 import type { TeamSet } from './sets';
@@ -288,7 +288,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
     const sustain = sustainOf(set, conditions);
     const regen = ability === 'regenerator';
     const bond = moves.includes('destinybond') && !holdsChoice(set), phaze = moves.find(m => PHAZE_MOVES.includes(m)) ?? null;
-    const rocks = setup.rocks && side === 0 ? sustainParts(plain, 1, setup.remover ?? null, conditions).rocks : 0;
+    const rocks = setup.rocks && side === 0 ? sustainParts(plain, setup.remover ?? null, conditions).rocks : 0;
     return {
       halving: attacks.some(a => a.halves), reacts: item in RESIST_BERRIES || item === 'weaknesspolicy' || item === 'keeberry' || item === 'marangaberry',
       pivotStatus: moves.find(m => m === 'teleport' || m === 'partingshot') ?? null,

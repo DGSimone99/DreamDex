@@ -126,7 +126,7 @@ describe('Matchup: "Chi la ferma?" (2026-12-04)', () => {
       const user = userEvent.setup();
       renderIt(<AnalysisPanel team={start} analysis={analyzeTeam(start, fixtureData)} rating={startRating} data={fixtureData} view="coaching" onView={vi.fn()}
         advice={{ fixes: [{ ...fix, solves: ['defense:Fire'] }], moves: [], steps: [], threats: {} }}
-        coaching={{ verdict: 'x', teamType: null, strengths: [], threatFixes: {}, problems: [{ severity: 'serious', category: 'defense', text: 'Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'] }] }}
+        coaching={{ verdict: 'x', teamType: null, strengths: [], problems: [{ severity: 'serious', category: 'defense', text: 'Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'] }] }}
         onApplyFix={vi.fn()} />);
       await user.click(screen.getByRole('button', { name: /^Applica/ }));
       expect(document.querySelector('.coach-cure')).not.toBeNull();

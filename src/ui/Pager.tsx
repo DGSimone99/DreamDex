@@ -4,7 +4,7 @@ import { hint } from './MoveTip';
 /**
  * Le pagine "‹ 2/7 ›"; con una pagina sola non si mostrano (tranne con `single`). A vista il numero; il lettore di schermo sente `pageText`
  * ("Pagina 2 di 7", "Righe 11–20") a ogni cambio. Due forme:
- * - `cm` (di base): i pulsanti col bordo di Coverage meta, del Coaching e delle Liste;
+ * - `cm` (di base): i pulsanti col bordo del Coaching e delle Liste;
  * - `step`: quelli della barra dei candidati e di Completa team.
  */
 export function Pager({ page, pages, onPage, label, prev, next, pageText, look = 'cm', className, single = false }: {

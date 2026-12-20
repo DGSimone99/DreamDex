@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lockedStatusMoves, withUsableMoves } from '../../src/engine/lockedMoves';
 import { bestHit } from '../../src/engine/damage';
-import { sustainParts } from '../../src/engine/defense';
+import { sustainParts } from '../../src/engine/sustain';
 import { measuredSubRoles } from '../../src/engine/subRoles';
 import { LOCKED_STATUS_POINTS, rateTeam } from '../../src/engine/rating';
 import type { TeamSet } from '../../src/engine/sets';
@@ -34,7 +34,7 @@ describe('mosse di stato con Choice e Assault Vest', () => {
   });
 
   it('non danno ruoli: Clefable Vest non si cura; Corviknight Scarf con Defog toglie gli hazard', () => {
-    expect(sustainParts(withUsableMoves(vestClef), 1).sources).not.toContain('Soft-Boiled');
+    expect(sustainParts(withUsableMoves(vestClef)).sources).not.toContain('Soft-Boiled');
     expect(measuredSubRoles(vestClef, [vestClef], noStats).recovery ?? 0).toBe(0);
     expect(measuredSubRoles(scarfCorv, [scarfCorv], noStats).removal ?? 0).toBeGreaterThan(0);
   });

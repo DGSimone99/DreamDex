@@ -190,9 +190,6 @@ const SCENES: Scene[] = [
     { id: 'dht-def', tip: '.ftip.tht.dht', src: 'defense/DefenseTypes.tsx (tht dht)', where: 'Difesa › Coverage tipi: hover a cell' },
     { id: 'kot-weather-notes', tip: '.ftip.weather-tip', trigger: '.ht-notes', src: 'defense/DefenseTypes.tsx (kot, NotesLine)', where: 'Difesa › Coverage tipi (RAIN): hover the weather notes' },
   ] },
-  { id: 'def-meta', team: SIX, setup: area(/^(Difesa|Defense)/, /^Coverage meta/), scope: '.tab-panel.active', max: 120, wants: [
-    { id: 'tht-def-meta', tip: '.ftip.tht', src: 'defense/DefenseMeta.tsx (tht)', where: 'Difesa › Coverage meta: hover a cell' },
-  ] },
   { id: 'off-general', team: SIX, setup: area(/^Offe(sa|nse)/), scope: '.tab-panel.active', max: 120, wants: [
     { id: 'kot-ko', tip: '.ftip.kot', trigger: '.kob.ohko', src: 'offense/KoBadges.tsx (kot, KO band)', where: 'Offesa › Generale: hover a KO badge' },
     { id: 'kot-ko-rest', tip: '.ftip.kot', trigger: '.kob.rest', src: 'offense/KoBadges.tsx (kot, rest band)', where: 'Offesa › Generale: hover the "rest" badge' },
@@ -206,9 +203,6 @@ const SCENES: Scene[] = [
   { id: 'off-types', team: SIX, setup: area(/^Offe(sa|nse)/, /^Coverage tipi/), scope: '.tab-panel.active', max: 120, wants: [
     { id: 'tst-off', tip: '.ftip.tst', src: 'offense/OffenseTypes.tsx (tst)', where: 'Offesa › Coverage tipi: hover a type head' },
     { id: 'tht-off', tip: '.ftip.tht', src: 'offense/OffenseTypes.tsx (tht)', where: 'Offesa › Coverage tipi: hover a cell' },
-  ] },
-  { id: 'off-meta', team: SIX, setup: area(/^Offe(sa|nse)/, /^Coverage meta/), scope: '.tab-panel.active', max: 120, wants: [
-    { id: 'tht-off-meta', tip: '.ftip.tht', src: 'offense/OffenseMeta.tsx (tht)', where: 'Offesa › Coverage meta: hover a cell' },
   ] },
   { id: 'speed', team: SPEED_SIX, setup: area(/^(Velocit|Speed)/), scope: '.tab-panel.active', max: 100, wants: [
     { id: 'speed-general', tip: '.ftip.speed', src: 'speed/SpeedGeneral.tsx (speed)', where: 'Velocità › Generale: hover a speed bar' },

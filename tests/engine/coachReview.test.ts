@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coachTeam, describeDiff, HELD_LEVEL } from '../../src/engine/coach';
+import { coachTeam, describeDiff } from '../../src/engine/coach';
 import { rateTeam } from '../../src/engine/rating';
 import type { EngineData } from '../../src/engine/data';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
@@ -51,7 +51,7 @@ describe('difesa retta poco ma qualcuno regge in parte: non è un problema del C
     const team = ['Great Tusk', 'Dragapult', 'Garchomp', 'Gholdengo', 'Blissey', 'Rotom-Wash'].map(emptySet);
     const coverage = rateTeam(team, data, 'it')!.defense.coverageTypes;
     const row = coverage.rows.find(r => r.type === 'Psychic')!;
-    expect(row.level).toBeLessThan(HELD_LEVEL);
+    expect(row.level).toBeLessThan(50);
     expect(row.level).toBeGreaterThan(0);
     expect(coverage.weak).not.toContain('Psychic');
     const problems = coachTeam(team, DEFAULT_FORMAT, data).problems;

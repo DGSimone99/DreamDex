@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  memberOffense, OFFENSE_DEPTH, ONE_USE_SHARE, ROLES_SETUP_SHARE, rolesMemberOffense,
-  stepValue, teamOffense, Z_TYPES, type MemberOffense } from '../../src/engine/offense';
+import { memberOffense, ONE_USE_SHARE, ROLES_SETUP_SHARE, rolesMemberOffense, stepValue, teamOffense, Z_TYPES, type MemberOffense } from '../../src/engine/offense';
+import { DEPTH } from '../../src/engine/depth';
 import { koCredit, planCredit, selfStatChange } from '../../src/engine/offensePlan';
 import { bestHit, type FieldCondition, type HitOptions, type Target } from '../../src/engine/damage';
 import { coverageTargets } from '../../src/engine/coverage';
@@ -53,7 +52,7 @@ describe('il credito', () => {
 
   it('le quote: nei tipi niente quota del setup (la giocata dei turni), Tera/Z un quarto nel Meta, profondità 70/20/10; i Ruoli tengono il setup a tre quarti', () => {
     expect(ONE_USE_SHARE).toBe(0.25);
-    expect(OFFENSE_DEPTH).toEqual([0.7, 0.2, 0.1]);
+    expect(DEPTH).toEqual([0.7, 0.2, 0.1]);
     expect(ROLES_SETUP_SHARE).toBe(0.75);
   });
 });
@@ -208,7 +207,7 @@ describe('teamOffense: il pacchetto dei tipi', () => {
   it('con tre membri contano tutti e tre, il migliore per primo', () => {
     const team = teamOffense([chomp, tusk, blissey], noStats);
     const credits = team.members.map(m => m.hits.map(h => h.credit));
-    const expected = credits[0].map((_, i) => credits.map(c => c[i]).sort((a, b) => b - a).reduce((a, c, k) => a + OFFENSE_DEPTH[k] * c, 0));
+    const expected = credits[0].map((_, i) => credits.map(c => c[i]).sort((a, b) => b - a).reduce((a, c, k) => a + DEPTH[k] * c, 0));
     expect(team.types.value).toBe(Math.round(100 * expected.reduce((a, b) => a + b, 0) / 18));
   });
 

@@ -1,7 +1,6 @@
 import { battleSpecies } from '../../engine/dex';
-import { signed } from '../../i18n';
 import { DEFAULT_FORMAT } from '../../engine/format';
-import type { KoBand, MemberOffense, MemberShare, TeamOffense } from '../../engine/offense';
+import type { KoBand, MemberOffense, MemberShare as Share, TeamOffense } from '../../engine/offense';
 import { useLang, useT } from '../../i18n/react';
 import { familyAt, type AreaContext } from '../AreaDetail';
 import { MemberMon } from '../defense/MemberMon';
@@ -11,16 +10,15 @@ import { offenseSlots } from './slots';
 import { Ask, averageCols, BarHead, TypeAverages, typeStatText } from './TargetsTip';
 import { MoveChips, moveShares } from './MoveChips';
 import { linkTeamCard } from '../teamLink';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
 import { gradeFor } from '../../engine/rating';
 import { AnalysisSheet } from '../AnalysisSheet';
 import { Sprite } from '../Sprite';
 import { CardsLegend } from '../CardsLegend';
-import { FloatTip, HiddenText, useFloatAnchor } from '../FloatTip';
-import { signTone, TIP_NEUTRAL, TipHead, TipRow, TipRows, TipSec } from '../TipHead';
 import { useRoving } from '../useRoving';
 import { AreaHero } from '../AreaHero';
+import { MemberShare } from '../MemberShare';
 import { PedanaCard } from '../PedanaCard';
 
 /** I 18 tipi di un membro come bersagli: la giocata base del voto, dopo una danza, con Tera/Z. */
@@ -35,34 +33,10 @@ const teamTargets = (members: MemberOffense[]): KoTarget[] => {
   }));
 };
 
-/**
- * Quanto porta un membro all'Offesa del team: solo il numero ("+29", i punti dei membri sommati fanno l'Offesa del team),
- * col suo tooltip DreamDex col mouse e col fuoco: raggiungibile con le frecce (data-nav, nel gruppo della tabella), il
- * testo è anche il nome per lo screen reader. Il tooltip ha la forma di quello della Difesa: la sprite del membro, il
- * totale, sotto il pezzo (Coverage tipi).
- */
-function ShareTip({ who, share }: { who: string; share: MemberShare }) {
+/** Quanto porta un membro all'Offesa del team ("+29"). */
+function ShareTip({ who, share }: { who: string; share: Share }) {
   const t = useT();
-  const tip = useFloatAnchor<true>();
-  const text = t('odetail.gen.shareTitle', { n: share.points });
-  const id = useId();
-  const parts = `${t('detail.coverageTypes')} ${signed(share.points)}`;
-  return (
-    <span className="og-share" data-nav="" role="img" aria-label={text} aria-describedby={id} {...tip.bind(true)}>
-      <span className="def-num total og-share-num">+{share.points}</span>
-      <HiddenText id={id}>{`${t('odetail.gen.shareNote')}. ${parts}`}</HiddenText>
-      {tip.anchor && (
-        <FloatTip rect={tip.anchor.rect} tone={TIP_NEUTRAL} className="tip-w-s dsh-tip">
-          <TipHead sprite={who} title={who} sub={t('odetail.gen.shareSub')} num={<span className={signTone(share.points)}>{signed(share.points)}</span>} />
-          <TipSec>
-            <TipRows className="dsh-rows">
-              <TipRow className="dsh-row" lead={<i className="dsh-sw cover" />} title={t('detail.coverageTypes')} value={signed(share.points)} tone={signTone(share.points)} />
-            </TipRows>
-          </TipSec>
-        </FloatTip>
-      )}
-    </span>
-  );
+  return <MemberShare who={who} points={share.points} text={`+${share.points}`} label={t('odetail.gen.shareTitle', { n: share.points })} sub={t('odetail.gen.shareSub')} note={t('odetail.gen.shareNote')} />;
 }
 
 /**

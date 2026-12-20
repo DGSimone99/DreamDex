@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isWebImmune } from '../../src/engine/speed';
-import { hazardRemover, sustainParts } from '../../src/engine/defense';
+import { hazardRemover, sustainParts } from '../../src/engine/sustain';
 import type { TeamSet } from '../../src/engine/sets';
 
 const set = (species: string, item: string, ability: string, moves: string[]): TeamSet =>
@@ -20,15 +20,15 @@ describe('piccolezze di meccanica (1.28)', () => {
 
   it('Life Orb con Sheer Force: perdita solo per gli attacchi senza effetti secondari', () => {
     const nido = (moves: string[]) => set('Nidoking', 'Life Orb', 'Sheer Force', moves);
-    expect(sustainParts(nido(['Earth Power', 'Sludge Wave']), 1).itemLoss).toBe(0);
-    expect(sustainParts(nido(['Earth Power', 'Earthquake']), 1).itemLoss).toBeCloseTo(0.05, 5);
+    expect(sustainParts(nido(['Earth Power', 'Sludge Wave'])).itemLoss).toBe(0);
+    expect(sustainParts(nido(['Earth Power', 'Earthquake'])).itemLoss).toBeCloseTo(0.05, 5);
   });
 
   it('Grassy Terrain cura chi tocca terra, la sabbia logora chi non la evita', () => {
     const clef = set('Clefable', 'Leftovers', 'Unaware', ['Moonblast']);
-    expect(sustainParts(clef, 1, null, ['grassyterrain']).recovery).toBeCloseTo(0.125, 5);
-    expect(sustainParts(set('Corviknight', 'Leftovers', 'Pressure', ['Roost']), 1, null, ['grassyterrain']).sources).not.toContain('Grassy Terrain');
-    expect(sustainParts(clef, 1, null, ['sand']).itemLoss).toBeCloseTo(0.0625, 5);
-    expect(sustainParts(set('Tyranitar', 'Leftovers', 'Sand Stream', ['Stone Edge']), 1, null, ['sand']).itemLoss).toBe(0);
+    expect(sustainParts(clef, null, ['grassyterrain']).recovery).toBeCloseTo(0.125, 5);
+    expect(sustainParts(set('Corviknight', 'Leftovers', 'Pressure', ['Roost']), null, ['grassyterrain']).sources).not.toContain('Grassy Terrain');
+    expect(sustainParts(clef, null, ['sand']).itemLoss).toBeCloseTo(0.0625, 5);
+    expect(sustainParts(set('Tyranitar', 'Leftovers', 'Sand Stream', ['Stone Edge']), null, ['sand']).itemLoss).toBe(0);
   });
 });

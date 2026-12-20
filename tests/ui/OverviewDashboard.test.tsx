@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DashboardData, MetaThreat } from '../../src/engine/overviewDashboard';
+import type { DashboardData } from '../../src/engine/overviewDashboard';
 import type { Core } from '../../src/engine/cores';
 import type { TeamLink } from '../../src/engine/teamLinks';
 import type { TeamSummary } from '../../src/engine/teamSummary';
@@ -14,24 +14,13 @@ import { LangProvider } from '../../src/i18n/react';
 import { densityFor, OverviewDashboard, RICH_FROM, TIGHT_BELOW, type Density } from '../../src/ui/OverviewDashboard';
 import { renderIt } from '../helpers/italian';
 
-/** Sette minacce: tre senza check, quattro con un solo check. */
-const THREATS: MetaThreat[] = [
-  { species: 'Raging Bolt', usage: 0.172, status: 'open', side: 'defense', reasons: [{ side: 'defense', by: [] }] },
-  { species: 'Tapu Koko', usage: 0.114, status: 'open', side: 'defense', reasons: [{ side: 'defense', by: [] }] },
-  { species: 'Diancie-Mega', usage: 0.089, status: 'open', side: 'defense', reasons: [{ side: 'defense', by: [] }] },
-  { species: 'Zamazenta', usage: 0.148, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Iron Valiant'] }] },
-  { species: 'Ogerpon-Wellspring', usage: 0.093, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Toxapex'] }] },
-  { species: 'Latios-Mega', usage: 0.061, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Kingambit'] }] },
-  { species: 'Kyurem', usage: 0.05, status: 'thin', side: 'defense', reasons: [{ side: 'defense', by: ['Heatran'] }] },
-];
-
-/** Dati costruiti: Terra scoperta in difesa, Normale in offesa, un ruolo mancante, due corsie, tre minacce. */
+/** Dati costruiti: Terra scoperta in difesa, Normale in offesa, un ruolo mancante, due corsie. */
 function sample(overrides: Partial<DashboardData> = {}): DashboardData {
   return {
     coverage: {
       cells: TYPES.map(type => ({
         type,
-        defense: type === 'Ground' ? 'bad' : type === 'Grass' ? 'minor' : 'ok',
+        defense: type === 'Ground' ? 'bad' : 'ok',
         offense: type === 'Normal' ? 'bad' : 'ok',
         defenseNote: type === 'Ground' ? 'Scoperto' : 'Coperto da Corviknight, Toxapex',
         offenseNote: type === 'Normal' ? 'Nessuno lo colpisce forte' : 'Colpito forte da Great Tusk, Dragapult',
@@ -62,11 +51,6 @@ function sample(overrides: Partial<DashboardData> = {}): DashboardData {
       ],
       median: 300, vsMeta: true, value: '1/2',
       control: [{ condition: 'slow', move: 'Thunder Wave', by: ['Toxapex'] }],
-    },
-    threats: {
-      pods: [{ species: 'Great Tusk', usage: 0.23 }, { species: 'Kyurem', usage: 0.21 }, { species: 'Heatran', usage: 0.17 }],
-      list: THREATS,
-      total: 20, available: true, metaOff: false,
     },
     ...overrides,
   };
@@ -157,7 +141,7 @@ describe('Cruscotto della Panoramica', () => {
     const table = screen.getByRole('table', { name: 'Copertura' });
     expect(within(table).getAllByRole('columnheader')).toHaveLength(18);
     expect(within(table).getByRole('cell', { name: /^(Terra|Ground), difesa: Scoperto$/i })).toHaveClass('bad');
-    expect(within(table).getByRole('cell', { name: /^(Erba|Grass), difesa: Coperto da Corviknight, Toxapex$/i })).toHaveClass('minor');
+    expect(within(table).getByRole('cell', { name: /^(Erba|Grass), difesa: Coperto da Corviknight, Toxapex$/i })).toHaveClass('ok');
     expect(within(table).getByRole('cell', { name: /^(Normale|Normal), offesa: Nessuno lo colpisce forte$/i })).toHaveClass('bad');
     expect(within(table).getByRole('rowheader', { name: 'Difesa' })).toBeInTheDocument();
     expect(within(table).getByRole('rowheader', { name: 'Offesa' })).toBeInTheDocument();
@@ -1030,27 +1014,9 @@ describe('Cruscotto: misure', () => {
 
 });
 
-describe('Copertura › schede Tipi e Meta', () => {
+describe('Copertura: solo i tipi', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   const cov = () => screen.getByRole('region', { name: 'Copertura' });
-  const toMeta = async (user: ReturnType<typeof userEvent.setup>) => user.click(within(cov()).getByRole('tab', { name: /^Meta/ }));
-  const tiles = () => [...cov().querySelectorAll<HTMLElement>('.cov-tile:not(.more)')];
-  const tile = (name: RegExp) => tiles().find(el => name.test(el.getAttribute('aria-label')!))!;
-
-  it('si apre su Tipi; Meta ha il numero delle minacce senza check; niente carta a parte', async () => {
-    const user = userEvent.setup();
-    mount();
-    expect(within(cov()).getByRole('tab', { name: 'Tipi' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(cov()).getByRole('tab', { name: /^Meta/ })).toHaveTextContent('Meta3');
-    // Per i lettori di schermo numero e parola separati: niente "Meta3"
-    expect(within(cov()).getByRole('tab', { name: 'Meta, 3 minacce senza check' })).toBeInTheDocument();
-    expect(cov().querySelectorAll('thead .dash-type')).toHaveLength(18);
-    expect(screen.queryByRole('region', { name: 'Minacce del meta' })).toBeNull();
-    await toMeta(user);
-    expect(within(cov()).getByRole('tab', { name: /^Meta/ })).toHaveAttribute('aria-selected', 'true');
-    expect(cov()).toHaveTextContent('3 senza check · 4 con un solo check');
-  });
-
   it('col dito un tocco apre il tooltip (data-tap-tip) di ciò che al clic non fa niente: caselle della Copertura, barre e sprite della Velocità, pillole dei Ruoli', () => {
     const { container } = renderIt(<OverviewDashboard data={sample()} summary={summaryOf()} members={6} onView={vi.fn()} density="normal" />);
     for (const sel of ['td.dash-cell', '.dash-lane', '.dash-lane-sprite', 'li.dash-role:not(.more)']) {
@@ -1060,7 +1026,7 @@ describe('Copertura › schede Tipi e Meta', () => {
     }
   });
 
-  it('cruscotto alto (ricco): Tipi e Meta insieme, senza schede; in testata i numeri di tutti e due; i link aprono la Coverage tipi', async () => {
+  it('niente schede; i link in testata aprono la Coverage tipi', async () => {
     const user = userEvent.setup();
     const { onView } = mount({ density: 'roomy' });
     await user.click(within(cov()).getByRole('button', { name: 'Difesa' }));
@@ -1069,138 +1035,21 @@ describe('Copertura › schede Tipi e Meta', () => {
     expect(onView).toHaveBeenLastCalledWith('strength', 'types');
     expect(within(cov()).queryByRole('tablist')).toBeNull();
     expect(within(cov()).getByRole('table')).toBeInTheDocument();
-    expect(tiles().length).toBeGreaterThan(0);
-    expect(cov()).toHaveTextContent(/offesa · .* difesa · 3 senza check · 4 con un solo check/);
+    expect(cov()).toHaveTextContent(/offesa · .* difesa/);
   });
 
-  it('team con meno di 6: il numero senza check in testata è neutro come quello della scheda Meta; con 6 è rosso', async () => {
-    const user = userEvent.setup();
-    const head = () => [...cov().querySelectorAll('b')].find(b => b.textContent === '3')!;
-    mount({ members: 5 });
-    await toMeta(user);
-    expect(head()).not.toHaveClass('bad');
-    expect(cov().querySelector('.dash-tab-n')).toHaveClass('minor');
-    cleanup();
-    mount();
-    await toMeta(user);
-    expect(head()).toHaveClass('bad');
-  });
-
-  it('una sola minaccia senza check: "1 minaccia" al singolare; sul portatile stretto la testata dice "con 1 check"', async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1100px) and (max-width: 1279px)', media: query, addEventListener() {}, removeEventListener() {} }));
-    try {
-      mount({ data: sample({ threats: { pods: [], list: THREATS.slice(2), total: 20, available: true, metaOff: false } }) });
-      expect(within(cov()).getByRole('tab', { name: 'Meta, 1 minaccia senza check' })).toBeInTheDocument();
-      await toMeta(user);
-      expect(cov()).toHaveTextContent('1 senza check · 4 con 1 check');
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('tipi tutti verdi (Offesa e Difesa) e il meta: si apre su Meta; dopo un clic resta la scelta del giocatore', async () => {
+  it('tipi tutti verdi (Offesa e Difesa): una riga sola al posto della griglia', async () => {
     const user = userEvent.setup();
     const green = sample();
     green.coverage = { ...green.coverage, cells: green.coverage.cells.map(cell => ({ ...cell, offense: 'ok' as const, defense: 'ok' as const })) };
     mount({ data: green });
-    expect(within(cov()).getByRole('tab', { name: /^Meta/ })).toHaveAttribute('aria-selected', 'true');
-    expect(within(cov()).queryByRole('table')).toBeNull();
-    await user.click(within(cov()).getByRole('tab', { name: 'Tipi' }));
-    expect(within(cov()).getByRole('tab', { name: 'Tipi' })).toHaveAttribute('aria-selected', 'true');
     // Tutti verdi: una riga sola al posto delle 36 caselle; la griglia a richiesta
     expect(within(cov()).queryByRole('table')).toBeNull();
     expect(cov()).toHaveTextContent('Tutti i 18 tipi coperti in attacco e in difesa');
     await user.click(within(cov()).getByRole('button', { name: 'Mostra la griglia' }));
     expect(cov().querySelectorAll('thead .dash-type')).toHaveLength(18);
-    cleanup();
-    // Tipi tutti verdi ma senza meta: niente schede, la riga sola (la tabella col pulsante)
-    mount({ data: { ...green, threats: { pods: [], list: [], total: 0, available: false, metaOff: true } } });
-    expect(within(cov()).queryByRole('table')).toBeNull();
-    await user.click(within(cov()).getByRole('button', { name: 'Mostra la griglia' }));
-    expect(within(cov()).getByRole('table')).toBeInTheDocument();
   });
 
-  it('Meta: solo le minacce problematiche come piastrelle, rosse senza check e gialle con un solo check; lo scudo nel colore del lato', async () => {
-    const user = userEvent.setup();
-    mount();
-    await toMeta(user);
-    expect(within(cov()).queryByRole('table')).toBeNull();
-    // Il nome come sulle carte: la specie e accanto la forma piccola (Ogerpon WELLSPRING) o il segno della Mega
-    expect(tiles().map(el => el.querySelector('.cov-name')!.textContent)).toEqual(['Raging Bolt', 'Tapu Koko', 'Diancie', 'Zamazenta', 'OgerponWellspring', 'Latios', 'Kyurem']);
-    expect(tile(/^Diancie-Mega/).querySelector('.cov-name .mega-mark')).not.toBeNull();
-    expect(tile(/^Ogerpon-Wellspring/).querySelector('.cov-name .pick-forme')).toHaveTextContent('Wellspring');
-    // L'uso nel meta nell'angolo, solo a vista (il nome accessibile lo dice già)
-    expect(tile(/^Raging Bolt/).querySelector('.cov-pct')).toHaveTextContent('17%');
-    expect(tile(/^Raging Bolt/).querySelector('.cov-pct')).toHaveAttribute('aria-hidden', 'true');
-    expect(tile(/^Raging Bolt/)).toHaveClass('open');
-    expect(tile(/^Zamazenta/)).toHaveClass('thin');
-    expect([...tile(/^Raging Bolt/).querySelectorAll('.cov-side')].map(el => el.className)).toEqual(['cov-side bad']);
-    expect([...tile(/^Zamazenta/).querySelectorAll('.cov-side')].map(el => el.className)).toEqual(['cov-side minor']);
-    expect(tile(/^Zamazenta/)).toHaveAttribute('aria-label', 'Zamazenta, un solo check: Difesa: Lo regge solo Iron Valiant. 14,8% nel meta');
-  });
-
-  it('più minacce di quante ne stanno (7 senza misura): le prime 6 e "+N"', async () => {
-    const user = userEvent.setup();
-    const list = Array.from({ length: 10 }, (_, i) => ({ species: `Mon${i}`, usage: 0.1, status: 'thin' as const, side: 'defense' as const, reasons: [{ side: 'defense' as const, by: ['Toxapex'] }] }));
-    mount({ data: sample({ threats: { pods: [], list, total: 20, available: true, metaOff: false } }) });
-    await toMeta(user);
-    expect(tiles()).toHaveLength(6);
-    const more = cov().querySelector<HTMLElement>('.cov-tile.more')!;
-    expect(more).toHaveTextContent('+4');
-    expect(more).toHaveAttribute('aria-label', 'Altre 4 minacce: Mon6 (un solo check), Mon7 (un solo check), Mon8 (un solo check), Mon9 (un solo check)');
-  });
-
-  it('tooltip col fuoco: la ragione della Difesa e dove porta il clic', async () => {
-    const user = userEvent.setup();
-    mount();
-    await toMeta(user);
-    const zama = tile(/^Zamazenta/);
-    await user.tab();
-    await act(async () => { zama.focus(); });
-    const tip = await screen.findByText(/Lo regge solo Iron Valiant/, { selector: '.thr-tip li' }, { timeout: 1000 });
-    const ftip = tip.closest('.ftip')!;
-    // Lo stesso tooltip di ogni minaccia (ThreatTip): la sprite e il nome in testata, sotto lo stato, larghezza M
-    expect(ftip).toHaveClass('tip-w-m');
-    expect(ftip.querySelector('.tip-head.has-sprite')).toHaveTextContent('Zamazenta');
-    expect(ftip.querySelector('.tip-sub')).toHaveTextContent('Minaccia con un solo check');
-    // La ragione della Difesa, con lo scudo
-    expect([...tip.closest('ul')!.querySelectorAll('li')].map(li => li.textContent)).toEqual(['Difesa Lo regge solo Iron Valiant']);
-    expect([...tip.closest('ul')!.querySelectorAll('li')].map(li => li.className)).toEqual(['thin']);
-    expect(tip.querySelector('.icon')).not.toBeNull();
-    // L'uso nel meta a destra della testata: il numero, sotto la parola che lo spiega
-    expect(ftip.querySelector('.tip-num')).toHaveTextContent('14,8%');
-    expect(ftip.querySelector('.tip-qual')).toHaveTextContent('nel meta');
-    // In fondo dove porta il clic sulla piastrella (TipGo)
-    expect(ftip.querySelector('.ftip-go')).toHaveTextContent('Clic: vai a Difesa › Coverage meta');
-    expect(tile(/^Raging Bolt/)).toHaveAccessibleDescription('Clic: vai a Difesa › Coverage meta');
-  });
-
-  it('clic: la Coverage meta della Difesa con la minaccia accesa; il link della Difesa va alla Coverage meta, quello dell’Offesa alla Coverage tipi', async () => {
-    const user = userEvent.setup();
-    const { onView } = mount({ data: sample({ threats: { pods: [], list: THREATS, total: 20, available: true, metaOff: false } }) });
-    await user.click(within(cov()).getByRole('button', { name: 'Difesa' }));
-    expect(onView).toHaveBeenLastCalledWith('defense', 'coverageTypes');
-    await toMeta(user);
-    await user.click(tile(/^Raging Bolt/));
-    expect(onView).toHaveBeenLastCalledWith('defense', 'coverageMeta', { kind: 'threat', side: 'defense', species: 'Raging Bolt' });
-    await user.click(tile(/^Zamazenta/));
-    expect(onView).toHaveBeenLastCalledWith('defense', 'coverageMeta', { kind: 'threat', side: 'defense', species: 'Zamazenta' });
-    await user.click(within(cov()).getByRole('button', { name: 'Offesa' }));
-    expect(onView).toHaveBeenLastCalledWith('strength', 'types');
-  });
-
-  it('nessuna minaccia: Meta mostra il segno verde, senza numero; meta spento o senza statistiche: niente schede', async () => {
-    const user = userEvent.setup();
-    const { unmount } = mount({ data: sample({ threats: { pods: [], list: [], total: 20, available: true, metaOff: false } }) });
-    expect(within(cov()).getByRole('tab', { name: 'Meta' })).toHaveTextContent(/^Meta$/);
-    await toMeta(user);
-    expect(cov()).toHaveTextContent('Nessuna minaccia del meta senza check');
-    expect(tiles()).toHaveLength(0);
-    unmount();
-    mount({ data: sample({ threats: { pods: [], list: [], total: 0, available: false, metaOff: true } }) });
-    expect(within(cov()).queryByRole('tab')).toBeNull();
-  });
 });
 
 describe('Riassunto: la riga Bonus/Malus', () => {
@@ -1304,19 +1153,13 @@ describe('Riassunto: la riga Bonus/Malus', () => {
 
 describe('Un membro solo: niente allarmi', () => {
   const cov = () => screen.getByRole('region', { name: 'Copertura' });
-  it('caselle scoperte e minacce grigie tratteggiate, niente numero rosso; ruoli mancanti tenui; Copertura tenue fino a 3, da 4 come sempre', async () => {
-    const user = userEvent.setup();
+  it('caselle scoperte grigie; ruoli mancanti tenui; Copertura tenue fino a 3, da 4 come sempre', () => {
     const strict = sample({ roles: { ...sample().roles, chips: sample().roles.chips.map(c => ({ ...c, soft: false })) } });
     const { unmount } = mount({ members: 1, data: strict });
     expect(cov().querySelectorAll('.dash-cell.bad, .dash-cell.minor')).toHaveLength(0);
-    expect(cov().querySelectorAll('.dash-cell.soft')).toHaveLength(3);
+    expect(cov().querySelectorAll('.dash-cell.soft')).toHaveLength(2);
     // Il nome della casella resta quello di sempre (il dettaglio a parole)
     expect(within(cov()).getByRole('cell', { name: /^(Terra|Ground), difesa: scoperto/i })).toHaveClass('soft');
-    expect(cov().querySelector('.dash-tab-n')).toBeNull();
-    await user.click(within(cov()).getByRole('tab', { name: /^Meta/ }));
-    expect(cov().querySelectorAll('.cov-tile.soft:not(.more)')).toHaveLength(THREATS.length);
-    expect(cov().querySelectorAll('.cov-side.bad, .cov-side.minor')).toHaveLength(0);
-    expect(cov().querySelector('.dash-meta b.bad')).toBeNull();
     const roles = screen.getByRole('region', { name: 'Ruoli' });
     expect(roles.querySelectorAll('.dash-role.bad, .dash-role-row.bad')).toHaveLength(0);
     unmount();
@@ -1324,19 +1167,11 @@ describe('Un membro solo: niente allarmi', () => {
     for (const members of [2, 3]) {
       const { unmount: unmountN } = mount({ members, data: strict });
       expect(cov().querySelectorAll('.dash-cell.bad, .dash-cell.minor')).toHaveLength(0);
-      expect(cov().querySelector('.dash-tab-n')).toBeNull();
       expect(screen.getByRole('region', { name: 'Ruoli' }).querySelectorAll('.dash-role-row.bad, .dash-role.bad').length).toBeGreaterThan(0);
       unmountN();
     }
-    const { unmount: unmount2 } = mount({ members: 4, data: strict });
+    mount({ members: 4, data: strict });
     expect(cov().querySelectorAll('.dash-cell.bad')).toHaveLength(2);
-    expect(cov().querySelector('.dash-tab-n')).toHaveTextContent('3');
-    // Sotto i 6 il numero della scheda Meta è neutro (grigio); a team completo rosso
-    expect(cov().querySelector('.dash-tab-n')).toHaveClass('minor');
     expect(screen.getByRole('region', { name: 'Ruoli' }).querySelectorAll('.dash-role-row.bad, .dash-role.bad').length).toBeGreaterThan(0);
-    unmount2();
-    mount({ members: 6, data: strict });
-    expect(cov().querySelector('.dash-tab-n')).not.toHaveClass('minor');
-    expect(within(cov()).getByRole('tab', { name: /^Meta, 3 minacce/ })).toBeInTheDocument();
   });
 });

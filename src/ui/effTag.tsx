@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { useT } from '../i18n/react';
 
 /**
- * L'etichetta di efficacia delle caselle di Coverage tipi e Coverage meta, in basso a sinistra (il triangolino del setup
+ * L'etichetta di efficacia delle caselle di Coverage tipi, in basso a sinistra (il triangolino del setup
  * sta in alto a destra). Offesa: ×2 o ×4 se il membro ha almeno una mossa superefficace sul bersaglio, anche debole.
  * Difesa: tutto quello che non è neutro (×4, ×2, ×½, ×¼, 0 = immune).
  */
@@ -53,23 +52,6 @@ export function EffTag({ label, side }: { label: string | null; side: EffSide })
     </>
   );
 }
-
-/** La colonna sotto il puntatore: si accende tutta e sotto l'intestazione compare il nome (tipo o Pokémon). */
-export function useColumnHover() {
-  const [col, setCol] = useState<number | null>(null);
-  return {
-    col,
-    /** Sulla tabella: uscendo si spegne. */
-    table: { onMouseLeave: () => setCol(null) },
-    /** Su ogni casella e intestazione della colonna `i` (anche col fuoco: le frecce della griglia). */
-    enter: (i: number) => ({ onMouseEnter: () => setCol(i), onFocus: () => setCol(i) }),
-    /** Spegne la colonna (il fuoco esce dalla griglia). */
-    clear: () => setCol(null),
-    /** Classe della colonna accesa. */
-    cls: (i: number, extra = '') => [extra, col === i && 'x-col'].filter(Boolean).join(' ') || undefined,
-  };
-}
-
 
 /**
  * L'interruttore dell'efficacia, in alto nel pannello di Coverage tipi e meta: lascia accese solo le

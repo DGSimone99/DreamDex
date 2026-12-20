@@ -203,15 +203,13 @@ describe('doppio: le guide di Velocità, Offesa e Difesa', () => {
     expect(singles.tailwind).toBeGreaterThan(singles.short);
   });
 
-  it("la guida dell'Offesa e della Difesa in doppio dice che una mossa a più bersagli fa meno danno, senza numeri", () => {
-    const rating = rateTeam(full, doublesData, 'it')!;
-    const line = tr('guide.off.doubles.spread');
+  it("la guida dell'Offesa in doppio dice che una mossa a più bersagli fa meno danno; quella della Difesa che il meteo del compagno vale tre turni", () => {
+    const line = tr('guide.off.doubles.spread'), weather = tr('guide.off.field.doubles');
     expect(line).not.toMatch(/\d/);
     expect(renderIt(<OffenseGuide formatId="natdexdoubles" />).container).toHaveTextContent(line);
-    expect(renderIt(<DefenseGuideSection section="general" defense={rating.defense} meta formatId="natdexdoubles" />).container).toHaveTextContent(line);
-    const ou = rateTeam(full, ouData, 'it')!;
+    expect(renderIt(<DefenseGuideSection formatId="natdexdoubles" />).container).toHaveTextContent(weather);
     expect(renderIt(<OffenseGuide formatId="ou" />).container).not.toHaveTextContent(line);
-    expect(renderIt(<DefenseGuideSection section="general" defense={ou.defense} meta formatId="ou" />).container).not.toHaveTextContent(line);
+    expect(renderIt(<DefenseGuideSection formatId="ou" />).container).not.toHaveTextContent(weather);
   });
 });
 

@@ -25,8 +25,8 @@ describe('nomi scritti male', () => {
 
   it('nel calcolo: natura sconosciuta = neutra, il membro prende e fa danni; strumento in minuscolo vale', () => {
     const grumpy = { ...clefable, nature: 'Grumpy' };
-    expect(Math.max(...typedHits(grumpy, noStats).plain)).toBeGreaterThan(0);
-    expect(typedHits(grumpy, noStats).plain).toEqual(typedHits({ ...clefable, nature: 'Serious' }, noStats).plain);
+    expect(Math.max(...typedHits(grumpy, noStats).held)).toBeGreaterThan(0);
+    expect(typedHits(grumpy, noStats).held).toEqual(typedHits({ ...clefable, nature: 'Serious' }, noStats).held);
     const band = set('Rillaboom', 'Choice Band', 'Grassy Surge', ['Wood Hammer'], 'Adamant', { atk: 252, spe: 252 });
     expect(bestHit({ ...band, item: 'choice band' }, clefable)!.expected).toBe(bestHit(band, clefable)!.expected);
     expect(bestHit({ ...band, item: 'Magic Wand' }, clefable)!.expected).toBe(bestHit({ ...band, item: '' }, clefable)!.expected);

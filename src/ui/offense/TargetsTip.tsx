@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { THREATS } from '../../engine/attackers';
-import { TARGET_SCAN, typeAverage } from '../../engine/coverage';
+import { typeAverage } from '../../engine/coverage';
 import type { FormatId } from '../../engine/format';
 import { TYPES, type TypeName } from '../../engine/types';
 import { typeName } from '../../i18n/game';
@@ -8,14 +7,12 @@ import { useLang, useT } from '../../i18n/react';
 import { FloatTip, goText, TipGo, useFloatAnchor } from '../FloatTip';
 import type { Lang } from '../../i18n';
 import { Icon } from '../icons';
-import { Sprite } from '../Sprite';
-import { SPRITE_TIP_ROW } from '../spriteSizes';
 import { TipGlyph, TipHead, TipSec } from '../TipHead';
 import { TypeIcons } from '../typeIcons';
 
 /*
- * I bersagli dell'Offesa nel tooltip di un "?": il Pokémon medio dei 18 tipi (Coverage tipi) e le minacce del meta
- * (Coverage meta). Nella guida accanto ai Bersagli e nella Generale accanto alle testate Tipi e Meta.
+ * I bersagli dell'Offesa nel tooltip di un "?": il Pokémon medio dei 18 tipi (Coverage tipi). Nella guida accanto ai
+ * Bersagli e nella Generale accanto alla testata Tipi.
  */
 
 /**
@@ -79,9 +76,6 @@ export const averageCols = (formatId: FormatId, t: ReturnType<typeof useT>): Typ
   ];
 };
 
-/** Le minacce del meta in parole, per la descrizione del "?": il titolo e i nomi, dalla più usata. */
-export const metaText = (title: string, species: string[]): string => `${title}: ${species.join(', ')}`;
-
 /**
  * La tabella dei 18 tipi nei tooltip dei "?" (Offesa: PS/DIF/DIFSP del Pokémon medio; Difesa: ATT/ATTSP
  * dell'attaccante): due metà da 9 tipi divise da un filo, righe a strisce come le tabelle della Generale (una sì e una
@@ -120,23 +114,6 @@ export function TypeAverages({ formatId }: { formatId: FormatId }) {
       <TipHead lead={<TipGlyph icon="sword" />} title={t('guide.off.targets.typesTitle')} sub={t('guide.off.targets.tableTip')} />
       <TipSec>
         <TypeStatTable cols={averageCols(formatId, t)} />
-      </TipSec>
-    </>
-  );
-}
-
-/**
- * Le minacce del meta usate come bersagli: le sprite in una griglia ordinata (10 per riga), dalla più usata. Offesa
- * (`sword`): fra i 40 più usati uno per coppia di tipi (il più usato la rappresenta), per questo a volte meno di 40, e la
- * riga sotto il titolo lo dice; Difesa (`shield`): i 40 più usati con almeno una mossa d'attacco (chi non ne ha non colpisce), e la riga lo dice.
- */
-export function MetaTargets({ species, icon = 'sword' }: { species: string[]; icon?: 'sword' | 'shield' }) {
-  const t = useT();
-  return (
-    <>
-      <TipHead lead={<TipGlyph icon={icon} />} title={t('guide.off.targets.metaTitle', { n: species.length })} sub={icon === 'sword' ? t('guide.off.targets.metaSubOff', { top: TARGET_SCAN }) : t('guide.off.targets.metaSub', { top: THREATS })} />
-      <TipSec>
-        <div className="gat-mons">{species.map(name => <span key={name} title={name}><Sprite species={name} size={SPRITE_TIP_ROW} /></span>)}</div>
       </TipSec>
     </>
   );

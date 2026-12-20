@@ -1,23 +1,22 @@
-import { analyzeTeam, usesMeta, type TeamAnalysis, type ThreatRow } from './analysis';
+import { analyzeTeam, usesMeta, type TeamAnalysis } from './analysis';
 import { metaThreats } from './attackers';
 import type { EngineData } from './data';
 import { battleAbility, battleName, battleSpecies, dex, getMove, toID } from './dex';
 import { memberPower, teamPower, type MemberPower } from './power';
 import { teamOffense, type TeamOffense } from './offense';
-import { DEFENSE_SHARES, teamDefense, type TeamDefense } from './defense';
+import { teamDefense, type TeamDefense } from './defense';
 import { teamBreakthrough, noAnswer, type TeamBreakthrough } from './breakthrough';
 import { BALANCE_SPAN, resistPoints, typeSafety } from './typeSafety';
 
 export { BALANCE_SPAN, resistPoints, typeSafety };
 import { type Archetype } from './archetype';
 import { isPassive, isStall } from './roles';
-import { hitRules, isOneType, metaIsSeparate, rulesOf, type FormatRules } from './formatRules';
+import { isOneType, metaIsSeparate, rulesOf, type FormatRules } from './formatRules';
 import type { TeamNeeds } from './needs';
 import { FAMILIES, hasDoublesRole, type SubRoleValues } from './subRoles';
 import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, pivotChain, pivotLinks, type PivotChain, type PivotParts } from './pivotBonus';
 import { ESSENTIAL_POINTS, IMPORTANT_POINTS, teamRolesArea, type TeamRoles } from './rolesArea';
 import { teamSpeedArea, type MemberSpeed, type TeamSpeed } from './speedArea';
-import { usageOf } from './stats';
 import type { TeamSet } from './sets';
 import { lockedStatusMoves, withUsableMoves } from './lockedMoves';
 import { t, type Lang } from '../i18n';
@@ -28,7 +27,6 @@ import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, offensiv
 
 export { PIVOT_CHAIN_POINTS };
 import { blockedReason, voteTeam } from './legalTeam';
-import { unheldDuels, type DuelRow } from './duel';
 
 export type AreaKey = 'coverage' | 'defense' | 'strength' | 'bulk' | 'roles' | 'speed' | 'meta';
 /** Le aree del voto senza meta. */
@@ -45,7 +43,7 @@ const VOTE_AREAS: VoteArea[] = ['defense', 'strength', 'speed', 'meta'];
  * l'Offesa (50%). Con i pesi 25/50/25 di un Hyper Offense: Difesa 15, Offesa 25, Velocità 25, Meta 35. È il punto di
  * partenza neutro (lo stesso peso che il confronto col meta aveva già); i pesi veri si decidono alla fine.
  */
-const META_FROM = { defense: DEFENSE_SHARES.meta, strength: 0.5 }; // 0,5: la quota che la Coverage meta aveva nell'Offesa (tolta)
+const META_FROM = { defense: 0.4, strength: 0.5 };
 /** I pesi delle aree con il Meta a sé, dai pesi del tipo di team. */
 export function withMetaWeight(table: Record<BaseArea, number>): Record<VoteArea, number> {
   return {
@@ -223,7 +221,7 @@ export interface TeamRating {
   weightTable: AreaWeightTable;
   /** Offesa: danno vero dei set contro i difensori del formato, con le sottostatistiche per membro. */
   offense: TeamOffense;
-  /** Difesa: robustezza, Recupero e coverage difensiva di tipi e del meta, con le sottostatistiche per membro. */
+  /** Difesa: quanta vita resta al team sui 18 tipi nei primi tre turni, coi numeri di ogni membro. */
   defense: TeamDefense;
   /** Meta: la prova di sfondamento contro i Pokémon più usati (breakthrough.ts); null dove il Meta non è un'area a sé. */
   breakthrough: TeamBreakthrough | null;
@@ -417,21 +415,14 @@ export const DEFENSE_HOLE_POINTS = 2;
  * un team di Pokémon forti teneva alta la media anche con un buco vero.
  * - Tipi: −4 per ogni tipo che nessuno regge (Coverage tipi della Difesa) e nessuno manda KO in due colpi (Coverage tipi
  *   dell'Offesa). Prende il posto del Buco in Difesa (−4 in tutto, non −6). Nessun team da torneo di National Dex OU ne ha.
- * - Pokémon del meta: −2 per ognuno che nessuno regge e nessuno batte prima nel duello (duel.ts: chi lo manda KO prima di
- *   andare KO, entrando gratis), −1 se lo batte solo a pari velocità. Provati −1/−2/−3/−4 e "solo in attacco" (−1 per ogni
- *   minaccia non retta anche se battuta: partite vere National Dex OU 53,8% → 51,8%). Col duello le partite restano
- *   (53,3%, dentro il margine), il distacco torneo − ladder sale da 7,2 a 8,0; i team da torneo in S o A da 396 a 317.
+ * - Pokémon del meta: −2 per ognuno che nessuno ferma nella prova di sfondamento (breakthrough.ts, `noAnswer`).
  */
 export const UNANSWERED_POINTS = 4;
 export const UNANSWERED_META_POINTS = 2;
 
-/** I tipi né retti né battuti, e i Pokémon del meta che nessuno regge né batte prima (`best`: 0 nessuno, 0.5 a pari velocità). */
-export function unanswered(team: TeamSet[], offense: TeamOffense, defense: TeamDefense, data?: EngineData): { types: string[]; threats: DuelRow[] } {
-  const types = defense.coverageTypes.weak.filter(type => offense.types.holes.includes(type));
-  // Col Meta a sé i Pokémon del meta li giudica la prova di sfondamento: niente malus
-  const threats = data && metaIsSeparate(data) ? [] : unheldDuels(team, defense, data ? hitRules(data) : {}).filter(row => row.best < 1);
-  return { types, threats };
-}
+/** I tipi che nessuno regge né manda KO in due colpi. I Pokémon del meta li giudica la prova di sfondamento. */
+export const unanswered = (offense: TeamOffense, defense: TeamDefense): string[] =>
+  defense.coverageTypes.weak.filter(type => offense.types.holes.includes(type));
 /** Un membro che ha bisogno di una condizione (meteo, campo, Trick Room) che il team non porta: −3. */
 const UNMET_POINTS = 3;
 /**
@@ -691,7 +682,6 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   // di un punto rispetto al conto fatto a mano con le aree mostrate
   // 2026-11-30 (utente): via i tre punti fissi nascosti che National Dex OU aveva nella base dal 2026-11-29
   const base = Math.round(100 * score + 1e-9);
-  // Niente più penalità del meta: le minacce scoperte abbassano la Coverage meta della Difesa.
   // Trick Room in un team veloce: −1 per ogni membro che supera da solo almeno metà del meta (sotto Trick Room perde), fino a −3
   // Solo in singolo (2026-12-09, utente): in doppio la Trick Room in un team veloce è una seconda modalità normale
   const roomSetter = isOneType(rules) ? undefined : team.find(set => set.moves.some(move => toID(move) === 'trickroom'));
@@ -710,13 +700,9 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   const holeKeys = new Set(holeItems.map(i => `sharedWeak:${i.key.slice('defenseHole:'.length)}`));
   const redundantItems = redundant.items.filter(i => !i.key || !holeKeys.has(i.key));
   // Senza risposta (né retto né battuto, solo team di 6): sul tipo prende il posto del Buco in Difesa
-  const open = complete ? unanswered(team, offense, defense, data) : { types: [], threats: [] };
+  const open = complete ? unanswered(offense, defense) : [];
   const unansweredItems = [
-    ...open.types.map(type => ({ text: t(lang, 'rating.redundancy.unansweredType', { type: typeName(type, lang) }), points: UNANSWERED_POINTS, catalog: 'unanswered' as const, key: `unanswered:type:${type}` })),
-    ...open.threats.map(row => ({
-      text: t(lang, row.best ? 'rating.redundancy.unansweredThreatTie' : 'rating.redundancy.unansweredThreat', { species: row.species, list: row.winners.join(', ') }),
-      points: row.best ? UNANSWERED_META_POINTS / 2 : UNANSWERED_META_POINTS, catalog: 'unanswered' as const, key: `unanswered:meta:${row.species}`,
-    })),
+    ...open.map(type => ({ text: t(lang, 'rating.redundancy.unansweredType', { type: typeName(type, lang) }), points: UNANSWERED_POINTS, catalog: 'unanswered' as const, key: `unanswered:type:${type}` })),
     // Col Meta a sé (2026-11-29, utente): un Pokémon del meta che porta via almeno due membri (zero nella prova di
     // sfondamento) è senza risposta. Nel Meta da solo valeva meno di un punto: troppo poco per un team che non lo ferma.
     // Con le strade (2026-12-01) il voto della minaccia mescola altre giocate: il malus guarda la giocata migliore
@@ -725,7 +711,7 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
       points: UNANSWERED_META_POINTS, catalog: 'unanswered' as const, key: `unanswered:meta:${row.species}`,
     })),
   ];
-  const shownHoles = holeItems.filter(i => !open.types.includes(i.key.slice('defenseHole:'.length)));
+  const shownHoles = holeItems.filter(i => !open.includes(i.key.slice('defenseHole:'.length)));
   // Doppio: il sabotaggio del meteo è un malus, e il bonus "condizione usata" non si dà
   const oneType = isOneType(rules);
   const sabotageItems = oneType ? weatherSabotage(team, data, lang) : [];
@@ -806,18 +792,5 @@ export function bonusMalusCatalog(lang: Lang, rules?: FormatRules): CatalogEntry
     // In doppio la debolezza condivisa ha la sua regola (da 3 membri)
     when: t(lang, doubles && key === 'sharedWeak' ? 'catalog.sharedWeak.whenDoubles' : `catalog.${key}.when`, values),
     points: t(lang, doubles && key === 'sharedWeak' ? 'catalog.sharedWeak.pointsDoubles' : `catalog.${key}.points`, values),
-  }));
-}
-
-/**
- * Le minacce del meta come le giudica il voto (Coverage meta della Difesa), per coach, Panoramica e scheda Meta:
- * gestita = almeno un membro regge del tutto il suo colpo migliore. Vuota senza meta.
- */
-export function ratingThreats(rating: TeamRating | null, data: EngineData): ThreatRow[] {
-  const rows = rating?.defense.coverageMeta?.rows ?? [];
-  return rows.map(row => ({
-    name: row.species,
-    usage: usageOf(data.stats, row.species),
-    handledBy: row.heldBy.filter(h => !h.partial).map(h => h.species),
   }));
 }

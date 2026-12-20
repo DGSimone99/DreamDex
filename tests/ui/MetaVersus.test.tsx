@@ -4,89 +4,39 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import type { TeamRating } from '../../src/engine/rating';
 import { MetaTab } from '../../src/ui/meta/MetaTab';
-import { fixtureData, gholdengo, tusk } from '../fixtures/data';
+import { fixtureData } from '../fixtures/data';
 import { renderIt } from '../helpers/italian';
 
-/** Un voto finto con le sole righe della Coverage meta della Difesa (chi regge). */
-const held = (species: string, partial = false) => ({ species, move: 'x', pct: partial ? 60 : 30, partial, band: partial ? 'two' : 'four' });
-const fakeRating = (defense: Record<string, ReturnType<typeof held>[]>) => ({
-  defense: { coverageMeta: { value: 0, unanswered: [], rows: Object.entries(defense).map(([species, heldBy]) => ({ species, heldBy })) } },
+type Step = { species: string; result: 'ko' | 'closes' | 'stops' | 'sets'; hp: number; entry: 'hit' | 'free' | 'field' };
+const step = (species: string, result: Step['result'], hp: number, entry: Step['entry'] = 'free') => ({ species, result, hp, cost: 0, entry });
+/** Un voto finto con una riga della prova di sfondamento (punteggio, membri persi, giocata). */
+const breakRating = (row: { species: string; score: number; lost: number; steps: Step[] } | null) => ({
+  breakthrough: { value: 50, rows: row ? [{ ...row, set: { species: row.species, item: '', moves: [] }, weight: 1 }] : [] },
 }) as unknown as TeamRating;
+const tuskRating = () => breakRating({ species: 'Great Tusk', score: 50, lost: 1, steps: [step('Gholdengo', 'closes', 0.6)] });
 
 const profile = () => screen.getByRole('complementary', { name: 'Scheda' });
 const block = () => within(profile()).getByRole('region', { name: /^Contro il tuo team/ });
-const rows = () => within(block()).getAllByRole('listitem');
 
 describe('scheda Meta: Contro il tuo team', () => {
-  it('gestito: chi lo regge (senza chi va KO in due), col conto', () => {
-    const rating = fakeRating({ 'Great Tusk': [held('Kingambit'), held('Corviknight'), held('Toxapex', true)] });
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onCoverage={vi.fn()} />);
-    expect(block()).toHaveAccessibleName('Contro il tuo team: gestito');
-    expect(within(block()).getByText('gestito')).toHaveClass('mvs-tag', 'held');
-    const [def] = rows();
-    expect(rows()).toHaveLength(1);
-    expect(def).toHaveTextContent('Kingambit, Corviknight, lo reggono2');
-    expect(def).not.toHaveTextContent('Toxapex');
-    expect(def.querySelector('.mvs-count')).toHaveClass('held');
-    expect(def.querySelectorAll('img.sprite')).toHaveLength(2);
-  });
-
-  it('senza check: "Nessuno lo regge"', () => {
-    const rating = fakeRating({ 'Great Tusk': [held('Toxapex', true)] });
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onCoverage={vi.fn()} />);
-    expect(within(block()).getByText('senza check')).toHaveClass('open');
-    const [def] = rows();
-    expect(def).toHaveTextContent('Nessunolo regge0');
-    expect(def.querySelector('.mvs-count')).toHaveClass('open');
-  });
-
-  it('un solo check: un membro solo lo regge', () => {
-    const rating = fakeRating({ 'Great Tusk': [held('Kingambit')] });
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onCoverage={vi.fn()} />);
-    expect(within(block()).getByText('un solo check')).toHaveClass('thin');
-  });
-
-  it('un tuo membro: "nel tuo team" e i conti del resto del team (lui tolto)', () => {
-    const rating = fakeRating({ 'Great Tusk': [held('Great Tusk'), held('Gholdengo')] });
-    renderIt(<MetaTab team={[tusk, gholdengo]} data={fixtureData} rating={rating} onCoverage={vi.fn()} />);
-    expect(within(block()).getByText('nel tuo team')).toHaveClass('own');
-    expect(block()).toHaveTextContent('Il resto del team contro un Great Tusk avversario');
-    const [def] = rows();
-    expect(def).toHaveTextContent('Gholdengo, lo regge1');
-  });
-
-  it('nessuna riga, nessun blocco', async () => {
+  it('su un altro Pokémon che non è fra le minacce il blocco sparisce', async () => {
     const user = userEvent.setup();
-    const rating = fakeRating({ 'Great Tusk': [held('Kingambit')] });
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onCoverage={vi.fn()} />);
-    expect(rows()).toHaveLength(1);
+    renderIt(<MetaTab team={[]} data={fixtureData} rating={tuskRating()} />);
+    expect(block()).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^2\.\s*Gholdengo$/ }));
     expect(within(profile()).queryByRole('region', { name: /^Contro il tuo team/ })).toBeNull();
   });
 
   it('senza voto o col meta spento il blocco non c\'è', () => {
-    const { unmount } = renderIt(<MetaTab team={[]} data={fixtureData} onCoverage={vi.fn()} />);
+    const { unmount } = renderIt(<MetaTab team={[]} data={fixtureData} />);
     expect(within(profile()).queryByText('Contro il tuo team')).toBeNull();
     unmount();
-    renderIt(<MetaTab team={[]} data={{ ...fixtureData, ignoreMeta: true }} rating={fakeRating({ 'Great Tusk': [] })} onCoverage={vi.fn()} />);
+    renderIt(<MetaTab team={[]} data={{ ...fixtureData, ignoreMeta: true }} rating={tuskRating()} />);
     expect(screen.queryByText('Contro il tuo team')).toBeNull();
-  });
-
-  it('il link chiede la Coverage meta della Difesa su questo Pokémon', async () => {
-    const user = userEvent.setup();
-    const onCoverage = vi.fn();
-    const rating = fakeRating({ 'Great Tusk': [held('Kingambit')] });
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onCoverage={onCoverage} />);
-    const def = within(block()).getByRole('button', { name: 'Apri la Coverage meta della Difesa su Great Tusk' });
-    expect(def).toHaveTextContent('Coverage meta in Difesa');
-    await user.click(def);
-    expect(onCoverage).toHaveBeenLastCalledWith('defense', 'Great Tusk');
-    expect(within(block()).queryByRole('button', { name: /Offesa/ })).toBeNull();
   });
 });
 
 describe('scheda Meta che non ci sta: il pulsante in fondo riduce il team', () => {
-  const rating = () => fakeRating({ 'Great Tusk': [held('Kingambit')] });
   /** La scheda è alta 600: col blocco il contenuto è 700 (esce), senza 560 (sta). */
   const overflow = () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
@@ -102,7 +52,7 @@ describe('scheda Meta che non ci sta: il pulsante in fondo riduce il team', () =
     overflow();
     const user = userEvent.setup();
     const onCollapseTeam = vi.fn();
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating()} onCoverage={vi.fn()} onCollapseTeam={onCollapseTeam} />);
+    renderIt(<MetaTab team={[]} data={fixtureData} rating={tuskRating()} onCollapseTeam={onCollapseTeam} />);
     expect(within(profile()).queryByRole('region', { name: /^Contro il tuo team/ })).toBeNull();
     expect(within(profile()).getByText('Spesso con')).toBeInTheDocument();
     const more = within(profile()).getByRole('button', { name: 'Riduci il team per vedere: Contro il tuo team' });
@@ -114,29 +64,14 @@ describe('scheda Meta che non ci sta: il pulsante in fondo riduce il team', () =
 
   it("col team già ridotto, o se ci sta, il blocco c'è e il pulsante no", () => {
     overflow();
-    const { unmount } = renderIt(<MetaTab team={[]} data={fixtureData} rating={rating()} onCoverage={vi.fn()} onCollapseTeam={vi.fn()} teamCollapsed />);
+    const { unmount } = renderIt(<MetaTab team={[]} data={fixtureData} rating={tuskRating()} onCollapseTeam={vi.fn()} teamCollapsed />);
     expect(block()).toBeInTheDocument();
     expect(within(profile()).queryByRole('button', { name: /^Riduci il team/ })).toBeNull();
     unmount();
     vi.restoreAllMocks();
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating()} onCoverage={vi.fn()} onCollapseTeam={vi.fn()} />);
+    renderIt(<MetaTab team={[]} data={fixtureData} rating={tuskRating()} onCollapseTeam={vi.fn()} />);
     expect(block()).toBeInTheDocument();
     expect(within(profile()).queryByRole('button', { name: /^Riduci il team/ })).toBeNull();
-  });
-});
-
-describe('Contro il tuo team col Meta a sé: un link alla scheda Meta', () => {
-  it('al posto dei due link della Coverage meta uno solo, che chiede la scheda Meta su questo Pokémon', async () => {
-    const user = userEvent.setup();
-    const onCoverage = vi.fn();
-    const onMetaThreat = vi.fn();
-    const rating = { ...fakeRating({ 'Great Tusk': [held('Kingambit')] }), breakthrough: { rows: [{ species: 'Great Tusk', score: 50, lost: 1, steps: [], set: { species: 'Great Tusk', item: '', moves: [] }, weight: 1 }] } } as unknown as TeamRating;
-    renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onCoverage={onCoverage} onMetaThreat={onMetaThreat} />);
-    expect(within(block()).queryByRole('button', { name: /Coverage meta/ })).toBeNull();
-    const go = within(block()).getByRole('button', { name: "Apri Great Tusk nella scheda Meta dell'Analisi" });
-    await user.click(go);
-    expect(onMetaThreat).toHaveBeenLastCalledWith('Great Tusk');
-    expect(onCoverage).not.toHaveBeenCalled();
   });
 });
 
@@ -186,15 +121,7 @@ describe("App: dalla scheda Meta della barra alla scheda Meta dell'Analisi", () 
   });
 });
 
-describe('Contro il tuo team col Meta a sé: la prova di sfondamento, non la Coverage meta', () => {
-  type Step = { species: string; result: 'ko' | 'closes' | 'stops' | 'sets'; hp: number; entry: 'hit' | 'free' | 'field' };
-  const step = (species: string, result: Step['result'], hp: number, entry: Step['entry'] = 'free') => ({ species, result, hp, cost: 0, entry });
-  /** Un voto finto col Meta a sé: le righe della prova (punteggio, membri persi, giocata) e, accanto, una Coverage meta che direbbe altro. */
-  const breakRating = (row: { species: string; score: number; lost: number; steps: Step[] } | null) => ({
-    ...fakeRating({ 'Great Tusk': [held('Kingambit')] }),
-    breakthrough: { value: 50, rows: row ? [{ ...row, set: { species: row.species, item: '', moves: [] }, weight: 1 }] : [] },
-  }) as unknown as TeamRating;
-
+describe('Contro il tuo team: la prova di sfondamento', () => {
   it('il punteggio col colore del voto, quanto ti costa e la giocata coi membri e il loro esito', () => {
     const rating = breakRating({ species: 'Great Tusk', score: 34.4, lost: 1.3, steps: [step('Kingambit', 'ko', 0, 'hit'), step('Gholdengo', 'closes', 0.62)] });
     renderIt(<MetaTab team={[]} data={fixtureData} rating={rating} onMetaThreat={vi.fn()} />);
@@ -208,9 +135,6 @@ describe('Contro il tuo team col Meta a sé: la prova di sfondamento, non la Cov
     expect(steps[0].querySelector('.mvs-res')).toHaveClass('r-ko');
     expect(steps[1].querySelector('.mvs-res')).toHaveClass('r-closes');
     expect(play.querySelectorAll('img.sprite')).toHaveLength(2);
-    // Niente della regola vecchia: né la targhetta né le righe di chi lo regge o lo manda KO in due
-    expect(block()).not.toHaveTextContent(/lo regge|lo manda KO|senza check|un solo check|gestito/);
-    expect(block().querySelector('.mvs-tag')).toBeNull();
   });
 
   it('non ti costa niente: punteggio pieno, verde del voto S; la ferma e porta il campo', () => {

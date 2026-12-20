@@ -1,7 +1,6 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react';
 import type { BreakRow } from '../../engine/breakthrough';
 import type { MetaProfile } from '../../engine/metaBoard';
-import type { MetaVersus as Versus } from '../../engine/overviewDashboard';
 import type { TeamSet } from '../../engine/sets';
 import { formatPercent } from '../../i18n';
 import { gameName } from '../../i18n/game';
@@ -16,25 +15,21 @@ import { hint, kitTip } from '../MoveTip';
 /**
  * La scheda del Pokémon scelto nella scheda Meta: uso e posizione, strumento e abilità più usati con la loro %, le 4
  * mosse più usate (col colore del tipo), i compagni più frequenti (quelli in classifica si aprono col clic) e, se il
- * Pokémon è fra le righe della Coverage meta, come se la cava contro il tuo team (MetaVersus, coi link alla Coverage meta);
- * col Meta a sé (`breakRow`) i conti della prova di sfondamento, come la scheda Meta dell'Analisi.
+ * Pokémon è fra le minacce, come se la cava contro il tuo team (`breakRow`, MetaVersus: i conti della prova di sfondamento, come la
+ * scheda Meta dell'Analisi).
  * Se la scheda non ci sta in altezza (schermi bassi col team aperto) e c'è `onMore`, le ultime parti (prima Contro il tuo
  * team, poi i compagni, poi le mosse) lasciano il posto al pulsante in fondo della Panoramica (MoreBelow) che riduce il
  * team: niente scorrimento dentro la scheda. Col team ridotto (niente `onMore`) si vede tutto, e se ancora non ci sta scorre.
  */
-export function MetaProfileCard({ profile, inTop, onSelect, versus = null, breakRow = null, team = [], onCoverage, onMetaThreat, onMore, sheet = false }: {
+export function MetaProfileCard({ profile, inTop, onSelect, breakRow = null, team = [], onMetaThreat, onMore, sheet = false }: {
   profile: MetaProfile;
   inTop: (name: string) => boolean;
   onSelect: (name: string) => void;
-  /** Contro il tuo team (null: il Pokémon non è nelle righe della Coverage meta, il blocco non c'è). */
-  versus?: Versus | null;
-  /** Col Meta a sé: la riga della prova di sfondamento di questo Pokémon (null: non è fra le minacce, il blocco non c'è). */
+  /** La riga della prova di sfondamento di questo Pokémon (null: non è fra le minacce, il blocco non c'è). */
   breakRow?: BreakRow | null;
   /** Il team (le sprite della giocata col loro strumento). */
   team?: TeamSet[];
-  /** Apre la Coverage meta dell'area con questo Pokémon acceso. */
-  onCoverage?: (side: 'defense', species: string) => void;
-  /** Al posto di `onCoverage`, dove il Meta è un'area a sé: apre la scheda Meta dell'Analisi su questo Pokémon. */
+  /** Apre la scheda Meta dell'Analisi su questo Pokémon. */
   onMetaThreat?: (species: string) => void;
   /** Riduce il team (c'è solo col team aperto): le parti che non stanno vanno nel pulsante in fondo. */
   onMore?: () => void;
@@ -45,15 +40,14 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, break
   const lang = useLang();
   const parts = formeParts(profile.name);
   const pct = (value: number) => formatPercent(lang, value, 0);
-  // Contro il tuo team: la prova di sfondamento col Meta a sé, se no la Coverage meta coi suoi link
-  const vsShown = !!breakRow || (!!versus && !!(onCoverage || onMetaThreat));
+  const vsShown = !!breakRow;
   // Le parti che si possono togliere, dall'alto in basso (si tolgono dall'ultima)
   const cuttable = [
     ...(profile.moves.length > 0 ? [{ key: 'moves', title: t('meta.moves') }] : []),
     ...(profile.mates.length > 0 ? [{ key: 'mates', title: t('meta.mates') }] : []),
     ...(vsShown ? [{ key: 'vs', title: t('meta.vs') }] : []),
   ];
-  const fit = useCut(`${lang}|${profile.name}|${cuttable.map(c => c.key).join()}|${JSON.stringify(breakRow ?? versus)}`, onMore ? cuttable.length : 0);
+  const fit = useCut(`${lang}|${profile.name}|${cuttable.map(c => c.key).join()}|${JSON.stringify(breakRow)}`, onMore ? cuttable.length : 0);
   const hidden = cuttable.slice(cuttable.length - fit.cut);
   const shows = (key: string) => !hidden.some(c => c.key === key);
   return (
@@ -98,8 +92,7 @@ export function MetaProfileCard({ profile, inTop, onSelect, versus = null, break
           </ul>
         </section>
       )}
-      {vsShown && shows('vs') && <MetaVersus name={profile.name} versus={versus} row={breakRow} team={team}
-        onCoverage={side => onCoverage?.(side, profile.name)} onMeta={onMetaThreat && (() => onMetaThreat(profile.name))} />}
+      {breakRow && shows('vs') && <MetaVersus name={profile.name} row={breakRow} team={team} onMeta={onMetaThreat && (() => onMetaThreat(profile.name))} />}
       {onMore && hidden.length > 0 && (
         <MoreBelow label={hidden.map(c => c.title).join(', ')} onClick={onMore}>+ {hidden.map(c => c.title).join(' · ')}</MoreBelow>
       )}

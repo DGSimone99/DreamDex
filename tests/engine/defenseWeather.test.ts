@@ -7,8 +7,8 @@ const set = (species: string, item: string, ability: string, moves: string[], na
   ({ species, item, ability, moves, nature, evs });
 
 const noStats = { stats: null, sets: null, formatId: 'ou' as const };
-/** Il colpo di tipo `type` sul lato `category` (ordine di typedHits: per tipo il fisico, poi lo speciale). */
-const cell = (hits: number[], type: string, category: 'Physical' | 'Special') => hits[2 * TYPES.indexOf(type as never) + (category === 'Special' ? 1 : 0)];
+/** Il credito di un tipo (la media dei due lati). */
+const cell = (credits: number[], type: string) => credits[TYPES.indexOf(type as never)];
 
 const garganacl = set('Garganacl', 'Leftovers', 'Purifying Salt', ['Salt Cure', 'Recover'], 'Careful', { hp: 252, spd: 252 });
 const ferrothorn = set('Ferrothorn', 'Leftovers', 'Iron Barbs', ['Spikes', 'Power Whip'], 'Relaxed', { hp: 252, def: 252 });
@@ -17,34 +17,38 @@ const torkoal = set('Torkoal', 'Heat Rock', 'Drought', ['Lava Plume', 'Rapid Spi
 const tyranitar = set('Tyranitar', 'Leftovers', 'Sand Stream', ['Stone Edge'], 'Careful', { hp: 252, spd: 252 });
 
 describe('Difesa col meteo del team', () => {
-  it('sabbia di un compagno: Dif. Speciale ×1,5 alle Roccia, a metà', () => {
-    const alone = cell(typedHits(garganacl, noStats).plain, 'Water', 'Special');
-    const withSand = cell(typedHits(garganacl, noStats, [garganacl, hippowdon]).plain, 'Water', 'Special');
-    expect(withSand).toBeLessThan(alone);
-    // A metà: fra il danno pieno e quello con la sabbia sempre (×2/3)
-    expect(withSand).toBeGreaterThan(alone * (2 / 3));
-    // Il fisico non cambia
-    expect(cell(typedHits(garganacl, noStats, [garganacl, hippowdon]).plain, 'Water', 'Physical')).toBe(cell(typedHits(garganacl, noStats).plain, 'Water', 'Physical'));
+  it('sabbia di un compagno: Dif. Speciale ×1,5 alle Roccia al primo turno, con la roccia in tutti e tre', () => {
+    const credit = (team: TeamSet[]) => cell(typedHits(garganacl, noStats, team).credits, 'Water');
+    const plain = credit([garganacl]), sand = credit([garganacl, hippowdon]);
+    expect(sand).toBeGreaterThan(plain);
+    expect(credit([garganacl, { ...hippowdon, item: 'Smooth Rock' }])).toBeGreaterThan(sand);
+  });
+
+  it('in doppio la sabbia di un compagno vale per tutti e tre i turni, anche senza roccia', () => {
+    const doubles = { ...noStats, formatId: 'natdexdoubles' as const };
+    const credit = (mate: TeamSet) => cell(typedHits(garganacl, doubles, [garganacl, mate]).credits, 'Water');
+    expect(credit(hippowdon)).toBe(credit({ ...hippowdon, item: 'Smooth Rock' }));
+    expect(credit(hippowdon)).toBeGreaterThan(cell(typedHits(garganacl, doubles).credits, 'Water'));
   });
 
   it('la sabbia che il membro porta da solo vale piena', () => {
-    const own = cell(typedHits(tyranitar, noStats).plain, 'Water', 'Special');
-    const mate = cell(typedHits({ ...tyranitar, ability: 'Unnerve' }, noStats, [{ ...tyranitar, ability: 'Unnerve' }, hippowdon]).plain, 'Water', 'Special');
-    expect(own).toBeLessThan(mate);
+    const own = cell(typedHits(tyranitar, noStats).credits, 'Water');
+    const mate = cell(typedHits({ ...tyranitar, ability: 'Unnerve' }, noStats, [{ ...tyranitar, ability: 'Unnerve' }, hippowdon]).credits, 'Water');
+    expect(own).toBeGreaterThan(mate);
   });
 
   it('il sole di un compagno conta anche quando fa male: Acqua più debole, Fuoco più forte', () => {
-    const alone = typedHits(ferrothorn, noStats).plain;
-    const sun = typedHits(ferrothorn, noStats, [ferrothorn, torkoal]).plain;
-    expect(cell(sun, 'Water', 'Special')).toBeLessThan(cell(alone, 'Water', 'Special'));
+    const alone = typedHits(ferrothorn, noStats).credits;
+    const sun = typedHits(ferrothorn, noStats, [ferrothorn, torkoal]).credits;
+    expect(cell(sun, 'Water')).toBeGreaterThan(cell(alone, 'Water'));
     // Su Ferrothorn il Fuoco manda già KO (tetto 1): il Fuoco più forte si vede su Clefable
     const clefable = set('Clefable', 'Leftovers', 'Magic Guard', ['Moonblast'], 'Calm', { hp: 252, spd: 252 });
-    expect(cell(typedHits(clefable, noStats, [clefable, torkoal]).plain, 'Fire', 'Special')).toBeGreaterThan(cell(typedHits(clefable, noStats).plain, 'Fire', 'Special'));
+    expect(cell(typedHits(clefable, noStats, [clefable, torkoal]).credits, 'Fire')).toBeLessThan(cell(typedHits(clefable, noStats).credits, 'Fire'));
     // Chi porta il suo meteo (Hippowdon con la sabbia) non prende il sole del compagno
-    expect(typedHits(hippowdon, noStats, [hippowdon, torkoal]).plain).toEqual(typedHits(hippowdon, noStats).plain);
+    expect(typedHits(hippowdon, noStats, [hippowdon, torkoal]).credits).toEqual(typedHits(hippowdon, noStats).credits);
   });
 
   it('senza meteo nel team non cambia niente', () => {
-    expect(typedHits(ferrothorn, noStats, [ferrothorn, garganacl]).plain).toEqual(typedHits(ferrothorn, noStats).plain);
+    expect(typedHits(ferrothorn, noStats, [ferrothorn, garganacl]).credits).toEqual(typedHits(ferrothorn, noStats).credits);
   });
 });

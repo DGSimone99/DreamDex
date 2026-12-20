@@ -110,32 +110,14 @@ ul.meta-mates button { cursor: pointer; color: inherit; }
 @media (hover: hover) { ul.meta-mates button:hover { border-color: var(--accent); background: var(--accent-wash); } }
 ul.meta-mates .sprite { width: 40px; height: 40px; image-rendering: pixelated; }
 ul.meta-mates .meta-mate-off { opacity: 0.7; }
-/* Contro il tuo team: sotto "Spesso con", separato da un filo; testa con l'etichetta e la targhetta inclinata delle
-   minacce della Panoramica (scoperta rossa, a fatica gialla, gestito verde, nel tuo team ciano), poi le righe dello
-   scudo e della spada su Raised (sprite 28px dei membri, parole, conto colorato) e i link ciano alla Coverage meta */
+/* Contro il tuo team: sotto "Spesso con", separato da un filo; testa con l'etichetta e il punteggio, quanto
+   costa, la giocata e il link ciano alla scheda Meta */
 .meta-vs { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-3); }
 .mvs-head { display: flex; align-items: center; gap: var(--sp-4); }
 .meta-vs .mvs-head h3 { flex: 1; min-width: 0; margin: 0; }
-.mvs-tag { padding: 0 9px 0 7px; font: 600 var(--fs-caption)/16px var(--ui); color: var(--k); background: var(--k-bg); white-space: nowrap;
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
-.mvs-tag.open, .mvs-count.open { --k: var(--bad); --k-bg: var(--bad-bg); }
-.mvs-tag.thin, .mvs-count.thin { --k: var(--warn); --k-bg: var(--warn-bg); }
-.mvs-tag.held, .mvs-count.held { --k: var(--good); --k-bg: var(--good-bg); }
-.mvs-tag.own { --k: var(--accent-ink); --k-bg: var(--accent-soft); }
-.mvs-note { margin: 0; color: var(--muted); font-size: var(--fs-caption); line-height: 1.3; }
-.mvs-rows { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-.meta-profile .mvs-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); width: auto; min-height: 32px;
-  margin: 0; padding: var(--sp-1) var(--sp-4); border: 0; border-radius: var(--alt-r-sm); background: linear-gradient(90deg, var(--raised), var(--fade-end) var(--fade-stop)); box-shadow: inset 0 0 0 1px var(--line); }
-.mvs-row > .icon { color: var(--muted); }
-.mvs-who { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1px; row-gap: 0; min-width: 0; font-size: var(--fs-small); color: var(--muted); }
-.mvs-member { display: inline-grid; place-items: center; width: 28px; height: 28px; }
-.mvs-member .sprite, .mvs-member .sprite.missing { width: 28px; height: 28px; image-rendering: pixelated; }
 .mvs-none { color: var(--bad); font-weight: 600; }
-.mvs-label { margin-left: var(--sp-2); }
-.mvs-count { min-width: 20px; padding: 1px 5px; border-radius: 3px; text-align: center; font: 700 var(--fs-caption)/16px var(--ui); font-variant-numeric: tabular-nums;
-  color: var(--k); background: var(--k-bg); }
 .mvs-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-left: -6px; }
-/* Col Meta a sé: il punteggio della minaccia nei colori delle soglie del voto (come la lista della scheda Meta), quanto
+/* Il punteggio della minaccia nei colori delle soglie del voto (come la lista della scheda Meta), quanto
    costa e la giocata in piccolo: sprite in fila con una freccia fra l'una e l'altra e l'esito sotto (rosso chi cade) */
 .mvs-score { --grade: var(--accent-ink); font: 700 var(--fs-title)/1 var(--display); font-style: italic; font-variant-numeric: tabular-nums; color: var(--grade); white-space: nowrap; }
 .mvs-score.grade-S { --grade: var(--accent-2-ink); }
@@ -161,11 +143,6 @@ ul.meta-mates .meta-mate-off { opacity: 0.7; }
   .meta-hero .sprite, .meta-hero .sprite.missing { width: 72px; height: 72px; }
   .meta-hero-id strong { font-size: var(--fs-title-l); }
   .meta-vs { gap: var(--sp-2); padding-top: var(--sp-4); }
-  .meta-profile .mvs-row { min-height: 28px; gap: var(--sp-3); }
-  .mvs-member { width: auto; height: auto; }
-  .mvs-member .sprite, .mvs-member .sprite.missing { display: none; }
-  .mvs-label { margin-left: 0; }
-  .mvs-none + .mvs-label { margin-left: var(--sp-2); }
 }
 /* Le regole generali (small a blocco, li delle liste) non valgono qui */
 .meta-profile small { display: inline; }
@@ -202,7 +179,7 @@ ul.meta-mates .meta-mate-off { opacity: 0.7; }
 }
 @media (prefers-reduced-motion: reduce) { .meta-tab.sheet-open > :is(.meta-profile, .meta-back, .sheet-scrim) { animation: none; } }
 
-/* Al tocco i collegamenti alla Coverage meta alti 44 px (il testo resta piccolo) */
+/* Al tocco il collegamento alla scheda Meta alto 44 px (il testo resta piccolo) */
 @media (pointer: coarse) {
   .mvs-links { gap: 0 var(--sp-4); }
   .mvs-links .dash-link { height: 44px; line-height: 44px; display: inline-flex; align-items: center; }

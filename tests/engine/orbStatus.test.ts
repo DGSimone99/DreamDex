@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bestHit, orbStatus } from '../../src/engine/damage';
-import { sustainParts } from '../../src/engine/defense';
+import { sustainParts } from '../../src/engine/sustain';
 import type { TeamSet } from '../../src/engine/sets';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature: string, evs: TeamSet['evs']): TeamSet =>
@@ -35,14 +35,14 @@ describe('Flame Orb e Toxic Orb: lo stato che il membro si dà da solo', () => {
   });
 
   it('Sostenibilità: Poison Heal + Toxic Orb cura, il bruciore toglie 1/16, Heatproof la metà, gli immuni niente', () => {
-    const glis = sustainParts(gliscor('Toxic Orb'), 1);
+    const glis = sustainParts(gliscor('Toxic Orb'));
     expect(glis.recovery).toBe(0.125);
     expect(glis.itemLoss).toBe(0);
     // Senza Toxic Orb Poison Heal non cura
-    expect(sustainParts(gliscor('Leftovers'), 1).sources).not.toContain('Poison Heal');
-    expect(sustainParts(conk('Flame Orb'), 1).itemLoss).toBe(0.0625);
-    expect(sustainParts(set('Bronzong', 'Flame Orb', 'Heatproof', [], 'Relaxed', {}), 1).itemLoss).toBe(0.03125);
-    expect(sustainParts(set('Dewgong', 'Flame Orb', 'Water Veil', [], 'Bold', {}), 1).itemLoss).toBe(0);
-    expect(sustainParts(set('Garganacl', 'Toxic Orb', 'Purifying Salt', [], 'Careful', {}), 1).itemLoss).toBe(0);
+    expect(sustainParts(gliscor('Leftovers')).sources).not.toContain('Poison Heal');
+    expect(sustainParts(conk('Flame Orb')).itemLoss).toBe(0.0625);
+    expect(sustainParts(set('Bronzong', 'Flame Orb', 'Heatproof', [], 'Relaxed', {})).itemLoss).toBe(0.03125);
+    expect(sustainParts(set('Dewgong', 'Flame Orb', 'Water Veil', [], 'Bold', {})).itemLoss).toBe(0);
+    expect(sustainParts(set('Garganacl', 'Toxic Orb', 'Purifying Salt', [], 'Careful', {})).itemLoss).toBe(0);
   });
 });

@@ -143,7 +143,7 @@ export function SpeedGuideSection({ speed, meta, doubles = false }: { speed: Tea
       </ul>
 
       <h4>{g('gains')}</h4>
-      <Rows compact rows={GAINS.map(gain)} />
+      <Rows rows={GAINS.map(gain)} />
       <ul className="guide-lines"><li>{g('gains.foot')}</li><li>{g('room')}</li><li>{g('walls')}</li></ul>
 
       <h4>{g('toteam')}</h4>

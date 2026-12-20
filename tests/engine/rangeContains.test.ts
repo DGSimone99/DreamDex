@@ -28,7 +28,7 @@ const teams: { name: string; team: TeamSet[] }[] = [
 
 /** Tutte le coppie forbice / numero che i tooltip mostrano, per area; e quante forbici e quanti numeri soli. */
 function pairsOf(team: TeamSet[]) {
-  const out: Record<string, Pair[]> = { offTypes: [], offSetup: [], offOnce: [], offTeam: [], offCombo: [], offRow: [], defTyped: [], threats: [], cover: [] };
+  const out: Record<string, Pair[]> = { offTypes: [], offSetup: [], offOnce: [], offTeam: [], offCombo: [], offRow: [], defTyped: [], cover: [] };
   const off = teamOffense(team, fixtureData);
   for (const m of off.members) for (const h of m.hits) {
     const where = `${m.species} → ${h.label}`;
@@ -45,10 +45,6 @@ function pairsOf(team: TeamSet[]) {
     const where = `${member.species} ← ${k}`;
     out.defTyped.push({ where, range: r.range, pct: c.pct }, { where: `${where} phys`, range: r.physicalRange, pct: c.physical }, { where: `${where} spec`, range: r.specialRange, pct: c.special });
   });
-  for (const row of def.coverageMeta?.rows ?? []) {
-    for (const h of row.heldBy) out.threats.push({ where: `${row.species} held by ${h.species}`, range: h.range, pct: h.pct });
-    for (const h of row.hits ?? []) out.threats.push({ where: `${row.species} hits`, range: h.range, pct: h.pct });
-  }
   const analysis = analyzeTeam(team, fixtureData);
   const rating = rateTeam(team, fixtureData);
   if (rating) {
@@ -65,7 +61,7 @@ const all = teams.map(t => ({ name: t.name, pairs: pairsOf(t.team) }));
 const count = (area: string, shown: boolean) => all.reduce((acc, t) => acc + t.pairs[area].filter(p => p.pct != null && !!p.range === shown).length, 0);
 
 describe('ogni forbice mostrata racchiude il numero della sua riga', () => {
-  for (const area of ['offTypes', 'offSetup', 'offOnce', 'offTeam', 'offCombo', 'offRow', 'defTyped', 'threats', 'cover']) {
+  for (const area of ['offTypes', 'offSetup', 'offOnce', 'offTeam', 'offCombo', 'offRow', 'defTyped', 'cover']) {
     it(area, () => {
       const bad = all.flatMap(t => t.pairs[area].filter(p => !inside(p)).map(p => `${t.name}: ${p.where} ${p.pct} ∉ ${p.range}`));
       expect(bad).toEqual([]);
@@ -77,6 +73,5 @@ describe('ogni forbice mostrata racchiude il numero della sua riga', () => {
     // In queste squadre ci sono righe senza forbice in Offesa tipi, nella Difesa e nelle minacce
     expect(count('offTypes', false)).toBeGreaterThan(0);
     expect(count('defTyped', false)).toBeGreaterThan(0);
-    expect(count('threats', false)).toBeGreaterThan(0);
   });
 });

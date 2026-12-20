@@ -86,15 +86,4 @@ describe('doppio: le mosse a più bersagli al 75%', () => {
     // In singolo l'Offesa è solo sui tipi (il Meta è un'area a sé): si confronta la parte dei tipi
     expect(offense(singleTeam, doublesData).types.value).toBe(offense(singleTeam, ouData).types.value);
   });
-
-  it('la Difesa contro il meta regge di più le mosse a più bersagli in doppio (mai di meno)', () => {
-    const defense = (data: typeof doublesData | typeof ouData) => rateTeam(singleTeam, data)!.defense;
-    const pct = (data: typeof doublesData | typeof ouData) => (defense(data).coverageMeta?.rows ?? []).flatMap(row => (row.hits ?? []).map(h => h.pct));
-    const doubles = pct(doublesData), singles = pct(ouData);
-    expect(doubles.length).toBe(singles.length);
-    expect(doubles.length).toBeGreaterThan(0);
-    doubles.forEach((value, i) => expect(value).toBeLessThanOrEqual(singles[i]));
-    expect(doubles.some((value, i) => value < singles[i])).toBe(true);
-  });
-
 });

@@ -4,35 +4,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
-import { metaThreats } from '../../src/engine/attackers';
-import { battleSpecies } from '../../src/engine/dex';
-import { holdBand } from '../../src/engine/defense';
 import { dmgText } from '../../src/ui/dmgText';
 
 const HOLD = { ohko: 'OHKO', two: '2HKO', three: '3HKO', four: '4HKO+' } as const;
-import { moveAttackMultiplier } from '../../src/engine/types';
 import { AreaView } from '../../src/ui/AreaView';
 import { fixtureData } from '../fixtures/data';
 import { visibleText } from '../helpers/visibleText';
 import { renderIt } from '../helpers/italian';
-
-/** L'ordine di Coverage meta (uno solo), la regola della Panoramica: prima le minacce che nessuno regge del
- *  tutto, poi quelle che regge uno solo, poi le altre; dentro, la più usata. */
-const threatOrder = <R extends { species: string; weight: number; heldBy: { partial: boolean }[] }>(rows: R[]) => {
-  const n = (r: R) => Math.min(2, r.heldBy.filter(h => !h.partial).length);
-  return [...rows].sort((a, b) => n(a) - n(b) || b.weight - a.weight || a.species.localeCompare(b.species));
-};
 
 const team = [
   { ...emptySet('Great Tusk'), ability: 'Protosynthesis', moves: ['Headlong Rush', 'Close Combat', 'Ice Spinner', 'Rapid Spin'], evs: { atk: 252, spe: 252 } },
   { ...emptySet('Gholdengo'), ability: 'Good as Gold', moves: ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover'], evs: { spa: 252, spe: 252 } },
 ];
 const analysis = analyzeTeam(team, fixtureData);
-/**
- * Il meta dentro la Difesa (Coverage meta, barra Meta): resta solo dove il Meta non è un'area a sé, cioè in doppio. Nel
- * singolo col meta la Difesa ha solo tipi e Recupero (in fondo, "Meta a sé").
- */
-const metaIn = { ...fixtureData, formatId: 'natdexdoubles' as const };
 const withMeta = () => rateTeam(team, fixtureData, 'it')!;
 const noMeta = () => rateTeam(team, { ...fixtureData, ignoreMeta: true }, 'it')!;
 
@@ -57,68 +41,31 @@ describe('Difesa: Generale e guida', () => {
     expect(within(screen.getByRole('dialog')).queryByRole('tab', { name: 'Coverage meta' })).toBeNull();
   });
 
-  it('il "?" della sottoscheda aperta apre la guida su quella sezione; Esc riporta il focus al "?"', async () => {
+  it('il "?" di Coverage tipi apre la pagina unica "Come funziona" coi tre turni; Esc riporta il focus al "?"', async () => {
     const user = userEvent.setup();
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
-    const help = screen.getByRole('button', { name: 'Come funziona Recupero' });
+    await user.click(screen.getByRole('tab', { name: /^Coverage tipi/ }));
+    const help = screen.getByRole('button', { name: 'Come funziona Coverage tipi' });
     await user.click(help);
     const dialog = screen.getByRole('dialog', { name: 'Guida: Difesa' });
-    expect(within(dialog).getByRole('tab', { name: 'Recupero' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialog).getByRole('tabpanel')).toHaveTextContent('Mosse che assorbono');
-    // Niente più la riga "Regge poco" né la sezione del voto
-    expect(within(dialog).getByRole('tabpanel')).not.toHaveTextContent(/Regge poco|Il voto/);
+    expect(dialog).toHaveTextContent('un colpo a turno per tre turni');
+    expect(dialog).toHaveTextContent('La mossa di cura si usa una volta sola');
+    expect(dialog).toHaveTextContent('Team Coverage è la vita che resta in media al team');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(help).toHaveFocus();
   });
 
-  it('cambiare sezione nella guida non sposta la sottoscheda; alla chiusura il focus torna al "?"', async () => {
+  it('la scheda Recupero non c\'è più, né nella guida (2026-12-20)', async () => {
     const user = userEvent.setup();
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
-    await user.click(screen.getByRole('button', { name: 'Come funziona Recupero' }));
-    const dialog = screen.getByRole('dialog', { name: 'Guida: Difesa' });
-    await user.click(within(dialog).getByRole('tab', { name: 'Come funziona' }));
-    expect(within(dialog).getByRole('tab', { name: 'Come funziona' })).toHaveAttribute('aria-selected', 'true');
-    await user.keyboard('{Escape}');
-    expect(screen.getByRole('tab', { name: /^Recupero/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('button', { name: 'Come funziona Recupero' })).toHaveFocus();
+    expect(screen.queryByRole('tab', { name: /^Recupero/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Come funziona Generale' }));
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Recupero');
   });
 });
 
-describe('Difesa: Robustezza e Recupero', () => {
-  it('Recupero: una riga per membro con perdita, recupero e fonti', async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
-    const panel = screen.getByRole('tabpanel');
-    // Gholdengo ha Recover (50%): il recupero è pieno o, se regge poco, vale metà (+25%) e lo dice
-    const gholdengo = rating.defense.members[1].sustainParts;
-    expect(within(panel).getByText(gholdengo.halved ? '+25%' : '+50%')).toBeInTheDocument();
-    if (gholdengo.halved) expect(within(panel).getByText('vale metà')).toBeInTheDocument();
-    else expect(within(panel).queryByText('vale metà')).toBeNull();
-    expect(within(panel).getAllByText(/Recover/).length).toBeGreaterThan(0);
-    expect(within(panel).getAllByRole('row').length).toBeGreaterThanOrEqual(rating.defense.members.length);
-  });
-});
-
-describe('Difesa: recupero a metà', () => {
-  it('il segno "conta meno" spiega perché (regge pochi colpi), senza numeri', async () => {
-    const user = userEvent.setup();
-    const zam: TeamSet[] = [{ ...emptySet('Alakazam'), item: 'Life Orb', ability: 'Magic Guard', moves: ['Psychic', 'Recover'], evs: { spa: 252, spe: 252 } }];
-    const rating = rateTeam(zam, fixtureData, 'it')!;
-    expect(rating.defense.members[0].sustainParts.halved).toBe(true);
-    renderIt(<AreaView rating={rating} area="defense" team={zam} analysis={analyzeTeam(zam, fixtureData)} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
-    const chip = document.querySelector('.ad-halved')!;
-    expect(chip.getAttribute('title')).toBe('Recupero ridotto: regge pochi colpi');
-    expect(chip.getAttribute('title')).not.toMatch(/3HKO/);
-  });
-});
-
-describe('Difesa: Coverage tipi e Coverage meta', () => {
+describe('Difesa: Coverage tipi', () => {
   const openTypes = async (t: TeamSet[] = team) => {
     const user = userEvent.setup();
     const rating = rateTeam(t, fixtureData, 'it')!;
@@ -138,7 +85,7 @@ describe('Difesa: Coverage tipi e Coverage meta', () => {
       const cells = within(row).getAllByRole('cell');
       typed[m].cells.forEach((cell, i) => {
         // Il numero come nell'Offesa (corsivo, "%" piccolo); soglia e due lati per i lettori di schermo; niente title del browser
-        expect(cells[i].querySelector('.ct-num')!.textContent).toBe(`${cell.pct}%`);
+        expect(cells[i].querySelector('.ct-num')!.textContent).toBe(`${cell.band !== 'ohko' && cell.pct >= 100 ? 99 : cell.pct}%`);
         expect(cells[i]).toHaveClass(CLS[cell.band]);
         expect(cells[i].querySelector('.visually-hidden')!.textContent!.trim()).toBe(`${TAG[cell.band]} · fisico ${cell.physical}% · speciale ${cell.special}%`);
         expect(cells[i].getAttribute('title')).toBeNull();
@@ -169,11 +116,13 @@ describe('Difesa: Coverage tipi e Coverage meta', () => {
     const best = within(table).getByRole('row', { name: /^Il migliore/ });
     const typed = rating.defense.typed;
     within(best).getAllByRole('cell').forEach((cell, i) => {
-      // Il danno più basso fra chi lo regge davvero (3HKO o meglio); nessuno: il trattino
-      const holders = typed.map((m, k) => ({ k, c: m.cells[i] })).filter(x => x.c.band === 'three' || x.c.band === 'four');
+      // Il credito più alto fra chi lo regge davvero (3HKO o meglio); nessuno: il trattino
+      const holders = typed.map((m, k) => ({ k, c: m.cells[i], credit: m.credits[i] })).filter(x => x.c.band === 'three' || x.c.band === 'four');
       if (!holders.length) expect(cell.querySelector('.ct-best-mon')).toBeNull();
-      else expect(cell).toHaveTextContent(typed[holders.reduce((a, b) => (b.c.pct < a.c.pct ? b : a)).k].species);
+      else expect(cell).toHaveTextContent(typed[holders.reduce((a, b) => (b.credit > a.credit ? b : a)).k].species);
     });
+    // Accanto ai colori cosa sono i due numeri: le caselle il danno, Team Coverage la vita che resta
+    expect(document.querySelector('.def-types .area-legend')).toHaveTextContent('Caselle: danno · Team Coverage: vita che resta');
     expect(within(table).queryByRole('row', { name: /^Regge/ })).toBeNull();
     expect(within(table).queryByRole('row', { name: /^Deboli/ })).toBeNull();
     expect(within(table).queryByRole('row', { name: /^Resistono/ })).toBeNull();
@@ -192,8 +141,8 @@ describe('Difesa: Coverage tipi e Coverage meta', () => {
     expect(hit).toHaveTextContent(rating.defense.typed[0].species);
     // Righe di danno: il lato, la forbice dei tiri, la fascia in fondo
     expect(r.physicalRange).not.toBeNull();
-    expect(hit).toHaveTextContent(`Fisica${dmgText(c.physical, r.physicalRange)}%${HOLD[holdBand(c.physical / 100)]}`);
-    expect(hit).toHaveTextContent(`Speciale${dmgText(c.special, r.specialRange)}%${HOLD[holdBand(c.special / 100)]}`);
+    expect(hit).toHaveTextContent(`Fisica${dmgText(c.physical, r.physicalRange)}%${HOLD[c.physicalBand]}`);
+    expect(hit).toHaveTextContent(`Speciale${dmgText(c.special, r.specialRange)}%${HOLD[c.specialBand]}`);
     await user.unhover(cell);
     // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
     expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
@@ -218,7 +167,7 @@ describe('Difesa: Coverage tipi e Coverage meta', () => {
     cells.forEach(td => expect(td).toHaveTextContent('—'));
   });
 
-  it.skip('"Solo superefficaci" spegne solo le caselle neutre (restano al loro posto); vale anche per Coverage meta', async () => {
+  it('"Solo superefficaci" spegne solo le caselle neutre (restano al loro posto)', async () => {
     const user = userEvent.setup();
     const { table } = await openTypes();
     const sw = screen.getByRole('switch', { name: 'Solo superefficaci' });
@@ -237,14 +186,6 @@ describe('Difesa: Coverage tipi e Coverage meta', () => {
       expect(td.classList.contains('eff-dim')).toBe(!['×4', '×2', '×½', '×¼', '0'].includes(tag));
     });
     expect(cells.filter(td => !td.classList.contains('eff-dim')).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    const metaSwitch = screen.getByRole('switch', { name: 'Solo superefficaci' });
-    expect(metaSwitch).toHaveAttribute('aria-checked', 'true');
-    expect(metaSwitch.closest('.area-panel .panel-switch')).not.toBeNull();
-    expect(within(screen.getByRole('tabpanel')).getByRole('table').querySelector('.eff-dim')).not.toBeNull();
-    // Sulle sottoschede senza etichette (Recupero) l'interruttore non c'è
-    await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
-    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   it("col puntatore la colonna si accende; niente nome del tipo sotto l'icona né tooltip del browser", async () => {
@@ -257,113 +198,27 @@ describe('Difesa: Coverage tipi e Coverage meta', () => {
     expect(fire).toHaveClass('x-col');
   });
 
-  it.skip("Coverage meta: l'etichetta è l'efficacia della mossa che fa più danno al membro (la stessa del %)", async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    const threats = new Map(metaThreats(fixtureData).map(t => [t.set.species, t.set]));
-    const expected = threatOrder(rating.defense.coverageMeta!.rows).slice(0, 8);
-    const table = within(screen.getByRole('tabpanel')).getByRole('table');
-    let checked = 0;
-    team.forEach((set, m) => {
-      const cells = within(within(table).getAllByRole('row')[m + 1]).getAllByRole('cell');
-      expected.forEach((r, k) => {
-        const h = r.heldBy.find(x => x.species === set.species);
-        if (!h?.move) return;
-        const mult = moveAttackMultiplier(threats.get(r.species)!, h.move, battleSpecies(set)!.types, set.ability);
-        expect(r.mults[m]).toBe(mult);
-        const tag = cells[k].querySelector('.eff-tag');
-        if (mult === 1) expect(tag).toBeNull(); else expect(tag).not.toBeNull();
-        checked++;
-      });
-    });
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  it.skip('Coverage meta: tabella membri × minacce a pagine da 8, dalla meno coperta (prima nessuno, poi uno solo; a pari la più usata); danno colorato e riga Team Coverage', async () => {
-    const user = userEvent.setup();
-    const rating = withMeta();
-    renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} />);
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    const panel = within(screen.getByRole('tabpanel'));
-    const rows = rating.defense.coverageMeta!.rows;
-    const expected = threatOrder(rows);
-    const names = () => panel.getAllByRole('columnheader').slice(1).map(h => h.getAttribute('aria-label'));
-    expect(names()).toEqual(expected.slice(0, 8).map(r => r.species));
-    // Ogni casella: il danno coi colori di Coverage tipi (4HKO+ sotto un terzo, 3HKO sotto la metà, 2HKO), KO rosso per chi non c'è in heldBy
-    const table = panel.getByRole('table');
-    team.forEach((set, m) => {
-      const cells = within(within(table).getAllByRole('row')[m + 1]).getAllByRole('cell');
-      expected.slice(0, 8).forEach((r, k) => {
-        const h = r.heldBy.find(x => x.species === set.species);
-        if (!h) {
-          expect(cells[k]).toHaveTextContent(/^OHKO/);
-          expect(cells[k]).toHaveClass('hold-ohko');
-        } else {
-          expect(cells[k]).toHaveTextContent(new RegExp(`^${h.pct}%`));
-          expect(cells[k]).toHaveClass({ four: 'hold-4', three: 'hold-3', two: 'hold-2', ohko: 'hold-ohko' }[h.band]);
-          expect(h.band).toBe(h.pct >= 50 ? 'two' : h.pct >= 34 ? 'three' : h.pct < 33 ? 'four' : h.band);
-          // Il colpo per i lettori di schermo (a vista sta nel tooltip DreamDex), la barra dei PS che restano
-          expect(cells[k].querySelector('.visually-hidden')!.textContent!.trim()).toBe(`${r.species}: ${h.move} ${h.pct}%`);
-          expect(cells[k].querySelector('.cm-hp')).not.toBeNull();
-        }
-      });
-    });
-    // In fondo la riga Team Coverage, come nell'Offesa: quanti la reggono del tutto
-    const held = within(table).getByRole('row', { name: /^Team Coverage/ });
-    expect(within(held).getAllByRole('cell').map(c => c.querySelector('.ct-pill')!.firstChild!.textContent)).toEqual(expected.slice(0, 8).map(r => `${r.heldBy.filter(h => !h.partial).length}`));
-    expect(panel.queryAllByRole('listitem')).toHaveLength(0);
-    // Le pagine compatte "‹ 1/N ›" stanno nella casella in alto a sinistra della tabella, al posto di "Pokémon";
-    // "successive" mostra le 8 dopo, "precedente" torna alla prima. Sotto la tabella una riga sola: legenda e conteggi
-    const corner = table.querySelector('thead th.def-mon-h')!;
-    const pages = within(corner as HTMLElement).getByRole('navigation', { name: 'Pagine delle minacce' });
-    expect(corner).not.toHaveTextContent('Pokémon');
-    const total = Math.ceil(rows.length / 8);
-    expect(pages).toHaveTextContent(`1/${total}`);
-    expect(pages).toHaveTextContent(`Minacce da 1 a ${Math.min(8, rows.length)}`);
-    expect(within(pages).getByRole('button', { name: 'Minacce precedenti' })).toBeDisabled();
-    expect(within(pages).getAllByRole('button')).toHaveLength(2);
-    expect(document.querySelectorAll('.def-frame > .rob-legend')).toHaveLength(1);
-    // La legenda corta (KO e le tre fasce col loro %, come Coverage tipi), niente conteggi
-    expect(document.querySelector('.def-frame > .rob-legend .cm-summary')).toBeNull();
-    // Niente scelta dell'ordine: sulla riga solo la legenda
-    expect(screen.queryByRole('group', { name: 'Ordine' })).toBeNull();
-    expect(document.querySelector('.def-frame > .rob-legend > .area-legend')).toHaveTextContent('Il % è il danno4HKO+ (sotto il 33%)3HKO (33–49%)2HKO (50–99%)OHKO');
-    if (rows.length > 8) {
-      await user.click(within(pages).getByRole('button', { name: 'Minacce successive' }));
-      expect(names()).toEqual(expected.slice(8, 16).map(r => r.species));
-      expect(pages).toHaveTextContent(`2/${total}`);
-      await user.click(within(pages).getByRole('button', { name: 'Minacce precedenti' }));
-      expect(names()).toEqual(expected.slice(0, 8).map(r => r.species));
-    } else {
-      expect(within(pages).getByRole('button', { name: 'Minacce successive' })).toBeDisabled();
-    }
-  });
 });
 
 describe('Difesa: ordine, barre e Generale a squadra chiusa', () => {
   const subTabs = () => within(screen.getByRole('tablist', { name: /Difesa/ })).getAllByRole('tab').map(tab => tab.querySelector('span')!.textContent);
 
-  it.skip('sottoschede nell\'ordine Generale, Coverage tipi, Recupero, Coverage meta (niente Robustezza)', () => {
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    expect(subTabs()).toEqual(['Generale', 'Coverage tipi', 'Coverage meta', 'Recupero']);
-    expect(document.body.textContent).not.toMatch(/Robustezza/);
+  it('sottoschede Generale e Coverage tipi, col meta e senza', () => {
+    for (const rating of [withMeta(), noMeta()]) {
+      const { unmount } = renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} />);
+      expect(subTabs()).toEqual(['Generale', 'Coverage tipi']);
+      unmount();
+    }
   });
 
-  it('senza meta niente Coverage meta, stesso ordine', () => {
-    renderIt(<AreaView rating={noMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    expect(subTabs()).toEqual(['Generale', 'Coverage tipi', 'Recupero']);
-  });
-
-  it.skip('Tipi e Meta sono barre a pezzi (Regge, 2HKO, OHKO) col conto di quanti ne regge; Difesa come quanto porta ogni membro (Recupero dentro)', () => {
+  it('Tipi è una barra a pezzi (4HKO+, 3HKO, 2HKO, OHKO) col conto di quanti ne regge; Difesa come quanto porta ogni membro', () => {
     const rating = withMeta();
     renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} />);
     const rows = Array.from(document.querySelectorAll('.def-members tbody tr:not(.og-fill)'));
     rating.defense.members.forEach((_, i) => {
       const lines = rows[i].querySelectorAll('.hb-line');
-      expect(lines).toHaveLength(2);
-      // Il conto dei tipi: quelli dove il lato peggiore toglie meno di metà PS
+      expect(lines).toHaveLength(1);
+      // Il conto dei tipi: quelli dove resta in piedi dopo due colpi
       const held = rating.defense.typed[i].cells.filter(c => c.band === 'three' || c.band === 'four').length;
       expect(lines[0].querySelector('.kob-count-num')).toHaveTextContent(`${held}/18`);
       // I pezzi contano tutti i 18 tipi
@@ -377,15 +232,12 @@ describe('Difesa: ordine, barre e Generale a squadra chiusa', () => {
     expect(document.querySelector('.def-weak')).toBeNull();
   });
 
-  it.skip('testate Tipi e Meta con lo scudo e solo la parola (niente frase)', () => {
+  it('testata Tipi con lo scudo e solo la parola (niente frase)', () => {
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    const types = screen.getByRole('columnheader', { name: /^Tipi$/ });
-    const meta = screen.getByRole('columnheader', { name: /^Meta$/ });
-    for (const head of [types, meta]) {
-      // Lo scudo solo per gli occhi, il "?" resta accanto
-      expect(head.querySelector('.bar-head-ic svg')).toHaveAttribute('aria-hidden', 'true');
-      expect(head.querySelector('.guide-ask')).not.toBeNull();
-    }
+    const head = screen.getByRole('columnheader', { name: /^Tipi$/ });
+    // Lo scudo solo per gli occhi, il "?" resta accanto
+    expect(head.querySelector('.bar-head-ic svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(head.querySelector('.guide-ask')).not.toBeNull();
   });
 
   it('il pezzo di mezzo (2HKO) è giallo come gli altri avvisi, non rosso', () => {
@@ -395,17 +247,15 @@ describe('Difesa: ordine, barre e Generale a squadra chiusa', () => {
     expect(two).toHaveTextContent('2HKO');
   });
 
-  it('colonna Difesa: solo il "+N", col tooltip (mouse e fuoco) che dice in parole quanto recupera e quanto perde, senza %', async () => {
+  it('colonna Difesa: solo il "+N", col tooltip (mouse e fuoco) che dice da dove vengono i punti, senza %', async () => {
     const rating = withMeta();
     renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} />);
-    // Niente barre né legenda Recupero / Perdite: la legenda era solo per le righe della barra
     expect(document.querySelector('.def-general .def-bar')).toBeNull();
     expect(document.querySelector('.def-general .area-legend')).toBeNull();
-    expect(screen.getByRole('tabpanel')).not.toHaveTextContent(/Perdite/);
     // Nella riga del team l'ultima casella è vuota (il voto sta nella testata dell'area)
     const foot = document.querySelectorAll('.def-members tfoot td');
     expect(foot[foot.length - 1]).toHaveTextContent(/^$/);
-    // Gholdengo (Recover): col fuoco il tooltip coi pezzi e il recupero in parole e numeri semplici
+    // Gholdengo (Recover): col fuoco il tooltip coi pezzi
     const i = rating.defense.members.findIndex(m => m.species === 'Gholdengo');
     const row = document.querySelectorAll('.def-members tbody tr:not(.og-fill)')[i];
     const num = row.querySelector<HTMLElement>('.og-share')!;
@@ -413,36 +263,26 @@ describe('Difesa: ordine, barre e Generale a squadra chiusa', () => {
     expect(num).toHaveAttribute('aria-label', expect.stringMatching(/^Porta [+−]?\d+ alla Difesa del team$/));
     // Lo screen reader ha le stesse cose del tooltip, nella descrizione
     const said = document.getElementById(num.getAttribute('aria-describedby')!)!.textContent!;
-    expect(said).toMatch(/Recupera \d+ PS su 100 con Recover/);
+    expect(said).toMatch(/^Coverage tipi [+−]?\d+$/);
     expect(said).not.toContain('%');
     // Col fuoco da tastiera (l'ultimo gesto è un tasto)
     await userEvent.setup().keyboard('{Shift}');
     act(() => num.focus());
     const tip = await vi.waitFor(() => { const el = document.querySelector<HTMLElement>('body > .ftip.dsh-tip'); if (!el) throw new Error('no tip'); return el; });
-    // Nel tooltip una riga per fonte: il nome a sinistra, i PS su 100 a destra col segno, verdi se recupera
-    const gain = [...tip.querySelectorAll('.tip-row')].find(r => /Recupera con Recover/.test(r.textContent!))!;
-    expect(gain.querySelector('.tip-row-val')!.textContent).toMatch(/^\+\d+$/);
-    expect(gain.querySelector('.tip-row-val')).toHaveClass('good');
-    expect(tip).toHaveTextContent('PS su 100');
-    expect(tip).toHaveTextContent('Recupero');
+    expect(tip).toHaveTextContent('Coverage tipi');
+    expect(tip).not.toHaveTextContent('Recupero');
     expect(tip.textContent).not.toContain('%');
-    // Great Tusk non recupera: perde con Stealth Rock, in parole
-    const tusk = rating.defense.members.findIndex(m => m.species === 'Great Tusk');
-    const tuskNum = document.querySelectorAll('.def-members tbody tr:not(.og-fill)')[tusk].querySelector<HTMLElement>('.og-share')!;
-    const tuskSaid = document.getElementById(tuskNum.getAttribute('aria-describedby')!)!.textContent!;
-    expect(tuskSaid).toMatch(/Perde \d+ PS su 100 con Stealth Rock/);
-    expect(tuskSaid).not.toContain('%');
   });
 
-  it.skip('a squadra chiusa sotto Tipi e Meta i tre colpi peggiori senza colonne in più; altrimenti niente pastiglie', () => {
+  it('a squadra chiusa sotto Tipi i tre colpi peggiori senza colonne in più; altrimenti niente pastiglie', () => {
     const rating = withMeta();
     const { unmount } = renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[]} roomy />);
-    expect(screen.getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Tipi', 'Meta', 'Difesa punti nel voto']);
+    expect(screen.getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Tipi', 'Difesa punti nel voto']);
     const rows = Array.from(document.querySelectorAll('.def-members tbody tr:not(.og-fill)'));
     expect(rows).toHaveLength(team.length);
     rows.forEach(row => {
       const lists = row.querySelectorAll('.mcs.wh');
-      expect(lists).toHaveLength(2);
+      expect(lists).toHaveLength(1);
       expect(lists[0].querySelectorAll('.mc')).toHaveLength(3);
       // Ogni pastiglia: il nome (si apre passando sopra) e il danno, KO o %
       for (const pill of lists[0].querySelectorAll('.mc')) {
@@ -478,37 +318,19 @@ describe('Difesa Generale: clic sui pezzi delle barre', () => {
     expect(document.querySelector('td.kf-hit')).toBeNull();
   });
 
-  it.skip('clic su un pezzo di Meta: Coverage meta con le minacce di quel pezzo accese', async () => {
-    const user = userEvent.setup();
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    const row = document.querySelectorAll('.def-members tbody tr:not(.og-fill)')[0];
-    const piece = row.querySelectorAll('td')[1].querySelector<HTMLElement>('.kob.hb')!;
-    const n = Number(piece.querySelector('.kob-num')!.textContent);
-    // Il tooltip del pezzo finisce col piede verso la Coverage meta, e la descrizione lo ripete
-    await user.hover(piece);
-    const tip = await vi.waitFor(() => { const el = document.querySelector<HTMLElement>('body > .ftip.kot'); if (!el) throw new Error('no tip'); return el; });
-    expect(tip.lastElementChild).toHaveClass('ftip-go');
-    expect(tip.lastElementChild).toHaveTextContent('Clic: vai a Coverage meta');
-    expect(piece).toHaveAccessibleDescription(/Clic: vai a Coverage meta$/);
-    await user.click(piece);
-    expect(screen.getByRole('tab', { name: /^Coverage meta/ })).toHaveAttribute('aria-selected', 'true');
-    // Le minacce accese vengono per prime: nella prima pagina (8 per pagina) ce ne sono quante ne stanno
-    expect(document.querySelectorAll('td.kf-hit')).toHaveLength(Math.min(n, 8));
-    expect(document.querySelector('.kf-note')).not.toBeNull();
-  });
 });
 
 describe('Difesa Generale: i colori solo sui conti del team, "· attacca" sugli attaccanti', () => {
   const corv: TeamSet = { ...emptySet('Corviknight'), item: 'Leftovers', ability: 'Pressure', nature: 'Impish', evs: { hp: 248, def: 168, spd: 92 }, moves: ['Roost', 'Brave Bird', 'Defog', 'U-turn'] };
   const mixed = [team[0], corv];
-  it.skip('il conto di ogni membro è neutro, chi attacca ha "· attacca"; la riga Team Coverage resta colorata', () => {
+  it('il conto di ogni membro è neutro, chi attacca ha "· attacca"; la riga Team Coverage resta colorata', () => {
     const a = analyzeTeam(mixed, fixtureData);
     expect(a.needs.primary).toEqual(['attack', 'wall']);
-    renderIt(<AreaView rating={rateTeam(mixed, metaIn, 'it')!} area="defense" team={mixed} analysis={a} problems={[]} />);
+    renderIt(<AreaView rating={rateTeam(mixed, { ...fixtureData, formatId: 'natdexdoubles' }, 'it')!} area="defense" team={mixed} analysis={a} problems={[]} />);
     const rows = [...document.querySelectorAll<HTMLElement>('.def-members tbody tr:not(.og-fill)')];
     const tones = (el: Element) => [...el.querySelectorAll('.kob-count')].map(c => [...c.classList].filter(k => k !== 'kob-count'));
     // Great Tusk (attaccante) e Corviknight (muro): conti neutri, senza classi di colore
-    expect(tones(rows[0]).length).toBe(2);
+    expect(tones(rows[0]).length).toBe(1);
     for (const row of rows.slice(0, 2)) for (const tone of tones(row)) expect(tone).toEqual([]);
     expect(rows[0].querySelector('th .role-note')).toHaveTextContent('· attacca');
     expect(rows[1].querySelector('th .role-note')).toBeNull();
@@ -519,13 +341,12 @@ describe('Difesa Generale: i colori solo sui conti del team, "· attacca" sugli 
   });
 });
 
-// Meta unico (2026-11-30): dove il Meta è un'area a sé (singolo col meta) Offesa e Difesa non hanno più le parti contro il
-// meta (regola vecchia, fuori dal voto); in doppio il meta resta dentro Offesa e Difesa come prima
+// Il Meta è un'area a sé: Offesa e Difesa hanno solo i tipi, in singolo e in doppio
 describe('Meta a sé: Offesa e Difesa senza le parti contro il meta', () => {
   const subTabs = () => screen.getAllByRole('tab').map(tab => tab.textContent!.trim());
   const heads = () => [...document.querySelectorAll('.def-members thead th')].map(th => visibleText(th as HTMLElement));
   const apart = () => rateTeam(team, fixtureData, 'it')!;
-  const doubles = () => rateTeam(team, metaIn, 'it')!;
+  const doubles = () => rateTeam(team, { ...fixtureData, formatId: 'natdexdoubles' }, 'it')!;
 
   it('Offesa: Generale e Coverage tipi; nella Generale niente colonna Meta', () => {
     expect(apart().breakthrough).not.toBeNull();
@@ -535,9 +356,9 @@ describe('Meta a sé: Offesa e Difesa senza le parti contro il meta', () => {
     expect(heads().some(h => /^Tipi/.test(h))).toBe(true);
   });
 
-  it('Difesa: Generale, Coverage tipi e Recupero; nella Generale niente colonna Meta', () => {
+  it('Difesa: Generale e Coverage tipi; nella Generale niente colonna Meta', () => {
     renderIt(<AreaView rating={apart()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    expect(subTabs()).toEqual(['Generale', 'Coverage tipi', 'Recupero']);
+    expect(subTabs()).toEqual(['Generale', 'Coverage tipi']);
     expect(heads().some(h => /^Meta/.test(h))).toBe(false);
   });
 
@@ -553,7 +374,7 @@ describe('Meta a sé: Offesa e Difesa senza le parti contro il meta', () => {
     expect(screen.getByRole('dialog')).not.toHaveTextContent('delle minacce');
   });
 
-  it('in doppio è uguale (2026-12-05), ma la Difesa senza Recupero (2026-12-08)', () => {
+  it('in doppio è uguale (2026-12-05)', () => {
     expect(doubles().breakthrough).not.toBeNull();
     const { unmount } = renderIt(<AreaView rating={doubles()} area="strength" team={team} analysis={analysis} problems={[]} />);
     expect(subTabs()).toEqual(['Generale', 'Coverage tipi']);

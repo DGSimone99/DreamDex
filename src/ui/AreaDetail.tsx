@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { HoldPiece } from './defense/HoldBars';
+import type { HoldBand } from '../engine/defense';
 import type { TeamAnalysis } from '../engine/analysis';
 import type { EngineData } from '../engine/data';
 import type { FormatId } from '../engine/format';
@@ -91,13 +91,11 @@ export const familyAt = (ctx: AreaContext, slot: number) => ctx.analysis.needs.p
 
 /** Il dettaglio di una tessera: che tabella, quale membro (posto nel team) e quale fascia (KO in un colpo o in due). */
 /** `band`: OHKO, 2HKO o 'rest' (quelli che il membro non manda KO in due colpi). */
-/** Nella Difesa (kind 'dtypes' / 'dmeta') `band` è il pezzo della barra: la fascia (4HKO+, 3HKO, 2HKO o OHKO). */
-/** `threat` (dalla carta Minacce del meta della Panoramica): in Coverage meta della Difesa o dell'Offesa la colonna di quella minaccia, prima nell'ordine e accesa. */
+/** Nella Difesa (kind 'dtypes') `band` è il pezzo della barra: la fascia (4HKO+, 3HKO, 2HKO o OHKO). */
 /** `type` (da una pillola di problema della testata): in Coverage tipi la colonna di quel tipo accesa. */
 /** `open` (pillola della testata): sulle carte (sotto i 1100 px) si apre anche il foglio dal basso della minaccia o del tipo. */
 export type KoFocus = { kind: 'types' | 'meta'; slot: number; band: 'ohko' | 'two' | 'rest' }
-  | { kind: 'dtypes' | 'dmeta'; slot: number; band: HoldPiece }
-  | { kind: 'threat'; side: 'defense' | 'offense'; species: string; open?: boolean }
+  | { kind: 'dtypes'; slot: number; band: HoldBand }
   | { kind: 'type'; side: 'defense' | 'offense'; type: string; open?: boolean }
   /** Scheda Meta: la minaccia della prova di sfondamento da accendere (`open`: anche il suo dettaglio). */
   | { kind: 'metaThreat'; species: string; open?: boolean };
@@ -121,8 +119,7 @@ export function areaTabs(rating: TeamRating, area: AreaKey, t: T, lang: Lang, ct
   if (area === 'bonusMalus') return catalogueTabs(rating, t, lang, ctx);
   if (area === 'meta') return metaTabs(rating, t, ctx);
   return area === 'strength' ? offenseTabs(rating, t, ctx)
-    // Col Meta a sé (la scheda Meta) la Difesa non ha più le parti contro il meta
-    : area === 'defense' ? defenseTabs(rating.defense, !!rating.meta && !rating.breakthrough, t, ctx)
+    : area === 'defense' ? defenseTabs(rating.defense, t, ctx)
     : speedTabs(rating.speed, !!rating.meta, t, ctx);
 }
 

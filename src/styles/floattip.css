@@ -132,8 +132,6 @@
 .tip-sec.good > .tip-sec-label { color: var(--good); }
 .tip-sec.bad > .tip-sec-label { color: var(--bad); }
 .tip-sec-label small { font: 700 var(--tip-small)/1 var(--display); letter-spacing: 0; text-transform: none; }
-/* Il netto dei PS in fondo alle fonti del recupero (la quota di un membro in Difesa): sotto un filo, come una somma */
-.tip-row.dsh-net { padding-top: var(--sp-3); border-top: 1px solid var(--line-soft); }
 /* Le tre larghezze, per i tooltip fatti con la testata unica */
 .ftip.tip-w-s { width: var(--tip-s); }
 .ftip.tip-w-m { width: var(--tip-m); }

@@ -115,14 +115,15 @@ describe('candidati del Coaching dalla classifica di Sostituisci', () => {
 
   it('difesa grave che il candidato alza senza risolverla: è fra quelli che la riducono, non fra quelli che la risolvono', () => {
     const key = 'defense:Ghost';
-    const was = problemsOf(three).find(p => p.key === key)!;
+    const two = six.slice(0, 2);
+    const was = problemsOf(two).find(p => p.key === key)!;
     expect(was.severity).toBe('serious');
-    const fix = fixesThree.find(f => f.reduces.includes(key) && !f.solves.includes(key))!;
+    const fix = fixesOf(two).find(f => f.reduces.includes(key) && !f.solves.includes(key))!;
     expect(fix).toBeTruthy();
-    // Il problema resta, ma più vicino al livello 50 della Coverage tipi della Difesa (size = 100 − livello)
-    const is = problemsOf(withCandidate(three, fix.set, fix.index)).find(p => p.key === key)!;
+    // Il problema resta, ma col livello più alto nella Coverage tipi della Difesa (size = 100 − livello)
+    const is = problemsOf(withCandidate(two, fix.set, fix.index)).find(p => p.key === key)!;
     expect(is).toBeTruthy();
-    expect(is.severity === 'minor' || is.size! < was.size!).toBe(true);
+    expect(is.size!).toBeLessThan(was.size!);
   });
 
   it('tempo ragionevole', () => {

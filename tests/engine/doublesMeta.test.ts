@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
-import { defenseSharesOf } from '../../src/engine/defense';
 import { metaIsSeparate } from '../../src/engine/formatRules';
 import { DOUBLES_META_WEIGHTS, rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
@@ -25,10 +24,6 @@ describe('il Meta è un\'area a sé anche in doppio', () => {
   it('col meta il doppio ha il Meta a sé; senza statistiche no', () => {
     expect(metaIsSeparate(doublesData)).toBe(true);
     expect(metaIsSeparate(noStats)).toBe(false);
-  });
-
-  it('Difesa solo sui tipi: il Recupero in doppio non conta (2026-12-08)', () => {
-    expect(defenseSharesOf(doublesData)).toEqual({ types: 1, meta: 0, sustain: 0 });
   });
 
   it('il voto ha la prova di sfondamento e quattro aree: Meta 35, le altre tre uguali', () => {

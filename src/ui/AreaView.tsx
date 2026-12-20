@@ -87,8 +87,7 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
   const open = (key: string) => { focusKey.current = key; setPicked(key); };
   const openFocus = (key: string, next: KoFocus) => { focusKey.current = key; setPickedRaw(key); setFocus(next); };
   // Un clic in qualunque punto spegne l'evidenziazione (anche fuori da "Mostra tutti"); il clic che l'ha accesa è già passato.
-  // Non le frecce delle pagine di Coverage meta (si sfogliano i bersagli accesi), un tooltip, la riga della legenda (lì
-  // c'è "Mostra tutti") e la barra di scorrimento di un riquadro
+  // Non un tooltip, la riga della legenda (lì c'è "Mostra tutti") e la barra di scorrimento di un riquadro
   useEffect(() => {
     if (!focus) return;
     // Sulla barra di scorrimento: il clic cade sul riquadro che scorre, fuori dalla sua parte interna
@@ -104,7 +103,7 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
     const timer = window.setTimeout(() => document.addEventListener('click', clear), 0);
     return () => { window.clearTimeout(timer); document.removeEventListener('click', clear); };
   }, [focus]);
-  // Interruttore dell'efficacia: uno per area, lo stesso per Coverage tipi e Coverage meta (spento all'inizio)
+  // Interruttore dell'efficacia: uno per area, per Coverage tipi (spento all'inizio)
   const [effOnly, setEffOnly] = useState<Partial<Record<AreaKey, boolean>>>({});
   // Interruttore Trick Room della Velocità (solo con Trick Room nel team): acceso all'inizio, poi resta com'è stato messo
   // per la sessione, anche cambiando area (la vista si rimonta a ogni area: la scelta sta nella sessione del browser)
@@ -120,8 +119,7 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
     .flatMap(p => (p.subjects ?? []).map(subject => [subject, p.key] as const)));
   const coach = onCoaching ? { keyOf: (subject: string) => subjectKeys.get(subject), go: onCoaching } : undefined;
   const tabs = areaTabs(rating, area, t, lang, { team, analysis, data, open, roomy, formatId, effOnly: !!effOnly[area], trickRoom, guide: openGuide, focus, openFocus, clearFocus: () => setFocus(null), coach, stopThreat: onStopThreat, returned, collapseTeam: onCollapseTeam });
-  // Dove porta una pillola della testata: una minaccia del meta a Coverage meta (la sua colonna accesa, sulle carte il
-  // suo foglio) o, dove il Meta è un'area a sé, alla scheda Meta su di lei; un tipo a Coverage tipi; il resto (Ruoli e
+  // Dove porta una pillola della testata: una minaccia del meta alla scheda Meta su di lei; un tipo a Coverage tipi; il resto (Ruoli e
   // Bonus) da nessuna parte (null)
   const jumpOf = (p: CoachProblem): Jump | null => {
     if (area !== 'defense' && area !== 'strength') return null;
@@ -130,8 +128,6 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
     const side = area === 'defense' ? 'defense' as const : 'offense' as const;
     const tab = (key: string) => tabs.find(x => x.key === key);
     if (isThreat(p)) {
-      const meta = tab('coverageMeta');
-      if (meta) return { key: meta.key, place: meta.label, focus: { kind: 'threat', side, species: subject, open: true } };
       return rating.breakthrough && onArea ? { key: 'meta', area: 'meta', place: t(viewLabelKey('meta')), focus: { kind: 'metaThreat', species: subject, open: true } } : null;
     }
     if (p.category !== 'defense' && p.category !== 'coverage') return null;
@@ -272,7 +268,7 @@ type Jump = { key: string; place: string; focus: KoFocus; area?: AreaKey };
 /**
  * I problemi dell'area nella testata, come pillole in una riga sola: prima quelli che il Coaching sa risolvere, poi i
  * gravi, poi l'ordine delle categorie; quelli che non stanno nel "+N". Senza problemi una pillola verde "Nessun problema".
- * Una pillola porta a quello di cui parla (`jumpOf`: Coverage meta sulla minaccia, Coverage tipi sul tipo); dove non
+ * Una pillola porta a quello di cui parla (`jumpOf`: la scheda Meta sulla minaccia, Coverage tipi sul tipo); dove non
  * porta da nessuna parte (Ruoli e Bonus) apre il Coaching sulla prima proposta che la risolve, se una proposta la
  * risolve; se no mostra solo il tooltip. Il "+N" apre la tendina delle pillole nascoste, ognuna con lo stesso salto.
  * Con almeno un problema, in fondo alla riga il link "Sistemalo nel Coaching" (sul problema più in alto che il Coaching

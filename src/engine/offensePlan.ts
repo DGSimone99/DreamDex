@@ -1,3 +1,4 @@
+import { TURNS } from './teamField';
 import { instantCharge, type FieldCondition, type HitOptions, type Target } from './damage';
 import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
@@ -8,7 +9,6 @@ import type { TeamSet } from './sets';
  * Tera, precisione, danno a fine turno, meteo dei compagni e mosse speciali contano per quello che succede in quei turni.
  * A parte, sui primi due turni, se e in quanti colpi va KO: lo usano i colori delle schede, i tipi scoperti e i core.
  */
-export const PLAN_TURNS = 3;
 const KO_TURNS = 2;
 
 type Boosts = HitOptions['boosts'];
@@ -29,11 +29,11 @@ function averageDamage(turns: number[], limit: number, alive: boolean): number {
  * Il credito di una giocata dal danno di ogni turno: il danno medio per turno (se il KO arriva prima, la media fin lì quando
  * è più alta). Nessuna soglia e nessun premio: un colpo da 49% vale 0,49, uno da 51% 0,51, il KO al primo colpo 1.
  */
-export const planCredit = (...turns: number[]): number => averageDamage(turns, PLAN_TURNS, true);
+export const planCredit = (...turns: number[]): number => averageDamage(turns, TURNS, true);
 /** Se va KO nei primi due turni: il danno medio per turno fino al KO (1 = al primo colpo), 0 se non ci arriva. */
 export const koCredit = (...turns: number[]): number => averageDamage(turns, KO_TURNS, false);
 /** Lo stesso colpo a ogni turno. */
-const repeated = (d: number, turns = PLAN_TURNS): number[] => Array(turns).fill(d);
+const repeated = (d: number, turns = TURNS): number[] => Array(turns).fill(d);
 
 /** Strumento Scelta: una mossa che non è la principale costa un turno in più (uscire e rientrare): il danno x, al massimo 1, vale x / (1 + x). */
 export const afterSwitch = (x: number): number => capped(x) / (1 + capped(x));
@@ -194,8 +194,8 @@ export function planPlays(input: PlanInput): Plays[] {
     const repeat = (mode: Mode, ...turns: number[]): Play => ({ ...worthOf(turns), mode, field: own, move: null, switched: false });
     return targets.map((_, i) => ({
       base: repeat('none', ...repeated(plain[i])),
-      one: better(z && repeat('z', z(i, own), ...repeated(plain[i], PLAN_TURNS - 1)), tera && repeat('tera', ...repeated(tera[i]))),
-      dance: danced && repeat('dance', 0, ...repeated(danced[i], PLAN_TURNS - 1)),
+      one: better(z && repeat('z', z(i, own), ...repeated(plain[i], TURNS - 1)), tera && repeat('tera', ...repeated(tera[i]))),
+      dance: danced && repeat('dance', 0, ...repeated(danced[i], TURNS - 1)),
     }));
   }
 
@@ -209,7 +209,7 @@ export function planPlays(input: PlanInput): Plays[] {
     if (lock && selfKO(lock) && !sacrifice) return out;
     let opening = 0;
     const run = (turn: number, st: State): Worth => {
-      if (turn > PLAN_TURNS) return worthOf(st.dmgs);
+      if (turn > TURNS) return worthOf(st.dmgs);
       const now = field[turn - 1];
       // Chiude il turno: il danno del colpo più quello a fine turno, poi il turno dopo
       const end = (d: number, next: Partial<State> = {}, residual: Residual | null = null): Worth => {

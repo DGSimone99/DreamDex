@@ -328,7 +328,7 @@ const offenseState = (sub: RegExp | null, opts: { collapsed?: boolean; format?: 
     return true;
   },
 });
-const OFFENSE_SUBS: Record<string, RegExp | null> = { general: /^General/, types: /^(Coverage tipi|Type coverage)/, meta: /^(Coverage meta|Meta coverage)/ };
+const OFFENSE_SUBS: Record<string, RegExp | null> = { general: /^General/, types: /^(Coverage tipi|Type coverage)/ };
 const OFFENSE_STATES: Record<string, State> = Object.fromEntries(Object.entries(OFFENSE_SUBS).flatMap(([k, re]) => [
   [`analysis-offense-${k}`, offenseState(re)],
   [`analysis-offense-${k}-collapsed`, offenseState(re, { collapsed: true })],
@@ -456,7 +456,7 @@ for (const [key, n] of [['boost', 0], ['priority', 1], ['control', 2]] as const)
 }
 for (const key of ['boost', 'priority', 'control']) SPEED_STATES[`analysis-speed-guide-${key}-en`] = { ...SPEED_STATES[`analysis-speed-guide-${key}`], lang: 'en' } as State;
 SPEED_STATES['analysis-speed-guide-en'] = { ...SPEED_STATES['analysis-speed-guide'], lang: 'en' } as State;
-const SUBS: Record<string, RegExp | null> = { general: null, sustain: /^(Sostenibilit|Recupero)/, types: /^Coverage tipi/, meta: /^Coverage meta/ };
+const SUBS: Record<string, RegExp | null> = { general: null, types: /^Coverage tipi/ };
 const DEFENSE_STATES: Record<string, State> = {
   ...Object.fromEntries(Object.entries(SUBS).flatMap(([k, re]) => [
     [`analysis-defense-${k}`, defenseState(re)],
@@ -464,7 +464,7 @@ const DEFENSE_STATES: Record<string, State> = {
   ])),
   'analysis-defense-types-nometa': defenseState(SUBS.types, { format: { meta: false } }),
   'analysis-defense-long': defenseState(null, { team: LONG }),
-  // Una pillola di problema toccata nella testata (va dove parla: Coverage meta o tipi, sulle carte col foglio) e il "+N" aperto;
+  // Una pillola di problema toccata nella testata (va a Coverage tipi, sulle carte col foglio) e il "+N" aperto;
   // col team dei nomi lunghi (LONG), che in Difesa ha due problemi (SIX nessuno)
   'analysis-defense-chip': { hash: hash(LONG), run: async (p: Page) => {
     const ok = await defenseState(null, { team: LONG }).run!(p);
@@ -557,22 +557,7 @@ const DEFENSE_STATES: Record<string, State> = {
   // Coverage tipi con le note del meteo (Pelipper porta la pioggia), Coverage tipi e meta in inglese: sotto la tabella resta una riga
   'analysis-defense-types-rain': defenseState(SUBS.types, { team: RAIN }),
   'analysis-defense-types-en': { ...defenseState(/^Type coverage/), lang: 'en' },
-  'analysis-defense-meta-en': { ...defenseState(/^Meta coverage/), lang: 'en' },
   // La guida della Difesa aperta dal "?" di Generale (Come funziona)
-  'analysis-defense-guide-meta': { hash: hash(SIX), run: async p => {
-    const ok = await defenseState(SUBS.meta).run!(p);
-    if (ok !== true) return ok;
-    if (!await clickText(p, 'button.area-help', /./)) return 'no guide button';
-    await wait(400);
-    return true;
-  } },
-  'analysis-defense-guide-sus': { hash: hash(SIX), run: async p => {
-    const ok = await defenseState(SUBS.sustain).run!(p);
-    if (ok !== true) return ok;
-    if (!await clickText(p, 'button.area-help', /./)) return 'no guide button';
-    await wait(400);
-    return true;
-  } },
   'analysis-defense-guide-types': { hash: hash(SIX), run: async p => {
     const ok = await defenseState(SUBS.types).run!(p);
     if (ok !== true) return ok;
@@ -2032,7 +2017,6 @@ const RARE_STATES: Record<string, State> = {
   // Analisi con altri team: Coverage tipi dell'Offesa coi tipi che nessuno colpisce (team di soli draghi), Recupero col
   // recupero dimezzato di chi regge poco (Salamence e Dragonite con Roost)
   'analysis-offense-types-lone': { ...offenseState(OFFENSE_SUBS.types), hash: hash(LONE) },
-  'analysis-defense-sustain-lone': defenseState(SUBS.sustain, { team: LONE }),
   // Meta, la scheda di un Pokémon: il primo che nessuno regge o manda KO (team di soli draghi), il primo con un compagno
   // fuori dai 40 (senza link)
   'meta-nobody': { hash: hash(LONE), run: async p => metaCardWith(p, '.mvs-none') },

@@ -21,7 +21,7 @@ export function PedanaBack({ beam = false }: { beam?: boolean }) {
  * (la parte alta apre la scheda del Pokémon), l'etichetta, le icone dei tipi, poi il contenuto della scheda (barre, righe).
  */
 export function PedanaCard({ className, types, name, species, item, size = 80, openLabel, onOpen, disabled, openRef, tag, children }: {
-  /** Le classi dopo `og-card pedana-face` (es. "wall", "cm-card ok"). */
+  /** Le classi dopo `og-card pedana-face` (es. "wall"). */
   className?: string;
   types: readonly string[];
   name: string;

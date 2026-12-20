@@ -18,7 +18,7 @@ const six = [...['Great Tusk', 'Gholdengo', 'Toxapex', 'Corviknight'].map(n => m
 const data = { ...fixtureData, formatId: DEFAULT_FORMAT.formatId };
 const rating = rateTeam(six, data, 'it')!;
 const before = areaSnapshot(rating);
-const coachingOf = (problems: CoachProblem[]): Coaching => ({ verdict: 'x', teamType: null, strengths: [], threatFixes: {}, problems });
+const coachingOf = (problems: CoachProblem[]): Coaching => ({ verdict: 'x', teamType: null, strengths: [], problems });
 const swap = (species: string, index: number, gain: number): CoachFix => ({
   kind: 'swap', species, set: mostCommonSet(fixtureStats, species) ?? emptySet(species), index, member: six[index].species, gain, solves: [], reduces: [], after: before,
 });

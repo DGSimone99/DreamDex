@@ -1,6 +1,5 @@
 import { usesMeta } from './analysis';
 import type { EngineData } from './data';
-import { metaIsSeparate } from './formatRules';
 import { attacksOf } from './dex';
 import { mostCommonSet, type TeamSet } from './sets';
 import { topThreats, usageOf, type StatsData } from './stats';
@@ -28,13 +27,12 @@ const threatsCache = new Map<string, { set: TeamSet; weight: number }[]>();
 /** Le minacce del meta per la Coverage difensiva: i Pokémon comuni del formato (threatCount) con almeno una mossa d'attacco, pesati per uso. */
 export function metaThreats(data: EngineData): { set: TeamSet; weight: number }[] {
   if (!usesMeta(data)) return [];
-  // Col Meta a sé (singolo) il set parte dalle mosse più usate: i muri restano muri (sets.ts mostCommonSet)
-  const movesFirst = metaIsSeparate(data);
-  const key = `${data.formatId ?? 'ou'}|${movesFirst}`;
+  const key = data.formatId ?? 'ou';
   const cachedThreats = threatsCache.get(key);
   if (cachedThreats) return cachedThreats;
   const sets = topThreats(data.stats, threatCount(data.stats), [])
-    .map(name => mostCommonSet(data.stats, name, movesFirst))
+    // Il set parte dalle mosse più usate: i muri restano muri (sets.ts mostCommonSet)
+    .map(name => mostCommonSet(data.stats, name, true))
     .filter((set): set is TeamSet => !!set && damaging(set) > 0);
   const total = sets.reduce((acc, set) => acc + usageOf(data.stats, set.species), 0);
   const threats = sets.map(set => ({ set, weight: total ? usageOf(data.stats, set.species) / total : 1 / sets.length }));

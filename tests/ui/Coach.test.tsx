@@ -205,7 +205,7 @@ describe('scheda Coaching', () => {
   });
 
   it('Applica il piano: fa tutti i passi insieme (stessi set di Applica), un solo Annulla riporta il team di prima', async () => {
-    const user = await openCoaching(six);
+    const user = await openCoaching(trio);
     const strip = await waitFor(() => { const el = analysis().querySelector<HTMLElement>('nav.coach-plan'); expect(el).not.toBeNull(); return el!; }, { timeout: 10000 });
     const steps = [...strip.querySelectorAll<HTMLButtonElement>('button.coach-plan-step')].map(b => b.getAttribute('aria-label')!);
     expect(steps.length).toBeGreaterThanOrEqual(2);
@@ -255,7 +255,7 @@ describe('CoachingView', () => {
   const rating = rateTeam(six, data, 'it')!;
   const before = areaSnapshot(rating);
   const noop = { onFix: () => {}, onMoveFix: () => {}, onApplyFix: () => {}, onApplyMove: () => {} };
-  const coachingOf = (problems: CoachProblem[], over: Partial<Coaching> = {}): Coaching => ({ verdict: 'x', teamType: null, strengths: [], threatFixes: {}, problems, ...over });
+  const coachingOf = (problems: CoachProblem[], over: Partial<Coaching> = {}): Coaching => ({ verdict: 'x', teamType: null, strengths: [], problems, ...over });
   const fire: CoachProblem = { severity: 'serious', category: 'defense', text: 'Scoperto in difesa contro Fire: nessuno regge bene i suoi colpi',
     fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
   const zapdos: CoachProblem = { severity: 'minor', category: 'meta', text: 'Senza check in difesa contro Zapdos', fixes: [], key: 'meta:Zapdos', subjects: ['Zapdos'] };

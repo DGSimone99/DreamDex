@@ -80,7 +80,7 @@ describe('le forbici accanto ai numeri dei tooltip', () => {
     }
   });
 
-  it('Difesa: forbici dei colpi di tipo e delle minacce, null senza colpo (immune)', () => {
+  it('Difesa: forbici dei colpi di tipo, null senza colpo (immune)', () => {
     const d = teamDefense([lando, gholdengo], fixtureData);
     for (const member of d.typed) member.cells.forEach((c, k) => {
       const r = member.ranges[k];
@@ -92,12 +92,5 @@ describe('le forbici accanto ai numeri dei tooltip', () => {
     expect(d.typed[0].cells[k].pct).toBe(0);
     expect(d.typed[0].ranges[k].physicalRange).toBeNull();
     expect(d.typed[0].ranges[k].specialRange).toBeNull();
-    for (const row of d.coverageMeta!.rows) {
-      for (const h of row.heldBy) ordered(h.range);
-      for (const h of row.hits ?? []) {
-        ordered(h.range);
-        if (h.range) brackets(h.range, h.pct);
-      }
-    }
   });
 });

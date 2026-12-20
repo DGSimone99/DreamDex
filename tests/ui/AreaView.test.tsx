@@ -19,14 +19,12 @@ const team = [
 const analysis = analyzeTeam(team, fixtureData);
 const withMeta = () => rateTeam(team, fixtureData, 'it')!;
 const noMeta = () => rateTeam(team, { ...fixtureData, ignoreMeta: true }, 'it')!;
-/** Il meta dentro Offesa e Difesa (Coverage meta): solo dove il Meta non è un'area a sé, cioè in doppio. */
-const metaInside = () => rateTeam(team, { ...fixtureData, formatId: 'natdexdoubles' }, 'it')!;
 const tabs = () => screen.getAllByRole('tab').map(tab => tab.textContent!.trim());
 
 describe('vista di un\'area sulla pagina', () => {
-  it.skip('Difesa: sottostatistiche calcolate, Generale aperta di default', () => {
-    renderIt(<AreaView rating={metaInside()} area="defense" team={team} analysis={analysis} problems={[]} />);
-    expect(tabs()).toEqual(expect.arrayContaining(['Recupero', 'Coverage tipi', 'Coverage meta']));
+  it('Difesa: sottostatistiche calcolate, Generale aperta di default', () => {
+    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} />);
+    expect(tabs()).toEqual(['Generale', 'Coverage tipi']);
     expect(tabs()).not.toContain('Robustezza');
     expect(screen.getByRole('tab', { name: /^Generale/ })).toHaveAttribute('aria-selected', 'true');
   });
@@ -287,7 +285,7 @@ describe('problemi delle aree', () => {
 });
 
 describe('dai problemi delle aree a dove si sistemano', () => {
-  const threatOf = () => metaInside().defense.coverageMeta!.rows.at(-1)!.species;
+  const threatOf = () => withMeta().breakthrough!.rows.at(-1)!.species;
   const metaProblem = (species: string): CoachProblem =>
     ({ severity: 'minor', category: 'meta', text: `Senza check contro ${species}`, fixes: [], key: `meta:${species}`, subjects: [species] });
   const fireProblem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
@@ -321,28 +319,6 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     expect(onCoaching).toHaveBeenLastCalledWith(undefined);
   });
 
-  // In doppio (meta dentro Offesa e Difesa); col Meta a sé la pillola porta alla scheda Meta ("problemi delle aree")
-  it.skip('una minaccia nella testata porta a Coverage meta con la minaccia accesa (prima colonna), non al Coaching', async () => {
-    const user = userEvent.setup();
-    const onCoaching = vi.fn();
-    for (const area of ['defense'] as const) {
-      const species = threatOf();
-      const problem = metaProblem(species);
-      const { unmount } = renderIt(<AreaView rating={metaInside()} area={area} team={team} analysis={analysis} problems={[problem]} advice={adviceFor(problem.key)} onCoaching={onCoaching} />);
-      const chip = within(screen.getByRole('list', { name: /^Problemi in / })).getByRole('button', { name: new RegExp(species) });
-      expect(chip).toHaveAccessibleDescription(`${problem.text} · Vai a Coverage meta`);
-      await user.click(chip);
-      expect(screen.getByRole('tab', { name: /^Coverage meta/ })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByText(`Evidenziato: ${species}`)).toBeInTheDocument();
-      // La minaccia è la prima colonna, accesa
-      const table = screen.getByRole('table');
-      expect(table.querySelector('thead th[scope="col"][aria-label]')).toHaveAttribute('aria-label', species);
-      expect(table.querySelectorAll('td.kf-hit').length).toBeGreaterThan(0);
-      expect(onCoaching).not.toHaveBeenCalled();
-      unmount();
-    }
-  });
-
   it('un tipo nella testata porta a Coverage tipi con la colonna del tipo accesa', async () => {
     const user = userEvent.setup();
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem]} onCoaching={() => {}} />);
@@ -355,14 +331,14 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     expect(screen.queryByText(/^Evidenziato: (Fuoco|Fire)$/)).toBeNull();
   });
 
-  it.skip('il "+N" apre la tendina delle pillole nascoste: ognuna porta dove porta la sua pillola; Esc la chiude', async () => {
+  it('il "+N" apre la tendina delle pillole nascoste: ognuna porta dove porta la sua pillola; Esc la chiude', async () => {
     const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 200 : 0; });
     const scroll = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 100 * this.children.length : 0; });
     try {
       const user = userEvent.setup();
-      const species = threatOf();
       const water: CoachProblem = { ...fireProblem, key: 'defense:Water', text: 'Nessuno regge Acqua', subjects: ['Water'] };
-      renderIt(<AreaView rating={metaInside()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, metaProblem(species)]} onCoaching={() => {}} />);
+      const grass: CoachProblem = { ...fireProblem, key: 'defense:Grass', text: 'Nessuno regge Erba', subjects: ['Grass'] };
+      renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, grass]} onCoaching={() => {}} />);
       const more = screen.getByRole('button', { name: /^Altri 2 problemi:/ });
       expect(more).toHaveAttribute('aria-expanded', 'false');
       await user.click(more);
@@ -374,10 +350,10 @@ describe('dai problemi delle aree a dove si sistemano', () => {
       expect(screen.queryByRole('menu')).toBeNull();
       expect(more).toHaveFocus();
       await user.click(more);
-      await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: new RegExp(`${species}.*Vai a Coverage meta`) }));
+      await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Erba.*Vai a Coverage tipi/ }));
       expect(screen.queryByRole('menu')).toBeNull();
-      expect(screen.getByRole('tab', { name: /^Coverage meta/ })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByText(`Evidenziato: ${species}`)).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Coverage tipi/ })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText(/^Evidenziato: (Erba|Grass)$/)).toBeInTheDocument();
     } finally {
       width.mockRestore();
       scroll.mockRestore();
@@ -390,20 +366,6 @@ describe('dai problemi ai fogli, sulle carte', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: ['(max-width: 1099px)'].includes(query), media: query, addEventListener() {}, removeEventListener() {} }));
   });
   afterEach(() => vi.unstubAllGlobals());
-
-  it.skip('la pillola di una minaccia apre Coverage meta col foglio della minaccia; nel foglio "Sistemalo nel Coaching" sul problema', async () => {
-    const user = userEvent.setup();
-    const onCoaching = vi.fn();
-    const rating = metaInside();
-    const species = rating.defense.coverageMeta!.rows.at(-1)!.species;
-    const problem: CoachProblem = { severity: 'minor', category: 'meta', text: `Senza check contro ${species}`, fixes: [], key: `meta:${species}`, subjects: [species] };
-    renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[problem]} onCoaching={onCoaching} />);
-    await user.click(within(screen.getByRole('list', { name: 'Problemi in Difesa' })).getByRole('button', { name: new RegExp(species) }));
-    const sheet = await screen.findByRole('dialog', { name: species });
-    await user.click(within(sheet).getByRole('button', { name: 'Sistemalo nel Coaching' }));
-    expect(onCoaching).toHaveBeenLastCalledWith(problem.key);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
 
   it('il foglio di un tipo che non è un problema non ha il link; quello di un tipo scoperto sì', async () => {
     const user = userEvent.setup();

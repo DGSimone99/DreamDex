@@ -14,8 +14,6 @@ const team = [
   { ...emptySet('Gholdengo'), ability: 'Good as Gold', moves: ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover'], evs: { spa: 252, spe: 252 } },
 ];
 const analysis = analyzeTeam(team, fixtureData);
-/** Il meta dentro Offesa e Difesa (barra Meta, Coverage meta): solo dove il Meta non è un'area a sé, cioè in doppio. */
-const metaInside = { ...fixtureData, formatId: 'natdexdoubles' as const };
 const view = (area: 'strength' | 'defense' | 'speed' = 'strength', data = fixtureData) => renderIt(<AreaView rating={rateTeam(team, data, 'it')!} area={area} team={team} analysis={analysis} problems={[]} />);
 
 // Telefono e tablet piccolo (fino a 767 px): niente da scorrere di lato
@@ -39,24 +37,24 @@ describe('Offesa sullo schermo stretto', () => {
     expect(screen.queryByRole('tab', { name: /^Coverage meta/ })).toBeNull();
   });
 
-  it.skip('Generale a carte: in cima la riga del team, poi una carta per membro (+N, nome, barre Tipi e Meta); la carta apre il foglio', async () => {
+  it('Generale a carte: in cima la riga del team, poi una carta per membro (+N, nome, barra Tipi); la carta apre il foglio', async () => {
     const user = userEvent.setup();
-    view('strength', metaInside);
+    view('strength');
     const hero = screen.getByRole('region', { name: 'Team Coverage' });
-    expect([...hero.querySelectorAll('.og-card-label')].map(x => x.textContent)).toEqual(['Tipi', 'Meta']);
+    expect([...hero.querySelectorAll('.og-card-label')].map(x => x.textContent)).toEqual(['Tipi']);
     const cards = document.querySelectorAll('.og-cards > .og-card');
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector('.og-card-name')).toHaveTextContent('Great Tusk');
     expect(cards[0].querySelector('.og-share-num')).toHaveTextContent(/^\+\d+$/);
-    expect([...cards[0].querySelectorAll('.og-card-label')].map(x => x.textContent)).toEqual(['Tipi', 'Meta']);
+    expect([...cards[0].querySelectorAll('.og-card-label')].map(x => x.textContent)).toEqual(['Tipi']);
     // La parte alta della carta apre il foglio col dettaglio: le barre e le mosse; Esc lo chiude
     await user.click(screen.getByRole('button', { name: 'Dettagli di Great Tusk' }));
     const sheet = screen.getByRole('dialog', { name: 'Great Tusk' });
     expect(sheet).toHaveTextContent(/Porta \+\d+ all'Offesa del team/);
-    expect([...sheet.querySelectorAll('h4')].map(h => h.textContent)).toEqual(['Coverage tipi', 'Coverage meta']);
-    expect(sheet.querySelectorAll('.mcs').length).toBe(2);
+    expect([...sheet.querySelectorAll('h4')].map(h => h.textContent)).toEqual(['Coverage tipi']);
+    expect(sheet.querySelectorAll('.mcs').length).toBe(1);
     // Sopra le pillole delle mosse cosa conta il numero
-    expect([...sheet.querySelectorAll('.og-sheet-cap')].map(x => x.textContent)).toEqual(Array(2).fill('Ogni mossa: quanti ne manda KO in due colpi'));
+    expect([...sheet.querySelectorAll('.og-sheet-cap')].map(x => x.textContent)).toEqual(['Ogni mossa: quanti ne manda KO in due colpi']);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Great Tusk' })).toBeNull();
   });
@@ -75,67 +73,20 @@ describe('Offesa sullo schermo stretto', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it.skip('Coverage meta a carte: le minacce con la barra dei membri, "Altre N" ne aggiunge; una carta apre il foglio', async () => {
+  it('Difesa a carte come in Offesa: Generale e tessere dei tipi', async () => {
     const user = userEvent.setup();
-    view('strength', metaInside);
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    const list = screen.getByRole('list', { name: 'Coverage meta' });
-    // Telefono: "Solo superefficaci" in cima al pannello come in Coverage tipi, una volta sola; niente scelta dell'ordine
-    const effSwitch = screen.getByRole('switch', { name: 'Solo superefficaci' });
-    expect(effSwitch.closest('.area-panel > .panel-switch')).not.toBeNull();
-    expect(screen.queryByRole('group', { name: 'Ordine' })).toBeNull();
-    await user.click(effSwitch);
-    expect(screen.getByRole('switch', { name: 'Solo superefficaci' })).toHaveAttribute('aria-checked', 'true');
-    await user.click(screen.getByRole('switch', { name: 'Solo superefficaci' }));
-    const cards = list.querySelectorAll('.cm-card');
-    expect(cards.length).toBeGreaterThan(0);
-    expect(cards.length).toBeLessThanOrEqual(12);
-    expect(cards[0].querySelector('.og-card-tag')).toHaveTextContent(/^#\d+$/);
-    expect(screen.getByRole('region', { name: 'Team Coverage' })).toHaveTextContent(/minacce coperte/);
-    // Perché le minacce dell'Offesa sono meno dei 40 più usati: una per coppia di tipi
-    expect(screen.getByRole('region', { name: 'Team Coverage' })).toHaveTextContent('Dei 40 più usati, uno per coppia di tipi');
-    const more = screen.queryByRole('button', { name: /^Altre \d+ minacce/ });
-    if (more) { await user.click(more); expect(list.querySelectorAll('.cm-card').length).toBeGreaterThan(12); }
-    const name = cards[0].querySelector('.og-card-name')!.textContent!;
-    await user.click(within(list).getByRole('button', { name: `Dettagli di ${name}` }));
-    const sheet = screen.getByRole('dialog', { name });
-    expect(sheet.querySelectorAll('.cm-sheet-row')).toHaveLength(2);
-    // In fondo alla legenda del foglio cosa vuol dire ×2
-    expect(sheet.querySelector('.ct-sheet-legend')).toHaveTextContent('×2 superefficace');
-  });
-
-  it.skip('Difesa a carte come in Offesa: Generale, tessere dei tipi, carte delle minacce col foglio; Recupero col team in cima e un membro per riga', async () => {
-    const user = userEvent.setup();
-    view('defense', metaInside);
+    view('defense');
     expect(screen.getByRole('region', { name: 'Team Coverage' })).toBeInTheDocument();
     const cards = document.querySelectorAll('.og-cards > .og-card');
     expect(cards).toHaveLength(2);
-    expect([...cards[0].querySelectorAll('.og-card-label')].map(x => x.textContent)).toEqual(['Tipi', 'Meta']);
+    expect([...cards[0].querySelectorAll('.og-card-label')].map(x => x.textContent)).toEqual(['Tipi']);
     await user.click(screen.getByRole('button', { name: 'Dettagli di Great Tusk' }));
     expect(screen.getByRole('dialog', { name: 'Great Tusk' })).toHaveTextContent(/Difesa del team/);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('tab', { name: /^Coverage tipi/ }));
     expect(screen.getByRole('list', { name: 'Coverage tipi' }).querySelectorAll('.ct-tile')).toHaveLength(18);
     expect(screen.getByRole('region', { name: 'Team Coverage' })).toHaveTextContent(/tipi retti dal team/);
-    await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-    const list = screen.getByRole('list', { name: 'Coverage meta' });
-    expect(list.querySelectorAll('.cm-card').length).toBeGreaterThan(0);
-    // Quali sono le minacce del conto "/40": dei 40 più usati, quelle che attaccano
-    expect(screen.getByRole('region', { name: 'Team Coverage' })).toHaveTextContent("Dei 40 più usati, quelli con una mossa d'attacco");
-    // La legenda delle barre ha le quattro fasce della Difesa
-    expect(document.querySelector('.cards-legend-keys')).toHaveTextContent('4HKO+3HKO2HKOOHKO');
-    const name = list.querySelector('.og-card-name')!.textContent!;
-    await user.click(within(list).getByRole('button', { name: `Dettagli di ${name}` }));
-    expect(screen.getByRole('dialog', { name }).querySelectorAll('.cm-sheet-row')).toHaveLength(2);
-    expect(screen.getByRole('dialog', { name }).querySelector('.ct-sheet-legend')).toHaveTextContent('×2 debole×½ resiste0 immune');
-    await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('tab', { name: /^Recupero/ }));
-    // Recupero: la risposta del team in cima, poi un membro per riga con solo le fonti vere
-    expect(screen.getByRole('region', { name: 'Recupero del team' })).toHaveTextContent(/\/2 membri si curano/);
-    const sus = document.querySelectorAll('.sus-cards > .sus-card');
-    expect(sus).toHaveLength(2);
-    expect(sus[0].querySelector('.sus-card-name')).toHaveTextContent('Great Tusk');
-    expect(sus[0].querySelector('.sus-card-net')).toHaveTextContent(/Netto/);
+    expect(document.querySelector('.ct-tile')).not.toBeNull();
   });
 
   it('Velocità a carte: la riga del team con la legenda a parole, una carta per membro (Vel, % del meta superato) che apre i rivali; Distortozona spenta se nessuno la usa', async () => {
@@ -219,26 +170,5 @@ describe('Meta sullo schermo stretto', () => {
     const name = rows[rows.length - 1].species;
     metaView({ kind: 'metaThreat', species: name, open: true });
     expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
-  });
-});
-
-// Tablet (600–1099 px, sempre a carte): in Coverage meta "Solo superefficaci" sta in cima al pannello come in Coverage tipi
-describe('Coverage meta sul tablet', () => {
-  beforeEach(() => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 1099px)', media: query, addEventListener() {}, removeEventListener() {} }));
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it.skip('Offesa e Difesa: l\'interruttore una volta sola, in cima al pannello (come Coverage tipi), niente Ordine', async () => {
-    const user = userEvent.setup();
-    for (const area of ['strength', 'defense'] as const) {
-      const { unmount } = view(area, metaInside);
-      await user.click(screen.getByRole('tab', { name: /^Coverage meta/ }));
-      const effSwitch = screen.getByRole('switch', { name: area === 'strength' ? 'Solo superefficaci' : /^Solo/ });
-      expect(effSwitch.closest('.area-panel > .panel-switch')).not.toBeNull();
-      expect(screen.getAllByRole('switch', { name: area === 'strength' ? 'Solo superefficaci' : /^Solo/ })).toHaveLength(1);
-      expect(screen.queryByRole('group', { name: 'Ordine' })).toBeNull();
-      unmount();
-    }
   });
 });

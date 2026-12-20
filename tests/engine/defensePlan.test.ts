@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { holdPlay, type HoldInput } from '../../src/engine/defensePlan';
+import { TURNS } from '../../src/engine/teamField';
+
+/** Un membro che prende sempre lo stesso colpo, senza cure né danze. */
+const member = (damage: number, { heal = 0, tick = 0, ...extra }: Partial<HoldInput> & { heal?: number; tick?: number } = {}): HoldInput => ({
+  turns: Array.from({ length: TURNS }, () => ({ field: [], heal, tick })), hasDance: false, hit: () => damage, berry: 0, ...extra,
+});
+
+describe('holdPlay: la vita che resta in media nei tre turni della Difesa', () => {
+  it('senza cure: la media della vita a fine turno, 0 da KO', () => {
+    expect(TURNS).toBe(3);
+    expect(holdPlay(member(1))).toEqual({ credit: 0, ko: 1 });
+    expect(holdPlay(member(0))).toEqual({ credit: 1, ko: 4 });
+    expect(holdPlay(member(0.2)).credit).toBeCloseTo((0.8 + 0.6 + 0.4) / 3, 9);
+    expect(holdPlay(member(0.4)).credit).toBeCloseTo((0.6 + 0.2) / 3, 9);
+    expect(holdPlay(member(0.5)).credit).toBeCloseTo(0.5 / 3, 9);
+    expect([0.2, 0.4, 0.5, 1].map(d => holdPlay(member(d)).ko)).toEqual([4, 3, 2, 1]);
+  });
+
+  it('la mossa di cura si usa una volta, prima del terzo colpo: chi cade in due colpi non si salva', () => {
+    const heal = 0.5;
+    // 0,6 → 0,2 + 0,5 = 0,7 → 0,3
+    expect(holdPlay(member(0.4, { heal })).credit).toBeCloseTo((0.6 + 0.7 + 0.3) / 3, 9);
+    expect(holdPlay(member(0.5, { heal })).credit).toBeCloseTo(0.5 / 3, 9);
+    // La fascia è quella senza cure
+    expect(holdPlay(member(0.4, { heal })).ko).toBe(3);
+  });
+
+  it('cure e perdite a fine turno, mai sopra i PS pieni', () => {
+    expect(holdPlay(member(0.2, { tick: 0.1 })).credit).toBeCloseTo((0.9 + 0.8 + 0.7) / 3, 9);
+    expect(holdPlay(member(0, { tick: 0.1 })).credit).toBe(1);
+    expect(holdPlay(member(0.2, { tick: -0.1 })).credit).toBeCloseTo((0.7 + 0.4 + 0.1) / 3, 9);
+  });
+
+  it('la bacca una volta sola, sotto metà PS', () => {
+    // 0,6 → 0,2 + 0,25 = 0,45 → 0,05
+    expect(holdPlay(member(0.4, { berry: 0.25 })).credit).toBeCloseTo((0.6 + 0.45 + 0.05) / 3, 9);
+  });
+
+  it('la danza si usa solo quando conviene, al posto della cura', () => {
+    const hit: HoldInput['hit'] = (_, dances) => 0.4 / (1 + dances);
+    expect(holdPlay(member(0.4, { hit, hasDance: true })).credit).toBeCloseTo((0.6 + 0.4 + (0.4 - 0.4 / 3)) / 3, 9);
+  });
+
+  it('PS pieni e primo turno arrivano al colpo (Multiscale, Palloncino)', () => {
+    const seen: string[] = [];
+    holdPlay(member(0.2, { hit: (_, dances, full, first) => { seen.push(`${dances}${full}${first}`); return 0.2; } }));
+    expect(seen).toEqual(['0truetrue', '0falsefalse', '0falsefalse']);
+  });
+});

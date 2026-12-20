@@ -14,7 +14,7 @@ Try it at **[dreamdex.dev](https://dreamdex.dev)**. It runs in the browser and n
 ## What it does
 
 - Ranks the candidates for your team and gives the reasons behind each one: the weaknesses it fixes, the meta threats it checks and what the team loses by taking it.
-- Grades the team out of 100, from S to D, across Offense, Defense, Speed and Roles, with bonuses and penalties you can open one by one.
+- Grades the team out of 100, from S to D, across Offense, Defense, Speed, Meta and Roles, with bonuses and penalties you can open one by one.
 - Coaching proposes swaps and set changes that raise the grade and shows the new grade before you apply them.
 - Fill team builds complete teams around the Pokémon you already have, by team type (from Hyper Offense to Stall) or condition (rain, sun, sand, snow, Trick Room), and can load real tournament teams.
 - The set editor has Smogon presets, EVs, natures, Tera and moves, plus a matchup tester against the meta.

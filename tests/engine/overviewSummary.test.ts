@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { findProblems, HELD_LEVEL, holdSeverity } from '../../src/engine/coach';
+import { findProblems, unheldType } from '../../src/engine/coach';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { summarizeTeam } from '../../src/engine/overviewSummary';
-import { rateTeam, ratingThreats } from '../../src/engine/rating';
+import { rateTeam } from '../../src/engine/rating';
 import { LEVEL_KEYS } from '../../src/engine/roleLevels';
 import { mostCommonSet } from '../../src/engine/sets';
 import { poolMedian, speedPool } from '../../src/engine/speed';
@@ -19,16 +19,16 @@ const build = (data = fixtureData) => {
 };
 
 describe('summarizeTeam', () => {
-  it('sei tessere nell ordine', () => {
-    expect(build().tiles.map(t => t.key)).toEqual(['defense', 'strength', 'roles', 'speed', 'meta', 'bonusMalus']);
+  it('cinque tessere nell ordine', () => {
+    expect(build().tiles.map(t => t.key)).toEqual(['defense', 'strength', 'roles', 'speed', 'bonusMalus']);
   });
 
   it('Difesa: retti/18 e tipi da sistemare, dalla Coverage tipi della Difesa come il coach', () => {
     const { rating, tile, problems } = build();
     const rows = rating.defense.coverageTypes.rows;
     expect(rows).toHaveLength(18);
-    const exposed = rows.filter(r => holdSeverity(rating, r.type) !== null);
-    // Questo team regge tutti i tipi dal livello HELD_LEVEL: 18/18
+    const exposed = rows.filter(r => unheldType(rating, r.type));
+    // Questo team non ha tipi scoperti: 18/18
     expect(tile('defense').value).toBe(`${18 - exposed.length}/18`);
     expect(exposed).toEqual([]);
     expect(tile('defense').value).toBe('18/18');
@@ -39,17 +39,16 @@ describe('summarizeTeam', () => {
     expect(tile('defense').status).toBe(serious ? 'bad' : exposed.length ? 'mid' : 'good');
   });
 
-  it('Difesa con dei tipi scoperti: mancano i gravi (nessuno regge) e i minori (sotto HELD_LEVEL), tessera rossa', () => {
+  it('Difesa con dei tipi scoperti: mancano quelli, tessera rossa', () => {
     const two = team.slice(0, 2);
     const analysis = analyzeTeam(two, fixtureData);
     const rating = rateTeam(two, fixtureData)!;
     const problems = findProblems(two, DEFAULT_FORMAT, fixtureData, analysis, [], 'it');
     const defense = summarizeTeam(analysis, rating, problems, fixtureData).find(t => t.key === 'defense')!;
-    const { rows, weak } = rating.defense.coverageTypes;
-    const exposed = rows.filter(r => weak.includes(r.type) || r.level < HELD_LEVEL).map(r => r.type);
+    const { weak } = rating.defense.coverageTypes;
     expect(weak.length).toBeGreaterThan(0);
-    expect(defense.value).toBe(`${18 - exposed.length}/18`);
-    expect(defense.missing).toEqual(exposed.map(type => ({ kind: 'type', type })));
+    expect(defense.value).toBe(`${18 - weak.length}/18`);
+    expect(defense.missing).toEqual(weak.map(type => ({ kind: 'type', type })));
     expect(defense.status).toBe('bad');
   });
 
@@ -86,22 +85,6 @@ describe('summarizeTeam', () => {
     expect(s.speed!.median).toBe(poolMedian(fixtureData));
     const v = rating.speed.value;
     expect(s.status).toBe(v >= 70 ? 'good' : v >= 50 ? 'mid' : 'bad');
-  });
-
-  it('Meta: rette/considerate e specie che nessuno regge, dalla Coverage meta della Difesa', () => {
-    const { rating, tile } = build();
-    const t = ratingThreats(rating, fixtureData);
-    expect(t.map(x => x.name)).toEqual(rating.defense.coverageMeta!.rows.map(r => r.species));
-    expect(t.length).toBeGreaterThan(0);
-    expect(tile('meta').value).toBe(`${t.filter(x => x.handledBy.length).length}/${t.length}`);
-    expect(tile('meta').missing).toEqual(t.filter(x => !x.handledBy.length).map(x => ({ kind: 'mon', species: x.name })));
-    const score = rating.defense.coverageMeta!.value;
-    expect(tile('meta').status).toBe(score >= 70 ? 'good' : score >= 50 ? 'mid' : 'bad');
-  });
-
-  it('Meta non disponibile senza meta', () => {
-    const meta = build({ ...fixtureData, ignoreMeta: true }).tile('meta');
-    expect(meta).toMatchObject({ value: '—', status: 'mid', unavailable: true, missing: [] });
   });
 
   it('Bonus/Malus: netto con segno e al massimo 2 voci per punti assoluti', () => {

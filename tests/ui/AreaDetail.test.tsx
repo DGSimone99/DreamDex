@@ -106,11 +106,11 @@ async function openDefense(lang: 'it' | 'en') {
 }
 
 describe('dettaglio della Difesa a schede', () => {
-  // Nel singolo col meta la Difesa ha tipi e Recupero (il meta è la scheda Meta); Coverage meta in doppio: DefenseTabs.test.tsx
-  it('tre schede col loro valore; Generale con le sottostatistiche e Fisica, Speciale, Recupero di ogni membro', async () => {
+  // Nel singolo col meta la Difesa ha solo i tipi (il meta è la scheda Meta); Coverage meta in doppio: DefenseTabs.test.tsx
+  it('due schede col loro valore; Generale con Tipi e Difesa di ogni membro', async () => {
     const { dialog } = await openDefense('it');
     const tabs = within(dialog).getAllByRole('tab');
-    expect(tabs.map(tab => tab.textContent)).toEqual(['Generale', 'Coverage tipi', 'Recupero']);
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Generale', 'Coverage tipi']);
     for (const tab of tabs) expect(tab).toHaveAccessibleDescription(/^\d+$/);
     const panel = within(dialog).getByRole('tabpanel');
     expect(panel.querySelectorAll('.def-tile')).toHaveLength(0);
@@ -135,38 +135,14 @@ describe('dettaglio della Difesa a schede', () => {
     expect(totals[1]).toBeEmptyDOMElement();
   });
 
-  it('Coverage tipi: il "?" apre la pagina comune "Come funziona" (bersagli, colpo, quanto vale, quanti lo reggono); la Recupero ha la sua pagina col suo peso', async () => {
+  it('Coverage tipi: il "?" apre la pagina comune "Come funziona" (bersagli, colpo, quanto vale, quanti lo reggono)', async () => {
     const { user, dialog } = await openDefense('it');
     await user.click(within(dialog).getByRole('tab', { name: /^Coverage tipi/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Come funziona Coverage tipi' }));
     const guideDialog = screen.getAllByRole('dialog').at(-1)!;
-    expect(within(guideDialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Come funziona', 'Recupero']);
-    const guide = within(guideDialog).getByRole('tabpanel');
-    for (const text of ['Un attaccante forte di ognuno dei 18 tipi', 'meno di un terzo dei PS', '1° membro', '70%', 'vale 70, due 90, tre 100']) expect(guide).toHaveTextContent(text);
+    const guide = guideDialog;
+    for (const text of ['Un attaccante forte di ognuno dei 18 tipi', 'un colpo a turno per tre turni', '1° membro', '70%', 'i primi due insieme 90%']) expect(guide).toHaveTextContent(text);
     expect(within(guide).getByRole('button', { name: "Gli attaccanti dei 18 tipi" })).toBeInTheDocument();
-    await user.click(within(guideDialog).getByRole('tab', { name: 'Recupero' }));
-    expect(within(guideDialog).getByRole('tabpanel')).toHaveTextContent('Conta per il 20% del voto della Difesa');
-  });
-
-  it('Recupero: recupero, Stealth Rock e strumenti per membro', async () => {
-    const { user, dialog } = await openDefense('it');
-    await user.click(within(dialog).getByRole('tab', { name: /^Recupero/ }));
-    const panel = within(dialog).getByRole('tabpanel');
-    expect(within(panel).getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Perde', 'Recupera', 'Netto', 'Recupero', 'Levitoroccia', 'Strumenti e mosse']);
-    // Solo i membri: niente riga del team (il valore del team sta sull'etichetta della scheda)
-    const rows = within(panel).getAllByRole('row').filter(r => within(r).queryAllByRole('rowheader').length);
-    expect(rows).toHaveLength(2);
-    expect(panel.querySelector('tfoot, .og-total')).toBeNull();
-    for (const row of rows) {
-      // Stealth Rock e strumenti a parte (un valore negativo o un trattino), poi il recupero, il netto e il valore
-      const cells = within(row).getAllByRole('cell');
-      expect(cells[0]).toHaveTextContent(/^(−\d+%.*|—)$/);
-      expect(cells[1]).toHaveTextContent(/^(−\d+%|—)$/);
-      expect(cells[2]).toHaveTextContent(/^(\+\d+%.*|—)$/);
-      expect(cells[3]).toHaveTextContent(/^[+−]?\d+%$/);
-      // La Recupero ha segno: "+90", "−6", "0"
-      expect(cells[4]).toHaveTextContent(/^([+−]\d+|0)$/);
-    }
   });
 
   it('Coverage tipi: una tabella membri × 18 tipi con Team Coverage e Il migliore in fondo, come nell\'Offesa', async () => {
@@ -183,7 +159,7 @@ describe('dettaglio della Difesa a schede', () => {
 
   it('in inglese', async () => {
     const { dialog } = await openDefense('en');
-    expect(within(dialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['General', 'Type coverage', 'Recovery']);
+    expect(within(dialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['General', 'Type coverage']);
     const { user } = { user: userEvent.setup() };
     await user.click(within(dialog).getByRole('tab', { name: /^Type coverage/ }));
     expect(within(within(dialog).getByRole('tabpanel')).getByRole('rowheader', { name: 'Team Coverage' })).toBeInTheDocument();

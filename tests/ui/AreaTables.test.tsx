@@ -37,7 +37,7 @@ describe('tabelle complete nelle schede d\'area', () => {
     // La riga in fondo viene dopo la tabella
     const table = within(view()).getByRole('table');
     expect(table.compareDocumentPosition(legend()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(within(view()).getByRole('tab', { name: /^Recupero/ }));
+    await user.click(within(view()).getByRole('tab', { name: /^Generale/ }));
     expect(view().querySelector('.area-legend')).toBeNull();
   });
 

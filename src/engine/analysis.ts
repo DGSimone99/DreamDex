@@ -11,8 +11,8 @@ import {
 const CHECK_THRESHOLD = 0.5;
 const THREAT_COUNT = 20;
 
-/** Una minaccia del meta. In `analyzeTeam` i check vengono dalle statistiche Smogon (servono solo a classificare i candidati);
- * quello che si mostra viene dal voto: `ratingThreats`. */
+/** Una minaccia del meta. In `analyzeTeam` i check vengono dalle statistiche Smogon e servono solo a classificare i
+ * candidati. */
 export interface ThreatRow {
   name: string;
   usage: number;

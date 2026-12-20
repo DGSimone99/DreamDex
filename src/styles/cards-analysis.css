@@ -80,7 +80,6 @@
 /* Riga del team con un conto ("18/18 tipi coperti · 2 con un OHKO") */
 .og-hero-line { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); font: 500 var(--fs-small)/1.3 var(--ui); color: var(--muted); }
 .og-hero-line b { font: 800 italic var(--fs-headline)/1 var(--display); color: var(--text); }
-.og-hero-note { margin-left: var(--sp-4); font: 500 var(--fs-caption)/1.3 var(--ui); color: var(--muted); }
 .og-hero-line b.full { font-size: var(--fs-stat); color: color-mix(in srgb, var(--good) 70%, white); }
 .og-hero-line b.bad { font-size: var(--fs-stat); color: var(--bad); }
 .og-hero-line small { margin-right: var(--sp-2); font: 700 italic var(--fs-small) var(--display); color: var(--muted); }
@@ -125,125 +124,29 @@
 .ct-sheet-none { grid-column: 3 / -1; justify-self: end; color: var(--faint); }
 .ct-sheet-row.ok-none .ct-sheet-name { color: var(--faint); }
 .ct-sheet-row.eff-dim { opacity: 0.4; }
-.ct-sheet-legend .hp-legend { flex-basis: 100%; display: inline-flex; align-items: center; gap: var(--sp-2); }
-.ct-sheet-legend .hp-legend .cm-hp { width: auto; margin: 0; }
 .ct-sheet-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); font: 500 var(--fs-caption) var(--ui); color: var(--muted); }
 
-/* ── Coverage meta a carte: le minacce come carte Pedana (più basse: una barra sola, quanti dei tuoi la mandano KO in uno
-   o due colpi); il filo in fondo dice quanti la coprono (rosso nessuno, giallo uno). "Altre N" aggiunge carte ── */
-.cm-cards-frame { display: flex; flex-direction: column; gap: var(--sp-6); }
-.cm-cards-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin: 0; padding: 0; }
-.cm-card { --stage-top: 30px; --stage-h: 64px; --sprite-w: 72px; min-height: 182px; }
-.cm-card .og-card-open { min-height: 128px; }
-.cm-card .og-card-open::before { height: 136px; }
-.cm-card .og-card-sprite { top: 18px; }
-.og-card-tag.cm-card-rank { background: var(--ground); font: 800 italic var(--fs-small)/1 var(--display); color: var(--text); }
-.cm-card.warn .pedana-stripe { background: var(--warn); opacity: 1; height: 4px; }
-.cm-card.bad .pedana-stripe { background: var(--bad); opacity: 1; height: 4px; }
-.cm-card-row { grid-template-columns: minmax(0, 1fr); }
 .og-card.kf-dim { opacity: 0.4; }
 .og-card.kf-hit { box-shadow: inset 0 0 0 2px var(--good); }
-.cm-cards-more { display: block; width: 100%; min-height: 44px; padding: var(--sp-5); border: 0; border-radius: var(--alt-r); background: var(--raised); color: var(--text); font: 600 var(--fs-small) var(--display); cursor: pointer; }
-.cm-cards-more:hover, .cm-cards-more:focus-visible { background: color-mix(in srgb, var(--accent) 14%, var(--raised)); }
-.cm-cards-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Il foglio di una minaccia: per ogni membro i PS che le restano dopo il suo colpo (o il timbro KO) */
-.cm-sheet-row { grid-template-columns: 40px minmax(0, 1fr) 110px 26px 56px; }
-.cm-sheet-row .cm-hp { width: 100%; margin: 0; }
-/* Sul telefono stretto la barra dei PS cede spazio al nome e alla mossa sotto ("Scontro Frontale" intero a 360 px) */
-@media (max-width: 380px) { .cm-sheet-row { grid-template-columns: 40px minmax(0, 1fr) 88px 26px 56px; } }
-.cm-sheet-row .cm-ko { justify-self: start; }
-.cm-sheet-row.ko-ohko .ct-sheet-pct { color: color-mix(in srgb, var(--good) 70%, white); }
-.cm-sheet-row.ko-two .ct-sheet-pct { color: color-mix(in srgb, var(--good) 55%, var(--text)); }
-.cm-sheet-row.ko-three .ct-sheet-pct { color: var(--warn); }
-.cm-sheet-row.ko-none .ct-sheet-pct { color: var(--faint); }
 
-/* ── Telefono (sotto i 600 px): le minacce di Coverage meta (Offesa e Difesa) come righe basse da 52 px, stesso DOM delle
-   carte. Sprite piccola a sinistra, in piedi sul fondo della riga (i piedi dalla tabella di spriteFeet.ts, così chi è alto
-   non si taglia in cima) sul colore del primo tipo che sfuma; in alto #N, nome e tipi; sotto la barra dei 6 (solo da
-   leggere) col conto n/6 nel colore della minaccia; il filo in fondo come oggi. Tutta la riga apre il foglio.
-   In cima Solo superefficaci (come in Coverage tipi), poi il blocco del team e la legenda ── */
 @media (max-width: 599px) {
   /* L'interruttore da solo in cima al pannello (Coverage tipi, Velocità): sale nel margine del pannello, niente riga vuota
      sopra (resta alto 44 px col dito) */
   .area-panel > .panel-switch { margin-top: calc(-1 * var(--sp-6)); margin-bottom: 0; }
-  .cm-cards-frame { gap: var(--sp-5); }
-  .cm-cards-bar { column-gap: var(--sp-4); row-gap: var(--sp-2); }
-  .cm-cards-bar .cards-legend, .cm-cards-bar .cards-legend > .cards-legend-keys { column-gap: var(--sp-4); }
-  .cm-cards-bar .cards-legend i { width: 12px; }
-
-  .og-cards.cm-cards { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-  .cm-cards > .cm-card {
-    --stage-top: 0; --stage-h: 0; --sprite-w: 0; --row-s: 50px;
-    min-height: 0; height: 52px; margin: 0; padding: 4px var(--sp-5) 4px var(--sp-2);
-    display: grid; grid-template-columns: 48px auto minmax(0, 1fr) auto; grid-template-rows: 20px 20px;
-    column-gap: var(--sp-3); row-gap: var(--sp-2); align-content: center; align-items: center;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 24%, var(--panel)) 0, var(--panel) 34%);
-  }
-  .cm-card .pedana-stage { display: none; }
-  .cm-card .pedana-stripe, .cm-card.warn .pedana-stripe, .cm-card.bad .pedana-stripe { height: 3px; }
-  /* Il pulsante copre tutta la riga (::before), nome nella sua colonna */
-  .cm-card .og-card-open {
-    grid-column: 1 / -1; grid-row: 1 / 3; min-height: 0;
-    display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; justify-items: start; gap: inherit;
-  }
-  .cm-card .og-card-open::before { inset: 0; height: auto; z-index: 3; }
-  /* La sprite: un riquadro alto quanto la riga, la figura in piedi 3 px sopra il fondo (sopra il filo) */
-  .cm-card .og-card-sprite { position: absolute; left: var(--sp-2); top: 0; bottom: 0; width: 48px; transform: none; overflow: hidden; }
-  .cm-card .og-card-sprite .sprite { position: absolute; left: 50%; width: var(--row-s); height: var(--row-s); max-width: none;
-    translate: calc(-50% + var(--feet-dx, 0) * var(--row-s)) 0; bottom: calc(3px - (var(--feet-dy, 0) + 10 / 96) * var(--row-s)); }
-  .cm-card .og-card-name { grid-column: 3; grid-row: 1; font: 800 italic var(--fs-title-s)/1.1 var(--display); text-align: left; }
-  /* #N in testa al nome, come una classifica */
-  .cm-card .og-card-tag.cm-card-rank {
-    position: static;
-    grid-column: 2;
-    grid-row: 1;
-    clip-path: none;
-    padding: 0;
-    background: none;
-    font: 800 italic var(--fs-small)/1 var(--display);
-    min-width: 24px;
-  }
-  .cm-card .og-card-types { position: static; grid-column: 4; grid-row: 1; flex-direction: row; gap: 3px; }
-  .cm-card .og-card-types .ti-sq { width: 18px; height: 18px; }
-  /* La barra dei 6 sotto, dal #N al bordo destro; solo da leggere, il tocco va alla riga */
-  .cm-card .cm-card-row { grid-column: 2 / -1; grid-row: 2; pointer-events: none; }
-  .cm-card .cm-card-row .kob-line { width: 100%; gap: var(--sp-4); }
-  .cm-card .kob-row > .kob { height: 20px; }
-  /* Sul fondo della riga (il colore del tipo) il verde trasparente si schiariva: qui pieno sul Panel, così l'OHKO bianco resta sopra 4,5:1 */
-  .cm-card .kob.ohko:not(.zero) { background: color-mix(in srgb, var(--good) 42%, var(--panel)); }
-  /* Un pezzo a zero (resta solo per il triangolo del setup): fondo Panel pieno e scritta Muted, mai verde, così si legge
-     anche sul colore del tipo */
-  .cm-card .kob.zero { --kob-ink: var(--muted); background: var(--panel); color: var(--muted); }
-  .cm-card .kob.zero .kob-num > b { color: var(--muted); }
-  .cm-card .kob-count { flex-direction: row; align-items: baseline; min-width: 36px; justify-content: flex-end; }
-  .cm-card .kob-count-line { display: none; }
-  .cm-card .kob-count-num > b { font-size: var(--fs-title-s); }
-  .cm-card .kob-count-num > small { font-size: var(--fs-caption); }
-  /* Il conto n/6 nel colore della minaccia (come il filo): rosso nessuno, giallo uno, verde da due */
-  .cm-card.bad .kob-count { --c: var(--bad); }
-  .cm-card.warn .kob-count { --c: var(--warn); }
-  .cm-card.good .kob-count { --c: var(--good); }
-  .cm-card.bad .kob-count-num > b, .cm-card.warn .kob-count-num > b, .cm-card.good .kob-count-num > b { color: var(--c); }
-  .cm-card:has(.og-card-open:active) { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
 }
 
 /* ── Tablet (pannello largo da ~600 px): più carte per riga, misurate sulla larghezza del pannello ── */
-.og-cards-frame, .ct-tiles-frame, .cm-cards-frame { container-type: inline-size; }
+.og-cards-frame, .ct-tiles-frame { container-type: inline-size; }
 @container (min-width: 560px) {
   .og-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); }
   .ct-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .og-hero .og-card-row { grid-template-columns: 40px minmax(0, 1fr); }
 }
-@container (min-width: 740px) {
-  .cm-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 /* Dal tablet la lettera e la parola sono già nella testata dell'area: nella riga del team solo sul telefono */
 @media (min-width: 600px) { .og-hero-grade { display: none; } }
 
 /* ── Difesa a carte: stessa forma dell'Offesa; un membro che toglie ha la targhetta rossa, un attaccante è spento ── */
-.og-card-tag.neg { background: var(--bad-bg); }
-.og-card-tag.neg .og-share-num { color: var(--bad); }
-.og-sheet-text { margin: 0; font: 500 var(--fs-small)/1.4 var(--ui); color: var(--text); }
+
 .og-sheet-sec .worst { flex-wrap: wrap; }
 /* Il foglio di un tipo in Difesa: la fascia del colpo preso, col semaforo della Difesa */
 .dt-sheet-band { font: 800 italic var(--fs-caption)/1 var(--display); text-align: right; }
@@ -305,17 +208,13 @@
 .cards-legend.def i.cl-two { background: color-mix(in srgb, var(--warn) 35%, var(--panel)); }
 .cards-legend.def i.cl-ohko { background: color-mix(in srgb, var(--bad) 35%, var(--panel)); }
 .cards-legend i.kob-tri { width: 9px; height: 9px; border-radius: 0; background: var(--good); clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.cm-cards-bar .cards-legend { flex: 1 1 100%; }
 /* Il conto grande giallo da 85% (rosso solo sotto) */
 .og-hero-line b.warn { font-size: var(--fs-stat); color: var(--warn); }
 /* Offesa: la barra dei PS nel colore della fascia del tuo colpo; sotto il 3HKO grigia */
 .cm-hp-bar i.quiet { background: var(--faint); }
 /* Nel foglio le barre portano alla sottoscheda: pezzi alti (40 px) da toccare col dito */
 .og-sheet-sec .kob-row > .kob { height: 44px; }
-/* Nei fogli delle minacce la mossa del colpo sotto il nome */
-.ct-sheet-sub { font: 500 var(--fs-caption)/1.2 var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Sulle righe colorate (rossa, gialle, verde) il grigio non basta (sotto 4,5:1): la mossa e il "%" prendono il chiaro del testo */
-.ct-sheet-row:is(.hold-ohko, .hold-2, .hold-3, .hold-4, .ko-ohko, .ko-two, .ko-three) :is(.ct-sheet-sub, .ct-sheet-move) { color: color-mix(in srgb, var(--text) 85%, transparent); }
 .ct-sheet-row:is(.hold-ohko, .hold-2, .hold-3, .hold-4, .ko-ohko, .ko-two, .ko-three) .ct-sheet-pct i { color: var(--text); }
 /* In fondo alla legenda dei fogli: cosa vuol dire ×2 (×½, 0) accanto al danno */
 .ct-sheet-legend .eff-legends { display: inline-flex; gap: var(--sp-5); white-space: nowrap; }
@@ -325,27 +224,6 @@
 /* Le tessere dei tipi: la mini icona dentro la tessera (prima sporgeva di 2 px) */
 .ct-tile-best .mon-icon { margin-right: 0; }
 
-/* ── Recupero a carte: la risposta del team in cima, poi un membro per riga (nome, valore, netto, solo le fonti vere) ── */
-.sus-hero-rocks { margin: 0; font: 500 var(--fs-small)/1.35 var(--ui); color: var(--muted); }
-.sus-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin: 0; padding: 0; list-style: none; align-items: start; }
-@container (min-width: 560px) { .sus-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.sus-card { display: grid; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6) var(--sp-6); border-radius: var(--alt-r); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-soft); }
-.sus-card-head { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-.sus-card-head .mon-icon { flex: none; margin: -4px -4px -6px -6px; }
-.sus-card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 italic var(--fs-title-s)/1.1 var(--display); }
-.sus-card-types { display: inline-flex; gap: 2px; }
-.sus-card-types .ti-sq { width: 16px; height: 16px; }
-.sus-card-head .ct-pill { margin-left: auto; }
-.sus-card-net { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
-.sus-card-net small { font: 700 var(--fs-label)/1 var(--display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.sus-card-pills { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
-.sus-pill { display: inline-flex; align-items: baseline; gap: var(--sp-3); padding: 5px var(--sp-4); border-radius: 6px 2px; background: var(--raised); font: 500 var(--fs-caption)/1.3 var(--ui); color: var(--muted); }
-.sus-pill b { font: 800 italic var(--fs-small)/1 var(--display); }
-.sus-pill em { font-style: normal; color: var(--faint); }
-.sus-pill.good { background: var(--good-bg); color: var(--text); }
-.sus-pill.good b { color: var(--good); }
-.sus-pill.bad { background: var(--bad-bg); color: var(--text); }
-.sus-pill.bad b { color: var(--bad); }
 .og-hero-line b.plain { font-size: var(--fs-stat); color: var(--text); }
 /* Difesa a carte: quattro pezzi (4HKO+, 3HKO, 2HKO, OHKO) nella barra stretta della carta, minimo più basso e numero più
    piccolo, così stanno anche a 360px (4 × 15 + 3 × 2 = 66px) */
@@ -357,13 +235,3 @@
    verso Text (come nei tooltip), il #N della riga del telefono in Text; sulle carte delle minacce anche del tablet il pezzo
    OHKO pieno sul Panel e il pezzo a zero Panel con scritta Muted, come sul telefono */
 .og-card .kob-count-num > small, .og-hero .kob-count-num > small { color: color-mix(in srgb, var(--muted) 50%, var(--text)); }
-.cm-card .kob.ohko:not(.zero) { background: color-mix(in srgb, var(--good) 42%, var(--panel)); }
-.cm-card .kob.zero { --kob-ink: var(--muted); background: var(--panel); color: var(--muted); }
-.cm-card .kob.zero .kob-num > b { color: var(--muted); }
-@media (max-width: 599px) {
-  .cm-card .kob-count-num > small { color: color-mix(in srgb, var(--muted) 50%, var(--text)); }
-  .cm-card .og-card-tag.cm-card-rank { color: var(--text); }
-}
-/* Fogli di Coverage meta: sotto il % la parola "danno" (piccola, dritta), così il numero non si confonde coi PS della barra */
-.ct-sheet-pct .ct-sheet-unit { margin-top: 2px; font: 500 var(--fs-caption)/1 var(--ui); font-style: normal; color: var(--muted); }
-.ct-sheet-row:is(.hold-ohko, .hold-2, .hold-3, .hold-4, .ko-ohko, .ko-two, .ko-three) .ct-sheet-pct .ct-sheet-unit { color: color-mix(in srgb, var(--text) 85%, transparent); }

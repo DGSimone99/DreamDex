@@ -130,9 +130,7 @@
 /* La legenda dei colori della sottoscheda, a sinistra nella riga bassa in fondo alla tabella (dentro il pannello, nello
    spazio che la tabella lascia già sotto le righe): quieta e sempre intera */
 .area-legend { display: inline-flex; flex: none; align-items: center; gap: var(--legend-item); white-space: nowrap; font-size: var(--legend-size); color: var(--legend-ink); }
-.area-legend .hold-chip { padding: 1px var(--sp-3); font-size: var(--fs-label); line-height: 16px; white-space: nowrap; }
 /* Il danno della fascia fra parentesi ("2HKO (50–99%)"): lo stesso inchiostro del nome, solo più leggero */
-.area-legend .hold-chip small { display: inline; font-weight: 500; font-size: inherit; color: inherit; }
 .area-panel { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line-soft); }
 
 /* Panoramica: il cruscotto che prende il resto, in fondo la riga Da sistemare (il giudizio in cima solo con un membro); scorre solo sotto la misura minima */
@@ -271,7 +269,7 @@
 .dash-link { box-sizing: border-box; height: 20px; gap: var(--sp-1); padding: 0 var(--sp-3); font-size: var(--fs-caption); font-weight: 600; line-height: 20px; color: var(--accent-ink); background: none; border-color: transparent; position: relative; isolation: isolate; }
 /* Col mouse: link della testata, interruttore Tipi | Meta e "?" piccoli da vedere ma da 24px da cliccare (zona invisibile);
    col dito la zona sale a 44 (phone-analysis.css) */
-.dash-head .dash-link::after, .dash-tabs [role='tab']::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 24px; translate: 0 -50%; }
+.dash-head .dash-link::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 24px; translate: 0 -50%; }
 .dash .help-button { position: relative; }
 .dash .help-button::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; translate: -50% -50%; }
 .dash-link::before { content: ""; position: absolute; inset: -2px -4px; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent); opacity: 0; transition: opacity 0.18s var(--ease); }
@@ -1407,37 +1405,11 @@
   background: linear-gradient(to top, var(--panel) 0%, color-mix(in srgb, var(--panel) 92%, transparent) 40%, color-mix(in srgb, var(--panel) 0%, transparent) 100%); }
 /* Cruscotto basso: una fila sola di pillole, il resto nel "+N", così i core restano leggibili */
 .dash.tight .sum-packed .sum-lines { max-height: 44px; }
-
-/* Copertura: le schede Tipi | Meta nel titolo come un interruttore (Champions): un binario incassato con due metà uguali e
-   una piastra chiara in rilievo col filo azzurro sotto che scivola sulla voce scelta (::before, da data-view); la voce non
-   scelta e le sue icone si spengono; su Meta il numero rosso delle minacce scoperte */
-.dash-tabs { position: relative; flex: none; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 26px; margin-left: var(--sp-2); padding: 2px;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: var(--alt-r); background: color-mix(in srgb, var(--field) 85%, transparent); box-shadow: inset 0 1px 3px #0008; }
-.dash-tabs::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: var(--alt-r-sm);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 78%, white 12%), var(--raised)); box-shadow: inset 0 -2px 0 var(--accent), 0 2px 4px #0007;
-  transition: transform 0.22s var(--ease); }
-.dash-tabs[data-view='meta']::before { transform: translateX(100%); }
-.dash-tabs [role='tab'] { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 100%; padding: 0 13px;
-  border: 0; border-radius: var(--alt-r-sm); background: none; color: var(--muted); font: 700 italic var(--fs-small)/1 var(--display); white-space: nowrap; }
-.dash-tabs [role='tab']:hover { color: var(--text); background: none; }
-.dash-tabs [role='tab'][aria-selected='true'] { color: var(--text); }
-.dash-tabs [role='tab']:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.dash-tabs .icon { width: 15px; height: 15px; }
-.dash-tab-trio { display: inline-flex; }
-.dash-tab-trio img { width: var(--ti-inline); height: var(--ti-inline); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--field); }
-.dash-tab-trio img + img { margin-left: -5px; }
-.dash-tabs [role='tab'][aria-selected='false'] :is(.dash-tab-trio, .icon) { opacity: 0.6; filter: saturate(0.6); }
-@media (prefers-reduced-motion: reduce) { .dash-tabs::before { transition: none; } }
 /* Portatili stretti (1100–1279): l'interruttore perde le icone, così i conti "offesa · difesa" della testata stanno interi */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .dash-tabs [role='tab'] { padding: 0 10px; }
-  .dash-tabs :is(.dash-tab-trio, .icon) { display: none; }
   /* Copertura › Meta: "3 senza check · 9 con 1 check" sta intero fra l'interruttore e i link */
   .dash-coverage .dash-head { gap: var(--sp-4); }
 }
-.dash-tab-n { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--bad); color: var(--on-accent-2); font: 700 var(--fs-label)/1.4 var(--display); text-align: center; font-variant-numeric: tabular-nums; }
-/* Team incompleto: il numero resta neutro, come il contatore della barra laterale */
-.dash-tab-n.minor { background: var(--accent-soft); color: var(--text); }
 /* Copertura più alta (come le piastrelle della scheda Meta): icone dei tipi e caselle più grandi, per densità */
 .dash .dash-coverage { --cov-icon: 26px; --cov-cell: 28px; --cov-h: 92px; }
 .dash.tight .dash-coverage { --cov-icon: 22px; --cov-cell: 24px; --cov-h: 80px; }
@@ -1449,83 +1421,17 @@
 .dash-matrix-wrap.halves { display: grid; gap: var(--sp-6); }
 .dash .dash-coverage .halves { --cov-icon: 30px; --cov-cell: 34px; }
 .dash .dash-coverage .halves .dash-matrix thead td, .dash .dash-coverage .halves .dash-matrix th[scope='row'] { width: 58px; }
-
-/* Scheda Meta: le minacce come piastrelle in fila (Pedane): l'icona del Box su un piedistallo rosso (scoperta) o giallo
-   (a fatica), il nome sotto, in alto a destra lo scudo (Difesa) e la spada (Offesa) nel colore di quel lato; il "+N"
-   tratteggiato. Alte quanto la griglia dei Tipi (--cov-h), così cambiando scheda non si muove niente */
-.cov-tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: var(--cov-h); margin: 0; padding: 0; list-style: none; }
-.cov-tiles > li { display: flex; min-width: 0; }
-/* Con minacce che non stanno: il "+N" in una colonna stretta in fondo */
-.cov-tiles.has-more { grid-template-columns: repeat(var(--n), minmax(0, 1fr)) var(--more-w); }
-.cov-tile {
-  --k: var(--warn);
-  position: relative;
-  isolation: isolate;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: 0 var(--sp-2) var(--sp-3);
-  border: 0;
-  border-radius: var(--alt-r-sm);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 16%, var(--raised)), color-mix(in srgb, var(--raised) 60%, var(--panel)));
-  transition: transform 0.15s var(--ease);
-  container-type: inline-size;
-}
-.cov-tile.open { --k: var(--bad); }
-.cov-tile:hover { transform: translateY(-2px); background: linear-gradient(180deg, color-mix(in srgb, var(--k) 26%, var(--raised)), color-mix(in srgb, var(--raised) 70%, var(--panel))); }
-.cov-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Il piedistallo: un'ellisse luminosa nel colore del caso sotto l'icona */
 .cov-mon { position: relative; display: grid; place-items: center; width: 40px; height: 30px; margin-bottom: var(--sp-2); }
 .cov-mon::before { content: ""; position: absolute; left: 50%; bottom: -3px; z-index: -1; width: 48px; height: 11px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--k) 60%, transparent), transparent 70%); }
 .cov-mon .mon-icon { transform: scale(1.2); transform-origin: 50% 70%; image-rendering: pixelated; }
-.cov-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 italic var(--fs-small)/1.15 var(--display); }
-.dash.tight .cov-name { font-size: var(--fs-caption); }
-/* Le forme come sulle carte (FormeName): la specie nel carattere della piastrella, la forma piccola accanto; se manca
-   spazio cede prima la forma, poi il nome */
-.cov-name .pick-name { justify-content: center; gap: 2px; max-width: 100%; }
-.cov-name .pick-name b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: inherit; }
-.cov-name .pick-name .pick-forme { flex-shrink: 100; font-size: var(--fs-label); letter-spacing: 0.02em; }
-.cov-name .pick-name .mega-mark { font-size: var(--fs-label); }
-.cov-name .pick-name .mega-mark .mega-icon { width: 13px; height: 13px; }
-/* Piastrelle alte (roomy): una forma che non sta accanto al nome va a capo sotto (Urshifu / RAPID STRIKE), c'è aria fra
-   i segni in alto e lo sprite; nelle altre misure cede con i puntini */
-.dash.roomy .cov-name .pick-name { flex-wrap: wrap; row-gap: 1px; }
-.cov-sides { position: absolute; top: 5px; right: 6px; display: flex; gap: 2px; }
-/* Coperto: il verde pieno delle icone (come la spunta dei ruoli); il verde tenue resta solo alle caselle della griglia dei Tipi */
-.cov-side { display: inline-flex; color: var(--good); border-radius: 3px; }
-/* Non solo colore: il lato scoperto ha un fondo pieno rosso (una forma in più), quello coperto è tenue, quello con un
-   solo check giallo senza fondo */
-.cov-side.ok { opacity: 0.55; }
-.cov-side.bad { color: var(--text); background: color-mix(in srgb, var(--bad) 70%, var(--panel)); }
-.cov-side.minor { color: var(--warn); }
-.cov-side.soft { color: var(--faint); }
-/* Un membro solo: le minacce senza rosso né giallo, il piedistallo grigio */
-.cov-tile.soft { --k: var(--faint); }
-.cov-side .icon { width: 14px; height: 14px; }
 /* L'uso nel meta nell'angolo in alto a sinistra, libero dai segni e dallo sprite: solo dove c'è posto (non nelle misure
    strette né nelle piastrelle sotto gli 88 px), altrimenti resta nel tooltip */
-.cov-pct { position: absolute; top: 5px; left: 6px; font: 600 var(--fs-caption)/14px var(--ui); font-variant-numeric: tabular-nums; color: var(--muted); }
-.dash.tight .cov-pct { display: none; }
-@container (max-width: 87px) { .cov-pct { display: none; } }
-.cov-tile.more { justify-content: center; background: none; border: 1px dashed var(--line); color: var(--muted); }
-.cov-tile.more:hover { color: var(--text); border-color: var(--control-line); background: none; }
-.cov-tile.more:hover .more-n { color: var(--text); }
-.dash.tight .cov-tile { padding-bottom: var(--sp-2); }
 .dash.tight .cov-mon { margin-bottom: 0; }
-@media (prefers-reduced-motion: reduce) { .cov-tile { transition: none; } .cov-tile:hover { transform: none; } }
 /* Nessuna minaccia: il segno verde, alto quanto la griglia, così passando di scheda non si muove niente */
 .dash .dash-cov-panel { min-height: 0; }
 /* Cruscotto alto: Tipi e Meta insieme, uno sotto l'altro */
 .dash-cov-panel.both { display: grid; gap: var(--sp-4); }
-.dash .dash-meta-none { height: var(--cov-h); margin: 0; justify-content: center; }
-.dash .dash-meta-none .icon { width: 18px; height: 18px; }
 /* Tooltip della minaccia nella riga META: ogni ragione col segno del suo lato (scudo Difesa, spada Offesa) */
 .thr-tip-why.sided li { display: flex; align-items: baseline; gap: var(--sp-2); }
 .thr-tip-why.sided .icon { flex: none; width: 12px; height: 12px; align-self: center; }

@@ -14,8 +14,7 @@ import { watchSize } from './watchSize';
 export type Density = 'tight' | 'normal' | 'roomy';
 
 /**
- * Fino a quanti membri la Copertura è tenue (caselle scoperte e minacce tratteggiate in grigio, niente numero sulla scheda
- * Meta): a team appena iniziato i buchi ci sono per forza e il rosso insegnerebbe a ignorarlo.
+ * Fino a quanti membri la Copertura è tenue (caselle scoperte in grigio): a team appena iniziato i buchi ci sono per forza e il rosso insegnerebbe a ignorarlo.
  */
 const GENTLE_UP_TO = 3;
 
@@ -41,15 +40,9 @@ export function densityFor(height: number): Density {
 
 /**
  * La Panoramica come cruscotto che riempie lo spazio: il Riassunto in colonna a sinistra (in fondo, sempre, la riga Bonus/Malus
- * coi suoi punti); a destra la Copertura, sotto le Minacce del meta (solo col meta: senza, la Copertura prende il loro
- * posto), sotto Ruoli | Velocità.
+ * coi suoi punti); a destra la Copertura dei tipi, sotto Ruoli | Velocità.
  */
-export function OverviewDashboard({ data, summary, members, grade, weak = {}, bonusMalus, onView, onCollapseTeam, teamCollapsed = false, density: forced, metaApart = false }: {
-  /**
-   * Il Meta è un'area a sé (c'è la scheda Meta): la Copertura ha solo i tipi. Le minacce della Copertura usano la regola
-   * vecchia (chi regge, chi manda KO) e potrebbero dire il contrario della scheda Meta.
-   */
-  metaApart?: boolean;
+export function OverviewDashboard({ data, summary, members, grade, weak = {}, bonusMalus, onView, onCollapseTeam, teamCollapsed = false, density: forced }: {
   data: DashboardData;
   summary: TeamSummary;
   /** Quanti Pokémon ha il team: con uno solo la riga Tipo non c'è. */
@@ -89,15 +82,12 @@ export function OverviewDashboard({ data, summary, members, grade, weak = {}, bo
   const density = forced ?? (teamCollapsed || (!stacked && height >= RICH_FROM) ? 'roomy' : measured);
   // Riassunto ricco: ampio e abbastanza alto (densità imposta dai test: basta ampio)
   const rich = density === 'roomy' && (!!forced || height >= RICH_FROM);
-  // Le minacce solo col meta (statistiche presenti e meta acceso) e solo dove il meta non ha la sua scheda
-  const threats = data.threats.available && !metaApart;
 
   return (
     <div ref={ref} className={`dash ${density}${rich ? ' rich' : ''}${rich && height >= RICH_TALL ? ' tall' : ''}`} data-density={density}>
       <SummarySection summary={summary} members={members} grade={grade} density={density} rich={rich} bonusMalus={bonusMalus} onView={onView} onShowAll={teamCollapsed ? undefined : onCollapseTeam} />
-      {/* Le minacce del meta sono la riga META della Copertura (la loro carta è stata tolta il 2026-11-22) */}
       {/* Team appena iniziato: niente allarmi in Copertura fino a GENTLE_UP_TO membri, nei Ruoli con un membro solo */}
-      <CoverageSection coverage={data.coverage} threats={threats ? data.threats : undefined} gentle={members <= GENTLE_UP_TO} incomplete={members < 6} both={rich} weak={weak} onView={onView} />
+      <CoverageSection coverage={data.coverage} gentle={members <= GENTLE_UP_TO} weak={weak} onView={onView} />
       <RolesSection roles={data.roles} density={density} gentle={members === 1} onView={onView} />
       <SpeedSection speed={data.speed} density={density} weak={weak.speed} onView={onView} />
     </div>

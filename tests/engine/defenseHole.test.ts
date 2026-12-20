@@ -17,7 +17,7 @@ describe('Buco in Difesa', () => {
   it('−2 per ogni tipo che nessuno regge ma qualcuno batte, un malus per tipo', () => {
     const r = rateTeam(glass, fixtureData)!;
     const holes = r.penalty.items.filter(i => i.catalog === 'defenseHole');
-    const open = unanswered(glass, r.offense, r.defense).types;
+    const open = unanswered(r.offense, r.defense);
     expect(r.defense.coverageTypes.weak.length).toBeGreaterThan(0);
     expect(holes).toHaveLength(r.defense.coverageTypes.weak.length - open.length);
     expect(holes.every(i => i.points === DEFENSE_HOLE_POINTS)).toBe(true);
@@ -42,9 +42,9 @@ describe('Buco in Difesa', () => {
 describe('Senza risposta', () => {
   it('−4 per ogni tipo né retto né battuto, al posto del Buco in Difesa su quel tipo', () => {
     const r = rateTeam(glass, fixtureData)!;
-    const open = unanswered(glass, r.offense, r.defense);
-    expect(open.types.length).toBeGreaterThan(0);
-    for (const type of open.types) {
+    const open = unanswered(r.offense, r.defense);
+    expect(open.length).toBeGreaterThan(0);
+    for (const type of open) {
       expect(r.defense.coverageTypes.weak).toContain(type);
       expect(r.offense.types.holes).toContain(type);
       expect(r.penalty.items.find(i => i.key === `unanswered:type:${type}`)!.points).toBe(UNANSWERED_POINTS);
@@ -52,16 +52,9 @@ describe('Senza risposta', () => {
     }
   });
 
-  it('un Pokémon del meta senza risposta: col Meta a sé è quello che porta via due membri, non più il duello', () => {
+  it('un Pokémon del meta senza risposta: col Meta a sé è quello che porta via due membri', () => {
     const r = rateTeam(glass, fixtureData)!;
-    const { threats } = unanswered(glass, r.offense, r.defense);
-    expect(threats.length).toBeGreaterThan(0);
-    for (const row of threats) {
-      expect(row.best).toBeLessThan(1);
-      expect(r.defense.coverageMeta!.rows.find(x => x.species === row.species)!.heldBy.some(h => !h.partial)).toBe(false);
-    }
-    // In singolo il Meta è un'area a sé: il duello non dà più malus, lo dà la prova di sfondamento (zero contro la minaccia)
-    expect(unanswered(glass, r.offense, r.defense, fixtureData).threats).toEqual([]);
+    // Il malus lo dà la prova di sfondamento (zero contro la minaccia)
     const swept = r.breakthrough!.rows.filter(row => row.lost >= LOST_FOR_ZERO).map(row => `unanswered:meta:${row.species}`);
     const items = r.penalty.items.filter(i => i.key?.startsWith('unanswered:meta:'));
     expect(items.map(i => i.key).sort()).toEqual([...swept].sort());

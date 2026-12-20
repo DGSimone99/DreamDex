@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import type { EngineData } from '../../engine/data';
 import { getSpecies, toID } from '../../engine/dex';
 import { metaBoard, metaProfile, META_BOARD_SIZE } from '../../engine/metaBoard';
-import { metaVersus } from '../../engine/overviewDashboard';
 import type { TeamRating } from '../../engine/rating';
 import type { TeamSet } from '../../engine/sets';
 import { formatPercent } from '../../i18n';
@@ -20,19 +19,17 @@ import { MetaProfileCard } from './MetaProfileCard';
  * Scheda Meta, solo informativa (il voto non la usa): in alto il tuo team con la posizione e l'uso di ogni membro (sei
  * caselle uguali, in colonna con le carte sotto; fuori dai più usati "#–"), sotto i più usati del meta come carte della
  * lista, in ordine di uso; a destra la scheda del Pokémon scelto (il #1 all'inizio), con in fondo "Contro il tuo team"
- * (dai dati della Coverage meta del voto; col Meta a sé da quelli della prova di sfondamento) e i link alla Coverage meta
- * (`onCoverage`) o alla scheda Meta dell'Analisi (`onMetaThreat`).
+ * (dai dati della prova di sfondamento, come il voto) e il link alla scheda Meta dell'Analisi (`onMetaThreat`).
  * Telefono e tablet: la scheda si apre toccando una carta o un membro, come il dettaglio della lista Pokémon (sale dal
  * basso a tutto schermo sul telefono, entra da destra sul tablet); "Torna al meta", Esc, il gesto indietro o un tocco
  * sul velo la chiudono.
  * `onCollapseTeam`: riduce il team, dal pulsante in fondo alla scheda quando non ci sta (solo col team aperto, sul PC).
  */
-export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, onCollapseTeam, teamCollapsed = false }: {
+export function MetaTab({ team, data, rating = null, onMetaThreat, onCollapseTeam, teamCollapsed = false }: {
   team: TeamSet[];
   data?: EngineData;
   rating?: TeamRating | null;
-  onCoverage?: (side: 'defense', species: string) => void;
-  /** Dove il Meta è un'area a sé (`rating.breakthrough`): "Contro il tuo team" porta alla scheda Meta dell'Analisi su questo Pokémon, al posto della Coverage meta. */
+  /** Dove il Meta è un'area a sé (`rating.breakthrough`): "Contro il tuo team" porta alla scheda Meta dell'Analisi su questo Pokémon. */
   onMetaThreat?: (species: string) => void;
   onCollapseTeam?: () => void;
   teamCollapsed?: boolean;
@@ -62,18 +59,12 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
   const max = board.top[0]?.usage ?? 1;
   const inTop = (name: string) => board.top.some(e => toID(e.name) === toID(name));
   const profile = selected ? metaProfile(data?.stats ?? null, selected) : null;
-  // Col Meta a sé (rating.breakthrough) i conti della prova di sfondamento, come il voto; se no quelli della Coverage meta
+  // I conti della prova di sfondamento, come il voto
   const breakRow = profile && !data?.ignoreMeta && rating?.breakthrough
     ? rating.breakthrough.rows.find(row => toID(row.species) === toID(profile.name)) ?? null : null;
-  const versus = profile && !data?.ignoreMeta && !rating?.breakthrough ? metaVersus(rating, profile.name, team) : null;
   const sheetModal = small && sheetOpen && !!profile;
   useSheet(sheetModal, section, '.sheet-scrim, .meta-back, .meta-profile', closeSheet);
-  // Dalla scheda alla Coverage meta: la finestra si chiude subito (la sezione cambia)
-  const toCoverage = onCoverage && ((side: 'defense', species: string) => {
-    if (sheetModal) sheet.drop();
-    onCoverage(side, species);
-  });
-  // Col Meta a sé la Coverage meta non c'è più in Offesa e Difesa: il link va alla scheda Meta dell'Analisi
+  // Dalla scheda alla scheda Meta dell'Analisi: la finestra si chiude subito (la sezione cambia)
   const toMeta = rating?.breakthrough && onMetaThreat ? ((species: string) => {
     if (sheetModal) sheet.drop();
     onMetaThreat(species);
@@ -140,7 +131,7 @@ export function MetaTab({ team, data, rating = null, onCoverage, onMetaThreat, o
           <Icon name="prev" /> {t('meta.back')}
         </button>
       )}
-      {profile && <MetaProfileCard profile={profile} inTop={inTop} onSelect={choose} versus={versus} breakRow={breakRow} team={team} onCoverage={toMeta ? undefined : toCoverage} onMetaThreat={toMeta}
+      {profile && <MetaProfileCard profile={profile} inTop={inTop} onSelect={choose} breakRow={breakRow} team={team} onMetaThreat={toMeta}
         onMore={teamCollapsed || small ? undefined : onCollapseTeam} sheet={sheetModal} />}
     </section>
   );

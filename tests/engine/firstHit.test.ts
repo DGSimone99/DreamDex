@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bestHit, FIRST_HIT_SHARE, FIRST_HIT_SHARE_RECOVERY } from '../../src/engine/damage';
-import { firstHitShare, typedHits } from '../../src/engine/defense';
+import { firstHitShare } from '../../src/engine/sustain';
+import { typedHits } from '../../src/engine/defense';
+import { TYPES } from '../../src/engine/types';
 import type { TeamSet } from '../../src/engine/sets';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature: string, evs: TeamSet['evs']): TeamSet =>
@@ -23,8 +25,8 @@ describe('effetti del primo colpo (Multiscale, Shadow Shield, Tera Shell, Air Ba
     const off = bestHit(chomp, nite('Inner Focus'))!.expected;
     // Pieno sarebbe off / 2: un quarto del guadagno
     expect(on).toBeCloseTo(off - FIRST_HIT_SHARE * (off - off / 2), 1);
-    // Nella Difesa del membro: fra senza abilità e pieno
-    expect(sum(typedHits(nite('Multiscale'), noStats).plain)).toBeLessThan(sum(typedHits(nite('Inner Focus'), noStats).plain));
+    // Nei tre turni della Difesa conta al primo colpo, a PS pieni
+    expect(sum(typedHits(nite('Multiscale'), noStats).credits)).toBeGreaterThan(sum(typedHits(nite('Inner Focus'), noStats).credits));
   });
 
   it('Air Balloon: un quarto anche con il recupero (scoppiato non torna)', () => {
@@ -33,5 +35,12 @@ describe('effetti del primo colpo (Multiscale, Shadow Shield, Tera Shell, Air Ba
     const plain = bestHit(eq, heatran('Leftovers'))!.expected;
     expect(bestHit(eq, heatran('Air Balloon'))!.expected).toBeCloseTo((1 - FIRST_HIT_SHARE) * plain, 2);
     expect(bestHit(eq, heatran('Air Balloon'), { firstHitShare: FIRST_HIT_SHARE_RECOVERY })!.expected).toBeCloseTo((1 - FIRST_HIT_SHARE) * plain, 2);
+  });
+
+  it('Air Balloon in Difesa: salva dal primo colpo di Terra, la casella mostra il danno a palloncino scoppiato', () => {
+    const heatran = (item: string) => typedHits(set('Heatran', item, 'Flash Fire', ['Magma Storm'], 'Calm', { hp: 252, spd: 252 }), noStats);
+    const ground = TYPES.indexOf('Ground' as never);
+    expect(heatran('Air Balloon').held[2 * ground]).toBe(heatran('').held[2 * ground]);
+    expect(heatran('Air Balloon').credits[ground]).toBeGreaterThan(heatran('').credits[ground]);
   });
 });

@@ -14,7 +14,7 @@ Si usa su **[dreamdex.dev](https://dreamdex.dev)**, direttamente nel browser e s
 ## Cosa fa
 
 - Mette in ordine i candidati per il team e dice perché: quali debolezze coprono, quali minacce del meta gestiscono e cosa perde il team a prenderli.
-- Dà al team un voto su 100, da S a D, diviso fra Offesa, Difesa, Velocità e Ruoli, con bonus e malus da aprire uno per uno.
+- Dà al team un voto su 100, da S a D, diviso fra Offesa, Difesa, Velocità, Meta e Ruoli, con bonus e malus da aprire uno per uno.
 - Il Coaching propone cambi di Pokémon e di set che alzano il voto, e mostra il voto nuovo prima di applicarli.
 - Completa team costruisce team interi attorno ai Pokémon che hai già, per tipo di team (da Hyper Offense a Stall) o per condizione (pioggia, sole, sabbia, neve, Trick Room), e può caricare team veri da torneo.
 - L'editor del set ha i preset di Smogon, EV, natura, Tera e mosse, più una prova dei matchup contro il meta.

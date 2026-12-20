@@ -27,7 +27,7 @@
 /* Piccolo a vista, 24×24 da cliccare (col dito 44, phone-analysis.css) */
 .guide-ask::after { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; translate: -50% -50%; }
 .ftip.gat:not(.tip-w-m) { width: var(--tip-l); }
-.tip-sec .gat-mons, .tip-sec .gat-cols { padding: 0; }
+.tip-sec .gat-cols { padding: 0; }
 /* La tabella dei 18 tipi dei "?": due metà da 9 divise da un filo Line Soft, righe a strisce come la Generale (una sì e
    una no Raised al 50%, niente linee, piccoli angoli alternati ai due capi), tessera del tipo e nome, numeri in display
    tabellari a destra; i 3 più alti di ogni colonna in Text 700, gli altri in Muted */
@@ -47,9 +47,6 @@
 .gat-table tbody td { padding-bottom: 4px; }
 .gat-table td { min-width: 30px; font: 500 var(--tip-body)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--muted); }
 .gat-table td.gat-top { font-weight: 700; color: var(--text); }
-/* Le minacce del meta: 10 sprite per riga, celle uguali */
-.gat-mons { display: grid; grid-template-columns: repeat(10, 40px); justify-content: space-between; row-gap: var(--sp-2); padding: var(--sp-4) var(--sp-6) var(--sp-5); }
-.gat-mons > span { display: grid; place-items: end center; width: 40px; height: 40px; }
 /* Quanto porta al team (Offesa / Difesa): solo il "+N" in azzurro (non è un voto, non ha soglie; rosso se toglie), in
    una colonna stretta uguale nelle due Generali, numero e testata allineati a destra; Tipi e Meta si dividono il resto.
    Non nella Velocità (anche lei .def-general, con la sua barra nell'ultima colonna) */
@@ -62,19 +59,17 @@
 :is(.off-general, .def-general:not(.sp-general)) .def-members tr > :last-child:not(:first-child) { text-align: right; }
 :is(.off-general, .def-general) .og-share { display: inline-block; cursor: help; }
 :is(.off-general, .def-general) .og-share-num { display: inline-block; color: var(--accent); }
-.def-general .og-share-num.neg { color: var(--bad); }
 .off-general.roomy .def-members tbody td { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
 /* Team Coverage: un velo magenta solo, largo quanto la tabella, che sfuma su tutti i lati (in alto una linea sottile che
    sfuma anch'essa ai lati); "TEAM COVERAGE" è una linguetta a cavallo della linea. Disegnati sotto la prima casella
    (100cqw = la larghezza della cornice, cioè della tabella) così le caselle non hanno fondi propri e niente si spezza */
-.off-general tfoot .og-total > *, .def-general tfoot .og-total > *, .cm-matrix tfoot .og-total > *, .def-sus tfoot .og-total > * { position: relative; padding-top: var(--sp-5); padding-bottom: 5px; border-top: 0; border-bottom: 0; background: none; }
-.off-general tfoot .og-total > * > *, .def-general tfoot .og-total > * > *, .cm-matrix tfoot .og-total > * > *, .def-sus tfoot .og-total > * > * { position: relative; z-index: 1; }
-.off-general tfoot .og-total th::before, .def-general tfoot .og-total th::before, .cm-matrix tfoot .og-total th::before, .def-sus tfoot .og-total th::before,
-.off-general tfoot .og-total th::after, .def-general tfoot .og-total th::after, .cm-matrix tfoot .og-total th::after, .def-sus tfoot .og-total th::after { content: ""; position: absolute; left: 0; width: 100cqw; pointer-events: none; z-index: 0;
+.off-general tfoot .og-total > *, .def-general tfoot .og-total > * { position: relative; padding-top: var(--sp-5); padding-bottom: 5px; border-top: 0; border-bottom: 0; background: none; }
+.off-general tfoot .og-total > * > *, .def-general tfoot .og-total > * > * { position: relative; z-index: 1; }
+.off-general tfoot .og-total th::before, .def-general tfoot .og-total th::before, .off-general tfoot .og-total th::after, .def-general tfoot .og-total th::after { content: ""; position: absolute; left: 0; width: 100cqw; pointer-events: none; z-index: 0;
   -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
-.off-general tfoot .og-total th::before, .def-general tfoot .og-total th::before, .cm-matrix tfoot .og-total th::before, .def-sus tfoot .og-total th::before { top: 0; bottom: -6px; background: linear-gradient(180deg, color-mix(in srgb, var(--text) 5%, transparent), transparent); }
-.off-general tfoot .og-total th::after, .def-general tfoot .og-total th::after, .cm-matrix tfoot .og-total th::after, .def-sus tfoot .og-total th::after { top: 0; height: 1px; background: var(--plate); }
-.off-general tfoot .og-total th, .def-general tfoot .og-total th, .cm-matrix tfoot .og-total th, .def-sus tfoot .og-total th { padding-left: 0; text-align: left; white-space: nowrap; }
+.off-general tfoot .og-total th::before, .def-general tfoot .og-total th::before { top: 0; bottom: -6px; background: linear-gradient(180deg, color-mix(in srgb, var(--text) 5%, transparent), transparent); }
+.off-general tfoot .og-total th::after, .def-general tfoot .og-total th::after { top: 0; height: 1px; background: var(--plate); }
+.off-general tfoot .og-total th, .def-general tfoot .og-total th { padding-left: 0; text-align: left; white-space: nowrap; }
 .og-plate { position: absolute !important; z-index: 2 !important; left: 0; top: -10px; display: inline-block; padding: var(--sp-2) var(--sp-8) var(--sp-2) 11px; font: italic 700 var(--fs-caption)/1 var(--display); text-transform: uppercase; letter-spacing: 0.05em; color: var(--on-plate);
   background: var(--stripes), var(--plate); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 /* La stessa linguetta dentro la riga (Coverage tipi: Team Coverage e Il migliore, una riga sotto l'altra), non sul filo */
@@ -95,7 +90,7 @@
 @container (max-height: 500px) { .off-general .mcs, .off-general .mc-none { display: none; } }
 /* Schermi bassi: la riga Team Coverage della Difesa più bassa, così la tabella coi totali sta senza scorrere */
 @media (max-height: 640px) {
-  .def-general tfoot .og-total > *, .cm-matrix tfoot .og-total > * { padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+  .def-general tfoot .og-total > * { padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 }
 
 /* Generale di Offesa e Difesa: la tabella riempie la cornice e una riga vuota prende lo spazio che resta, così la riga
@@ -267,10 +262,7 @@
 /* (48% e il numero quasi bianco: almeno 4,5:1 anche a 13px) */
 .def-frame .ct-cell.ok-ohko, .area-legend-swatch i.ok-ohko { background: color-mix(in srgb, var(--good) 48%, var(--panel)); border-color: var(--good); }
 .off-frame .ct-table td.ct-cell.ok-ohko { color: color-mix(in srgb, var(--good) 8%, white); box-shadow: inset 0 1px 0 color-mix(in srgb, white 18%, transparent); }
-/* Coverage meta dell'Offesa, la stessa veste di Coverage tipi: numeri in Kanit corsivo col % piccolo, freccia col "?"
-   sulle caselle (tooltip), più aria intorno a Lo coprono, l'OHKO col suo verde acceso */
-/* KO in un colpo: casella scura col bordo verde (niente verde pieno), così il timbro rosa risalta senza cozzare */
-/* Coverage meta: sotto il danno la barra dei PS che restano al bersaglio (stile gioco: etichetta "PS" gialla, colori
+/* Il duello dell'editor: la barra dei PS che restano al bersaglio (stile gioco: etichetta "PS" gialla, colori
    verde oltre metà, giallo fino a 1/5, rosso sotto); in un colpo il timbro rosso "KO" al posto del numero */
 .cm-hp { display: flex; align-items: center; gap: 3px; width: 72%; margin: var(--sp-3) auto 0; }
 /* L'etichetta del gioco ("HP" in inglese, "PS" in italiano), disegnata dal CSS dal data-hp (non è testo della casella) */
@@ -284,21 +276,8 @@
 .cm-ko { display: inline-block; padding: 3px 11px; font: 800 italic var(--fs-title-s)/1 var(--display); letter-spacing: 0.06em; color: #fff; background: color-mix(in srgb, var(--bad) 40%, #a00d24);
   clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--bad) 60%, transparent)); }
 .cm-ko.small { padding: var(--sp-1) 7px; font-size: var(--fs-label); filter: none; }
-/* In Offesa il KO è un colpo dato: verde scuro (il verde dei KO dati), il bianco si legge (almeno 4,5:1) */
 /* Righe basse: niente barra, resta il numero */
 @container (max-height: 330px) { .cm-hp { display: none; } }
-/* Testata: l'icona del box del bersaglio e sotto un filo col colore di Lo coprono */
-.cm-head-mon { cursor: help; }
-/* Il nome della minaccia sotto la sprite in testa alla colonna (computer): piccolo, fino a due righe (va a capo agli spazi e
-   ai trattini, "Landorus-" / "Therian"), i puntini solo oltre la seconda; lo spazio delle due righe è sempre tenuto, così la
-   testata ha la stessa altezza su ogni pagina */
-.analysis thead th:has(> .cm-head-name) { max-width: none; }
-.cm-head-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; min-height: 2.4em; margin-top: var(--sp-1); padding: 0 var(--sp-1); overflow: hidden; white-space: normal; overflow-wrap: break-word; hyphens: manual;
-  font: 600 var(--fs-caption)/1.2 var(--ui); color: var(--muted); }
-.cm-flag { display: block; width: 34px; height: 3px; margin: 3px auto 0; border-radius: 2px; background: var(--good); }
-.cm-flag.warn { background: var(--warn); }
-.cm-flag.bad { background: var(--bad); }
-/* Coverage meta: il ×2 in alto a sinistra, così non tocca la barra dei PS (righe basse senza barra: resta in basso) */
 /* Il meteo o il campo di un compagno che fa salire di fascia: triangolo azzurro nell'angolo in basso a destra (quello del
    setup, verde, sta in alto); lo stesso segno nel tooltip e nella legenda */
 .kob-tri.team { border-color: transparent var(--accent) transparent transparent; }
@@ -308,20 +287,6 @@
 .area-legend .area-legend-swatch i.kob-tri { width: 0; height: 0; background: none; border-radius: 0; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--good) transparent transparent; }
 .area-legend .area-legend-swatch i.kob-tri.team { border-color: transparent var(--accent) transparent transparent; }
 /* L'effetto della danza o del meteo accanto al nome della riga: piccolo e spento ("Att ×2", "Fuoco ×1,5") */
-/* Coverage meta: la riga Team Coverage in fondo al pannello, allo stesso posto e alta come quella della Generale (la
-   tabella riempie la cornice, la riga di riempimento prende lo spazio): la linguetta e nelle colonne le pastiglie di quanti
-   lo coprono (i numeri del team sono già nella Generale e nel titolo della sottoscheda) */
-.cm-matrix > .ad-scroll { flex: 1 1 auto; min-height: 0; }
-.cm-matrix .ct-table { height: 100%; }
-.cm-matrix .ct-table tr.og-fill { height: auto; }
-.cm-matrix .ct-table tr.og-fill td { padding: 0; border: 0; background: none; }
-.cm-matrix tfoot .og-total { height: 41px; }
-.cm-matrix tfoot .og-total th, .cm-matrix tfoot .og-total td { vertical-align: middle; }
-.cm-matrix tfoot .og-total td { text-align: center; }
-.cm-total td .ct-pill { display: inline-flex; align-items: center; justify-content: center; height: 22px; }
-/* Il testo per i lettori di schermo resta fuori dal flusso anche dentro la riga Team Coverage */
-.cm-total th > .visually-hidden { position: absolute !important; }
-@media (min-width: 1100px) and (max-height: 640px) { .cm-matrix tfoot .og-total { height: 32px; } }
 
 /* Testate Tipi e Meta della Generale (Offesa e Difesa): la spada o lo scudo, poi la parola come le altre testate. Mai a capo */
 .bar-head { display: inline-flex; align-items: center; gap: var(--sp-2); vertical-align: -2px; white-space: nowrap; }
@@ -346,5 +311,3 @@
 /* Coverage tipi: dal 34% al 49% il danno scritto in una casella grigia (non conta, ma si vede quanto manca) */
 .off-frame .ct-table td.ct-cell.ok-low { font-family: var(--display); font-style: italic; font-weight: 700; font-size: clamp(11px, calc(var(--def-row) * 0.2), 16px); font-variant-numeric: tabular-nums; color: var(--muted); cursor: help; }
 .area-legend-swatch i.ok-low { background: var(--raised); border-color: var(--line); }
-/* Coverage meta sul computer: prima delle fasce "Il % è il danno" (le caselle sono strette per scriverlo in ognuna) */
-.area-legend .dmg-legend { color: var(--legend-ink); }

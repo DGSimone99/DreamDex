@@ -2,7 +2,7 @@ import { IF_ATTACKED, type FieldCondition, type Target } from './damage';
 import type { EngineData } from './data';
 import { statsEntry } from './stats';
 import { effectiveness, MOLD_BREAKERS } from './types';
-import { attackSelfLoss, sustainParts } from './defense';
+import { attackSelfLoss, sustainParts } from './sustain';
 import { battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
 
@@ -157,7 +157,7 @@ export const parSpeed = (par: number): number => (par >= 0.85 ? 0.5 : 1);
  */
 interface Sustain { heal: number; healMove: string; passive: number; passiveSources: string[]; attackLoss: number; itemHeal: number }
 export function sustainOf(set: TeamSet, conditions: FieldCondition[]): Sustain {
-  const parts = sustainParts(set, 1, null, conditions);
+  const parts = sustainParts(set, null, conditions);
   let heal = 0, passive = 0, attackLoss = 0, healMove = '';
   const passiveSources: string[] = [];
   for (const gain of parts.gains) {
@@ -173,7 +173,7 @@ export function sustainOf(set: TeamSet, conditions: FieldCondition[]): Sustain {
   const item = toID(set.item);
   return { heal, healMove, passive, passiveSources, attackLoss, itemHeal: item === 'leftovers' || item === 'blacksludge' ? 0.0625 : 0 };
 }
-/** Quanto costa a chi attacca usare la mossa (contraccolpo; negativo per le mosse che assorbono): vedi defense.attackSelfLoss. */
+/** Quanto costa a chi attacca usare la mossa (contraccolpo; negativo per le mosse che assorbono): vedi sustain.attackSelfLoss. */
 export const moveSelfLoss = attackSelfLoss;
 /** Knock Off toglie lo strumento: non megapietre, cristalli Z e strumenti legati al Pokémon, né con Sticky Hold. */
 export function removableItem(set: TeamSet): boolean {

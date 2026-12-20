@@ -1,21 +1,20 @@
 import type { TeamAnalysis } from './analysis';
 import { signed } from '../i18n';
-import { holdSeverity, type CoachProblem } from './coach';
+import { unheldType, type CoachProblem } from './coach';
 import type { EngineData } from './data';
-import { ratingThreats, type TeamRating } from './rating';
+import type { TeamRating } from './rating';
 import { LEVEL_KEYS, type LevelKey } from './roleLevels';
 import { poolMedian } from './speed';
 
-type TileKey = 'defense' | 'strength' | 'roles' | 'speed' | 'meta' | 'bonusMalus';
+type TileKey = 'defense' | 'strength' | 'roles' | 'speed' | 'bonusMalus';
 type TileStatus = 'good' | 'mid' | 'bad';
-type Missing = { kind: 'type'; type: string } | { kind: 'role'; need: LevelKey } | { kind: 'mon'; species: string };
+type Missing = { kind: 'type'; type: string } | { kind: 'role'; need: LevelKey };
 interface SpeedPoint { species: string; speed: number; share: number }
 interface SummaryTile {
   key: TileKey;
   status: TileStatus;
   value: string;
   missing: Missing[];
-  unavailable?: boolean;
   speed?: { points: SpeedPoint[]; median: number | null; control: string[] };
   items?: { text: string; points: number }[];
 }
@@ -24,11 +23,11 @@ interface SummaryTile {
 /** Stato da un valore 0–100 (stesse soglie dell'area Velocità). */
 const byValue = (v: number): TileStatus => (v >= 70 ? 'good' : v >= 50 ? 'mid' : 'bad');
 
-/** I dati delle sei tessere del Riassunto, nell'ordine di TileKey. */
+/** I dati delle tessere del Riassunto, nell'ordine di TileKey. */
 export function summarizeTeam(analysis: TeamAnalysis, rating: TeamRating, problems: CoachProblem[], data: EngineData): SummaryTile[] {
   // Difesa: tipi retti (Coverage tipi della Difesa, come il coach)
   const held = rating.defense.coverageTypes.rows;
-  const exposed = held.filter(r => holdSeverity(rating, r.type) !== null);
+  const exposed = held.filter(r => unheldType(rating, r.type));
   const defense: SummaryTile = {
     key: 'defense',
     value: `${held.length - exposed.length}/${held.length}`,
@@ -71,18 +70,6 @@ export function summarizeTeam(analysis: TeamAnalysis, rating: TeamRating, proble
     },
   };
 
-  // Meta: minacce che qualcuno regge (Coverage meta della Difesa)
-  const threats = ratingThreats(rating, data);
-  const score = rating.defense.coverageMeta?.value ?? null;
-  const meta: SummaryTile = threats.length && score !== null
-    ? {
-      key: 'meta',
-      value: `${threats.filter(t => t.handledBy.length > 0).length}/${threats.length}`,
-      missing: threats.filter(t => !t.handledBy.length).map(t => ({ kind: 'mon', species: t.name })),
-      status: byValue(score),
-    }
-    : { key: 'meta', value: '—', missing: [], status: 'mid', unavailable: true };
-
   // Bonus/Malus: netto e le due voci che pesano di più
   const net = rating.bonus.total - rating.penalty.total;
   const items = [
@@ -91,5 +78,5 @@ export function summarizeTeam(analysis: TeamAnalysis, rating: TeamRating, proble
   ].sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 2);
   const bonusMalus: SummaryTile = { key: 'bonusMalus', value: signed(net, '±0'), missing: [], status: net >= 0 ? 'good' : 'bad', items };
 
-  return [defense, strength, roles, speed, meta, bonusMalus];
+  return [defense, strength, roles, speed, bonusMalus];
 }

@@ -14,7 +14,7 @@ import { roleLabel } from './roles';
 import { keyRoles, needLabel } from './needs';
 import { LEVEL_KEYS } from './roleLevels';
 import { bannedInPool, scoreCandidates, type Suggestion } from './scoring';
-import { memberIssues, rateTeam, ratingThreats, roleAndTypeRedundancies, weakenedMoveNotes, weatherClashes, type TeamRating } from './rating';
+import { memberIssues, rateTeam, roleAndTypeRedundancies, weakenedMoveNotes, weatherClashes, type TeamRating } from './rating';
 import { conditionLabel, viaName, enables, teamSynergies, unmetBeneficiaries, unusedEnablers, usesCondition } from './synergy';
 import type { TeamSet } from './sets';
 import { coachFixes, type CoachFix } from './coachFixes';
@@ -24,7 +24,6 @@ import { threatAdvice, type ThreatAdvice } from './coachThreats';
 import { PIVOT_POINTS } from './pivotBonus';
 import type { ScoredArea, TeamGain, TypeShift } from './teamGain';
 import { teamOffense } from './offense';
-import { DEFENSE_DEPTH } from './defense';
 import { noAnswer } from './breakthrough';
 import { defensiveMultiplier, superEffectiveMove, type TypeName } from './types';
 import { withUsableMoves } from './lockedMoves';
@@ -33,13 +32,6 @@ import { EV_TOTAL, evTotal } from './statCalc';
 
 export const MIN_COVERAGE_WEIGHT = 0.05;
 const STRONG_COVERAGE = 15;
-/**
- * Un tipo della Coverage tipi della Difesa è retto quando almeno un membro lo regge bene: il livello del 1° posto della
- * profondità (DEFENSE_DEPTH, oggi 70; era 50 col 50/30/20, stesso significato). Sotto è un problema minore;
- * grave se nessuno ha credito sul lato peggiore (lo stesso tipo prende il malus "nessuno regge" nel voto).
- */
-export const HELD_LEVEL = Math.round(100 * DEFENSE_DEPTH[0]);
-
 /** Categorie dei problemi, nell'ordine in cui si mostrano. */
 export const PROBLEM_CATEGORIES = ['rules', 'defense', 'coverage', 'roles', 'conditions', 'redundancy', 'meta'] as const;
 export type ProblemCategory = typeof PROBLEM_CATEGORIES[number];
@@ -85,8 +77,6 @@ export interface Coaching {
   teamType: TeamArchetype | null;
   strengths: string[];
   problems: CoachProblem[];
-  /** Per ogni minaccia del meta senza check nel team: i candidati che la gestiscono. */
-  threatFixes: Record<string, string[]>;
   /** Candidati esclusi perché bannati dall'utente (assente: nessuno). */
   bannedCount?: number;
 }
@@ -119,13 +109,8 @@ function findStrengths(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRati
   return strengths;
 }
 
-/** Gravità di un tipo in difesa, dalla Coverage tipi del voto: grave se nessuno ha credito, minore sotto il livello 50. */
-export function holdSeverity(rating: TeamRating, type: string): 'serious' | 'minor' | null {
-  const { rows, weak } = rating.defense.coverageTypes;
-  if (weak.includes(type)) return 'serious';
-  const row = rows.find(r => r.type === type);
-  return row && row.level < HELD_LEVEL ? 'minor' : null;
-}
+/** Il tipo è scoperto in difesa: su un lato nessuno resta in piedi dopo due colpi (`weak` della Coverage tipi del voto). */
+export const unheldType = (rating: TeamRating, type: string): boolean => rating.defense.coverageTypes.weak.includes(type);
 
 /** `rating`: il voto del team (null se non si può dare): difesa, minacce e Trick Room si leggono da lì. */
 export function findProblems(team: TeamSet[], format: Format, data: EngineData, analysis: TeamAnalysis, candidates: Suggestion[], lang: Lang, rating: TeamRating | null = rateTeam(team, data, lang)): CoachProblem[] {
@@ -139,7 +124,7 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // regge: "coperto poco" (pochi lo reggono) non è più un problema del Coaching (scelta di Simone, 2026-11-24: ne trovava
   // troppi; sui team da torneo 1,5 a team). Il voto non cambia
   for (const row of rating?.defense.coverageTypes.rows ?? []) {
-    if (holdSeverity(rating!, row.type) !== 'serious') continue;
+    if (!unheldType(rating!, row.type)) continue;
     const text = t(lang, 'coach.problem.notHeld', { type: typeName(row.type, lang) });
     const fixes = fixesFor(candidates, s => Number(defensiveMultiplier(row.type as TypeName, s.set) < 1));
     add('defense', true, text, fixes, `defense:${row.type}`, 100 - row.level, [row.type], { held: row.heldBy.length });
@@ -327,7 +312,7 @@ export function voteDiff(diff: Diff, shift: TypeShift | undefined): Diff {
   if (!shift) return diff;
   const up = (map: Record<string, number>) => (type: string) => (map[type] ?? 0) >= TYPE_LINE_MIN;
   const down = (map: Record<string, number>) => (type: string) => (map[type] ?? 0) <= -TYPE_LINE_MIN;
-  const unheld = (type: string) => shift.weakAfter.includes(type) || (shift.defenseAfter[type] ?? 0) < HELD_LEVEL;
+  const unheld = (type: string) => shift.weakAfter.includes(type);
   return {
     gains: { ...diff.gains, covers: diff.gains.covers.filter(up(shift.offense)), resists: diff.gains.resists.filter(up(shift.defense)) },
     losses: { ...diff.losses, covers: diff.losses.covers.filter(down(shift.offense)), resists: diff.losses.resists.filter(down(shift.defense)) },
@@ -380,7 +365,7 @@ export function rankedChanges(given: Diff, gain: TeamGain | undefined, lang: Lan
 
 export function coachTeam(team: TeamSet[], format: Format, data: EngineData, lang: Lang = 'it'): Coaching {
   if (team.length < 2) {
-    return { verdict: t(lang, 'coach.addTwo'), teamType: null, strengths: [], problems: [], threatFixes: {} };
+    return { verdict: t(lang, 'coach.addTwo'), teamType: null, strengths: [], problems: [] };
   }
   // Le regole del formato vengono dai dati: allineati al formato scelto
   if (data.formatId !== format.formatId) data = { ...data, formatId: format.formatId };
@@ -394,9 +379,6 @@ export function coachTeam(team: TeamSet[], format: Format, data: EngineData, lan
     strengths: findStrengths(team, analysis, rating, lang),
     problems,
     bannedCount: data.stats ? bannedInPool(team, format, data) : 0,
-    threatFixes: Object.fromEntries(ratingThreats(rating, data)
-      .filter(t => t.handledBy.length === 0)
-      .map(t => [t.name, fixesFor(candidates, s => Number(s.facts.threats.checked.includes(t.name)))])),
   };
 }
 

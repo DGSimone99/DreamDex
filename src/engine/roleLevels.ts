@@ -211,7 +211,7 @@ export function levelOf(archetype: Archetype, key: LevelKey): Level {
   const level = ROLE_LEVELS[archetype][key] ?? 'ignored';
   // L'interruttore riguarda le colonne del singolo: quella del doppio resta com'è
   if (ROLES_COUNT_MEASURED || archetype === 'doubles') return level;
-  // Il ruolo Recupero lo misura già la sottoscheda Recupero della Difesa: resta solo dove la tabella lo chiede come
+  // Il ruolo Recupero: le cure contano già nei turni di Difesa e Meta, quindi resta solo dove la tabella lo chiede come
   // essenziale (Balance, semi-stall, stall) o importante (Bulky Offense, 2026-11-29)
   if (key === 'recovery') return level === 'minor' ? 'ignored' : level;
   if (SWITCHED.has(key) && level === 'minor') return 'ignored';

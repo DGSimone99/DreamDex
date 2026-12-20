@@ -21,7 +21,7 @@ export function MetaGuide({ doubles = false }: { doubles?: boolean }) {
       <ul className="guide-lines"><li>{t('guide.meta.pairs')}</li></ul>
       <h4>{t('guide.meta.result')}</h4>
       <ul className="guide-lines"><li>{t('guide.meta.result.lead')}</li></ul>
-      <Rows compact rows={RESULTS.map(([label, rule]) => [<b>{t(label)}</b>, cap(t(`guide.meta.result.${rule}`))])} />
+      <Rows rows={RESULTS.map(([label, rule]) => [<b>{t(label)}</b>, cap(t(`guide.meta.result.${rule}`))])} />
     </>
   );
   return (
@@ -30,7 +30,7 @@ export function MetaGuide({ doubles = false }: { doubles?: boolean }) {
       <ul className="guide-lines"><li>{t('guide.meta.entry')}</li></ul>
       <h4>{t('guide.meta.roles')}</h4>
       <ul className="guide-lines"><li>{t('guide.meta.roles.lead')}</li></ul>
-      <Rows compact rows={ROLES.map(role => [
+      <Rows rows={ROLES.map(role => [
         <span className={`ma-role role-${role}`} {...roleHint(role, t)}>{roleName(role, t)}</span>,
         cap(t(`guide.meta.role.${role}`)),
       ])} />
