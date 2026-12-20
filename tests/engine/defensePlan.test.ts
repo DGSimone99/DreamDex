@@ -4,7 +4,7 @@ import { TURNS } from '../../src/engine/teamField';
 
 /** Un membro che prende sempre lo stesso colpo, senza cure né danze. */
 const member = (damage: number, { heal = 0, tick = 0, ...extra }: Partial<HoldInput> & { heal?: number; tick?: number } = {}): HoldInput => ({
-  turns: Array.from({ length: TURNS }, () => ({ field: [], heal, tick })), hasDance: false, hit: () => damage, berry: 0, ...extra,
+  turns: Array.from({ length: TURNS }, () => ({ field: [], heal, tick })), hasDance: false, hit: () => damage, berry: 0, healUses: 2, ...extra,
 });
 
 describe('holdPlay: la vita che resta in media nei tre turni della Difesa', () => {
@@ -18,10 +18,14 @@ describe('holdPlay: la vita che resta in media nei tre turni della Difesa', () =
     expect([0.2, 0.4, 0.5, 1].map(d => holdPlay(member(d)).ko)).toEqual([4, 3, 2, 1]);
   });
 
-  it('la mossa di cura si usa una volta, prima del terzo colpo: chi cade in due colpi non si salva', () => {
+  it('la mossa di cura dopo il colpo, al secondo e al terzo turno: chi cade in due colpi non si salva', () => {
     const heal = 0.5;
-    // 0,6 → 0,2 + 0,5 = 0,7 → 0,3
-    expect(holdPlay(member(0.4, { heal })).credit).toBeCloseTo((0.6 + 0.7 + 0.3) / 3, 9);
+    // 0,6 → 0,2 + 0,5 = 0,7 → 0,3 + 0,5 = 0,8
+    expect(holdPlay(member(0.4, { heal })).credit).toBeCloseTo((0.6 + 0.7 + 0.8) / 3, 9);
+    // Rest una volta: meglio al secondo turno (1 → 0,6)
+    expect(holdPlay(member(0.4, { heal: 1, healUses: 1 })).credit).toBeCloseTo((0.6 + 1 + 0.6) / 3, 9);
+    // Le perdite di fine turno dopo la cura: 0,5 → 0,1 + 0,5 − 0,1 = 0,5 → 0,5
+    expect(holdPlay(member(0.4, { heal, tick: -0.1 })).credit).toBeCloseTo(1.5 / 3, 9);
     expect(holdPlay(member(0.5, { heal })).credit).toBeCloseTo(0.5 / 3, 9);
     // La fascia è quella senza cure
     expect(holdPlay(member(0.4, { heal })).ko).toBe(3);

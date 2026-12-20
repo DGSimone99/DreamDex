@@ -2,8 +2,8 @@ import type { FieldCondition } from './damage';
 import { EPS } from './offensePlan';
 import { TURNS } from './teamField';
 
-/** La mossa di cura si usa dopo questo colpo: al terzo turno, prima del colpo. */
-const HEAL_AFTER = 2;
+/** I turni in cui, dopo il colpo, può usare la mossa di cura (2026-12-20, scelta dell'utente). */
+const HEAL_TURNS = [2, 3];
 
 export interface HoldInput {
   /** Turno per turno: il campo, quanto cura la mossa di recupero (0 senza), e le cure meno le perdite passive a fine turno. */
@@ -13,6 +13,8 @@ export interface HoldInput {
   hit: (field: FieldCondition[], dances: number, full: boolean, first: boolean) => number;
   /** Quanto cura la bacca, una volta, sotto metà PS. */
   berry: number;
+  /** Quante volte può usare la mossa di cura: 2, Rest 1 (poi dorme). */
+  healUses: number;
 }
 
 /** `credit`: la vita media a fine turno (0–1). `ko`: a che colpo cade senza mosse di cura (1–3; 4 = è ancora in piedi). */
@@ -20,30 +22,30 @@ export interface HoldPlay { credit: number; ko: number }
 
 /**
  * I tre turni della Difesa, in singolo e in doppio (2026-12-20), gli stessi dell'Attacco (offensePlan.ts): il membro è in campo e prende
- * un colpo a turno. Dopo il colpo può usare una danza difensiva; la mossa di cura solo una volta, prima del terzo colpo (chi
- * cade in due colpi non si salva con Recover). Il credito è la vita che gli resta in media alla fine di ogni turno, 0 da KO.
- * Nessuna soglia: senza cure un colpo da 20% vale 0,6, uno da 40% (KO in tre) 0,27, uno da 50% 0,17, il KO al primo colpo 0.
+ * un colpo a turno. Dopo il colpo può usare una danza difensiva (non al terzo turno), oppure al secondo e al terzo turno la mossa di
+ * cura (healUses volte). Il credito è la vita che gli resta in media alla fine di ogni turno, 0 da KO; nessuna soglia: 100 solo a vita piena.
+ * Senza cure un colpo da 20% vale 0,6, uno da 40% (KO in tre) 0,27, uno da 50% 0,17, il KO al primo colpo 0.
  */
-export function holdPlay({ turns, hasDance, hit, berry }: HoldInput): HoldPlay {
+export function holdPlay({ turns, hasDance, hit, berry, healUses }: HoldInput): HoldPlay {
   let credit = 0, ko = 1;
-  const run = (turn: number, hp: number, dances: number, berryLeft: boolean, healed: boolean, sum: number): void => {
-    const close = (fallen: number) => { credit = Math.max(credit, sum / TURNS); if (!healed) ko = Math.max(ko, fallen); };
-    if (turn > TURNS) return close(TURNS + 1);
+  const run = (turn: number, hp: number, dances: number, berryLeft: boolean, heals: number, sum: number): void => {
+    // `ko` è la fascia senza mosse di cura
+    const close = (fallen: number, healed: number) => { credit = Math.max(credit, sum / TURNS); if (!healed) ko = Math.max(ko, fallen); };
+    if (turn > TURNS) return close(TURNS + 1, heals);
     const { field, heal, tick } = turns[turn - 1];
     let left = hp - Math.min(1, hit(field, dances, hp >= 1 - EPS, turn === 1));
-    if (left <= EPS) return close(turn);
+    if (left <= EPS) return close(turn, heals);
     const eats = berryLeft && left <= 0.5;
     if (eats) left = Math.min(1, left + berry);
-    const next = (life: number, newDances: number, withHeal: boolean): void => {
+    const next = (life: number, newDances: number, newHeals: number): void => {
       const end = Math.min(1, life + tick);
-      if (end <= EPS) return close(turn);
-      run(turn + 1, end, newDances, berryLeft && !eats, withHeal, sum + end);
+      if (end <= EPS) return close(turn, newHeals);
+      run(turn + 1, end, newDances, berryLeft && !eats, newHeals, sum + end);
     };
-    next(left, dances, healed);
-    if (hasDance && turn < TURNS) next(left, dances + 1, healed);
-    const cure = turn === HEAL_AFTER ? heal : 0;
-    if (cure) next(Math.min(1, left + cure), dances, true);
+    next(left, dances, heals);
+    if (hasDance && turn < TURNS) next(left, dances + 1, heals);
+    if (heal && HEAL_TURNS.includes(turn) && heals < healUses) next(Math.min(1, left + heal), dances, heals + 1);
   };
-  run(1, 1, 0, berry > 0, false, 0);
+  run(1, 1, 0, berry > 0, 0, 0);
   return { credit, ko };
 }

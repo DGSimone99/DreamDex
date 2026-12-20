@@ -48,9 +48,10 @@ describe('Difesa: Generale e guida', () => {
     const help = screen.getByRole('button', { name: 'Come funziona Coverage tipi' });
     await user.click(help);
     const dialog = screen.getByRole('dialog', { name: 'Guida: Difesa' });
-    expect(dialog).toHaveTextContent('un colpo a turno per tre turni');
-    expect(dialog).toHaveTextContent('La mossa di cura si usa una volta sola');
-    expect(dialog).toHaveTextContent('Team Coverage è la vita che resta in media al team');
+    expect(dialog).toHaveTextContent('una volta per turno per tre turni');
+    expect(dialog).toHaveTextContent('una mossa come Recover si usa dopo il colpo al secondo e al terzo turno (Riposo una volta sola)');
+    expect(dialog).toHaveTextContent('dal lato (fisico o speciale) che regge meglio: a vita piena prende 100');
+    expect(dialog).toHaveTextContent('Team Coverage è il punteggio del team su quel tipo');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(help).toHaveFocus();
@@ -121,8 +122,8 @@ describe('Difesa: Coverage tipi', () => {
       if (!holders.length) expect(cell.querySelector('.ct-best-mon')).toBeNull();
       else expect(cell).toHaveTextContent(typed[holders.reduce((a, b) => (b.credit > a.credit ? b : a)).k].species);
     });
-    // Accanto ai colori cosa sono i due numeri: le caselle il danno, Team Coverage la vita che resta
-    expect(document.querySelector('.def-types .area-legend')).toHaveTextContent('Caselle: danno · Team Coverage: vita che resta');
+    // Accanto ai colori cosa sono i due numeri: le caselle il danno, Team Coverage il punteggio
+    expect(document.querySelector('.def-types .area-legend')).toHaveTextContent('Caselle: danno · Team Coverage: punteggio');
     expect(within(table).queryByRole('row', { name: /^Regge/ })).toBeNull();
     expect(within(table).queryByRole('row', { name: /^Deboli/ })).toBeNull();
     expect(within(table).queryByRole('row', { name: /^Resistono/ })).toBeNull();

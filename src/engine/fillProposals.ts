@@ -559,6 +559,9 @@ export function* fillProposals(
         yield null;
         continue;
       }
+      // Strada chiusa sopra l'ultima fascia (2026-12-20): si scende senza scartare nessuno. Scartato qui, il Pokémon mancava
+      // anche alle fasce sotto, e con pochi candidati il giro finiva senza proposte (i voti vicini alla S lo facevano succedere)
+      if (band < levels.length - 1) { lower(); yield null; continue; }
       // Cambia strada: il primo candidato di questo giro non porta a un team valido
       deadEnds.add(formeId(first[0]));
       attempts++;

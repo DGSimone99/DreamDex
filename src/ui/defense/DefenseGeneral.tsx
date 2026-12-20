@@ -34,8 +34,9 @@ export function DefenseGeneral({ defense, ctx }: { defense: TeamDefense; ctx: Ar
   const openGuide = ctx.guide && (() => ctx.guide!('general'));
   // Quanto porta ogni membro alla Difesa del team (sommati fanno la Difesa del team)
   const shares = defenseShares(defense);
-  // Le fasce di ogni membro, e del team (il membro che regge meglio ogni tipo)
+  // Le fasce di ogni membro, e del team (chi regge meglio ogni lato del tipo)
   const typeBars = members.map((_, i) => typeHolds(defense.typed[i]?.cells ?? []));
+  const teamBar = teamHolds(defense.typed.map(m => m.cells));
   const ofTypes = t('kob.ofTypes');
   const teamName = t('odetail.gen.total');
   // Tutti i pezzi della tabella (barre, colpi peggiori, quanto porta) sono un posto solo nel giro del Tab, poi le frecce
@@ -67,7 +68,7 @@ export function DefenseGeneral({ defense, ctx }: { defense: TeamDefense; ctx: Ar
     return (
       <div className="def-general og-cards-frame">
         <AreaHero label={teamName} grade={grade}>
-          <div className="og-card-row"><span className="og-card-label">{t('kob.headTypes')}</span><HoldBars targets={teamHolds(typeBars)} who={teamName} of={ofTypes} alarm /></div>
+          <div className="og-card-row"><span className="og-card-label">{t('kob.headTypes')}</span><HoldBars targets={teamBar} who={teamName} of={ofTypes} alarm /></div>
         </AreaHero>
         <CardsLegend side="def" pieces={HOLD_LEGEND} />
         <ul className="og-cards" aria-label={t('detail.member')}>
@@ -137,11 +138,11 @@ export function DefenseGeneral({ defense, ctx }: { defense: TeamDefense; ctx: Ar
             {/* Riempie lo spazio che resta: la riga Team Coverage sta sempre in fondo, con 1 o con 6 membri */}
             <tr className="og-fill" aria-hidden="true"><td colSpan={3} /></tr>
           </tbody>
-          {/* In fondo la squadra intera, come la riga Team Coverage dell'Offesa: per ogni bersaglio il membro che lo regge meglio; nella colonna Difesa niente */}
+          {/* In fondo la squadra intera, come la riga Team Coverage dell'Offesa: per ogni tipo chi regge meglio ogni lato; nella colonna Difesa niente */}
           <tfoot>
             <tr className="og-total">
               <th scope="row"><span className="og-plate">{t('odetail.gen.total')}</span></th>
-              <td><HoldBars targets={teamHolds(typeBars)} who={teamName} of={ofTypes} alarm /></td>
+              <td><HoldBars targets={teamBar} who={teamName} of={ofTypes} alarm /></td>
               {/* Nella colonna Difesa niente: il voto della Difesa sta nella testata dell'area */}
               <td />
             </tr>

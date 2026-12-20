@@ -38,9 +38,11 @@ describe('Difesa col meteo del team', () => {
   });
 
   it('il sole di un compagno conta anche quando fa male: Acqua più debole, Fuoco più forte', () => {
-    const alone = typedHits(ferrothorn, noStats).credits;
-    const sun = typedHits(ferrothorn, noStats, [ferrothorn, torkoal]).credits;
-    expect(cell(sun, 'Water')).toBeGreaterThan(cell(alone, 'Water'));
+    // Ferrothorn regge già l'Acqua al massimo (credito 1): il sole si vede sul danno del primo colpo, fisico e speciale
+    const water = TYPES.indexOf('Water' as never);
+    const hits = (team: TeamSet[]) => typedHits(ferrothorn, noStats, team).held.slice(2 * water, 2 * water + 2);
+    const [alone, sun] = [hits([ferrothorn]), hits([ferrothorn, torkoal])];
+    sun.forEach((x, k) => expect(x).toBeLessThan(alone[k]));
     // Su Ferrothorn il Fuoco manda già KO (tetto 1): il Fuoco più forte si vede su Clefable
     const clefable = set('Clefable', 'Leftovers', 'Magic Guard', ['Moonblast'], 'Calm', { hp: 252, spd: 252 });
     expect(cell(typedHits(clefable, noStats, [clefable, torkoal]).credits, 'Fire')).toBeLessThan(cell(typedHits(clefable, noStats).credits, 'Fire'));

@@ -44,7 +44,7 @@ interface MemberDefense {
   hold: number;
   /** Quota (0–100, pesata per uso) delle minacce del meta che regge, per il bonus pivot (metaHold.ts); null senza meta. */
   metaHold: number | null;
-  /** La vita che gli resta in media sui 18 tipi, 0–100. */
+  /** La media dei 18 crediti (la vita che resta, dal lato migliore), 0–100. */
   value: number;
 }
 
@@ -89,7 +89,7 @@ export const stands = (band: HoldBand | undefined): boolean => band === 'three' 
 const BAND_SHARE: Record<HoldBand, number> = { ohko: 0, two: 0, three: 0.5, four: 1 };
 
 /**
- * I colpi di tipo sul membro. `credits`: i 18 crediti del voto, uno per tipo (la media dei due lati). Gli altri hanno 36 voci,
+ * I colpi di tipo sul membro. `credits`: i 18 crediti del voto, uno per tipo: la vita che resta in media, dal lato che regge meglio. Gli altri hanno 36 voci,
  * per ogni tipo prima il colpo fisico poi lo speciale: `held` il danno del primo colpo da mostrare, al massimo 1; `bands` in
  * quanti colpi cade nei tre turni; `ranges` la forbice dei tiri dietro `held` (hitRange: null se non è un colpo solo).
  */
@@ -124,6 +124,8 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][
   const ability = toID(battleAbility(member)), item = toID(member.item);
   const balloon = item === 'airballoon', multiscale = FIRST_HIT_ABILITIES.has(ability);
   const berry = berryOf(item, ability);
+  // Rest una volta sola: dopo dorme
+  const healUses = member.moves.some(m => toID(m) === 'rest') ? 1 : 2;
   // Il membro a PS pieni e ferito, con lo strumento e senza: pronti una volta sola per tutti i colpi
   const states = (set: Target) => ({ full: set, hurt: multiscale ? { ...set, noFirstHit: true } : set });
   const kept = states(member), bare = states({ ...member, item: '' });
@@ -150,14 +152,15 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][
       // La danza si prova solo dal lato che alza
       const hasDance = !!dance && (dance[physical ? 'def' : 'spd'] > 0 || HIGHEST_STAT.has(ability));
       const plays = plans.map(turns => ({
-        turns, ...holdPlay({ turns, hasDance, berry, hit: (now, dances, full, first) => hitOn(now, dances, full, first)?.expected ?? 0 }),
+        turns, ...holdPlay({ turns, hasDance, berry, healUses, hit: (now, dances, full, first) => hitOn(now, dances, full, first)?.expected ?? 0 }),
       }));
       const best = plays.reduce((a, b) => (b.credit > a.credit ? b : a));
       // Da mostrare il primo colpo; col Palloncino la Terra a palloncino scoppiato (il primo fa sempre 0)
       const shown = hitOn(best.turns[0].field, 0, true, !(balloon && type === 'Ground'));
       return { credit: best.credit, ko: Math.max(...plays.map(p => p.ko)), held: Math.min(1, shown?.expected ?? 0), range: hitRange(shown) };
     });
-    out.credits.push((sides[0].credit + sides[1].credit) / 2);
+    // Il lato che regge meglio (2026-12-20, scelta dell'utente: dà valori più alti ai team difensivi); il lato debole resta nelle fasce
+    out.credits.push(Math.max(sides[0].credit, sides[1].credit));
     for (const { held, ko, range } of sides) { out.held.push(held); out.bands.push(BANDS[ko - 1]); out.ranges.push(range); }
   }
   return out;
@@ -204,7 +207,7 @@ function cellsOf(species: string, { held, bands, ranges, credits }: TypedHits): 
 }
 
 /**
- * Difesa del team: per ognuno dei 18 tipi la vita che resta in media ai membri nei tre turni (playHits), coi pesi 70/20/10
+ * Difesa del team: per ognuno dei 18 tipi il credito dei membri (la vita che resta nei tre turni, dal lato migliore), coi pesi 70/20/10
  * dal migliore, poi la media.
  */
 export function teamDefense(team: TeamSet[], data: EngineData): TeamDefense {
