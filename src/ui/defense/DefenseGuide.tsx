@@ -1,6 +1,6 @@
 import { DEFAULT_FORMAT, type FormatId } from '../../engine/format';
 import { useLang, useT } from '../../i18n/react';
-import { DEPTH_SUMS, DepthBar, fieldRule, GuideLines, Rows } from '../guideParts';
+import { DEPTH_EACH, DepthBar, fieldRule, GuideLines, Rows } from '../guideParts';
 import { Ask, typeStatText } from '../offense/TargetsTip';
 import { attackerCols, TypeAttackers } from './HoldBars';
 
@@ -33,7 +33,7 @@ export function DefenseGuideSection({ formatId = DEFAULT_FORMAT.formatId }: { fo
 
       <h4>{g('how.depth')}</h4>
       <DepthBar label={g('how.depth')} />
-      <GuideLines items={[g('how.scale', DEPTH_SUMS)]} />
+      <GuideLines items={[g('how.scale', DEPTH_EACH)]} />
     </>
   );
 }

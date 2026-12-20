@@ -141,7 +141,7 @@ describe('dettaglio della Difesa a schede', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Come funziona Coverage tipi' }));
     const guideDialog = screen.getAllByRole('dialog').at(-1)!;
     const guide = guideDialog;
-    for (const text of ['Un attaccante forte di ognuno dei 18 tipi', 'un colpo a turno per tre turni', '1° membro', '70%', 'i primi due insieme 90%']) expect(guide).toHaveTextContent(text);
+    for (const text of ['Un attaccante forte di ognuno dei 18 tipi', 'una volta per turno per tre turni', '1° membro', '70%', 'il secondo il 20%']) expect(guide).toHaveTextContent(text);
     expect(within(guide).getByRole('button', { name: "Gli attaccanti dei 18 tipi" })).toBeInTheDocument();
   });
 

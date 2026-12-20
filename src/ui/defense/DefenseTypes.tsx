@@ -171,7 +171,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
             return (
               <li key={row.type} className={`ct-tile ${levelTone(weak.includes(row.type))}${on === null ? '' : on ? ' kf-hit' : ' kf-dim'}`} style={{ '--tc': typeColor(row.type) } as CSSProperties}>
                 <button type="button" className="ct-tile-open" onClick={() => setSheetCol(i)}
-                  aria-label={`${typeName(row.type as TypeName, lang)}: ${t('detail.level')} ${row.level}%${top ? `, ${t('ddetail.tiles.bestHolder')} ${nameOf(top.slot)}` : `, ${t('analysis.shortfallSerious')}`}`}>
+                  aria-label={`${typeName(row.type as TypeName, lang)}: ${t('detail.level')} ${row.level}%${top ? `, ${t('ddetail.tiles.bestHolder')} ${nameOf(top.slot)}` : weak.includes(row.type) ? `, ${t('analysis.shortfallSerious')}` : ''}`}>
                   <span className="ct-tile-type" aria-hidden="true"><TypeIcons types={[row.type]} />{typeName(row.type as TypeName, lang)}</span>
                   <span className="ct-tile-pct" aria-hidden="true">{row.level}<i>%</i></span>
                   {top && <span className="ct-tile-best" aria-hidden="true"><PokemonIcon name={nameOf(top.slot)} /></span>}
@@ -251,7 +251,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
                     onFocus={e => { setHover({ row: -1, col: i }); if (cardFocus && keyboardFocus(e.currentTarget)) cardFocus.onFocus(e); }} onBlur={cardFocus?.onBlur}>
                     {who
                       ? <span className="ct-best-mon" {...card.bind(team[top!.slot])}><Sprite species={who} size={34} /><span className="visually-hidden">{who}</span></span>
-                      : <span className="ct-best-none" aria-label={t('analysis.shortfallSerious')}>—</span>}
+                      : <span className="ct-best-none" aria-label={weak.includes(row.type) ? t('analysis.shortfallSerious') : undefined}>—</span>}
                   </td>
                 );
               })}

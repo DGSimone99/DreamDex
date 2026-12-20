@@ -19,6 +19,8 @@ export const GuideLines = ({ items }: { items: ReactNode[] }) => <ul className="
 /** I pesi 70/20/10 in percentuale, e quanto fanno il primo, i primi due e i primi tre insieme. */
 const WEIGHTS = DEPTH.map(w => Math.round(100 * w));
 export const DEPTH_SUMS = { one: WEIGHTS[0], two: WEIGHTS[0] + WEIGHTS[1], three: WEIGHTS[0] + WEIGHTS[1] + WEIGHTS[2] };
+/** I tre pesi uno per uno: il primo, il secondo, il terzo. */
+export const DEPTH_EACH = { first: WEIGHTS[0], second: WEIGHTS[1], third: WEIGHTS[2] };
 
 /** La barra dei pesi dei membri su un tipo: ogni posizione larga quanto pesa. */
 export function DepthBar({ label }: { label: string }) {

@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { dummyStats, stands, type HoldBand } from '../../engine/defense';
+import { dummyStats, stands, type HoldBand, type TypeCell } from '../../engine/defense';
 import type { FormatId } from '../../engine/format';
 import { TYPES, type TypeName } from '../../engine/types';
 import { typeName } from '../../i18n/game';
@@ -33,11 +33,14 @@ export const HOLD_LEGEND: [string, string][] = ORDER.map(b => [b, HOLD_BANDS[b].
 export const typeHolds = (cells: { band: HoldBand }[]): HoldTarget[] =>
   cells.map((c, k) => ({ label: TYPES[k], band: c.band }));
 
-/** Il team su ogni bersaglio: il membro che lo regge meglio. */
-export const teamHolds = (per: HoldTarget[][]): HoldTarget[] =>
-  (per[0] ?? []).map((first, i) => {
-    const best = per.map(list => list[i]?.band ?? 'ohko').reduce((a, b) => (ORDER.indexOf(b) < ORDER.indexOf(a) ? b : a), 'ohko' as HoldBand);
-    return { label: first.label, band: best };
+/**
+ * Il team sui 18 tipi: su ogni lato (fisico e speciale) chi lo regge meglio, anche due membri diversi, poi il lato peggiore.
+ * È la regola dei tipi scoperti (teamDefense, `weak`): il conto del team è 18 meno quelli.
+ */
+export const teamHolds = (members: Pick<TypeCell, 'physicalBand' | 'specialBand'>[][]): HoldTarget[] =>
+  (members[0] ?? []).map((_, i) => {
+    const rank = (side: 'physicalBand' | 'specialBand') => Math.min(...members.map(cells => ORDER.indexOf(cells[i][side])));
+    return { label: TYPES[i], band: ORDER[Math.max(rank('physicalBand'), rank('specialBand'))] };
   });
 
 /**
