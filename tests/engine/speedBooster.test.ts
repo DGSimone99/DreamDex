@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { outspeedShare, paradoxSpeedBoost, speedPool, speedStat } from '../../src/engine/speed';
-import { CONDITION_QUOTA, memberSpeed, PARADOX_SPEED } from '../../src/engine/speedArea';
+import { memberSpeed, PARADOX_SPEED } from '../../src/engine/speedArea';
 
 const set = (species: string, item: string, ability: string, moves: string[], nature = 'Jolly', evs: TeamSet['evs'] = { spe: 252 }): TeamSet =>
   ({ ...emptySet(species), item, ability, moves, nature, evs });
@@ -32,18 +32,17 @@ describe('boost dei Paradox: quando la Velocità è la statistica più alta', ()
 });
 
 describe('Velocità del membro: Booster Energy, sole e campo elettrico', () => {
-  it('la Booster Energy aggiunge metà dei Pokémon superati in più con la Velocità ×1,5; la velocità reale non cambia', () => {
+  it('la Booster Energy vale in tutti e tre i turni: aggiunge i Pokémon superati in più con la Velocità ×1,5; la velocità reale non cambia', () => {
     const v = valiant('Booster Energy');
     const m = memberSpeed(v, [v], noMeta)!;
     const gains = boosterGains(m);
     expect(gains).toHaveLength(1);
     expect(gains[0].source).toBe('Booster Energy');
-    expect(gains[0].gain).toBeCloseTo(CONDITION_QUOTA.booster * (share(Math.floor(m.speed * PARADOX_SPEED), 'Iron Valiant') - m.raw));
+    expect(gains[0].gain).toBeCloseTo(share(Math.floor(m.speed * PARADOX_SPEED), 'Iron Valiant') - m.raw);
     expect(gains[0].gain).toBeGreaterThan(0);
     expect(m.own).toBeCloseTo(m.raw + gains[0].gain);
     expect(m.speed).toBe(speedStat(v).value);
     expect(PARADOX_SPEED).toBe(1.5);
-    expect(CONDITION_QUOTA.booster).toBe(0.5);
   });
 
   it('Protosynthesis conta solo col sole del team, Quark Drive solo col campo elettrico', () => {

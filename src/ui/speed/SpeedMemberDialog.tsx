@@ -13,7 +13,7 @@ import { useEscape } from '../useEscape';
 
 /**
  * Una specie del gruppo nella lista: la versione normale e, se c'è, quella con la Sciarpa o la Booster. Chi usa lo
- * strumento su quasi tutti i set (da 80%) ha solo quella: `plain` è null e la riga con l'icona c'è sempre.
+ * strumento su tutti i set ha solo quella: `plain` è null e la riga con l'icona c'è sempre.
  */
 interface RivalRow { species: string; plain: SpeedRival | null; boosted: SpeedRival | null }
 
@@ -49,9 +49,9 @@ const CREDIT = { beats: 1, tie: 0.5, loses: 0 } as const;
  * La velocità di un membro: un calcolatore "e se", lo stesso nel foglio dal basso (telefono e tablet, `SpeedMemberSheet`)
  * e nella finestra del computer (`SpeedMemberDialog`). In alto il numero della carta con le sue parole ("87% del meta
  * superato") e sotto da dove viene: fra quanti rivali e quanti ne supera da solo (ogni specie conta uno; chi usa spesso la
- * Sciarpa o la Booster conta in parte anche in quella versione, come nel voto), più i pezzi dei guadagni ("+18 potenziamenti
- * e priorità", "+14 controllo del team", gli stessi della barra). Poi i check che il membro e il team hanno davvero (setup,
- * Booster, Sticky Web di un compagno, paralisi, Tailwind, Trick Room) e l'interruttore "Strumenti avversari"; poi quanti ne
+ * Sciarpa o la Booster conta in parte anche in quella versione, come nel voto), più i pezzi dei guadagni ("+18 con i
+ * potenziamenti", "+14 col team", gli stessi della barra). Poi i check che il membro e il team hanno davvero (setup,
+ * Booster, Sticky Web di un compagno, Tailwind, Trick Room) e l'interruttore "Strumenti avversari"; poi quanti ne
  * supera coi check scelti (sulle stesse specie), il membro come metro e i rivali in gruppi col loro conto: "Li supera (21)",
  * i pari se ci sono, "Più veloci di lui (18)" (in Distortozona chi muove prima); in ogni gruppo prima i più vicini.
  * I check non cambiano il voto: il voto resta quello della formula.

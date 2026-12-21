@@ -187,13 +187,13 @@ describe('dettaglio della Velocità a schede', () => {
     const user = userEvent.setup();
     render(<App initialLang="it" data={fixtureData} />);
     await user.click(screen.getByLabelText('Testo Showdown'));
-    await user.paste('Clefable @ Leftovers\nAbility: Magic Guard\nEVs: 252 HP / 252 Def\nBold Nature\n- Thunder Wave\n- Moonblast\n\nGarchomp @ Rocky Helmet\nAbility: Rough Skin\nEVs: 252 Atk / 252 Spe\nJolly Nature\n- Earthquake');
+    await user.paste('Whimsicott @ Leftovers\nAbility: Prankster\nEVs: 252 HP / 252 Spe\nTimid Nature\n- Tailwind\n- Moonblast\n\nGarchomp @ Rocky Helmet\nAbility: Rough Skin\nEVs: 252 Atk / 252 Spe\nJolly Nature\n- Earthquake');
     await user.click(screen.getByRole('button', { name: 'Importa' }));
     await user.click(within(document.querySelector<HTMLElement>('.band')!).getByRole('button', { name: /^Velocità \d+, apri il dettaglio/ }));
     const dialog = within(document.getElementById('panel-analysis')!).getAllByRole('region').find(r => r.classList.contains('area-view'))!;
-    const bar = within(dialog).getByRole('button', { name: 'Velocità di Clefable: apri i rivali' });
+    const bar = within(dialog).getByRole('button', { name: 'Velocità di Garchomp: apri i rivali' });
     await user.hover(bar);
-    expect(await screen.findByText((_, el) => !!el?.classList.contains('stip-gains'))).toHaveTextContent(/Thunder Wave/);
+    expect(await screen.findByText((_, el) => !!el?.classList.contains('stip-gains'))).toHaveTextContent(/Tailwind|Ventoincoda/);
   });
 
   it('in inglese', async () => {

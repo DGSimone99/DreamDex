@@ -96,11 +96,11 @@ describe('Velocità: una scheda a barre', () => {
     const species = poolSpecies(fixtureData).filter(sp => sp !== 'Dragonite').length;
     expect(dialog.querySelector('.sp-dlg-total')).toHaveTextContent(`${Math.round(100 * d.total)}% del meta superato`);
     // Tutto in %: da solo, poi i pezzi della barra e il totale
-    expect(dialog.querySelector('.sp-dlg-base')).toHaveTextContent(new RegExp(`^Da solo ${Math.round(100 * d.raw)}% \\(${Math.round(d.raw * species)} su ${species}\\) · \\+\\d+ con potenziamenti e priorità · \\+\\d+ col team = ${Math.round(100 * d.total)}%$`));
+    expect(dialog.querySelector('.sp-dlg-base')).toHaveTextContent(new RegExp(`^Da solo ${Math.round(100 * d.raw)}% \\(${Math.round(d.raw * species)} su ${species}\\) · \\+\\d+ con i potenziamenti · \\+\\d+ col team = ${Math.round(100 * d.total)}%$`));
     expect(within(dialog).getByText(/^Supera \d+ su \d+/)).toHaveTextContent(`Supera ${Math.round(d.raw * species)} su ${species}`);
     expect(dialog.querySelector('.sp-dlg-stat')).toHaveTextContent(/^Vel \d+$/);
-    expect(checks(dialog)).toEqual(expect.arrayContaining(['Dragon Dance', 'Sticky Web', 'Stun Spore']));
-    expect(checks(dialog).filter(c => ['Dragon Dance', 'Sticky Web', 'Stun Spore', 'Booster Energy', 'Tailwind', 'Trick Room'].includes(c!))).toEqual(['Dragon Dance', 'Sticky Web', 'Stun Spore']);
+    expect(checks(dialog)).toEqual(expect.arrayContaining(['Dragon Dance', 'Sticky Web']));
+    expect(checks(dialog).filter(c => ['Dragon Dance', 'Sticky Web', 'Stun Spore', 'Booster Energy', 'Tailwind', 'Trick Room'].includes(c!))).toEqual(['Dragon Dance', 'Sticky Web']);
     expect(dialog).not.toHaveTextContent('il voto non cambia');
     // Il membro in testa come metro, poi i rivali in due gruppi col loro conto: prima quelli che supera, poi i più veloci
     const me = dialog.querySelector('.sp-me')!;
@@ -163,7 +163,7 @@ describe('Velocità: una scheda a barre', () => {
     expect(document.querySelector('.area-grade')).toHaveTextContent(gradeFor(withMeta().speed.value!, 'it').label);
   });
 
-  it('un rivale con la Sciarpa su quasi tutti i set (85%): una riga sola, sempre con l\'icona, anche a check spento', async () => {
+  it('un rivale con la Sciarpa sull\'85% dei set: due righe come nel voto; a check spento resta quella normale', async () => {
     const user = userEvent.setup();
     const entry = (usage: number, spread: string, items: Record<string, number>): SpeciesStats =>
       ({ usage, count: 100, abilities: {}, items, moves: {}, teraTypes: {}, spreads: { [spread]: 0.5 }, teammates: {}, checks: {} });
@@ -177,16 +177,16 @@ describe('Velocità: una scheda a barre', () => {
     await user.click(barOf('Dragonite'));
     const dialog = dialogOf('Dragonite');
     const rowsOf = (name: string) => within(dialog).getAllByRole('listitem').filter(r => r.textContent!.includes(name));
-    expect(rowsOf('Rillaboom')).toHaveLength(1);
-    expect(rowsOf('Rillaboom')[0].querySelector('.sp-rival-speed')).toHaveTextContent('403');
-    expect(rowsOf('Rillaboom')[0].querySelector('.item-icon')).not.toBeNull();
-    expect(rowsOf('Rillaboom')[0].getAttribute('title')).toMatch(/Rillaboom con Choice Scarf \(85% dei suoi set\)/);
+    expect(rowsOf('Rillaboom')).toHaveLength(2);
+    const scarfRow = rowsOf('Rillaboom').find(r => r.querySelector('.item-icon'))!;
+    expect(scarfRow.querySelector('.sp-rival-speed')).toHaveTextContent('403');
+    expect(scarfRow.getAttribute('title')).toMatch(/Rillaboom con Choice Scarf \(85% dei suoi set\)/);
     // Il check toglie la seconda versione di Gholdengo (30%), non la riga di Rillaboom che è sempre con la Sciarpa
     expect(rowsOf('Gholdengo')).toHaveLength(2);
     await user.click(within(dialog).getByRole('checkbox', { name: 'Strumenti avversari' }));
     expect(rowsOf('Gholdengo')).toHaveLength(1);
     expect(rowsOf('Rillaboom')).toHaveLength(1);
-    expect(rowsOf('Rillaboom')[0].querySelector('.item-icon')).not.toBeNull();
+    expect(rowsOf('Rillaboom')[0].querySelector('.item-icon')).toBeNull();
     expect(rowsOf('Garchomp')).toHaveLength(1);
   });
 
@@ -255,22 +255,22 @@ describe('Velocità: una scheda a barre', () => {
     expect(within(last as HTMLElement).queryByRole('button')).toBeNull();
   });
 
-  it('il "?" apre la guida della Velocità: rivali, le tre fonti col dettaglio nel tooltip, senza quote né pesi', async () => {
+  it('il "?" apre la guida della Velocità: rivali, le due fonti col dettaglio nel tooltip, senza quote né pesi', async () => {
     const user = userEvent.setup();
     view();
     await user.click(screen.getByRole('button', { name: 'Come funziona Velocità' }));
     const dialog = screen.getByRole('dialog', { name: 'Guida: Velocità' });
     const panel = within(dialog).getByRole('tabpanel');
-    expect(panel).toHaveTextContent(/40 Pokémon più usati/);
+    expect(panel).toHaveTextContent(/tutti i Pokémon usati nel formato/);
     expect(panel).toHaveTextContent(/Stolascelta/);
     // Niente quote né pesi: le fonti aggiungono un bonus, il team è la media
     expect(panel).not.toHaveTextContent(/50%|25%|12,5%|17%/);
     expect(panel).toHaveTextContent(/superarne il 74% vale 74/);
     expect(panel).toHaveTextContent(/ognuno conta uguale/);
     expect(panel).not.toHaveTextContent(/La finestra di ogni membro|non cambiano il voto|Clicca/);
-    // Tre fonti come righe, ognuna col "?": il dettaglio sta nel tooltip, niente a vista sulla pagina
-    expect(panel.querySelectorAll('.guide-rows > div')).toHaveLength(3);
-    expect(panel.querySelectorAll('.guide-ask')).toHaveLength(3);
+    // Due fonti come righe (potenziamenti e controllo), ognuna col "?": il dettaglio sta nel tooltip, niente a vista sulla pagina
+    expect(panel.querySelectorAll('.guide-rows > div')).toHaveLength(2);
+    expect(panel.querySelectorAll('.guide-ask')).toHaveLength(2);
     expect(visibleText(panel)).not.toMatch(/×1,5|Shell Smash/);
     const boostAsk = within(panel).getByRole('button', { name: 'Potenziamenti' });
     expect(boostAsk).toHaveAccessibleDescription(/×1,5 .*Dragon Dance.*Speed Boost; .*×2 .*Shell Smash/);
@@ -288,11 +288,12 @@ describe('Velocità: una scheda a barre', () => {
     // Il tooltip si lascia raggiungere col mouse: si chiude poco dopo (LEAVE_GRACE), non subito
     await vi.waitFor(() => expect(document.querySelector('.ftip:not(.hint)')).toBeNull());
     await user.hover(within(panel).getByRole('button', { name: 'Controllo del team' }));
-    // I controlli in due gruppi (Lunghi, Brevi), ognuno col suo nome; la regola tiene solo l'eccezione comune
-    await waitFor(() => expect([...document.querySelectorAll('.ftip.gat .tip-sec-label')].map(l => l.textContent)).toEqual(['Lunghi', 'Brevi, contano meno']));
+    // Tre controlli, senza gruppi: niente paralisi (la valuta il Meta), ognuno coi turni in cui conta
+    await waitFor(() => expect(document.querySelector('.ftip.gat')).not.toBeNull());
     const control = document.querySelector('.ftip.gat')!;
-    expect(control).toHaveTextContent(/Thunder Wave, Glare, Stun Spore e un'altra/);
-    expect(control).toHaveTextContent(/Non sui tipi Elettro/);
+    expect(control.querySelectorAll('.tip-sec-label')).toHaveLength(0);
+    expect(control).not.toHaveTextContent(/Thunder Wave|Paralisi/);
+    expect(control).toHaveTextContent(/Sticky Web/);
     expect(control).toHaveTextContent(/Trick Room/);
     expect(control).toHaveTextContent(/Tailwind/);
     expect(control).not.toHaveTextContent(/%/);

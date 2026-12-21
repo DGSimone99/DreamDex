@@ -3,7 +3,7 @@ import { defenderPanel, PANEL_SIZE } from '../../src/engine/defenders';
 import { getSpecies } from '../../src/engine/dex';
 import { formatRules } from '../../src/engine/formatRules';
 import { isPassive, legacyWall } from '../../src/engine/roles';
-import { referenceSpeeds, tierSpecies } from '../../src/engine/speed';
+import { tierSpecies } from '../../src/engine/speed';
 import { usageOf } from '../../src/engine/stats';
 import { fixtureData, fixtureStats } from '../fixtures/data';
 
@@ -66,9 +66,7 @@ describe('defenderPanel', () => {
 });
 
 describe('tierSpecies', () => {
-  it('la Velocità di riferimento non cambia', () => {
-    const ou = referenceSpeeds('ou');
-    expect([ou.length, ou[0], ou[ou.length - 1]]).toEqual([43, 152, 412]);
+  it('il tier di riferimento non cambia', () => {
     expect(tierSpecies('ou').length).toBe(43);
   });
 });

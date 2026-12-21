@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
-import { speedPart, teamSpeedArea } from '../../src/engine/speedArea';
+import { teamSpeedArea, teamSpeedOf } from '../../src/engine/speedArea';
 import { softScore } from '../../src/engine/scale';
 import { fixtureData } from '../fixtures/data';
 
@@ -18,8 +18,8 @@ describe('area Velocità', () => {
     const web = set('Ribombee', 'Focus Sash', 'Shield Dust', ['Sticky Web', 'Moonblast'], 'Timid');
     const team = [dragapult, valiant, toxapex, web];
     const area = teamSpeedArea(team, noMeta);
-    expect(area.value).toBe(speedPart(area.members));
-    expect(area.speed).toBe(speedPart(area.members.map(m => ({ ...m, total: m.own }))));
+    expect(area.value).toBe(teamSpeedOf(area.members, m => m.total));
+    expect(area.speed).toBe(teamSpeedOf(area.members, m => m.own));
     expect(area.control).toBe(area.value - area.speed);
     expect(area.control).toBeGreaterThan(0);
     expect(area.value).toBeLessThan(100);
@@ -29,24 +29,23 @@ describe('area Velocità', () => {
   });
 
   it('chi porta il controllo: la mossa, quanti compagni aiuta e quanti punti aggiunge', () => {
-    const clef = set('Clefable', 'Leftovers', 'Magic Guard', ['Thunder Wave', 'Moonblast'], 'Bold');
+    const whimsi = set('Whimsicott', 'Leftovers', 'Prankster', ['Tailwind', 'Moonblast'], 'Timid');
     const chomp = set('Garchomp', 'Rocky Helmet', 'Rough Skin', ['Earthquake'], 'Jolly');
-    const team = [clef, chomp, toxapex];
-    const area = teamSpeedArea(team, noMeta);
-    const wave = area.sources.find(src => src.move === 'Thunder Wave')!;
-    expect(wave.by).toEqual(['Clefable']);
-    expect(wave.condition).toBe('slow');
-    expect(wave.helped).toBe(area.members.filter(m => m.gains.some(g => g.source === 'Thunder Wave' && g.by?.includes('Clefable'))).length);
-    expect(wave.plus).toBe(speedPart(area.members.map(m => ({ ...m, total: Math.min(1, m.own + (m.gains.find(g => g.condition === 'slow')?.gain ?? 0)) }))) - area.speed);
-    // Con due mosse che rallentano conta la migliore, ma la tabella le mostra tutte, ognuna con il suo effetto da sola
-    // Glare rallenta sempre almeno quanto Thunder Wave (i Terra non ne sono immuni): Thunder Wave non vince mai
-    const glare = set('Dudunsparce', 'Leftovers', 'Serene Grace', ['Glare', 'Boomburst'], 'Calm');
-    const both = teamSpeedArea([clef, chomp, glare], noMeta);
-    expect(both.sources.map(src => src.move).sort()).toEqual(['Glare', 'Thunder Wave']);
-    expect(both.sources.find(src => src.move === 'Thunder Wave')!.by).toEqual(['Clefable']);
-    expect(both.sources.find(src => src.move === 'Thunder Wave')!.plus).toBeGreaterThan(0);
-    // Il guadagno di Garchomp dice da chi viene: non è lui ad avere Thunder Wave
-    expect(area.members.find(m => m.species === 'Garchomp')!.gains.find(g => g.condition === 'slow')!.by).toEqual(['Clefable']);
+    const area = teamSpeedArea([whimsi, chomp, toxapex], noMeta);
+    const tail = area.sources.find(src => src.move === 'Tailwind')!;
+    expect(tail).toMatchObject({ condition: 'tailwind', by: ['Whimsicott'] });
+    expect(tail.helped).toBe(area.members.filter(m => m.controlOptions.some(g => g.source === 'Tailwind')).length);
+    expect(tail.helped).toBeGreaterThan(0);
+    expect(tail.plus).toBeGreaterThan(0);
+    // Il guadagno di Garchomp dice da chi viene: non è lui ad avere Tailwind
+    expect(area.members.find(m => m.species === 'Garchomp')!.gains.find(g => g.condition === 'tailwind')!.by).toEqual(['Whimsicott']);
+  });
+
+  it('paralisi e cali di Velocità non contano più (li gioca il Meta)', () => {
+    const clef = set('Clefable', 'Leftovers', 'Magic Guard', ['Thunder Wave', 'Moonblast'], 'Bold');
+    const area = teamSpeedArea([clef, dragapult, toxapex], noMeta);
+    expect(area.sources).toEqual([]);
+    expect(area.control).toBe(0);
   });
 
   it("nel voto: il valore dell'area è quello di teamSpeedArea", () => {
@@ -74,8 +73,9 @@ describe('area Velocità', () => {
     const area = teamSpeedArea(tr, noMeta);
     const room = (name: string) => area.members.find(m => m.species === name)!.gains.find(g => g.condition === 'trickroom');
     expect(room('Toxapex')!.source).toBe('Trick Room');
-    // La quota di Trick Room è un quarto: il guadagno massimo è 0,25
+    // Trick Room di un compagno vale al turno 1: il guadagno massimo è un terzo
     expect(room('Toxapex')!.gain).toBeGreaterThan(0.15);
+    expect(room('Toxapex')!.gain).toBeCloseTo(1 / 3);
     expect(room('Dragapult')).toBeUndefined();
     // Senza Trick Room la condizione non c'è
     expect(teamSpeedArea([slowpex, dragapult], noMeta).members.some(m => m.gains.some(g => g.condition === 'trickroom'))).toBe(false);
@@ -87,15 +87,11 @@ describe('area Velocità', () => {
   });
 });
 
-describe('riferimento della velocità', () => {
-  it('i Pokémon del tier del formato, evoluti, alla velocità massima', async () => {
-    const { referenceSpeeds } = await import('../../src/engine/speed');
-    const ou = referenceSpeeds('ou');
-    const ubers = referenceSpeeds('ubers');
-    expect(ou.length).toBeGreaterThan(0);
-    // In Ubers giocano anche gli OU: il riferimento è più ampio
-    expect(ubers.length).toBeGreaterThan(ou.length);
-    expect([...ou].sort((a, b) => a - b)).toEqual(ou);
+describe('rivali senza meta', () => {
+  it('i Pokémon del tier del formato: in Ubers giocano anche gli OU', async () => {
+    const { tierSpecies } = await import('../../src/engine/speed');
+    expect(tierSpecies('ou').length).toBeGreaterThan(0);
+    expect(tierSpecies('ubers').length).toBeGreaterThan(tierSpecies('ou').length);
   });
 });
 
@@ -160,21 +156,10 @@ describe('controllo e malus: casi limite', () => {
 });
 
 
-describe('i tank pesano metà nella Velocità', () => {
-  const tankApex: TeamSet = { ...toxapex, evs: { hp: 252, def: 252, spd: 4 } };
-  it('un Toxapex con 350+ EV difensivi pesa metà degli altri; senza EV difensivi pesa pieno', () => {
-    const tanked = teamSpeedArea([dragapult, valiant, tankApex], noMeta);
-    const [d, v, t] = ['Dragapult', 'Iron Valiant', 'Toxapex'].map(name => tanked.members.find(m => m.species === name)!);
-    expect(t.tank).toBe(true);
-    expect(tanked.value).toBe(softScore((d.total + v.total + 0.5 * t.total) / 2.5));
-    const plain = teamSpeedArea([dragapult, valiant, toxapex], noMeta);
-    expect(plain.members.some(m => m.tank)).toBe(false);
-    expect(plain.value).toBe(softScore(plain.members.reduce((a, m) => a + m.total, 0) / 3));
-    expect(tanked.value).toBeGreaterThan(plain.value);
-  });
-
-  it('un team di soli tank torna alla media normale', () => {
-    const area = teamSpeedArea([tankApex], noMeta);
-    expect(area.value).toBe(softScore(area.members[0].total));
+describe('i tank contano come gli altri nella Velocità', () => {
+  it('un Toxapex con 350+ EV difensivi pesa come gli altri: la media è semplice', () => {
+    const tankApex: TeamSet = { ...toxapex, evs: { hp: 252, def: 252, spd: 4 } };
+    const area = teamSpeedArea([dragapult, valiant, tankApex], noMeta);
+    expect(area.value).toBe(softScore(area.members.reduce((a, m) => a + m.total, 0) / 3));
   });
 });

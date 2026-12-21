@@ -50,7 +50,7 @@ function sample(overrides: Partial<DashboardData> = {}): DashboardData {
         { species: 'Toxapex', speed: 167, share: 0.1, above: false, near: null },
       ],
       median: 300, vsMeta: true, value: '1/2',
-      control: [{ condition: 'slow', move: 'Thunder Wave', by: ['Toxapex'] }],
+      control: [{ condition: 'tailwind', move: 'Tailwind', by: ['Toxapex'] }],
     },
     ...overrides,
   };
@@ -273,7 +273,7 @@ describe('Cruscotto della Panoramica', () => {
       unmount();
     }
     mount({ density: 'roomy' });
-    expect(screen.getByRole('region', { name: 'Velocità' }).querySelector('.dash-ctrl')).toHaveTextContent(/^Controllo: (Thunder Wave|Onda Tuono) \(Toxapex\)$/);
+    expect(screen.getByRole('region', { name: 'Velocità' }).querySelector('.dash-ctrl')).toHaveTextContent(/^Controllo: (Tailwind|Ventoincoda) \(Toxapex\)$/);
   });
 
   it('ampio: Ruoli come tabella ruoli × membri con tutti i livelli, un pallino sotto chi copre il ruolo', () => {

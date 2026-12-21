@@ -45,7 +45,7 @@ describe('le condizioni di velocità di un membro (i check del modale, le stesse
     expect(speedOptions(valiant, [valiant, pincurchin]).filter(o => o.condition === 'booster')).toHaveLength(1);
   });
 
-  it('il controllo del team: Sticky Web e Stun Spore di Ribombee, con le immunità per rivale', () => {
+  it('il controllo del team: Sticky Web di Ribombee, con le immunità per rivale; Stun Spore non conta più', () => {
     const options = speedOptions(pex, [pex, webber]);
     const web = options.find(o => o.condition === 'web')!;
     expect(web.source).toBe('Sticky Web');
@@ -53,11 +53,7 @@ describe('le condizioni di velocità di un membro (i check del modale, le stesse
     expect(web.memberFactor).toBe(1);
     expect(web.rivalFactor!(rival('Garchomp'))).toBeCloseTo(2 / 3);
     expect(web.rivalFactor!(rival('Corviknight', true))).toBe(1);
-    const spore = options.find(o => o.condition === 'slow')!;
-    expect(spore.source).toBe('Stun Spore');
-    expect(spore.by).toEqual(['Ribombee']);
-    expect(spore.rivalFactor!(rival('Garchomp'))).toBe(0.5);
-    expect(spore.rivalFactor!(rival('Rillaboom'))).toBe(1);
+    expect(options.some(o => o.source === 'Stun Spore')).toBe(false);
     expect(options.some(o => o.condition === 'trickroom')).toBe(false);
   });
 

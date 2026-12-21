@@ -80,13 +80,13 @@ export interface Field {
   terrain: 'electric' | 'grassy' | 'misty' | 'psychic' | null;
 }
 
-const WEATHER_SOURCES: Record<string, Field['weather']> = {
+export const WEATHER_SOURCES: Record<string, Field['weather']> = {
   drought: 'sun', orichalcumpulse: 'sun', desolateland: 'sun', sunnyday: 'sun',
   drizzle: 'rain', primordialsea: 'rain', raindance: 'rain',
   sandstream: 'sand', sandstorm: 'sand',
   snowwarning: 'snow', snowscape: 'snow', hail: 'snow', chillyreception: 'snow',
 };
-const TERRAIN_SOURCES: Record<string, Field['terrain']> = {
+export const TERRAIN_SOURCES: Record<string, Field['terrain']> = {
   electricsurge: 'electric', hadronengine: 'electric', electricterrain: 'electric',
   grassysurge: 'grassy', seedsower: 'grassy', grassyterrain: 'grassy',
   mistysurge: 'misty', mistyterrain: 'misty',

@@ -15,8 +15,6 @@ export interface Speed {
   scarf: boolean;
 }
 
-/** Quanti Pokémon del meta (i più usati) si confrontano. */
-export const SPEED_POOL = 40;
 /** Quanti vicini mostrare sopra e sotto. */
 const NEIGHBOURS = 3;
 
@@ -58,11 +56,6 @@ export interface SpeedRival extends Speed {
   itemShare?: number;
 }
 
-/** Da questa quota dei set, lo strumento che alza la Velocità (Sciarpa o Booster) fa una seconda versione del rivale. */
-export const SPEED_ITEM_SPLIT = 0.2;
-/** Da questa quota conta solo la versione con lo strumento. */
-export const SPEED_ITEM_ONLY = 0.8;
-
 const SPEED_ITEMS = new Set(['choicescarf', 'boosterenergy']);
 
 const statsIds = new WeakMap<object, number>();
@@ -92,9 +85,10 @@ export interface SpeedTier {
 const top = (shares: Record<string, number> | undefined) => Object.entries(shares ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
 
 /**
- * Il gruppo con cui si confronta la velocità, lo stesso per editor, scheda dei membri e voto. Col meta attivo:
- * i più usati del mese col loro spread e strumento più comuni (Sciarpa compresa). Senza meta o senza statistiche:
- * i Pokémon del tier del formato alla velocità massima (252 EV, natura che la alza), senza strumento.
+ * Il gruppo con cui si confronta la velocità, lo stesso per editor, scheda dei membri e voto. Col meta attivo: tutte
+ * le specie delle statistiche del mese (scelta dell'utente 2026-12-21: generico come Attacco e Difesa, di chi è più
+ * usato si occupa il Meta), ognuna col suo spread e strumento più comuni (Sciarpa compresa). Senza meta o senza
+ * statistiche: i Pokémon del tier del formato alla velocità massima (252 EV, natura che la alza), senza strumento.
  */
 const pools = new Map<string, SpeedRival[]>();
 export function speedPool(data: EngineData): SpeedRival[] {
@@ -108,7 +102,6 @@ export function speedPool(data: EngineData): SpeedRival[] {
       // Un nome che il Pokédex non conosce darebbe velocità 0: si salta
       .filter(([name]) => !!getSpecies(name))
       .sort((a, b) => b[1].usage - a[1].usage)
-      .slice(0, SPEED_POOL)
       .flatMap(([name, entry]) => rivalVersions(name, entry))
     : tierSpecies(formatId).map(s => ({
       species: s.name, value: Math.floor((2 * s.baseStats.spe + 31 + 63 + 5) * 1.1), scarf: false, weight: 1,
@@ -119,9 +112,9 @@ export function speedPool(data: EngineData): SpeedRival[] {
 }
 
 /**
- * Le versioni di un rivale del meta: col suo spread, abilità e strumento più comuni. Se la Sciarpa Scelta (o la Booster
- * Energy, per un Paradox a cui alza la Velocità) sta su almeno il 20% dei suoi set, il rivale conta anche in quella
- * versione, pesata per la quota; da 80% conta solo quella. Le versioni di una specie pesano 1 in tutto.
+ * Le versioni di un rivale del meta: col suo spread, abilità e strumento più comuni. Con la Sciarpa Scelta (o la Booster
+ * Energy, per un Paradox a cui alza la Velocità) il rivale conta anche in quella versione, pesata per la quota vera dei
+ * set, senza soglie (2026-12-21). Le versioni di una specie pesano 1 in tutto.
  */
 function rivalVersions(name: string, entry: SpeciesStats): SpeedRival[] {
   const { nature, evs } = parseSpread(top(entry.spreads));
@@ -135,11 +128,11 @@ function rivalVersions(name: string, entry: SpeciesStats): SpeedRival[] {
   const scarfShare = items.choicescarf ?? 0;
   const boosterShare = paradoxSpeedBoost({ species: name, ability, item: '', nature, evs }) ? items.boosterenergy ?? 0 : 0;
   const share = Math.max(scarfShare, boosterShare);
-  if (share < SPEED_ITEM_SPLIT) return [plain];
+  if (share <= 0) return [plain];
   const boosted: SpeedRival = scarfShare >= boosterShare
     ? { ...plain, ...speedStat({ species: name, item: 'Choice Scarf', nature, evs }), webImmune: isWebImmune(name, ability, 'Choice Scarf'), item: 'Choice Scarf', itemShare: share }
     : { ...plain, value: Math.floor(plain.value * 1.5), booster: true, itemShare: share };
-  if (share >= SPEED_ITEM_ONLY) return [boosted];
+  if (share >= 1) return [boosted];
   return [{ ...plain, weight: 1 - share }, { ...boosted, weight: share }];
 }
 
@@ -206,12 +199,6 @@ const SPEED_TIERS: Partial<Record<FormatId, string[]>> = {
   gen9ou: ['OU'], gen9uu: ['UU'], gen9ubers: ['Uber', 'OU'], gen9ag: ['AG', 'Uber', 'OU'],
 };
 
-/**
- * Velocità massima (252 EV, natura che la alza) dei Pokémon che giocano nel formato: i completamente evoluti
- * del suo tier (in OU gli OU, in Ubers anche gli OU). Il tier cambia di rado: non dipende dal meta del mese.
- */
-const maxSpeeds = new Map<string, number[]>();
-
 /** I completamente evoluti che giocano nel formato (il suo tier; in Ubers anche gli OU): il riferimento senza meta. */
 const tierPools = new Map<FormatId, Species[]>();
 export function tierSpecies(formatId: FormatId = 'ou'): Species[] {
@@ -226,17 +213,6 @@ export function tierSpecies(formatId: FormatId = 'ou'): Species[] {
   return pool;
 }
 
-export function referenceSpeeds(formatId: FormatId = 'ou'): number[] {
-  const key = formatId;
-  let speeds = maxSpeeds.get(key);
-  if (!speeds) {
-    speeds = tierSpecies(formatId)
-      .map(s => Math.floor((2 * s.baseStats.spe + 31 + 63 + 5) * 1.1))
-      .sort((a, b) => a - b);
-    maxSpeeds.set(key, speeds);
-  }
-  return speeds;
-}
 
 /** Velocità del rivale a metà del gruppo (speedPool), pesando le versioni; null se il gruppo è vuoto. */
 export function poolMedian(data: EngineData): number | null {

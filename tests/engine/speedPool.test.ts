@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
-import { outspeedShare, poolMedian, poolSpecies, SPEED_ITEM_ONLY, SPEED_ITEM_SPLIT, speedPool, speedTier } from '../../src/engine/speed';
+import { outspeedShare, poolMedian, poolSpecies, speedPool, speedTier } from '../../src/engine/speed';
 import { memberSpeed } from '../../src/engine/speedArea';
 import { statusPool } from '../../src/engine/subRoles';
 import type { SpeciesStats, StatsData } from '../../src/engine/stats';
@@ -23,11 +23,6 @@ const data = dataOf({
 const byName = (name: string) => speedPool(data).filter(r => r.species === name);
 
 describe('gruppo della velocità: Sciarpa e Booster come due versioni della stessa specie', () => {
-  it('soglie: da 20% due versioni, da 80% solo quella con lo strumento', () => {
-    expect(SPEED_ITEM_SPLIT).toBe(0.2);
-    expect(SPEED_ITEM_ONLY).toBe(0.8);
-  });
-
   it('Landorus-T con la Sciarpa al 30%: senza (peso 0,7) e con (peso 0,3)', () => {
     const lando = byName('Landorus-Therian');
     expect(lando.map(r => ({ scarf: r.scarf, weight: r.weight, value: r.value }))).toEqual([
@@ -52,9 +47,9 @@ describe('gruppo della velocità: Sciarpa e Booster come due versioni della stes
     expect(tusk[0].weight).toBe(1);
   });
 
-  it('Sciarpa all\'85%: solo con la Sciarpa; al 10%: solo senza; senza strumenti: una versione', () => {
-    expect(byName('Rillaboom').map(r => ({ scarf: r.scarf, weight: r.weight, value: r.value }))).toEqual([{ scarf: true, weight: 1, value: 403 }]);
-    expect(byName('Gholdengo').map(r => ({ scarf: r.scarf, weight: r.weight, value: r.value }))).toEqual([{ scarf: false, weight: 1, value: 293 }]);
+  it('quota vera, senza soglie: Sciarpa all\'85% e al 10% fanno due versioni; senza strumenti: una versione', () => {
+    expect(byName('Rillaboom').map(r => ({ scarf: r.scarf, weight: r.weight, value: r.value }))).toEqual([{ scarf: false, weight: 0.15000000000000002, value: 269 }, { scarf: true, weight: 0.85, value: 403 }]);
+    expect(byName('Gholdengo').map(r => ({ scarf: r.scarf, weight: r.weight, value: r.value }))).toEqual([{ scarf: false, weight: 0.9, value: 293 }, { scarf: true, weight: 0.1, value: 439 }]);
     expect(byName('Kingambit').map(r => ({ scarf: r.scarf, weight: r.weight }))).toEqual([{ scarf: false, weight: 1 }]);
   });
 
@@ -66,7 +61,7 @@ describe('gruppo della velocità: Sciarpa e Booster come due versioni della stes
 
   it('il totale dei rivali e le specie del gruppo contano le specie, non le versioni', () => {
     const garchomp: TeamSet = { ...emptySet('Garchomp'), nature: 'Jolly', evs: { spe: 252 } };
-    expect(speedPool(data).length).toBe(8);
+    expect(speedPool(data).length).toBe(10);
     expect(speedTier(garchomp, data)!.total).toBe(6);
     expect(poolSpecies(data)).toEqual(['Landorus-Therian', 'Iron Valiant', 'Great Tusk', 'Rillaboom', 'Gholdengo', 'Kingambit']);
     const status = statusPool(data);
@@ -78,21 +73,6 @@ describe('gruppo della velocità: Sciarpa e Booster come due versioni della stes
     const single = dataOf({ Gholdengo: entry(0.5, 'Timid:0/0/0/252/4/252', { choicescarf: 0.3, airballoon: 0.5 }) });
     expect(speedPool(single).map(r => r.value)).toEqual([293, 439]);
     expect(poolMedian(single)).toBe(293);
-  });
-
-  it('la priorità pesa le versioni: tra tutti senza Sciarpa e tutti con, il guadagno sta in mezzo', () => {
-    // Dragapult 421 sta tra Landorus (309) e Landorus con la Sciarpa (463): Sucker Punch serve solo contro il secondo
-    const pult: TeamSet = { ...emptySet('Dragapult'), item: 'Choice Band', ability: 'Infiltrator', nature: 'Jolly', evs: { atk: 252, spe: 252 }, moves: ['Sucker Punch', 'Dragon Darts', 'Phantom Force', 'U-turn'] };
-    const lando = (scarf: number) => dataOf({ 'Landorus-Therian': entry(0.4, 'Jolly:0/252/4/0/0/252', { rockyhelmet: 1 - scarf, choicescarf: scarf }) });
-    const gain = (d: EngineData) => memberSpeed(pult, [pult], d)!.gains.find(g => g.condition === 'priority')?.gain ?? 0;
-    const none = gain(lando(0));
-    const all = gain(lando(1));
-    const split = gain(lando(0.3));
-    expect(none).toBe(0);
-    expect(all).toBeGreaterThan(0);
-    expect(split).toBeGreaterThan(none);
-    expect(split).toBeLessThan(all);
-    expect(split).toBeCloseTo(0.3 * all);
   });
 
   it('una voce delle statistiche senza strumenti né spread (dati di riserva): una versione, peso 1, niente errori', () => {
@@ -111,5 +91,19 @@ describe('gruppo della velocità: Sciarpa e Booster come due versioni della stes
     const pool = speedPool({ stats: null, sets: null });
     expect(pool.length).toBeGreaterThan(20);
     expect(pool.every(r => r.weight === 1 && !r.booster && !r.scarf)).toBe(true);
+  });
+
+  it('Sciarpa al 100%: una sola versione, con la Sciarpa', () => {
+    const d = dataOf({ Rillaboom: entry(0.2, 'Adamant:0/252/0/0/4/252', { choicescarf: 1 }) });
+    expect(speedPool(d).map(r => ({ scarf: r.scarf, weight: r.weight }))).toEqual([{ scarf: true, weight: 1 }]);
+  });
+
+  it('il gruppo sono tutte le specie delle statistiche, non solo le più usate', () => {
+    const many = Object.fromEntries(['Garchomp', 'Gholdengo', 'Kingambit', 'Rillaboom', 'Dragapult', 'Toxapex', 'Corviknight', 'Ferrothorn', 'Clefable', 'Heatran',
+      'Tyranitar', 'Excadrill', 'Slowbro', 'Skarmory', 'Blissey', 'Chansey', 'Hippowdon', 'Gliscor', 'Zapdos', 'Moltres', 'Tornadus-Therian', 'Rotom-Wash',
+      'Volcarona', 'Dragonite', 'Gyarados', 'Azumarill', 'Scizor', 'Magnezone', 'Weavile', 'Hawlucha', 'Serperior', 'Primarina', 'Hatterene', 'Mimikyu',
+      'Lucario', 'Tapu Koko', 'Tapu Lele', 'Tapu Fini', 'Tapu Bulu', 'Victini', 'Jirachi', 'Celebi', 'Mew', 'Latios', 'Latias'].map((n, i) => [n, entry(0.5 - i / 100, 'Hardy:0/0/0/0/0/0', {})]));
+    const d = dataOf(many);
+    expect(poolSpecies(d)).toHaveLength(45);
   });
 });

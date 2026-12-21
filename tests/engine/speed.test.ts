@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { outspeedShare, referenceSpeeds, speedPool, speedStat, speedTier } from '../../src/engine/speed';
+import { outspeedShare, speedPool, speedStat, speedTier, tierSpecies } from '../../src/engine/speed';
 import { fixtureData } from '../fixtures/data';
+import { getSpecies } from '../../src/engine/dex';
 import { emptySet } from '../../src/engine/sets';
 import type { SpeciesStats, StatsData } from '../../src/engine/stats';
 
@@ -41,9 +42,10 @@ describe('posto nel meta', () => {
     const tier = speedTier(garchomp('Jolly', 252), { stats, sets: null })!;
     expect(tier.speed).toBe(333);
     expect(tier.total).toBe(5);
-    expect(tier.outspeeds).toBeCloseTo(3 / 5);
+    // Rillaboom ha la Sciarpa nell'85% dei set: la versione senza (269, più lenta) pesa il 15%
+    expect(tier.outspeeds).toBeCloseTo((3 + 0.15) / 5);
     expect(tier.faster.map(f => [f.species, f.value, f.scarf])).toEqual([['Rillaboom', 403, true], ['Dragapult', 421, false]]);
-    expect(tier.slower.map(f => [f.species, f.value])).toEqual([['Great Tusk', 300], ['Gholdengo', 293], ['Kingambit', 136]]);
+    expect(tier.slower.map(f => [f.species, f.value])).toEqual([['Great Tusk', 300], ['Gholdengo', 293], ['Rillaboom', 269]]);
   });
 
   it('senza statistiche: il tier del formato alla velocità massima', () => {
@@ -65,13 +67,12 @@ describe('quota superata, la stessa ovunque', () => {
   it('col meta spento: il tier alla velocità massima, senza strumento', () => {
     const pool = speedPool({ ...fixtureData, ignoreMeta: true });
     expect(pool.every(r => !r.scarf)).toBe(true);
-    expect(pool.map(r => r.value).sort((a, b) => a - b)).toEqual(referenceSpeeds('ou'));
+    expect(pool.map(r => r.species).sort()).toEqual(tierSpecies('ou').map(s => s.name).sort());
   });
 
-  it("col meta: i più usati col loro spread e strumento; l'editor usa la stessa quota", () => {
+  it("col meta: tutte le specie delle statistiche col loro spread e strumento; l'editor usa la stessa quota", () => {
     const pool = speedPool(fixtureData);
-    expect(pool.length).toBeGreaterThan(0);
-    expect(pool.length).toBeLessThanOrEqual(40);
+    expect(new Set(pool.map(r => r.species)).size).toBe(Object.keys(fixtureData.stats!.pokemon).filter(name => !!getSpecies(name)).length);
     const set = garchomp('Jolly', 252);
     expect(speedTier(set, fixtureData)!.outspeeds).toBeCloseTo(outspeedShare(333, pool, 'Garchomp'));
   });

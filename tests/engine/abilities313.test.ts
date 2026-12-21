@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bestHit, OVERLORD_SHARE, PROTEAN_STAB } from '../../src/engine/damage';
 import { hasPriorityAttack } from '../../src/engine/dex';
-import { slowFactor } from '../../src/engine/speedArea';
 import type { TeamSet } from '../../src/engine/sets';
 
 const set = (species: string, ability: string, moves: string[]): TeamSet =>
@@ -30,15 +29,5 @@ describe('controllo 2 punto 3.13', () => {
     expect(hasPriorityAttack(s)).toBe(false);
     expect(bestHit(s, target)).toBeNull();
     expect(hasPriorityAttack(set('Kingambit', 'Defiant', ['Sucker Punch']))).toBe(true);
-  });
-
-  it('Mud Shot, Pounce, Scary Face, Cotton Spore rallentano', () => {
-    expect(slowFactor('Mud Shot', 'Garchomp')).toBeCloseTo(2 / 3);
-    expect(slowFactor('Mud Shot', 'Corviknight')).toBe(1);
-    expect(slowFactor('Pounce', 'Garchomp')).toBeCloseTo(2 / 3);
-    expect(slowFactor('Scary Face', 'Garchomp')).toBe(0.5);
-    expect(slowFactor('Scary Face', 'Hatterene', 'Magic Bounce')).toBe(1);
-    expect(slowFactor('Cotton Spore', 'Garchomp')).toBe(0.5);
-    expect(slowFactor('Cotton Spore', 'Rillaboom')).toBe(1);
   });
 });

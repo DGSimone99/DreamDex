@@ -118,7 +118,7 @@ export function SpeedGeneral({ speed, meta, ctx, room = false, roomNone = false,
     const total = points(shownTotal(m));
     return { raw, own: own - raw, team: total - own, total };
   };
-  // La riga del team, come il voto (media dei membri, i tank a metà): la velocità sua e il controllo mostrato
+  // La riga del team, come il voto (media semplice dei membri): la velocità sua e il controllo mostrato
   const teamParts: Parts = room
     ? (() => { const v = Math.round(teamSpeedOf(members, roomShare)); return { raw: v, own: 0, team: 0, total: v }; })()
     : (() => {

@@ -184,23 +184,15 @@ describe('doppio: Bonus/Malus', () => {
 });
 
 describe('doppio: le guide di Velocità, Offesa e Difesa', () => {
-  it('Tailwind sta con Trick Room fra i controlli lunghi in doppio, fra i brevi in singolo', async () => {
-    const order = async (doubles: boolean) => {
-      const rating = rateTeam(full, doubles ? doublesData : ouData, 'it')!;
-      const { container, unmount } = renderIt(<SpeedGuideSection speed={rating.speed} meta doubles={doubles} />);
-      fireEvent.mouseEnter(within(container).getByRole('button', { name: 'Controllo del team' }));
-      await waitFor(() => expect(document.querySelector('.ftip.gat')).not.toBeNull());
-      const text = document.querySelector('.ftip.gat')!.textContent ?? '';
-      const result = { tailwind: text.indexOf('Tailwind'), short: text.indexOf('Brevi'), room: text.indexOf('Trick Room') };
-      unmount();
-      return result;
-    };
-    const doubles = await order(true);
-    expect(doubles.room).toBeGreaterThan(-1);
-    expect(doubles.tailwind).toBeGreaterThan(doubles.room);
-    expect(doubles.tailwind).toBeLessThan(doubles.short);
-    const singles = await order(false);
-    expect(singles.tailwind).toBeGreaterThan(singles.short);
+  it('la guida della Velocità elenca Rete Vischiosa, Trick Room e Tailwind fra i controlli, senza paralisi', async () => {
+    const rating = rateTeam(full, doublesData, 'it')!;
+    const { container } = renderIt(<SpeedGuideSection speed={rating.speed} meta />);
+    fireEvent.mouseEnter(within(container).getByRole('button', { name: 'Controllo del team' }));
+    await waitFor(() => expect(document.querySelector('.ftip.gat')).not.toBeNull());
+    const text = document.querySelector('.ftip.gat')!.textContent ?? '';
+    expect(text).toMatch(/Trick Room|Distortozona/);
+    expect(text).toMatch(/Tailwind|Ventoincoda/);
+    expect(text).not.toMatch(/Paralisi/);
   });
 
   it("la guida dell'Offesa in doppio dice che una mossa a più bersagli fa meno danno; quella della Difesa che il meteo del compagno vale tre turni", () => {
