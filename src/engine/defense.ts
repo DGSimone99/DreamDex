@@ -2,16 +2,17 @@ import { dexPool } from './coverage';
 import { FIRST_HIT_ABILITIES, hitRange, recordingHits, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target } from './damage';
 import type { EngineData } from './data';
 import { PINCH_HEAL_BERRIES, RESIST_BERRIES } from './clashRules';
-import { holdPlay } from './defensePlan';
+import { holdPlay, type HoldInput } from './defensePlan';
 import { depthOf, mean } from './depth';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
 import { DEFAULT_FORMAT } from './format';
+import { hitRules } from './formatRules';
 import { pokedexOf } from './formats';
 import { metaHoldOf } from './metaHold';
 import { softScore } from './scale';
 import type { TeamSet } from './sets';
 import { healOf, passiveTick } from './sustain';
-import { turnFields } from './teamField';
+import { SCREEN_CUT, screenPlans, screenTurns, turnFields, type ScreenPlan } from './teamField';
 import { TYPES } from './types';
 
 /** Mosse di potenziamento difensivo e gli aumenti che i dati non descrivono (Stockpile, Curse). */
@@ -44,7 +45,7 @@ interface MemberDefense {
   hold: number;
   /** Quota (0–100, pesata per uso) delle minacce del meta che regge, per il bonus pivot (metaHold.ts); null senza meta. */
   metaHold: number | null;
-  /** La media dei 18 crediti (la vita che resta, dal lato migliore), 0–100. */
+  /** La media dei 36 crediti (la vita che resta contro i colpi fisici e speciali), 0–100. */
   value: number;
 }
 
@@ -89,8 +90,8 @@ export const stands = (band: HoldBand | undefined): boolean => band === 'three' 
 const BAND_SHARE: Record<HoldBand, number> = { ohko: 0, two: 0, three: 0.5, four: 1 };
 
 /**
- * I colpi di tipo sul membro. `credits`: i 18 crediti del voto, uno per tipo: la vita che resta in media, dal lato che regge meglio. Gli altri hanno 36 voci,
- * per ogni tipo prima il colpo fisico poi lo speciale: `held` il danno del primo colpo da mostrare, al massimo 1; `bands` in
+ * I colpi di tipo sul membro, 36 voci: per ogni tipo prima il colpo fisico poi lo speciale. `credits` i crediti del voto (la
+ * vita che resta in media, con gli schermi del team); senza schermi `held` il danno del primo colpo da mostrare, al massimo 1; `bands` in
  * quanti colpi cade nei tre turni; `ranges` la forbice dei tiri dietro `held` (hitRange: null se non è un colpo solo).
  */
 interface TypedHits { held: number[]; credits: number[]; bands: HoldBand[]; ranges: (PctRange | null)[] }
@@ -100,11 +101,12 @@ const TYPED_LIMIT = 5000;
 /** I colpi di tipo sul membro nel team; in memoria per contenuto del set, formato e campo che il team gli porta. */
 export function typedHits(member: TeamSet, data: EngineData, team: TeamSet[] = [member]): TypedHits {
   const fields = turnFields(member, team, data);
-  const key = `${setKey(member)}|${data.formatId ?? 'ou'}|${JSON.stringify(fields)}`;
+  const screens = screenPlans(member, team, data), busy = screenTurns(member, team);
+  const key = `${setKey(member)}|${data.formatId ?? 'ou'}|${JSON.stringify([fields, screens, busy])}`;
   const found = typedCache.get(key);
   if (found && !recordingHits()) return found;
   if (typedCache.size >= TYPED_LIMIT) typedCache.clear();
-  const value = playHits(member, data, fields);
+  const value = playHits(member, data, fields, screens, busy);
   typedCache.set(key, value);
   return value;
 }
@@ -116,10 +118,11 @@ const berryOf = (item: string, ability: string): number =>
 const HIGHEST_STAT = new Set(['protosynthesis', 'quarkdrive']);
 
 /**
- * Ogni colpo si gioca su tre turni (defensePlan.ts), sul campo di ogni turno (turnFields); niente schermi, li gioca il Meta.
+ * Ogni colpo si gioca su tre turni (defensePlan.ts), sul campo di ogni turno (turnFields) e con gli schermi del team
+ * (screenPlans; `busy`: i turni che il membro passa a metterli). Le fasce e i danni mostrati restano senza schermi.
  * Multiscale vale solo a PS pieni, bacca che dimezza e Air Balloon solo al primo colpo.
  */
-function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][]): TypedHits {
+function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][], screens: ScreenPlan[], busy: number): TypedHits {
   const dance = defensiveSetup(member)?.boosts ?? null;
   const ability = toID(battleAbility(member)), item = toID(member.item);
   const balloon = item === 'airballoon', multiscale = FIRST_HIT_ABILITIES.has(ability);
@@ -129,6 +132,7 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][
   // Il membro a PS pieni e ferito, con lo strumento e senza: pronti una volta sola per tutti i colpi
   const states = (set: Target) => ({ full: set, hurt: multiscale ? { ...set, noFirstHit: true } : set });
   const kept = states(member), bare = states({ ...member, item: '' });
+  const cut = hitRules(data).doubles ? SCREEN_CUT.doubles : SCREEN_CUT.singles;
   const plans = fields.map(field => field.map(now => ({ field: now, heal: healOf(member, now), tick: passiveTick(member, now) })));
   const out: TypedHits = { held: [], credits: [], bands: [], ranges: [] };
   for (const type of TYPES) {
@@ -151,24 +155,27 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][
       };
       // La danza si prova solo dal lato che alza
       const hasDance = !!dance && (dance[physical ? 'def' : 'spd'] > 0 || HIGHEST_STAT.has(ability));
+      const damageOf: HoldInput['hit'] = (now, dances, full, first) => hitOn(now, dances, full, first)?.expected ?? 0;
       const plays = plans.map(turns => ({
-        turns, ...holdPlay({ turns, hasDance, berry, healUses, hit: (now, dances, full, first) => hitOn(now, dances, full, first)?.expected ?? 0 }),
+        turns, ...holdPlay({ turns, hasDance, berry, healUses, hit: damageOf }),
       }));
       const best = plays.reduce((a, b) => (b.credit > a.credit ? b : a));
+      // Con gli schermi il credito si gioca di nuovo; con due ordini possibili la media
+      const screened = screens.map(plan => Math.max(...plans.map(turns => holdPlay({
+        turns: turns.map((now, k) => ({ ...now, cut: plan[physical ? 0 : 1][k] ? cut : 1, busy: k < busy })), hasDance, berry, healUses, hit: damageOf,
+      }).credit)));
       // Da mostrare il primo colpo; col Palloncino la Terra a palloncino scoppiato (il primo fa sempre 0)
       const shown = hitOn(best.turns[0].field, 0, true, !(balloon && type === 'Ground'));
-      return { credit: best.credit, ko: Math.max(...plays.map(p => p.ko)), held: Math.min(1, shown?.expected ?? 0), range: hitRange(shown) };
+      return { credit: screened.length ? mean(screened) : best.credit, ko: Math.max(...plays.map(p => p.ko)), held: Math.min(1, shown?.expected ?? 0), range: hitRange(shown) };
     });
-    // Il lato che regge meglio (2026-12-20, scelta dell'utente: dà valori più alti ai team difensivi); il lato debole resta nelle fasce
-    out.credits.push(Math.max(sides[0].credit, sides[1].credit));
-    for (const { held, ko, range } of sides) { out.held.push(held); out.bands.push(BANDS[ko - 1]); out.ranges.push(range); }
+    for (const { credit, held, ko, range } of sides) { out.credits.push(credit); out.held.push(held); out.bands.push(BANDS[ko - 1]); out.ranges.push(range); }
   }
   return out;
 }
 
 interface TypeHoldRow {
   type: string;
-  /** Copertura del tipo (0–100): i crediti dei membri coi pesi 70/20/10. */
+  /** Copertura del tipo (0–100): i crediti dei membri coi pesi 70/20/10, media dei due lati. */
   level: number;
   /** Chi regge del tutto i due lati: resta in piedi dopo tre colpi. */
   heldBy: string[];
@@ -184,8 +191,8 @@ export interface TeamDefense {
   coverageTypes: { value: number; weak: string[]; rows: TypeHoldRow[] };
   members: MemberDefense[];
   /**
-   * Per ogni membro (ordine di `members`) e tipo (ordine di TYPES): danno % del lato peggiore e dei due lati; `credits` i 18
-   * crediti del voto. `ranges`, casella per casella come `cells`: la forbice dei tiri (in % dei PS) del colpo dietro il
+   * Per ogni membro (ordine di `members`) e tipo (ordine di TYPES): danno % del lato peggiore e dei due lati; `credits` i 36
+   * crediti del voto (per ogni tipo fisico e speciale). `ranges`, casella per casella come `cells`: la forbice dei tiri (in % dei PS) del colpo dietro il
    * numero; `range` è quella del lato del `pct`. Null senza colpo (immune) o quando non è un colpo solo.
    */
   typed: { species: string; cells: TypeCell[]; credits: number[];
@@ -207,15 +214,15 @@ function cellsOf(species: string, { held, bands, ranges, credits }: TypedHits): 
 }
 
 /**
- * Difesa del team: per ognuno dei 18 tipi il credito dei membri (la vita che resta nei tre turni, dal lato migliore), coi pesi 70/20/10
- * dal migliore, poi la media.
+ * Difesa del team: per ognuno dei 18 tipi, separati il lato fisico e lo speciale (2026-12-22: il muro fisico e quello speciale
+ * si completano), il credito dei membri (la vita che resta nei tre turni) coi pesi 70/20/10 dal migliore, poi la media.
  */
 export function teamDefense(team: TeamSet[], data: EngineData): TeamDefense {
   const known = team.flatMap(set => {
     const species = battleSpecies(set)?.name;
     return species ? [{ set, species, hits: typedHits(set, data, team) }] : [];
   });
-  const levels = TYPES.map((_, i) => depthOf(known.map(m => m.hits.credits[i])));
+  const levels = TYPES.map((_, i) => mean([0, 1].map(side => depthOf(known.map(m => m.hits.credits[2 * i + side])))));
   const value = known.length ? softScore(mean(levels)) : 0;
   return {
     value,

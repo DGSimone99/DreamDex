@@ -258,11 +258,13 @@ function doublesCardRoles(set: TeamSet, roles: SubRole[], values: SubRoleValues,
   const rest: CardRole[] = [
     ...(has('fakeOut') ? ['fakeOut' as const] : []),
     ...(has('redirector') ? ['redirector' as const] : []),
+    ...(has('speedControl') ? ['speedControl' as const] : []),
     ...(weatherOf(set) ? ['weather' as const] : []),
     ...(has('spread') ? ['spread' as const] : []),
     ...(has('firstStrike') && !has('fakeOut') ? ['firstStrike' as const] : []),
     ...(has('pivot') ? ['pivot' as const] : []),
     ...(has('hazards') ? ['hazards' as const] : []),
+    ...(['removal', 'screens', 'support', 'disruptor', 'itemRemoval', 'dot', 'phazer', 'recovery'] as const).filter(has),
     ...(hasSetup(set) && !sweeper ? ['setup' as const] : []),
     ...(has('protect') ? ['protect' as const] : []),
   ];

@@ -1,4 +1,5 @@
 import { DEFAULT_FORMAT, type FormatId } from '../../engine/format';
+import { formatRules, isOneType } from '../../engine/formatRules';
 import { useLang, useT } from '../../i18n/react';
 import { DEPTH_EACH, DepthBar, fieldRule, GuideLines, Rows } from '../guideParts';
 import { Ask, typeStatText } from '../offense/TargetsTip';
@@ -25,7 +26,7 @@ export function DefenseGuideSection({ formatId = DEFAULT_FORMAT.formatId }: { fo
       <h4>{t('guide.off.test')}</h4>
       <Rows rows={[
         // Sotto la regola, a capo e senza titolo: le cure, quello che vale una volta, il meteo del team
-        [t('guide.off.power.hit'), <>{g('how.hit.rule')}<span className="guide-sub">{g('how.hit.heal')}</span><span className="guide-sub">{g('how.hit.once')} {t(fieldRule(formatId))}</span></>],
+        [t('guide.off.power.hit'), <>{g('how.hit.rule')}<span className="guide-sub">{g('how.hit.heal')}</span><span className="guide-sub">{g('how.hit.once')} {t(fieldRule(formatId))}</span><span className="guide-sub">{g(isOneType(formatRules(formatId)) ? 'how.hit.screens.doubles' : 'how.hit.screens')}</span></>],
       ]} />
 
       <h4>{g('how.value')}</h4>

@@ -2,6 +2,7 @@ import type { Lang } from '../i18n';
 import { analyzeTeam } from './analysis';
 import type { Archetype } from './archetype';
 import { findProblems, type CoachProblem } from './coach';
+import { screensFit } from './coherence';
 import type { EngineData } from './data';
 import { battleName } from './dex';
 import type { Format } from './format';
@@ -68,13 +69,14 @@ const rankingKey = (kind: string, team: TeamSet[], format: Format, data: EngineD
 /** I sostituti del membro `index` col voto che darebbero al team, dal più alto (come la vista per membro di Sostituisci). */
 export function rankedReplacements(team: TeamSet[], index: number, format: Format, data: EngineData, pool: number, lang: Lang, archetype?: Archetype, report?: SwapReport) {
   return cachedRanking<Replacement & { teamGain?: TeamGain }>(rankingKey(`swap${index}`, team, format, data, lang, archetype, pool),
-    own => rankByTeamGain(improveReplacements(team, index, format, data, pool, undefined, lang, archetype), team, index, data, lang, true, archetype, own), report);
+    own => rankByTeamGain(improveReplacements(team, index, format, data, pool, undefined, lang, archetype)
+      .filter(c => screensFit(c.set, team.filter((_, i) => i !== index), rulesOf(data))), team, index, data, lang, true, archetype, own), report);
 }
 
 /** Le aggiunte col voto che darebbero al team, dal più alto (come la modalità Aggiungi). */
 export function rankedAdditions(team: TeamSet[], format: Format, data: EngineData, pool: number, lang: Lang, archetype?: Archetype, report?: SwapReport) {
   return cachedRanking<Suggestion & { teamGain?: TeamGain }>(rankingKey('add', team, format, data, lang, archetype, pool),
-    own => rankByTeamGain(suggest(team, format, data, pool, lang), team, null, data, lang, true, archetype, own), report);
+    own => rankByTeamGain(suggest(team, format, data, pool, lang).filter(c => screensFit(c.set, team, rulesOf(data))), team, null, data, lang, true, archetype, own), report);
 }
 
 /** Candidati per le aggiunte, come la modalità Aggiungi della scheda Pokémon. */

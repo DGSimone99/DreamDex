@@ -6,8 +6,11 @@ import { TURNS } from './teamField';
 const HEAL_TURNS = [2, 3];
 
 export interface HoldInput {
-  /** Turno per turno: il campo, quanto cura la mossa di recupero (0 senza), e le cure meno le perdite passive a fine turno. */
-  turns: { field: FieldCondition[]; heal: number; tick: number }[];
+  /**
+   * Turno per turno: il campo, quanto cura la mossa di recupero (0 senza), e le cure meno le perdite passive a fine turno.
+   * `cut`: quanto passa del danno con uno schermo (1 senza); `busy`: il turno se ne va a metterne uno (niente cura né danza).
+   */
+  turns: { field: FieldCondition[]; heal: number; tick: number; cut?: number; busy?: boolean }[];
   hasDance: boolean;
   /** Il danno del colpo: danze già fatte, a PS pieni (Multiscale), primo turno (bacca che dimezza, Air Balloon). */
   hit: (field: FieldCondition[], dances: number, full: boolean, first: boolean) => number;
@@ -32,8 +35,8 @@ export function holdPlay({ turns, hasDance, hit, berry, healUses }: HoldInput): 
     // `ko` è la fascia senza mosse di cura
     const close = (fallen: number, healed: number) => { credit = Math.max(credit, sum / TURNS); if (!healed) ko = Math.max(ko, fallen); };
     if (turn > TURNS) return close(TURNS + 1, heals);
-    const { field, heal, tick } = turns[turn - 1];
-    let left = hp - Math.min(1, hit(field, dances, hp >= 1 - EPS, turn === 1));
+    const { field, heal, tick, cut = 1, busy } = turns[turn - 1];
+    let left = hp - Math.min(1, cut * hit(field, dances, hp >= 1 - EPS, turn === 1));
     if (left <= EPS) return close(turn, heals);
     const eats = berryLeft && left <= 0.5;
     if (eats) left = Math.min(1, left + berry);
@@ -43,6 +46,7 @@ export function holdPlay({ turns, hasDance, hit, berry, healUses }: HoldInput): 
       run(turn + 1, end, newDances, berryLeft && !eats, newHeals, sum + end);
     };
     next(left, dances, heals);
+    if (busy) return;
     if (hasDance && turn < TURNS) next(left, dances + 1, heals);
     if (heal && HEAL_TURNS.includes(turn) && heals < healUses) next(Math.min(1, left + heal), dances, heals + 1);
   };

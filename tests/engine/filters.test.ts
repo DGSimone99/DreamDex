@@ -166,10 +166,13 @@ describe('filtri per ruolo secondo il formato', () => {
     ]);
   });
 
-  it('in doppio le voci sono quelle del doppio, con una sola Priorità', () => {
+  it('in doppio le voci sono quelle del doppio più i ruoli del singolo, con una sola Priorità', () => {
     const roles = filterRolesFor(doubles);
-    expect(roles).toEqual(['anyAttacker', 'anyWall', 'fakeOut', 'redirector', 'spread', 'protect', 'pivot', 'hazards', 'priority', 'setup']);
-    for (const gone of ['removal', 'recovery', 'firstStrike']) expect(roles).not.toContain(gone);
+    expect(roles).toEqual([
+      'anyAttacker', 'anyWall', 'fakeOut', 'redirector', 'spread', 'protect', 'pivot', 'hazards',
+      'speedControl', 'removal', 'recovery', 'screens', 'support', 'disruptor', 'dot', 'phazer', 'itemRemoval', 'priority', 'setup',
+    ]);
+    for (const gone of ['firstStrike', 'physicalSweeper', 'physicalWall']) expect(roles).not.toContain(gone);
   });
 
   it('in doppio trova Fake Out, Redirector e Attaccante', () => {
@@ -182,16 +185,17 @@ describe('filtri per ruolo secondo il formato', () => {
   });
 
   it('un ruolo che il formato non offre si ignora: non svuota la lista e non resta acceso', () => {
-    // Scelto nel singolo, poi si passa al doppio
-    expect(hasFilterRole(incineroar, 'removal', doubles)).toBe(true);
-    expect(hasFilterRole(amoonguss, 'removal', doubles)).toBe(true);
+    // Scelto nel singolo, poi si passa al doppio (lo Sweeper fisico in doppio è dentro Attaccante)
+    expect(hasFilterRole(incineroar, 'physicalSweeper', doubles)).toBe(true);
+    expect(hasFilterRole(amoonguss, 'physicalSweeper', doubles)).toBe(true);
     // E il contrario
     expect(hasFilterRole(amoonguss, 'fakeOut', ou)).toBe(true);
-    // Nel singolo la rimozione filtra come sempre
+    // La rimozione filtra in tutti e due i formati (i ruoli contano sempre tutti)
     expect(hasFilterRole(amoonguss, 'removal', ou)).toBe(false);
-    const chosen: CandidateFilters = { ...EMPTY_FILTERS, roles: ['removal', 'pivot'] };
+    expect(hasFilterRole(amoonguss, 'removal', doubles)).toBe(false);
+    const chosen: CandidateFilters = { ...EMPTY_FILTERS, roles: ['physicalSweeper', 'pivot'] };
     expect(filtersFor(chosen, doubles).roles).toEqual(['pivot']);
-    expect(activeFilterCount(filtersFor({ ...EMPTY_FILTERS, roles: ['removal'] }, doubles))).toBe(0);
+    expect(activeFilterCount(filtersFor({ ...EMPTY_FILTERS, roles: ['physicalSweeper'] }, doubles))).toBe(0);
     // Niente da togliere: lo stesso oggetto (la lista non si ricalcola)
     expect(filtersFor(chosen, ou)).toBe(chosen);
   });

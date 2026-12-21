@@ -2,7 +2,7 @@ import type { TeamDefense } from './defense';
 import { depthShares, roundToTotal } from './depth';
 
 /**
- * Quanto porta ogni membro alla Difesa del team (ordine di `defense.members`), come il "+N" dell'Offesa: per ogni tipo la
+ * Quanto porta ogni membro alla Difesa del team (ordine di `defense.members`), come il "+N" dell'Offesa: per ogni tipo e lato la
  * parte del membro nei pesi 70/20/10, riportata al valore della Difesa. I punti sommati fanno la Difesa del team.
  */
 export function defenseShares(defense: TeamDefense): number[] {

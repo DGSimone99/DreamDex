@@ -1,6 +1,6 @@
 import { doublesStyles, fitsArchetype, teamArchetype, type Archetype, type FitArchetype, type TeamStyle } from './archetype';
 import { alignMoves, bestCoherentPreset } from './bestPreset';
-import { coherenceGaps, contradictorySet, type Gap } from './coherence';
+import { coherenceGaps, contradictorySet, screensFit, type Gap } from './coherence';
 import type { EngineData } from './data';
 import { applyFavorites, isUserFavorite } from './lists';
 import { battleAbility, battleName, battleSpecies, isMega, toID } from './dex';
@@ -264,21 +264,22 @@ export function* fillProposals(
     history.push(new Set(ids));
   };
   /**
-   * Il set (dopo `adapt`, se c'è) se non è contraddittorio; se lo è, il primo preset dello stesso Pokémon (stessa
+   * Il set (dopo `adapt`, se c'è) se non è contraddittorio e i suoi schermi servono ai compagni `mates`; se lo è, il primo preset dello stesso Pokémon (stessa
    * forma) che non lo è; se nessuno va, null e il Pokémon si scarta.
    */
-  const sensible = (set: TeamSet, adapt: (set: TeamSet) => TeamSet | null = s => s): TeamSet | null => {
+  const sensible = (set: TeamSet, mates: TeamSet[], adapt: (set: TeamSet) => TeamSet | null = s => s): TeamSet | null => {
+    const fine = (s: TeamSet) => !contradictorySet(s) && screensFit(s, mates, rules);
     const first = adapt(set);
-    if (first && !contradictorySet(first)) return first;
+    if (first && fine(first)) return first;
     for (const preset of presetsForSet(data, set, format.genLimit)) {
       if (formeId(preset.set) !== formeId(set)) continue;
       const next = adapt(preset.set);
-      if (next && !contradictorySet(next)) return next;
+      if (next && fine(next)) return next;
     }
     return null;
   };
-  const sensibleAll = (source: Suggestion[], adapt?: (set: TeamSet) => TeamSet | null) =>
-    source.map(s => { const set = sensible(s.set, adapt); return set ? (set === s.set ? s : { ...s, set }) : null; })
+  const sensibleAll = (source: Suggestion[], mates: TeamSet[], adapt?: (set: TeamSet) => TeamSet | null) =>
+    source.map(s => { const set = sensible(s.set, mates, adapt); return set ? (set === s.set ? s : { ...s, set }) : null; })
       .filter((s): s is Suggestion => !!s);
   // Ruoli per set (gli stessi set tornano a ogni slot)
   const roleSets = new Map<TeamSet, string[]>();
@@ -320,7 +321,7 @@ export function* fillProposals(
     const added = current.slice(team.length);
     const all: Suggestion[] = sensibleAll(suggest(current, { ...format, allowMultipleMegas: true }, data, Infinity, 'en')
       .filter(s => !taken.has(formeId(s.set)) && !deadEnds.has(formeId(s.set)) && !bandSkip.has(formeId(s.set)) && !(style && opposes(s.set, style)) && allowed(s.set)
-        && differs([...added, s.set])));
+        && differs([...added, s.set])), current);
     const pool = all.filter(s => !hard.has(formeId(s.set)));
     const narrow = (list: Suggestion[], keep: (set: TeamSet) => boolean) => {
       const kept = list.filter(s => keep(s.set));
@@ -371,7 +372,7 @@ export function* fillProposals(
         const extras = scoreSets(current, { ...format, allowMultipleMegas: true }, data, wanted, 'en');
         const adapted = (source: Suggestion[]) => {
           const seen = new Set<string>();
-          return sensibleAll(source, set => adapt(set, style, format.genLimit))
+          return sensibleAll(source, current, set => adapt(set, style, format.genLimit))
             .filter(s => !seen.has(formeId(s.set)) && !!seen.add(formeId(s.set)))
             .sort((a, b) => b.score - a.score);
         };
@@ -449,7 +450,7 @@ export function* fillProposals(
   // nessuno è già mostrato; dopo, i già mostrati possono tornare)
   let pool: TeamSet[] | null = null;
   const roundPool = () => (pool ??= sensibleAll(suggest(team, { ...format, allowMultipleMegas: true }, data, Infinity, 'en')
-    .filter(s => !(choice.style && opposes(s.set, choice.style)) && allowed(s.set)))
+    .filter(s => !(choice.style && opposes(s.set, choice.style)) && allowed(s.set)), team)
     .map(s => s.set));
   const resists = (set: TeamSet, type: TypeName) => defensiveMultiplier(type, set) < 1;
   /**

@@ -267,12 +267,14 @@ describe("doppio: nell'app", () => {
     return within(within(slot).getByRole('group', { name: 'Ruoli' })).getAllByRole('listitem').map(li => li.textContent!).join(' · ');
   };
 
-  it('in doppio Incineroar ha per primo un ruolo del doppio e nei Ruoli Fake Out, Priorità e Pivot; niente ruoli del singolo', async () => {
+  it('in doppio Incineroar ha per primo un ruolo del doppio e nei Ruoli Fake Out, Priorità e Pivot, più i ruoli del singolo (Rimozione Strumenti)', async () => {
     const user = await start(true);
     const all = await rolesOf(user, 0);
     expect(all.split(' · ')[0]).toMatch(/^(Attaccante|Muro)$/);
     for (const name of ['Fake Out', 'Priorità', 'Pivot']) expect(all).toContain(name);
-    for (const name of ['Rimozione Strumenti', 'Sweeper', 'Wallbreaker', 'Muro Fisico']) expect(all).not.toContain(name);
+    expect(all).toContain('Rimozione Strumenti');
+    // Attacco e muri restano una voce sola (Attaccante, Muro)
+    for (const name of ['Sweeper', 'Wallbreaker', 'Muro Fisico']) expect(all).not.toContain(name);
     // Amoonguss: Redirector, non gli stati
     const amoonguss = await rolesOf(user, 1);
     expect(amoonguss).toContain('Redirector');
@@ -298,10 +300,13 @@ describe("doppio: nell'app", () => {
 describe('doppio: filtri e carte dei candidati', () => {
   const chips = () => texts(within(screen.getByRole('group', { name: 'Ruolo' })).getAllByRole('button'));
 
-  it('in doppio i filtri per ruolo sono quelli del doppio', () => {
+  it('in doppio i filtri per ruolo sono quelli del doppio più i ruoli del singolo', () => {
     renderIt(<FilterBar filters={EMPTY_FILTERS} onChange={() => {}} rules={DOUBLES_RULES} />);
     fireEvent.click(screen.getByRole('button', { name: 'Filtri' }));
-    expect(chips()).toEqual(['Attaccante', 'Muro', 'Fake Out', 'Redirector', 'Mossa a più bersagli', 'Protect', 'Pivot', 'Hazard', 'Priorità', 'Setup']);
+    expect(chips()).toEqual([
+      'Attaccante', 'Muro', 'Fake Out', 'Redirector', 'Mossa a più bersagli', 'Protect', 'Pivot', 'Hazard', 'Speed Control', 'Controllo Hazard',
+      'Recupero', 'Screen Setter', 'Cleric', 'Disruptor', 'Danno nel Tempo', 'Anti-setup', 'Rimozione Strumenti', 'Priorità', 'Setup',
+    ]);
   });
 
   it('in singolo i filtri per ruolo restano quelli di sempre', () => {

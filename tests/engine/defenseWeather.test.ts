@@ -8,7 +8,7 @@ const set = (species: string, item: string, ability: string, moves: string[], na
 
 const noStats = { stats: null, sets: null, formatId: 'ou' as const };
 /** Il credito di un tipo (la media dei due lati). */
-const cell = (credits: number[], type: string) => credits[TYPES.indexOf(type as never)];
+const cell = (credits: number[], type: string) => (credits[2 * TYPES.indexOf(type as never)] + credits[2 * TYPES.indexOf(type as never) + 1]) / 2;
 
 const garganacl = set('Garganacl', 'Leftovers', 'Purifying Salt', ['Salt Cure', 'Recover'], 'Careful', { hp: 252, spd: 252 });
 const ferrothorn = set('Ferrothorn', 'Leftovers', 'Iron Barbs', ['Spikes', 'Power Whip'], 'Relaxed', { hp: 252, def: 252 });

@@ -50,7 +50,8 @@ describe('Difesa: Generale e guida', () => {
     const dialog = screen.getByRole('dialog', { name: 'Guida: Difesa' });
     expect(dialog).toHaveTextContent('una volta per turno per tre turni');
     expect(dialog).toHaveTextContent('una mossa come Recover si usa dopo il colpo al secondo e al terzo turno (Riposo una volta sola)');
-    expect(dialog).toHaveTextContent('dal lato (fisico o speciale) che regge meglio: a vita piena prende 100');
+    expect(dialog).toHaveTextContent('contro i colpi fisici e contro quelli speciali, contati a parte: a vita piena prende 100');
+    expect(dialog).toHaveTextContent('dimezzano il danno al primo turno, in tutti e tre con Light Clay');
     expect(dialog).toHaveTextContent('Team Coverage è il punteggio del team su quel tipo');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -118,7 +119,7 @@ describe('Difesa: Coverage tipi', () => {
     const typed = rating.defense.typed;
     within(best).getAllByRole('cell').forEach((cell, i) => {
       // Il credito più alto fra chi lo regge davvero (3HKO o meglio); nessuno: il trattino
-      const holders = typed.map((m, k) => ({ k, c: m.cells[i], credit: m.credits[i] })).filter(x => x.c.band === 'three' || x.c.band === 'four');
+      const holders = typed.map((m, k) => ({ k, c: m.cells[i], credit: m.credits[2 * i] + m.credits[2 * i + 1] })).filter(x => x.c.band === 'three' || x.c.band === 'four');
       if (!holders.length) expect(cell.querySelector('.ct-best-mon')).toBeNull();
       else expect(cell).toHaveTextContent(typed[holders.reduce((a, b) => (b.credit > a.credit ? b : a)).k].species);
     });

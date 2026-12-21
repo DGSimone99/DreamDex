@@ -1,5 +1,6 @@
 import type { Lang } from '../i18n';
 import type { Archetype } from './archetype';
+import { screensFit } from './coherence';
 import { rankedAdditions, rankedReplacements } from './coachFixes';
 import type { EngineData } from './data';
 import { searchCandidates, searchPool, type CandidateFilters } from './filters';
@@ -75,7 +76,9 @@ export function rankCandidates(params: RankingParams, data: EngineData): Ranking
       // Raccomandazioni libere: per ogni candidato, il membro che conviene di più sostituire
       const pool = filtering ? searchPool(team, format, data, applied) : undefined;
       if (!pool && !data.stats) return [];
-      return bestSwaps(team, data, lang, index => improveReplacements(team, index, format, data, swapsPerMember(rulesOf(data)), pool, lang, archetype), { archetype, report }).slice(0, MAX);
+      return bestSwaps(team, data, lang, index => improveReplacements(team, index, format, data, swapsPerMember(rulesOf(data)), pool, lang, archetype)
+        // Chi cerca vede tutto; fra i consigli liberi gli schermi solo dove servono
+        .filter(c => !!pool || screensFit(c.set, team.filter((_, i) => i !== index), rulesOf(data))), { archetype, report }).slice(0, MAX);
     }
     if (replaceIndex !== null) {
       // Con ricerca o filtri i sostituti vengono da tutto il Pokédex, non solo dalle statistiche

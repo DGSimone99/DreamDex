@@ -1,6 +1,6 @@
-import { getMove, isDefined, toID } from './dex';
+import { battleAbility, getMove, isDefined, toID } from './dex';
 import { isOneType, type FormatRules } from './formatRules';
-import { detectRoles } from './roles';
+import { detectRoles, hasSetup, isFast } from './roles';
 import { CHOICE_ITEMS, TRICK_MOVES } from './lockedMoves';
 import type { TeamSet } from './sets';
 import { defensiveMultiplier, TYPES, type TypeName } from './types';
@@ -44,4 +44,22 @@ export function contradictorySet(set: TeamSet): boolean {
   if (item === 'assaultvest') return status.length > 0;
   if (!CHOICE_ITEMS.has(item)) return false;
   return status.some(m => !TRICK_MOVES.has(m.id));
+}
+
+const SCREENS = new Set(['reflect', 'lightscreen', 'auroraveil']);
+export const isScreen = (move: string): boolean => SCREENS.has(toID(move));
+const hasScreens = (set: TeamSet) => set.moves.some(isScreen);
+/** Compagni con una danza da cui, in singolo, conviene mettere gli schermi (2026-12-22: i team da torneo che li usano ne hanno 4 in media, gli altri 1). */
+const SCREEN_SETUP_MATES = 3;
+
+/**
+ * Un set che il sito può consigliare a quel team, per gli schermi (il voto li conta sempre): li mette chi è veloce o ha
+ * Prankster, e in singolo solo se servono a far danzare almeno tre compagni. In doppio le danze non contano: lì chi li usa
+ * ne ha una o due. `before`: il set di adesso; se li ha già non si toglie niente. Che il Pokémon li usi davvero lo dicono le
+ * mosse da cui vengono i consigli (le più usate e i preset).
+ */
+export function screensFit(set: TeamSet, mates: TeamSet[], rules: FormatRules, before?: TeamSet): boolean {
+  if (!hasScreens(set) || (before && hasScreens(before))) return true;
+  if (!isFast(set) && toID(battleAbility(set)) !== 'prankster') return false;
+  return isOneType(rules) || mates.filter(hasSetup).length >= SCREEN_SETUP_MATES;
 }

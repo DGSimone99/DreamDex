@@ -23,7 +23,8 @@ export type FilterRole = SubRole | 'anyAttacker' | 'anyWall' | 'priority' | 'spe
 /** I ruoli del filtro nel singolo: i sotto-ruoli nell'ordine delle famiglie (il Controllo Velocità è fra loro), poi i filtri sulle mosse. */
 const singlesFilterRoles = (): FilterRole[] => [...Object.values(FAMILIES).flat(), 'priority', 'setup'];
 /** In doppio i ruoli del doppio; la priorità resta la voce di sempre (un attacco con priorità), una sola. */
-const DOUBLES_FILTER_ROLES: FilterRole[] = ['anyAttacker', 'anyWall', 'fakeOut', 'redirector', 'spread', 'protect', 'pivot', 'hazards', 'priority', 'setup'];
+const DOUBLES_FILTER_ROLES: FilterRole[] = ['anyAttacker', 'anyWall', 'fakeOut', 'redirector', 'spread', 'protect', 'pivot', 'hazards',
+  'speedControl', 'removal', 'recovery', 'screens', 'support', 'disruptor', 'dot', 'phazer', 'itemRemoval', 'priority', 'setup'];
 
 /** I ruoli che il filtro offre nel formato. */
 export const filterRolesFor = (rules: FormatRules): FilterRole[] => (isOneType(rules) ? DOUBLES_FILTER_ROLES : singlesFilterRoles());

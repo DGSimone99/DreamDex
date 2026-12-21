@@ -14,7 +14,7 @@ import { setupBoosts } from './setupBoosts';
 import { topThreats } from './stats';
 import { softScore } from './scale';
 import { firstHitShare } from './sustain';
-import { conditionsOf, extendedField, fieldCombos, turnFields, TURNS } from './teamField';
+import { conditionsOf, extendedField, fieldCombos, screenTurns, turnFields, TURNS } from './teamField';
 
 /** Solo per i Ruoli: il riferimento di riserva della loro Potenza (bersagli della Coverage). */
 const ROLES_POWER_FULL = 0.6;
@@ -442,7 +442,9 @@ function zPlaces(raws: Raw[]): OnceAt[] {
 }
 
 function memberOf(raw: Raw, p: PerTarget, onceAt: OnceAt, set: TeamSet, team: TeamSet[], data: EngineData): MemberOffense {
-  const credits = bestOf(p, 'credit', onceAt);
+  // Chi mette gli schermi ci passa i primi turni, uno per schermo: attacca solo in quelli che restano (2026-12-22)
+  const attacks = (TURNS - screenTurns(set, team)) / TURNS;
+  const credits = bestOf(p, 'credit', onceAt).map(c => c * attacks);
   const kos = bestOf(p, 'ko', onceAt);
   const vote = p.plays.map((_, i) => (onceAt(i) ? p.vote[i] : p.voteNoOne[i]));
   const value = Math.round(100 * mean(credits));

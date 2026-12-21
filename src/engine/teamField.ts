@@ -8,6 +8,54 @@ import { enables } from './synergy';
 /** I turni che giocano l'Offesa (offensePlan.ts) e la Difesa (defensePlan.ts): i primi tre. */
 export const TURNS = 3;
 
+/** Quanto passa del danno con lo schermo: metà in singolo, due terzi in doppio (2732/4096). */
+export const SCREEN_CUT = { singles: 0.5, doubles: 2732 / 4096 };
+
+/** Gli schermi che il membro mette davvero, uno a turno: [Reflect, Light Screen, Aurora Veil] (l'ultimo solo con la neve del team). */
+function screenMoves(set: TeamSet, team: TeamSet[]): { reflect: boolean; light: boolean; veil: boolean } {
+  const has = (id: string) => set.moves.some(m => toID(m) === id);
+  const veil = has('auroraveil') && conditionsOf(set, team).all.includes('snow');
+  return { reflect: !veil && has('reflect'), light: !veil && has('lightscreen'), veil };
+}
+
+/** Quanti dei tre turni il membro passa a mettere gli schermi: uno per schermo (Aurora Veil copre tutti e due i lati). */
+export function screenTurns(set: TeamSet, team: TeamSet[]): number {
+  const { reflect, light, veil } = screenMoves(set, team);
+  return veil ? 1 : Number(reflect) + Number(light);
+}
+
+/** Gli schermi addosso al membro: per ogni ordine in cui si possono mettere, lato per lato (fisico, speciale) in quali turni ci sono. */
+export type ScreenPlan = [physical: boolean[], special: boolean[]];
+
+/**
+ * Gli schermi del team nei tre turni del membro (2026-12-22, regola dell'utente). Quelli di un compagno sono già su quando
+ * entra: valgono al primo turno, in tutti e tre con Light Clay (come il meteo con la roccia). Chi li mette ci passa i
+ * primi turni, uno per schermo: il primo lo copre dal colpo dopo (con Prankster già da quello), il secondo un turno più tardi.
+ * In doppio il compagno è in campo insieme e li mette mentre si gioca: valgono per lui come per chi li mette.
+ * Con due schermi non si sa quale viene prima: tornano i due ordini. Vuoto senza schermi.
+ */
+export function screenPlans(set: TeamSet, team: TeamSet[], data: EngineData): ScreenPlan[] {
+  const doubles = !!hitRules(data).doubles;
+  const setters = team.map(member => ({ member, ...screenMoves(member, team) })).filter(s => s.reflect || s.light || s.veil);
+  if (!setters.length) return [];
+  const orders = setters.some(s => s.reflect && s.light) ? [0, 1] : [0];
+  return orders.map(first => {
+    const plan: ScreenPlan = [Array(TURNS).fill(false), Array(TURNS).fill(false)];
+    for (const { member, reflect, light, veil } of setters) {
+      const live = doubles || member === set;
+      const start = toID(battleAbility(member)) === 'prankster' ? 0 : 1;
+      [reflect || veil, light || veil].forEach((on, side) => {
+        if (!on) return;
+        const from = start + (reflect && light && side !== first ? 1 : 0);
+        for (let turn = 0; turn < TURNS; turn++) {
+          if (live ? turn >= from : turn === 0 || toID(member.item) === 'lightclay') plan[side][turn] = true;
+        }
+      });
+    }
+    return plan;
+  });
+}
+
 /** Condizioni di campo (meteo, terreni) che il team porta; quelle che il set porta con la sua abilità sono sempre attive per lui. */
 export function conditionsOf(set: TeamSet, team: TeamSet[]) {
   const field = (links: ReturnType<typeof enables>) => links.map(l => l.condition).filter((c): c is FieldCondition => c !== 'trickroom');

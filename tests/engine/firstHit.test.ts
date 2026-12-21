@@ -41,6 +41,6 @@ describe('effetti del primo colpo (Multiscale, Shadow Shield, Tera Shell, Air Ba
     const heatran = (item: string) => typedHits(set('Heatran', item, 'Flash Fire', ['Magma Storm'], 'Calm', { hp: 252, spd: 252 }), noStats);
     const ground = TYPES.indexOf('Ground' as never);
     expect(heatran('Air Balloon').held[2 * ground]).toBe(heatran('').held[2 * ground]);
-    expect(heatran('Air Balloon').credits[ground]).toBeGreaterThan(heatran('').credits[ground]);
+    expect(heatran('Air Balloon').credits[2 * ground]).toBeGreaterThan(heatran('').credits[2 * ground]);
   });
 });

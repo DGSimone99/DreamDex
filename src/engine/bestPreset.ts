@@ -1,4 +1,5 @@
-import { contradictorySet } from './coherence';
+import { contradictorySet, screensFit } from './coherence';
+import { rulesOf } from './formatRules';
 import { commonChoices } from './common';
 import type { EngineData } from './data';
 import { battleSpecies, getSpecies, toID } from './dex';
@@ -87,6 +88,7 @@ function* tuneSteps(team: TeamSet[], index: number, data: EngineData, genLimit: 
   const abilities = locked ? [] : common.abilities.map(c => c.name).filter(name => !allowed || allowed.includes(name));
   // Le mosse quasi obbligatorie non si toccano, anche se il voto preferirebbe altro (Surging Strikes col sole del team)
   const core = coreMoves(current, data, genLimit, data.game ?? null).map(family);
+  const mates = team.filter((_, j) => j !== index), rules = rulesOf(data);
   let score: number | undefined;
   for (let step = 0; step < MAX_TUNES; step++) {
     const options: TeamSet[] = [];
@@ -101,14 +103,15 @@ function* tuneSteps(team: TeamSet[], index: number, data: EngineData, genLimit: 
       }
     }
     for (const ability of abilities) if (ability !== current.ability) options.push({ ...current, ability });
+    const fitting = options.filter(set => screensFit(set, mates, rules, current));
     // Al primo passo anche il voto del set di partenza, insieme alle sue varianti
-    const asked = score === undefined ? [current, ...options] : options;
+    const asked = score === undefined ? [current, ...fitting] : fitting;
     if (!asked.length) break;
     const votes = (yield asked.map(set => swapped(team, index, set))).map(vote => vote ?? -Infinity);
     if (score === undefined) score = votes.shift()!;
     let best: TeamSet | null = null;
     let bestScore: number = score;
-    options.forEach((set, i) => { if (votes[i] > bestScore) { best = set; bestScore = votes[i]; } });
+    fitting.forEach((set, i) => { if (votes[i] > bestScore) { best = set; bestScore = votes[i]; } });
     if (!best) break;
     current = best;
     score = bestScore;
@@ -144,8 +147,12 @@ function pickPreset(team: TeamSet[], index: number, data: EngineData, genLimit: 
 
 function* pickSteps(team: TeamSet[], index: number, data: EngineData, genLimit: number, accept: (set: TeamSet) => boolean = () => true): Choosing<BestPreset> {
   const member = team[index];
+  const mates = team.filter((_, j) => j !== index), rules = rulesOf(data);
   let best: BestPreset = { index: null, set: member, overall: -Infinity };
-  const presets = presetsForSet(data, member, genLimit).map((preset, i) => ({ index: i, set: presetSet(member, preset.set) })).filter(p => accept(p.set));
+  const usable = presetsForSet(data, member, genLimit).map((preset, i) => ({ index: i, set: presetSet(member, preset.set) })).filter(p => accept(p.set));
+  // I preset con gli schermi solo dove servono, a meno che il Pokémon non abbia altro
+  const fitting = usable.filter(p => screensFit(p.set, mates, rules, member));
+  const presets = fitting.length ? fitting : usable;
   if (presets.length) {
     const votes = yield presets.map(p => swapped(team, index, p.set));
     presets.forEach((p, i) => { const overall = votes[i] ?? -Infinity; if (overall > best.overall) best = { ...p, overall }; });

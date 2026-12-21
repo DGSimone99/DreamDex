@@ -87,7 +87,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
     let top: { slot: number; credit: number } | null = null;
     team.forEach((__, slot) => {
       const member = slots[slot] === null ? null : defense.typed[slots[slot]!];
-      const credit = member ? member.credits[i] : 0;
+      const credit = member ? (member.credits[2 * i] + member.credits[2 * i + 1]) / 2 : 0;
       if (member && stands(member.cells[i].band) && credit > (top?.credit ?? -1)) top = { slot, credit };
     });
     return top as { slot: number; credit: number } | null;

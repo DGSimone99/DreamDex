@@ -86,12 +86,14 @@ export const rolesList = (v: SubRoleValues, min = 0.5): SubRole[] => ORDER.filte
 
 /**
  * I ruoli di un membro in doppio, nell'ordine in cui si elencano: attacco, muri, poi le voci del voto del doppio (Fake
- * Out, Redirector, mossa a più bersagli, priorità, pivot, hazard) e Protect per ultimo (lo ha quasi metà dei Pokémon).
- * Rimozione, recupero, schermi, stati e gli altri ruoli del singolo in doppio non si mostrano: il voto non li chiede.
+ * Out, Redirector, mossa a più bersagli, priorità, pivot, hazard), gli altri ruoli del singolo (controllo velocità,
+ * rimozione, recupero, schermi...) e Protect per ultimo (lo ha quasi metà dei Pokémon). I ruoli ci sono sempre tutti
+ * (utente, 2026-12-21): quelli che il voto del doppio non chiede non danno punti e non vanno nella scheda Ruoli.
  */
 const DOUBLES_LIST: SubRole[] = [
   'physicalSweeper', 'specialSweeper', 'physicalBreaker', 'specialBreaker', 'physicalAttacker', 'specialAttacker',
-  'physicalWall', 'specialWall', 'fakeOut', 'redirector', 'spread', 'firstStrike', 'pivot', 'hazards', 'protect',
+  'physicalWall', 'specialWall', 'fakeOut', 'redirector', 'spread', 'firstStrike', 'pivot', 'hazards',
+  'speedControl', 'removal', 'recovery', 'screens', 'support', 'disruptor', 'dot', 'phazer', 'itemRemoval', 'protect',
 ];
 
 /**

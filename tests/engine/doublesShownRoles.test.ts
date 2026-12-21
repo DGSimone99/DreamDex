@@ -18,26 +18,23 @@ const amoonguss = mk('Amoonguss', 'Rocky Helmet', 'Regenerator', ['Rage Powder',
 const skarmory = mk('Skarmory', 'Leftovers', 'Sturdy', ['Roost', 'Stealth Rock', 'Defog', 'Brave Bird'], 'Impish', { hp: 252, def: 252, spd: 4 });
 
 describe('doppio: la lista dei ruoli di un membro', () => {
-  it('Incineroar: Fake Out, priorità e pivot; niente ruoli del singolo', () => {
+  it('Incineroar: Fake Out, priorità e pivot, e anche i ruoli del singolo (Rimozione Strumenti), con Protect per ultimo', () => {
     const roles = detectRoles(incineroar, doubles);
-    expect(roles).toEqual(expect.arrayContaining(['fakeOut', 'firstStrike', 'pivot']));
-    expect(roles).not.toContain('itemRemoval');
+    expect(roles).toEqual(expect.arrayContaining(['fakeOut', 'firstStrike', 'pivot', 'itemRemoval']));
+    expect(roles.indexOf('itemRemoval')).toBeGreaterThan(roles.indexOf('pivot'));
     expect(roles).not.toContain('debuff');
   });
 
-  it('Amoonguss: Redirector e Protect; niente stati', () => {
+  it('Amoonguss: Redirector e Protect, più il recupero; Protect per ultimo', () => {
     const roles = detectRoles(amoonguss, doubles);
-    expect(roles).toEqual(expect.arrayContaining(['redirector', 'protect']));
-    expect(roles).not.toContain('dot');
+    expect(roles).toEqual(expect.arrayContaining(['redirector', 'protect', 'recovery']));
+    expect(roles.at(-1)).toBe('protect');
     expect(roles).not.toContain('debuff');
-    expect(roles).not.toContain('recovery');
   });
 
-  it('recupero, hazard e rimozione: in doppio resta solo l\'hazard', () => {
+  it('recupero, hazard e rimozione: in doppio si mostrano tutti (i ruoli contano sempre tutti)', () => {
     const roles = detectRoles(skarmory, doubles);
-    expect(roles).toContain('hazards');
-    expect(roles).not.toContain('recovery');
-    expect(roles).not.toContain('removal');
+    expect(roles).toEqual(expect.arrayContaining(['hazards', 'recovery', 'removal']));
   });
 
   it('nel singolo la lista è quella di sempre', () => {

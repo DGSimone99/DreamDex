@@ -1,6 +1,8 @@
 import type { Lang } from '../i18n';
 import { coreMoves, family, TUNE_MOVES } from './bestPreset';
 import type { CoachProblem } from './coach';
+import { screensFit } from './coherence';
+import { rulesOf } from './formatRules';
 import { problemChanges } from './coachFixes';
 import { commonChoices } from './common';
 import type { EngineData } from './data';
@@ -95,7 +97,7 @@ export function moveFixes(team: TeamSet[], format: Format, data: EngineData, pro
     const candidates = moves.filter(move => !member.moves.some(m => family(m) === family(move))).flatMap(move => slots.map(slot => {
       const next = Array.from({ length: Math.max(member.moves.length, slot + 1) }, (_, k) => (k === slot ? move : member.moves[k] ?? ''));
       return { set: { ...member, moves: next }, score: 0, slot, to: move };
-    }));
+    })).filter(c => screensFit(c.set, team.filter((_, i) => i !== index), rulesOf(data), member));
     if (!candidates.length) return;
     // Per ogni mossa lo slot migliore (la classifica è dal voto più alto)
     const best = new Map<string, { set: TeamSet; slot: number; to: string; gain: number; after?: AreaSnapshot; lostHelpers?: LevelKey[]; penalty?: number }>();

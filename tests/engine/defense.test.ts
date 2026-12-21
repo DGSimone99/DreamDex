@@ -101,8 +101,8 @@ describe('memberDefense: quanti colpi di tipo regge (solo informazione)', () => 
     const { bands, credits } = typedHits(blissey, noStats);
     const worth = { ohko: 0, two: 0, three: 0.5, four: 1 };
     expect(m.hold).toBe(Math.round(100 * bands.reduce((a, b) => a + worth[b], 0) / 36));
-    expect(credits).toHaveLength(18);
-    expect(m.value).toBe(Math.round(100 * credits.reduce((a, b) => a + b, 0) / 18));
+    expect(credits).toHaveLength(36);
+    expect(m.value).toBe(Math.round(100 * credits.reduce((a, b) => a + b, 0) / 36));
     expect(m.metaHold).toBeNull();
   });
 
@@ -133,12 +133,24 @@ describe('teamDefense: Coverage di tipi sui colpi', () => {
     expect(teamDefense(team, { ...fixtureData, ignoreMeta: true }).value).toBe(d.value);
   });
 
-  it('Coverage di tipi: per ogni tipo la profondità 70/20/10 dei crediti, poi la media dei 18', () => {
+  it('Coverage di tipi: per ogni tipo e lato la profondità 70/20/10 dei crediti, poi la media', () => {
     const d = teamDefense(team, noStats);
     const hits = team.map(m => typedHits(m, noStats, team).credits);
-    const depth = (c: number) => hits.map(h => h[c]).sort((a, b) => b - a).reduce((acc, x, i) => acc + (DEPTH[i] ?? 0) * x, 0);
+    const sideDepth = (k: number) => hits.map(h => h[k]).sort((a, b) => b - a).reduce((acc, x, i) => acc + (DEPTH[i] ?? 0) * x, 0);
+    const depth = (c: number) => (sideDepth(2 * c) + sideDepth(2 * c + 1)) / 2;
     expect(d.coverageTypes.value).toBe(softScore(TYPES.reduce((acc, _, i) => acc + depth(i), 0) / 18));
     expect(d.coverageTypes.rows.map(r => r.level)).toEqual(TYPES.map((_, i) => Math.round(100 * depth(i))));
+  });
+
+  it('un muro fisico e uno speciale si completano: insieme valgono più di ognuno coi suoi due lati', () => {
+    const blissey = set('Blissey', 'Leftovers', 'Natural Cure', ['Soft-Boiled'], 'Calm', { hp: 252, spd: 252 });
+    const skarm = set('Skarmory', 'Leftovers', 'Sturdy', ['Roost'], 'Impish', { hp: 252, def: 252 });
+    const d = teamDefense([blissey, skarm], noStats);
+    const i = TYPES.indexOf('Dragon' as never);
+    const [b, s] = [blissey, skarm].map(m => typedHits(m, noStats).credits);
+    expect(b[2 * i + 1]).toBeGreaterThan(b[2 * i]);
+    const both = (DEPTH[0] * Math.max(b[2 * i], s[2 * i]) + DEPTH[1] * Math.min(b[2 * i], s[2 * i]) + DEPTH[0] * Math.max(b[2 * i + 1], s[2 * i + 1]) + DEPTH[1] * Math.min(b[2 * i + 1], s[2 * i + 1])) / 2;
+    expect(d.coverageTypes.rows[i].level).toBe(Math.round(100 * both));
   });
 
   it('scoperto: su un lato nessuno resta in piedi dopo due colpi; Regge = in piedi dopo tre colpi da tutti e due i lati', () => {
@@ -216,7 +228,8 @@ describe('attaccante finto e colpi per tipo', () => {
   it('la danza difensiva si gioca nei tre turni: Iron Defense fa valere di più i colpi fisici, il danno mostrato resta quello del primo', () => {
     const corv = set('Corviknight', 'Leftovers', 'Pressure', ['Body Press', 'Iron Defense', 'Roost'], 'Impish', { hp: 252, def: 252 });
     const withSetup = typedHits(corv, natdex), noSetup = typedHits({ ...corv, moves: ['Body Press', 'Roost'] }, natdex);
-    expect(withSetup.credits[TYPES.indexOf('Fighting' as never)]).toBeGreaterThan(noSetup.credits[TYPES.indexOf('Fighting' as never)]);
+    expect(withSetup.credits[idx('Fighting')]).toBeGreaterThan(noSetup.credits[idx('Fighting')]);
+    expect(withSetup.credits[idx('Fighting', true)]).toBe(noSetup.credits[idx('Fighting', true)]);
     expect(withSetup.held).toEqual(noSetup.held);
   });
 
