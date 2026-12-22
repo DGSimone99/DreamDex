@@ -692,7 +692,8 @@ describe('scheda del candidato', () => {
   const section = (name: string) => within(detail()).getByRole('heading', { name }).closest('.why-part')!;
 
   it('Migliora: cosa risolve e cosa costa, chi esce sotto la testata; il verso delle aree nella testata col team aperto e chiuso', async () => {
-    const user = await setup(...FULL);
+    // Con Garchomp al posto di Dragapult il primo cambio proposto fa scendere un'area
+    const user = await setup(...FULL.map(name => (name === 'Dragapult' ? 'Garchomp' : name)));
     expect(within(detail()).getByRole('heading', { name: 'Risolve' })).toBeInTheDocument();
     expect(within(detail()).getByRole('heading', { name: 'Costa' })).toBeInTheDocument();
     expect(within(detail()).queryByRole('heading', { name: 'Perché' })).toBeNull();

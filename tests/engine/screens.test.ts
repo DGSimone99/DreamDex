@@ -71,11 +71,11 @@ describe('schermi in Difesa', () => {
     }
   });
 
-  it('in Offesa chi li mette attacca solo nei turni che restano', () => {
+  it('in Offesa chi li mette non perde turni: li paga solo in Difesa', () => {
     const credits = (moves: string[]) => { const z = zama('', moves); return teamOffense([z], fixtureData).members[0].hits.map(h => h.credit); };
     const free = credits(['Body Press', 'Crunch']);
-    credits(['Body Press', 'Crunch', 'Reflect']).forEach((x, i) => expect(x).toBeCloseTo((2 / 3) * free[i], 9));
-    credits(['Body Press', 'Crunch', 'Reflect', 'Light Screen']).forEach((x, i) => expect(x).toBeCloseTo(free[i] / 3, 9));
+    credits(['Body Press', 'Crunch', 'Reflect']).forEach((x, i) => expect(x).toBeCloseTo(free[i], 9));
+    credits(['Body Press', 'Crunch', 'Reflect', 'Light Screen']).forEach((x, i) => expect(x).toBeCloseTo(free[i], 9));
   });
 
   it('i consigli: solo chi è veloce o ha Prankster, e in singolo con almeno tre compagni che danzano', () => {

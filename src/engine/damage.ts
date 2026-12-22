@@ -510,11 +510,6 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
   return best;
 }
 
-/**
- * Colpo standard per la Difesa: potenza 100, senza tipo (niente debolezze, resistenze, immunità né STAB),
- * con statistiche, EV, natura, strumento e abilità veri dell'attaccante contro il set vero del difensore.
- * Misura solo quanto il difensore regge, indipendentemente dalle mosse che l'attaccante porta.
- */
 /** Mosse con ricarica: metà (un colpo ogni due turni, come le mosse a due turni). */
 export const RECHARGE_SHARE = 0.5;
 /** Mosse che mandano KO chi le usa: un quarto (una volta a partita, come Tera e mosse Z). */
@@ -577,6 +572,17 @@ function rollSums(result: unknown): { avg: number; low: number; high: number } |
   };
 }
 
+/**
+ * Potenza del colpo standard (2026-12-22, era 100): coi set veri dei 205 team da torneo una mossa STAB fa in media il 15% in
+ * meno di un colpo da 100.
+ */
+export const STANDARD_POWER = 85;
+
+/**
+ * Colpo standard per la Difesa: potenza STANDARD_POWER, senza tipo (niente debolezze, resistenze, immunità né STAB),
+ * con statistiche, EV, natura, strumento e abilità veri dell'attaccante contro il set vero del difensore.
+ * Misura solo quanto il difensore regge, indipendentemente dalle mosse che l'attaccante porta.
+ */
 export function standardHit(attacker: Target, defender: Target, category: 'Physical' | 'Special', options: HitOptions = {}): Hit | null {
   return keptHit(`standard|${category}|${setKey(attacker)}|${setKey(defender)}|${optionsKey(defender, options)}`,
     () => withFirstHit(defender, options, target => standardHitOn(attacker, target, category, options)));
@@ -593,7 +599,7 @@ function standardHitOn(attacker: Target, defender: Target, category: 'Physical' 
   // Il colpo fisico è di contatto (come quasi tutte le mosse fisiche: Fluffy, Tough Claws), lo speciale no
   const type = options.moveType ?? '???';
   const move = cached(moves, `standard|${category}|${type}`, () => new CalcMove(gen, 'Tackle', {
-    overrides: { type: type as never, basePower: 100, category, flags: { contact: category === 'Physical' ? 1 : 0 } },
+    overrides: { type: type as never, basePower: STANDARD_POWER, category, flags: { contact: category === 'Physical' ? 1 : 0 } },
   }));
   if (!move) return null;
   const hp = target.maxHP();

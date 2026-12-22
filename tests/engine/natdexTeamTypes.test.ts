@@ -132,24 +132,24 @@ describe('tipi di team in National Dex OU (recupero e velocità)', () => {
     const ou = rateTeam(sunHO, { ...fixtureData, formatId: 'ou' })!;
     expect(ou.teamType).toBe('hyperOffense');
     expect(ou.weightTable).toBe(NATDEX_OU_WEIGHTS);
-    // Col Meta a sé: Difesa 10, Offesa 30, Velocità 25, Meta 35 (NATDEX_OU_META_WEIGHTS)
+    // Col Meta a sé: Difesa 10, Offesa 30, Velocità 20, Meta 40 (NATDEX_OU_META_WEIGHTS)
     expect(ou.weights.defense!).toBeCloseTo(0.1);
     expect(ou.weights.strength!).toBeCloseTo(0.3);
-    expect(ou.weights.meta!).toBeCloseTo(0.35);
-    expect(ou.weights.speed!).toBeCloseTo(0.25);
+    expect(ou.weights.meta!).toBeCloseTo(0.4);
+    expect(ou.weights.speed!).toBeCloseTo(0.2);
     const other = rateTeam(sunHO, { ...fixtureData, formatId: 'gen9ou' })!;
     expect(other.weightTable).toBe(ARCHETYPE_WEIGHTS);
   });
 
-  it('col Meta a sé il Meta pesa 35 per ogni tipo di team, il resto in multipli di 5', () => {
+  it('col Meta a sé il Meta pesa 40 per ogni tipo di team, il resto in multipli di 5', () => {
     for (const w of Object.values(NATDEX_OU_META_WEIGHTS)) {
-      expect(w.meta).toBe(35);
+      expect(w.meta).toBe(40);
       expect(w.defense + w.strength + w.speed + w.meta).toBe(100);
       for (const v of Object.values(w)) expect(v % 5).toBe(0);
     }
     const bal = rateTeam(balance, { ...fixtureData, formatId: 'ou' })!;
     const own = NATDEX_OU_META_WEIGHTS[bal.teamType as 'balance'];
-    expect(bal.weights.meta!).toBeCloseTo(0.35);
+    expect(bal.weights.meta!).toBeCloseTo(0.4);
     expect(bal.weights.defense!).toBeCloseTo(own.defense / 100);
   });
 });

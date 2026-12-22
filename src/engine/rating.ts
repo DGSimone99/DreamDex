@@ -109,25 +109,22 @@ export const NATDEX_OU_WEIGHTS: AreaWeightTable = {
 const DOUBLES_THIRDS: Record<BaseArea, number> = ARCHETYPE_WEIGHTS.doubles;
 let DOUBLES_WEIGHTS: AreaWeightTable = NATDEX_OU_WEIGHTS;
 /**
- * National Dex OU col Meta a sé (Meta unico, 2026-11-28): il Meta pesa 35 per ogni tipo di team ("è il meta: se non reggi
- * quello non è un buon team"), il resto in multipli di 5. Da Hyper Offense a Stall la Difesa sale, Offesa e Velocità
- * scendono. Dà gli stessi voti dei pesi ricavati da withMetaWeight (torneo 78,4, ordine uguale): provate 243 combinazioni,
- * i pesi non cambiano l'ordine dei team. Da riguardare solo a controlli finiti.
+ * National Dex OU col Meta a sé (Meta unico, 2026-11-28): il Meta pesa uguale per ogni tipo di team ("è il meta: se non reggi
+ * quello non è un buon team"), il resto in multipli di 5. Da Hyper Offense a Stall la Difesa sale, l'Offesa scende.
+ * 2026-12-22 (utente): Meta da 35 a 40 e Velocità più leggera (era 25 / 20 / 20 / 15), dopo le regole nuove di Offesa,
+ * Difesa e Velocità. Velocità 15 e non 10 da Bulky Offense in giù: sui 205 team da torneo distingue un po' meglio i veri dai
+ * peggiorati, e un team che cambia tipo si sposta di meno (in media meno di un punto per i soli pesi).
  */
 export const NATDEX_OU_META_WEIGHTS: Record<Exclude<Archetype, 'doubles'>, Record<VoteArea, number>> = {
-  // 2026-11-29 (utente): 10 / 30 / 25 invece di 15 / 25 / 25. L'Offesa pesava come nel Bulky Offense; così gli Hyper
-  // Offense da torneo con A passano da 26 a 33 su 48, più vicini agli altri tipi di team
-  hyperOffense: { defense: 10, strength: 30, speed: 25, meta: 35 },
-  bulkyOffense: { defense: 20, strength: 25, speed: 20, meta: 35 },
-  balance: { defense: 25, strength: 20, speed: 20, meta: 35 },
-  // 2026-11-29 (utente): 35 / 15 / 15 invece di 40 / 15 / 10. Coi pesi di prima lo stesso team di muri prendeva 6–8 punti
-  // in più appena letto Semi-stall o Stall invece di Balance; così 4–5, e i Semi-stall da torneo restano sopra 80
-  semiStall: { defense: 40, strength: 10, speed: 15, meta: 35 }, // 2026-12-18, era 35 / 15
-  stall: { defense: 40, strength: 10, speed: 15, meta: 35 }, // 2026-12-18, era 35 / 15
+  hyperOffense: { defense: 10, strength: 30, speed: 20, meta: 40 },
+  bulkyOffense: { defense: 20, strength: 25, speed: 15, meta: 40 },
+  balance: { defense: 25, strength: 20, speed: 15, meta: 40 },
+  semiStall: { defense: 35, strength: 10, speed: 15, meta: 40 },
+  stall: { defense: 35, strength: 10, speed: 15, meta: 40 },
 };
 
 /**
- * Doppio col Meta a sé (2026-12-05, utente): il Meta pesa 35 come in singolo, il resto in parti uguali fra le tre aree
+ * Doppio col Meta a sé (2026-12-05, utente): il Meta pesa 35, il resto in parti uguali fra le tre aree
  * (il doppio ha un tipo di team solo).
  */
 export const DOUBLES_META_WEIGHTS: Record<VoteArea, number> = { defense: 65 / 3, strength: 65 / 3, speed: 65 / 3, meta: 35 };

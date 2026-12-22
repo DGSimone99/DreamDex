@@ -1,4 +1,4 @@
-import { TURNS } from './teamField';
+import { TURNS, type FieldPlan } from './teamField';
 import { instantCharge, type FieldCondition, type HitOptions, type Target } from './damage';
 import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
@@ -151,7 +151,7 @@ interface PlanInput {
   /** Le condizioni che il membro porta da sé. */
   own: Field;
   /** I campi possibili, ognuno col campo di ogni turno: se sono più d'uno il membro usa quello che gli conviene. */
-  fields: Field[][];
+  fields: FieldPlan[];
   /** Il campo arriva da un compagno: si gioca sempre turno per turno. */
   teamField: boolean;
   /** Strumento Scelta (o Gorilla Tactics): resta sulla mossa che sceglie. */
@@ -170,7 +170,7 @@ export interface Play {
   /** `koCredit` della giocata che va KO prima: 1 al primo colpo, 0 se in due turni non ci arriva. */
   ko: number;
   mode: Mode;
-  /** Il campo del primo turno. */
+  /** Il campo del primo turno (del secondo, se al primo mette il meteo con una mossa). */
   field: Field;
   /** La mossa d'attacco che apre; null: il colpo migliore del set. */
   move: string | null;
@@ -204,8 +204,10 @@ export function planPlays(input: PlanInput): Plays[] {
    * non è la principale. Precisione: ogni colpo arriva o manca, il credito è la media dei due casi, e al turno dopo si
    * sceglie la mossa sapendo com'è andata. `sacrifice`: può usare le mosse che mandano KO chi le usa (Explosion…).
    */
-  const play = (i: number, mode: Mode, field: Field[], lock: string | null, switched: boolean, sacrifice: boolean): Play => {
-    const out: Play = { credit: 0, ko: 0, mode, field: field[0], move: null, switched };
+  const play = (i: number, mode: Mode, { turns: field, sets }: FieldPlan, lock: string | null, switched: boolean, sacrifice: boolean): Play => {
+    // Chi mette il meteo o il campo con una mossa ci passa il primo turno: danza, mossa Z e attacchi dal secondo
+    const first = sets ? 2 : 1;
+    const out: Play = { credit: 0, ko: 0, mode, field: field[first - 1], move: null, switched };
     if (lock && selfKO(lock) && !sacrifice) return out;
     let opening = 0;
     const run = (turn: number, st: State): Worth => {
@@ -219,9 +221,9 @@ export function planPlays(input: PlanInput): Plays[] {
         return run(turn + 1, { ...st, ...next, active, dmgs: [...st.dmgs, d + active.reduce((acc, a) => acc + a.at(turn - a.from + 1), 0)] });
       };
       // Turni obbligati: fuori dal campo, ricarica, la danza o la mossa Z del primo turno (la mossa Z non manca mai)
-      if (st.gone || st.rest) return end(0, { rest: false });
-      if (mode === 'dance' && turn === 1) return end(0, { boosts: addBoosts(st.boosts, setup ?? {}) });
-      if (mode === 'z' && turn === 1) return end(z ? z(i, now) : 0);
+      if (turn < first || st.gone || st.rest) return end(0, { rest: false });
+      if (mode === 'dance' && turn === first) return end(0, { boosts: addBoosts(st.boosts, setup ?? {}) });
+      if (mode === 'z' && turn === first) return end(z ? z(i, now) : 0);
 
       // La mossa che apre la giocata che va KO prima; a pari merito quella che fa più danno
       const open = (m: string, { ko }: Worth, d: number) => {
@@ -237,7 +239,7 @@ export function planPlays(input: PlanInput): Plays[] {
         // Due turni: al primo carica, al secondo colpisce; con la Power Herb colpisce subito, una volta
         if (charges && !st.herb) {
           const worth = end(0, { pending: m, boosts: charged });
-          if (turn === 1) open(m, worth, 0);
+          if (turn === first) open(m, worth, 0);
           return worth;
         }
         const after: Partial<State> = { pending: null, herb: st.herb && !charges, boosts: charged };
@@ -261,7 +263,7 @@ export function planPlays(input: PlanInput): Plays[] {
         }, residualOf(set, m, targets[i].set, d > 0));
         // Se manca il turno è andato (la mossa caricata pure), senza effetti
         const worth = acc < 1 ? blend(acc, landed, end(0, after)) : landed;
-        if (turn === 1) open(m, worth, d * acc);
+        if (turn === first) open(m, worth, d * acc);
         return worth;
       };
       const choices = (st.pending ? [st.pending] : lock ? [lock] : [...attacks, ...wearMoves]).filter(m => sacrifice || !selfKO(m));

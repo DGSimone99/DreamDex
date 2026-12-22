@@ -5,7 +5,7 @@ import { setKey, recordingHits } from './damage';
 import { ownConditions } from './coverage';
 import { usesMeta } from './analysis';
 import type { TeamSet } from './sets';
-import { isWebImmune, paradoxSpeedBoost, sameSelf, speedPool, speedStat, statsKey, type SpeedRival } from './speed';
+import { isWebImmune, paradoxSpeedBoost, rivalsKey, sameSelf, speedPool, speedStat, type SpeedRival } from './speed';
 import { ownField } from './types';
 import {
   PARADOX_SPEED, speedDance, speedScenarios, unburdenIn, WEATHER_SPEED,
@@ -159,7 +159,7 @@ const MEMBER_LIMIT = 5000;
  * con le condizioni nei turni in cui ci sono davvero (speedTurns.ts). Il voto è la media dei tre turni sui rivali.
  */
 export function memberSpeed(set: TeamSet, team: TeamSet[], data: EngineData): MemberSpeed | null {
-  const key = `${setKey(set)}|${team.map(setKey).sort().join('/')}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${statsKey(data.stats)}`;
+  const key = `${setKey(set)}|${team.map(setKey).sort().join('/')}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${rivalsKey(data)}`;
   if (members.has(key) && !recordingHits()) return members.get(key)!;
   if (members.size >= MEMBER_LIMIT) members.clear();
   const value = measure(set, team, data);

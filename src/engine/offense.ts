@@ -14,7 +14,7 @@ import { setupBoosts } from './setupBoosts';
 import { topThreats } from './stats';
 import { softScore } from './scale';
 import { firstHitShare } from './sustain';
-import { conditionsOf, extendedField, fieldCombos, screenTurns, turnFields, TURNS } from './teamField';
+import { conditionsOf, fieldCombos, turnFields, TURNS } from './teamField';
 
 /** Solo per i Ruoli: il riferimento di riserva della loro Potenza (bersagli della Coverage). */
 const ROLES_POWER_FULL = 0.6;
@@ -278,7 +278,8 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   const ownField = Array<FieldCondition[]>(TURNS).fill(own);
   const input: Parameters<typeof planPlays>[0] = {
     set, targets, own, teamField, locked: isLocked(set), setup: setup?.boosts ?? null,
-    fields: teamField ? turnFields(set, team, data) : [ownField],
+    // Con uno strumento Scelta, messo il meteo con una mossa, non potrebbe più attaccare
+    fields: teamField ? turnFields(set, team, data).filter(f => !f.sets || !isLocked(set)) : [{ turns: ownField, sets: false }],
     plain: plainHits.map(h => h.expected), danced,
     z: zOk && attacks ? (i, field) => against(targets[i].set, { oneUse: 'z', field }).expected : null,
     tera: teraOk && attacks ? targets.map(target => against(target.set, { oneUse: 'tera' }).expected) : null,
@@ -290,7 +291,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   };
   const plays = measure === 'power' ? planPlays(input) : [];
   // Senza il campo dei compagni: il colpo semplice delle schede
-  const alone = !teamField ? plays : measure === 'power' ? planPlays({ ...input, teamField: false, fields: [ownField], setup: null, danced: null, z: null, tera: null }) : [];
+  const alone = !teamField ? plays : measure === 'power' ? planPlays({ ...input, teamField: false, fields: [{ turns: ownField, sets: false }], setup: null, danced: null, z: null, tera: null }) : [];
   // Strumento Scelta: la mossa principale è quella del voto, anche nei colpi che il voto non conta
   const main = alone.find(p => p.base.ko && p.base.move && !p.base.switched)?.base.move;
   if (perMove && main) plainHits = lockedHits(perMove, attackMoves.indexOf(main)).map(shown);
@@ -355,7 +356,7 @@ const conditionKey = ({ all, moveOnly }: ReturnType<typeof conditionsOf>) => all
 const RAW_LIMIT = 5000;
 
 function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure = 'power'): Raw | null {
-  const key = `${measure}|${setKey(set)}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${conditionKey(conditionsOf(set, team))}|${extendedField(team).join(',')}`;
+  const key = `${measure}|${setKey(set)}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${conditionKey(conditionsOf(set, team))}|${measure === 'power' ? JSON.stringify(turnFields(set, team, data)) : ''}`;
   if (raws.has(key) && !recordingHits()) return raws.get(key)!;
   if (raws.size >= RAW_LIMIT) raws.clear();
   const value = measureSet(set, team, data, measure);
@@ -442,9 +443,7 @@ function zPlaces(raws: Raw[]): OnceAt[] {
 }
 
 function memberOf(raw: Raw, p: PerTarget, onceAt: OnceAt, set: TeamSet, team: TeamSet[], data: EngineData): MemberOffense {
-  // Chi mette gli schermi ci passa i primi turni, uno per schermo: attacca solo in quelli che restano (2026-12-22)
-  const attacks = (TURNS - screenTurns(set, team)) / TURNS;
-  const credits = bestOf(p, 'credit', onceAt).map(c => c * attacks);
+  const credits = bestOf(p, 'credit', onceAt);
   const kos = bestOf(p, 'ko', onceAt);
   const vote = p.plays.map((_, i) => (onceAt(i) ? p.vote[i] : p.voteNoOne[i]));
   const value = Math.round(100 * mean(credits));

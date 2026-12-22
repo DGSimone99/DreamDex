@@ -38,7 +38,7 @@ export function OffenseGuide({ formatId = DEFAULT_FORMAT.formatId }: {
       <h4>{g('test')}</h4>
       <Rows rows={[
         // Sotto la regola, a capo e senza titolo: quello che conta meno
-        [g('power.hit'), <>{g('power.hit.rule')}<span className="guide-sub">{g('less.rule', { extra: oneUse })} {t(fieldRule(formatId))} {t('guide.off.screens')}</span>{z && <span className="guide-sub">{g('z.rule', { n: Z_TYPES })}</span>}<span className="guide-sub">{g('power.wear.rule')}</span><span className="guide-sub">{g('pct.rule', { low: LOW_PCT })}</span>{doubles && <span className="guide-sub">{g('doubles.spread')}</span>}</>],
+        [g('power.hit'), <>{g('power.hit.rule')}<span className="guide-sub">{g('less.rule', { extra: oneUse })} {t(fieldRule(formatId))}</span>{z && <span className="guide-sub">{g('z.rule', { n: Z_TYPES })}</span>}<span className="guide-sub">{g('power.wear.rule')}</span><span className="guide-sub">{g('pct.rule', { low: LOW_PCT })}</span>{doubles && <span className="guide-sub">{g('doubles.spread')}</span>}</>],
       ]} />
 
       <h4>{g('cov.depth')}</h4>

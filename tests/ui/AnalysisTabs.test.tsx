@@ -102,7 +102,7 @@ describe('schede interne di Analisi', () => {
   });
 
   it('Coaching: badge coi problemi del Coaching (lo stesso numero della barra laterale), grigio col team incompleto anche coi gravi; il nome resta "Coaching"', async () => {
-    // Scoperti in difesa contro Fire, Water e Ground (nella Coverage tipi della Difesa): tre problemi gravi (in attacco nessun tipo scoperto)
+    // Due tipi scoperti in difesa (nella Coverage tipi della Difesa): due problemi gravi (in attacco nessun tipo scoperto)
     // (fino al 2026-12-09 anche una minaccia del Meta "Senza risposta": con Sucker Punch e Make It Rain giusti ora ha risposta)
     await setup(['Great Tusk', 'Gholdengo', 'Kingambit']);
     const tab = within(views()).getByRole('tab', { name: 'Coaching' });
@@ -112,7 +112,7 @@ describe('schede interne di Analisi', () => {
     expect(badge).toHaveClass('minor');
     const total = Number(badge.textContent);
     expect(screen.getByRole('tab', { name: 'Analisi' })).toHaveAccessibleDescription(new RegExp(`${total} problemi`));
-    expect(tab.getAttribute('title')).toMatch(/^3 gravi( · \d+ minor[ei])?$/);
+    expect(tab.getAttribute('title')).toMatch(/^2 gravi( · \d+ minor[ei])?$/);
   });
 
   it('Coaching: badge e barra laterale non contano le debolezze in comune (non sono nella lista del Coaching)', async () => {

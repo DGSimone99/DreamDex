@@ -94,7 +94,7 @@ describe('Velocità: una scheda a barre', () => {
     // i pezzi dei guadagni (gli stessi della barra); niente altre percentuali
     const d = withMeta().speed.members.find(m => m.species === 'Dragonite')!;
     const species = poolSpecies(fixtureData).filter(sp => sp !== 'Dragonite').length;
-    expect(dialog.querySelector('.sp-dlg-total')).toHaveTextContent(`${Math.round(100 * d.total)}% del meta superato`);
+    expect(dialog.querySelector('.sp-dlg-total')).toHaveTextContent(`${Math.round(100 * d.total)}% del formato superato`);
     // Tutto in %: da solo, poi i pezzi della barra e il totale
     expect(dialog.querySelector('.sp-dlg-base')).toHaveTextContent(new RegExp(`^Da solo ${Math.round(100 * d.raw)}% \\(${Math.round(d.raw * species)} su ${species}\\) · \\+\\d+ con i potenziamenti · \\+\\d+ col team = ${Math.round(100 * d.total)}%$`));
     expect(within(dialog).getByText(/^Supera \d+ su \d+/)).toHaveTextContent(`Supera ${Math.round(d.raw * species)} su ${species}`);
@@ -261,7 +261,7 @@ describe('Velocità: una scheda a barre', () => {
     await user.click(screen.getByRole('button', { name: 'Come funziona Velocità' }));
     const dialog = screen.getByRole('dialog', { name: 'Guida: Velocità' });
     const panel = within(dialog).getByRole('tabpanel');
-    expect(panel).toHaveTextContent(/tutti i Pokémon usati nel formato/);
+    expect(panel).toHaveTextContent(/tutti i Pokémon del formato completamente evoluti/);
     expect(panel).toHaveTextContent(/Stolascelta/);
     // Niente quote né pesi: le fonti aggiungono un bonus, il team è la media
     expect(panel).not.toHaveTextContent(/50%|25%|12,5%|17%/);

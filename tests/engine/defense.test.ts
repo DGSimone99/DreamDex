@@ -226,8 +226,8 @@ describe('attaccante finto e colpi per tipo', () => {
   });
 
   it('la danza difensiva si gioca nei tre turni: Iron Defense fa valere di più i colpi fisici, il danno mostrato resta quello del primo', () => {
-    const corv = set('Corviknight', 'Leftovers', 'Pressure', ['Body Press', 'Iron Defense', 'Roost'], 'Impish', { hp: 252, def: 252 });
-    const withSetup = typedHits(corv, natdex), noSetup = typedHits({ ...corv, moves: ['Body Press', 'Roost'] }, natdex);
+    const corv = set('Corviknight', 'Leftovers', 'Pressure', ['Body Press', 'Iron Defense'], 'Impish', { hp: 252, def: 252 });
+    const withSetup = typedHits(corv, natdex), noSetup = typedHits({ ...corv, moves: ['Body Press'] }, natdex);
     expect(withSetup.credits[idx('Fighting')]).toBeGreaterThan(noSetup.credits[idx('Fighting')]);
     expect(withSetup.credits[idx('Fighting', true)]).toBe(noSetup.credits[idx('Fighting', true)]);
     expect(withSetup.held).toEqual(noSetup.held);

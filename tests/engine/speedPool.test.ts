@@ -98,12 +98,31 @@ describe('gruppo della velocità: Sciarpa e Booster come due versioni della stes
     expect(speedPool(d).map(r => ({ scarf: r.scarf, weight: r.weight }))).toEqual([{ scarf: true, weight: 1 }]);
   });
 
-  it('il gruppo sono tutte le specie delle statistiche, non solo le più usate', () => {
+  it('il gruppo sono tutti i completamente evoluti delle statistiche, non solo i più usati: Chansey no', () => {
     const many = Object.fromEntries(['Garchomp', 'Gholdengo', 'Kingambit', 'Rillaboom', 'Dragapult', 'Toxapex', 'Corviknight', 'Ferrothorn', 'Clefable', 'Heatran',
       'Tyranitar', 'Excadrill', 'Slowbro', 'Skarmory', 'Blissey', 'Chansey', 'Hippowdon', 'Gliscor', 'Zapdos', 'Moltres', 'Tornadus-Therian', 'Rotom-Wash',
       'Volcarona', 'Dragonite', 'Gyarados', 'Azumarill', 'Scizor', 'Magnezone', 'Weavile', 'Hawlucha', 'Serperior', 'Primarina', 'Hatterene', 'Mimikyu',
       'Lucario', 'Tapu Koko', 'Tapu Lele', 'Tapu Fini', 'Tapu Bulu', 'Victini', 'Jirachi', 'Celebi', 'Mew', 'Latios', 'Latias'].map((n, i) => [n, entry(0.5 - i / 100, 'Hardy:0/0/0/0/0/0', {})]));
     const d = dataOf(many);
-    expect(poolSpecies(d)).toHaveLength(45);
+    expect(poolSpecies(d)).toHaveLength(44);
+    expect(poolSpecies(d)).not.toContain('Chansey');
+  });
+
+  it('chi non ha statistiche nel formato entra con quelle di un altro formato, dopo i più usati; chi non ne ha da nessuna parte no', () => {
+    const other = (spread: string) => ({ ...entry(0.9, spread, {}), format: 'gen9nationaldexuu' });
+    const own = dataOf({ Gholdengo: entry(0.1, 'Timid:0/0/0/252/4/252', {}) });
+    const d: EngineData = { ...own, fallbackStats: {
+      Gholdengo: other('Modest:252/0/0/252/4/0'), Arcanine: other('Impish:252/0/252/0/4/0'), Growlithe: other('Jolly:0/252/0/0/4/252'),
+      Pikachu: other('Jolly:0/252/0/0/4/252'), 'Silvally-Fire': other('Jolly:0/252/0/0/4/252'), 'Silvally-Water': other('Jolly:0/252/0/0/4/252'),
+    } };
+    const pool = speedPool(d), names = pool.map(r => r.species);
+    // Gholdengo col set del formato (293), Arcanine col suo vero, senza EV in Velocità; Growlithe e Pikachu si evolvono ancora
+    expect(names.slice(0, 2)).toEqual(['Gholdengo', 'Arcanine']);
+    expect(pool.slice(0, 2).map(r => r.value)).toEqual([293, 226]);
+    expect(names).not.toContain('Growlithe');
+    expect(names).not.toContain('Pikachu');
+    // Le forme con le stesse statistiche contano una volta; la riserva che cambia rifà il gruppo
+    expect(names.filter(n => n.startsWith('Silvally'))).toHaveLength(1);
+    expect(speedPool(own).map(r => r.species)).toEqual(['Gholdengo']);
   });
 });

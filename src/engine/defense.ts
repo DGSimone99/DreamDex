@@ -1,4 +1,4 @@
-import { dexPool } from './coverage';
+import { distinctPool } from './coverage';
 import { FIRST_HIT_ABILITIES, hitRange, recordingHits, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target } from './damage';
 import type { EngineData } from './data';
 import { PINCH_HEAL_BERRIES, RESIST_BERRIES } from './clashRules';
@@ -11,8 +11,8 @@ import { pokedexOf } from './formats';
 import { metaHoldOf } from './metaHold';
 import { softScore } from './scale';
 import type { TeamSet } from './sets';
-import { healOf, passiveTick } from './sustain';
-import { SCREEN_CUT, screenPlans, screenTurns, turnFields, type ScreenPlan } from './teamField';
+import { healOf, passiveTick, regenOf, wishOf } from './sustain';
+import { SCREEN_CUT, screenPlans, screenTurns, turnFields, type FieldPlan, type ScreenPlan } from './teamField';
 import { TYPES } from './types';
 
 /** Mosse di potenziamento difensivo e gli aumenti che i dati non descrivono (Stockpile, Curse). */
@@ -61,7 +61,7 @@ export function dummyAttacker(data: EngineData, side: 'atk' | 'spa', type: strin
   const key = `${pokedexOf(format)}|${side}|${type}`;
   let dummy = dummies.get(key);
   if (dummy) return dummy;
-  const values = dexPool(format).filter(s => (s.types as string[]).includes(type)).map(s => s.baseStats[side]).sort((a, b) => b - a);
+  const values = distinctPool(format).filter(s => (s.types as string[]).includes(type)).map(s => s.baseStats[side]).sort((a, b) => b - a);
   const top = values.slice(0, Math.max(1, Math.ceil(values.length / 4)));
   const stat = Math.round(top.reduce((a, b) => a + b, 0) / top.length);
   dummy = {
@@ -122,18 +122,22 @@ const HIGHEST_STAT = new Set(['protosynthesis', 'quarkdrive']);
  * (screenPlans; `busy`: i turni che il membro passa a metterli). Le fasce e i danni mostrati restano senza schermi.
  * Multiscale vale solo a PS pieni, bacca che dimezza e Air Balloon solo al primo colpo.
  */
-function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][], screens: ScreenPlan[], busy: number): TypedHits {
+function playHits(member: TeamSet, data: EngineData, fields: FieldPlan[], screens: ScreenPlan[], busy: number): TypedHits {
   const dance = defensiveSetup(member)?.boosts ?? null;
   const ability = toID(battleAbility(member)), item = toID(member.item);
   const balloon = item === 'airballoon', multiscale = FIRST_HIT_ABILITIES.has(ability);
   const berry = berryOf(item, ability);
   // Rest una volta sola: dopo dorme
   const healUses = member.moves.some(m => toID(m) === 'rest') ? 1 : 2;
+  const wish = wishOf(member), regen = regenOf(member);
   // Il membro a PS pieni e ferito, con lo strumento e senza: pronti una volta sola per tutti i colpi
   const states = (set: Target) => ({ full: set, hurt: multiscale ? { ...set, noFirstHit: true } : set });
   const kept = states(member), bare = states({ ...member, item: '' });
   const cut = hitRules(data).doubles ? SCREEN_CUT.doubles : SCREEN_CUT.singles;
-  const plans = fields.map(field => field.map(now => ({ field: now, heal: healOf(member, now), tick: passiveTick(member, now) })));
+  // Chi mette il meteo con una mossa ci passa il primo turno: niente cura né danza
+  const plans = fields.map(({ turns, sets }) => turns.map((now, k) => ({ field: now, heal: healOf(member, now), tick: passiveTick(member, now), busy: sets && k === 0 })));
+  // Gli schermi prendono già i primi turni: con quelli il meteo non lo mette
+  const screenable = busy ? plans.filter((_, i) => !fields[i].sets) : plans;
   const out: TypedHits = { held: [], credits: [], bands: [], ranges: [] };
   for (const type of TYPES) {
     const oneUse = RESIST_BERRIES[item] === type;
@@ -157,12 +161,12 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldCondition[][][
       const hasDance = !!dance && (dance[physical ? 'def' : 'spd'] > 0 || HIGHEST_STAT.has(ability));
       const damageOf: HoldInput['hit'] = (now, dances, full, first) => hitOn(now, dances, full, first)?.expected ?? 0;
       const plays = plans.map(turns => ({
-        turns, ...holdPlay({ turns, hasDance, berry, healUses, hit: damageOf }),
+        turns, ...holdPlay({ turns, hasDance, berry, healUses, wish, regen, hit: damageOf }),
       }));
       const best = plays.reduce((a, b) => (b.credit > a.credit ? b : a));
       // Con gli schermi il credito si gioca di nuovo; con due ordini possibili la media
-      const screened = screens.map(plan => Math.max(...plans.map(turns => holdPlay({
-        turns: turns.map((now, k) => ({ ...now, cut: plan[physical ? 0 : 1][k] ? cut : 1, busy: k < busy })), hasDance, berry, healUses, hit: damageOf,
+      const screened = screens.map(plan => Math.max(...screenable.map(turns => holdPlay({
+        turns: turns.map((now, k) => ({ ...now, cut: plan[physical ? 0 : 1][k] ? cut : 1, busy: now.busy || k < busy })), hasDance, berry, healUses, wish, regen, hit: damageOf,
       }).credit)));
       // Da mostrare il primo colpo; col Palloncino la Terra a palloncino scoppiato (il primo fa sempre 0)
       const shown = hitOn(best.turns[0].field, 0, true, !(balloon && type === 'Ground'));

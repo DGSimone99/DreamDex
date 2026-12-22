@@ -114,7 +114,7 @@ describe('candidati del Coaching dalla classifica di Sostituisci', () => {
   });
 
   it('difesa grave che il candidato alza senza risolverla: è fra quelli che la riducono, non fra quelli che la risolvono', () => {
-    const key = 'defense:Ghost';
+    const key = 'defense:Fire';
     const two = six.slice(0, 2);
     const was = problemsOf(two).find(p => p.key === key)!;
     expect(was.severity).toBe('serious');

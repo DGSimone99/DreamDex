@@ -89,7 +89,7 @@ describe('Offesa sullo schermo stretto', () => {
     expect(document.querySelector('.ct-tile')).not.toBeNull();
   });
 
-  it('Velocità a carte: la riga del team con la legenda a parole, una carta per membro (Vel, % del meta superato) che apre i rivali; Distortozona spenta se nessuno la usa', async () => {
+  it('Velocità a carte: la riga del team con la legenda a parole, una carta per membro (Vel, % del formato superato) che apre i rivali; Distortozona spenta se nessuno la usa', async () => {
     const user = userEvent.setup();
     view('speed');
     const hero = screen.getByRole('region', { name: 'Velocità del team' });
@@ -97,7 +97,7 @@ describe('Offesa sullo schermo stretto', () => {
     const cards = document.querySelectorAll('.og-cards > .sp-card');
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector('.sp-card-tag')).toHaveTextContent(/^Vel \d+/);
-    expect(cards[0].querySelector('.sp-big')).toHaveTextContent(/\d+%del meta superato/);
+    expect(cards[0].querySelector('.sp-big')).toHaveTextContent(/\d+%del formato superato/);
     expect(screen.getByRole('switch', { name: /Distortozona/ })).toBeDisabled();
     // Spenta in fondo alla legenda della riga del team (non una riga sua), il perché nel fumetto
     const off = screen.getByRole('switch', { name: /Distortozona/ }).closest('.sp-room-off')!;
@@ -109,7 +109,7 @@ describe('Offesa sullo schermo stretto', () => {
     const sheet = screen.getByRole('dialog', { name: 'Great Tusk' });
     expect(sheet).toHaveClass('an-sheet');
     const pct = cards[0].querySelector('.sp-big')!.textContent!.match(/^\d+/)![0];
-    expect(sheet.querySelector('.sp-dlg-total')).toHaveTextContent(`${pct}% del meta superato`);
+    expect(sheet.querySelector('.sp-dlg-total')).toHaveTextContent(`${pct}% del formato superato`);
     const base = sheet.querySelector('.sp-dlg-base')!.textContent!.match(/^Da solo \d+% \((\d+) su (\d+)\)/)!;
     expect(within(sheet).getByText(/^Supera \d+ su \d+/)).toHaveTextContent(`Supera ${base[1]} su ${base[2]}`);
     expect(within(sheet).getByRole('list', { name: /^Li supera \(\d+\)$/ })).toBeInTheDocument();

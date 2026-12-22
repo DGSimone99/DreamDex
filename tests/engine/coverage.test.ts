@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coverageTargets, typeAverage } from '../../src/engine/coverage';
+import { DEFAULT_FORMAT } from '../../src/engine/format';
+import { coverageTargets, dexPool, distinctPool, typeAverage } from '../../src/engine/coverage';
 import { bestHit } from '../../src/engine/damage';
 import type { TeamSet } from '../../src/engine/sets';
 import { usageOf } from '../../src/engine/stats';
@@ -73,5 +74,19 @@ describe('manichini per tipo', () => {
     const bug = targets.find(t => t.label === 'Bug')!.set;
     const dragon = targets.find(t => t.label === 'Dragon')!.set;
     expect(bestHit(slam, bug)!.expected).toBeGreaterThan(bestHit(slam, dragon)!.expected);
+  });
+});
+
+describe('forme doppie nelle medie', () => {
+  it('le forme con gli stessi tipi e statistiche contano una volta: un Pikachu solo; quelle diverse restano', () => {
+    const format = { ...DEFAULT_FORMAT, formatId: 'ou' as const };
+    const names = (list: { baseSpecies: string }[], base: string) => list.filter(s => s.baseSpecies === base).length;
+    const all = dexPool(format), one = distinctPool(format);
+    expect(names(all, 'Pikachu')).toBeGreaterThan(10);
+    expect(names(one, 'Pikachu')).toBe(1);
+    // Stesse statistiche ma tipi diversi: ognuna conta nel suo tipo
+    expect(names(one, 'Silvally')).toBe(names(all, 'Silvally'));
+    expect(names(one, 'Rotom')).toBe(names(all, 'Rotom'));
+    expect(typeAverage('Electric', { stats: null, sets: null, formatId: 'ou' })).toEqual({ hp: 76, def: 78, spd: 81 });
   });
 });

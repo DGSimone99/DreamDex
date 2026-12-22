@@ -33,6 +33,23 @@ export function dexPool(format: Format): Species[] {
   return pool;
 }
 
+const distinctPools = new Map<string, Species[]>();
+
+/**
+ * I Pokémon delle statistiche medie (i 18 bersagli dell'Offesa, i 18 attaccanti della Difesa): quelli di dexPool, ma le forme
+ * di una specie con gli stessi tipi e le stesse statistiche base contano una volta (2026-12-22). Prima i costumi di Pikachu,
+ * i Minior e i Vivillon pesavano una volta per forma e abbassavano le medie del loro tipo.
+ */
+export function distinctPool(format: Format): Species[] {
+  const key = pokedexOf(format);
+  let pool = distinctPools.get(key);
+  if (!pool) {
+    pool = [...new Map(dexPool(format).map(s => [`${s.baseSpecies}|${s.types.join()}|${Object.values(s.baseStats).join()}`, s])).values()];
+    distinctPools.set(key, pool);
+  }
+  return pool;
+}
+
 const typeAverages = new Map<string, { hp: number; def: number; spd: number }>();
 
 /**
@@ -44,7 +61,7 @@ export function typeAverage(type: string, data: EngineData): { hp: number; def: 
   const key = `${pokedexOf(format)}|${type}`;
   let average = typeAverages.get(key);
   if (average) return average;
-  const pool = dexPool(format).filter(s => (s.types as string[]).includes(type));
+  const pool = distinctPool(format).filter(s => (s.types as string[]).includes(type));
   const mean = (stat: (s: Species) => number) => Math.round(pool.reduce((acc, s) => acc + stat(s), 0) / Math.max(1, pool.length));
   average = { hp: mean(s => s.baseStats.hp), def: mean(s => s.baseStats.def), spd: mean(s => s.baseStats.spd) };
   typeAverages.set(key, average);
@@ -62,7 +79,7 @@ function typeWeight(type: string, data: EngineData): number {
   const key = `${pokedexOf(format)}|${type}`;
   let weight = typeWeights.get(key);
   if (weight) return weight;
-  const weights = dexPool(format).filter(s => (s.types as string[]).includes(type)).map(s => s.weightkg).sort((a, b) => a - b);
+  const weights = distinctPool(format).filter(s => (s.types as string[]).includes(type)).map(s => s.weightkg).sort((a, b) => a - b);
   weight = weights.length ? weights[Math.floor(weights.length / 2)] : 50;
   typeWeights.set(key, weight);
   return weight;

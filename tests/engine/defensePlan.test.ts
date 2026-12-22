@@ -18,17 +18,36 @@ describe('holdPlay: la vita che resta in media nei tre turni della Difesa', () =
     expect([0.2, 0.4, 0.5, 1].map(d => holdPlay(member(d)).ko)).toEqual([4, 3, 2, 1]);
   });
 
-  it('la mossa di cura dopo il colpo, al secondo e al terzo turno: chi cade in due colpi non si salva', () => {
+  it('la mossa di cura dopo il colpo, al primo e al secondo turno', () => {
     const heal = 0.5;
-    // 0,6 → 0,2 + 0,5 = 0,7 → 0,3 + 0,5 = 0,8
-    expect(holdPlay(member(0.4, { heal })).credit).toBeCloseTo((0.6 + 0.7 + 0.8) / 3, 9);
+    // 0,6 + 0,5 = 1 → 0,6 + 0,5 = 1 → 0,6
+    expect(holdPlay(member(0.4, { heal })).credit).toBeCloseTo((1 + 1 + 0.6) / 3, 9);
     // Rest una volta: meglio al secondo turno (1 → 0,6)
     expect(holdPlay(member(0.4, { heal: 1, healUses: 1 })).credit).toBeCloseTo((0.6 + 1 + 0.6) / 3, 9);
-    // Le perdite di fine turno dopo la cura: 0,5 → 0,1 + 0,5 − 0,1 = 0,5 → 0,5
-    expect(holdPlay(member(0.4, { heal, tick: -0.1 })).credit).toBeCloseTo(1.5 / 3, 9);
-    expect(holdPlay(member(0.5, { heal })).credit).toBeCloseTo(0.5 / 3, 9);
+    // Le perdite di fine turno dopo la cura: 0,6 + 0,5 − 0,1 = 0,9 → 0,5 + 0,5 − 0,1 = 0,9 → 0,4
+    expect(holdPlay(member(0.4, { heal, tick: -0.1 })).credit).toBeCloseTo((0.9 + 0.9 + 0.4) / 3, 9);
+    // Chi cadrebbe in due colpi si salva curandosi subito
+    expect(holdPlay(member(0.5, { heal })).credit).toBeCloseTo((1 + 1 + 0.5) / 3, 9);
     // La fascia è quella senza cure
     expect(holdPlay(member(0.4, { heal })).ko).toBe(3);
+  });
+
+  it('Wish si usa al primo turno e cura alla fine del secondo', () => {
+    // 0,6 → 0,2 + 0,5 = 0,7 → 0,3
+    expect(holdPlay(member(0.4, { wish: 0.5 })).credit).toBeCloseTo((0.6 + 0.7 + 0.3) / 3, 9);
+    // Chi cade prima non la riceve; la fascia resta quella senza cure
+    expect(holdPlay(member(0.5, { wish: 0.5 })).credit).toBeCloseTo(0.5 / 3, 9);
+    expect(holdPlay(member(0.4, { wish: 0.5 })).ko).toBe(3);
+    // Il primo turno speso per uno schermo non lascia spazio a Wish
+    const busy = member(0.4, { wish: 0.5 });
+    busy.turns[0].busy = true;
+    expect(holdPlay(busy).credit).toBeCloseTo((0.6 + 0.2) / 3, 9);
+  });
+
+  it('Regenerator cura alla fine del terzo turno, solo chi è ancora in piedi', () => {
+    expect(holdPlay(member(0.3, { regen: 1 / 3 })).credit).toBeCloseTo((0.7 + 0.4 + 0.1 + 1 / 3) / 3, 9);
+    expect(holdPlay(member(0.4, { regen: 1 / 3 })).credit).toBeCloseTo((0.6 + 0.2) / 3, 9);
+    expect(holdPlay(member(0, { regen: 1 / 3 })).credit).toBe(1);
   });
 
   it('cure e perdite a fine turno, mai sopra i PS pieni', () => {

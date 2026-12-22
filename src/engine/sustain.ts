@@ -195,6 +195,12 @@ export function passiveTick(member: TeamSet, field: FieldCondition[]): number {
   return parts.gains.reduce((acc, g) => (moves.has(toID(g.source)) || toID(g.source) === 'regenerator' ? acc : acc + g.heal), 0)
     - parts.losses.reduce((acc, l) => (PASSIVE_LOSSES.has(toID(l.source)) ? acc + l.loss : acc), 0);
 }
-/** Quanto cura la mossa di recupero (Difesa: dopo il colpo al secondo e al terzo turno). Wish arriva troppo tardi, Rest rimette tutti i PS. */
+/** Quanto cura la mossa di recupero (Difesa: dopo il colpo al primo e al secondo turno). Wish è a parte (wishOf), Rest rimette tutti i PS. */
 export const healOf = (member: TeamSet, field: FieldCondition[]): number =>
   Math.max(0, ...member.moves.map(name => ({ wish: 0, rest: 1 } as Record<string, number>)[toID(name)] ?? moveHeal(name, field)));
+
+/** Quanto cura Wish (Difesa: usata al primo turno, arriva alla fine del secondo). */
+export const wishOf = (member: TeamSet): number => (member.moves.some(name => toID(name) === 'wish') ? 0.5 : 0);
+
+/** Quanto cura Regenerator uscendo (Difesa: alla fine del terzo turno, se il membro è ancora in piedi). */
+export const regenOf = (member: TeamSet): number => (toID(battleAbility(member)) === 'regenerator' ? 1 / 3 : 0);

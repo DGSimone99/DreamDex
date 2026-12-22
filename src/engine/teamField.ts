@@ -71,11 +71,6 @@ const EXTENDER: Partial<Record<FieldCondition, string>> = {
   sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock',
   electricterrain: 'terrainextender', grassyterrain: 'terrainextender', psychicterrain: 'terrainextender', mistyterrain: 'terrainextender',
 };
-/** Meteo e terreni che nel team qualcuno allunga con la roccia (o il Terrain Extender): durano anche al secondo turno. */
-export function extendedField(team: TeamSet[]): FieldCondition[] {
-  return (Object.keys(EXTENDER) as FieldCondition[]).filter(c => team.some(member => toID(member.item) === EXTENDER[c]
-    && enables(member).some(l => l.condition === c)));
-}
 const WEATHERS: FieldCondition[] = ['sun', 'rain', 'sand', 'snow'];
 export const isWeather = (c: FieldCondition) => WEATHERS.includes(c);
 
@@ -92,27 +87,48 @@ export function fieldCombos(own: FieldCondition[], all: FieldCondition[]): Field
   return combos.filter(c => c.length > own.length);
 }
 
-/**
- * I campi che il membro può avere addosso quando il team ne porta: il suo meteo, se no uno di quelli dei compagni (due non
- * stanno insieme), e lo stesso per il terreno.
- */
-function activeFields(own: FieldCondition[], all: FieldCondition[]): FieldCondition[][] {
-  const pick = (test: (c: FieldCondition) => boolean): FieldCondition[][] => {
-    const mine = own.filter(test);
-    const theirs = all.filter(test);
-    return mine.length || !theirs.length ? [mine] : theirs.map(c => [c]);
-  };
-  return pick(isWeather).flatMap(w => pick(c => !isWeather(c)).map(t => [...w, ...t]));
-}
+/** Un modo di giocare i tre turni: il campo di ogni turno; `sets`: il primo turno se ne va a mettere il meteo o il campo con una mossa. */
+export interface FieldPlan { turns: FieldCondition[][]; sets: boolean }
+
+/** Le mosse che portano il meteo ma fanno uscire chi le usa: a lui non serve. */
+const LEAVING = new Set(['chillyreception']);
 
 /**
- * Il campo di ogni turno, per ogni campo che il team può dare al membro. Regola dell'utente: il meteo o il terreno di un
- * compagno vale al primo turno, anche dopo se chi lo porta ha la roccia (Heat Rock…, Terrain Extender), perché prima
- * deve uscire. In doppio sono in campo insieme: vale in tutti i turni anche senza roccia. Quello del membro vale sempre.
+ * Il campo di ogni turno, per ogni campo che il membro può avere. Regola dell'utente: il meteo o il terreno di un compagno
+ * vale al primo turno, anche dopo se chi lo porta ha la roccia (Heat Rock…, Terrain Extender), perché prima deve uscire.
+ * In doppio sono in campo insieme: vale in tutti i turni anche senza roccia, dal secondo se lo mette con una mossa (con
+ * Prankster subito). Quello dell'abilità del membro vale sempre. Quello di una sua mossa (2026-12-22, come nella Velocità)
+ * è una scelta: ci spende il primo turno e ce l'ha dal secondo, oppure non la usa.
  */
-export function turnFields(set: TeamSet, team: TeamSet[], data: EngineData): FieldCondition[][][] {
-  const { own, all } = conditionsOf(set, team);
-  const extended = extendedField(team), doubles = !!hitRules(data).doubles;
-  const lasting = (c: FieldCondition) => doubles || own.includes(c) || extended.includes(c);
-  return activeFields(own, all).map(first => [first, ...Array<FieldCondition[]>(TURNS - 1).fill(first.filter(lasting))]);
+export function turnFields(set: TeamSet, team: TeamSet[], data: EngineData): FieldPlan[] {
+  const doubles = !!hitRules(data).doubles;
+  const all = Array.from({ length: TURNS }, (_, k) => k);
+  const linksOf = (member: TeamSet) => enables(member).filter((l): l is typeof l & { condition: FieldCondition } => l.condition !== 'trickroom')
+    .map(l => ({ condition: l.condition, via: toID(l.via), byMove: toID(l.via) !== toID(battleAbility(member)) }));
+  const prankster = (member: TeamSet) => toID(battleAbility(member)) === 'prankster';
+  const mine = linksOf(set);
+  const own = mine.filter(l => !l.byMove).map(l => l.condition);
+  // In quali turni c'è ogni campo portato dai compagni
+  const mates = new Map<FieldCondition, Set<number>>();
+  for (const mate of team) {
+    if (mate === set) continue;
+    for (const { condition, byMove } of linksOf(mate)) {
+      const on = doubles ? all.slice(byMove && !prankster(mate) ? 1 : 0) : toID(mate.item) === EXTENDER[condition] ? all : [0];
+      mates.set(condition, new Set([...(mates.get(condition) ?? []), ...on]));
+    }
+  }
+  // Un meteo e un terreno alla volta: il suo, se no uno di quelli dei compagni
+  const pick = (test: (c: FieldCondition) => boolean): FieldCondition[][] => {
+    const his = own.filter(test), theirs = [...mates.keys()].filter(test).sort();
+    return his.length || !theirs.length ? [his] : theirs.map(c => [c]);
+  };
+  const plans: FieldPlan[] = pick(isWeather).flatMap(w => pick(c => !isWeather(c)).map(t => ({
+    turns: all.map(turn => [...w, ...t].filter(c => own.includes(c) || mates.get(c)!.has(turn))), sets: false,
+  })));
+  const from = prankster(set) ? 0 : 1;
+  const moves = mine.filter(l => l.byMove && !LEAVING.has(l.via) && !own.some(c => isWeather(c) === isWeather(l.condition)));
+  const setting = moves.flatMap(({ condition }) => plans.map(({ turns }) => ({
+    turns: turns.map((now, turn) => (turn < from ? now : [...now.filter(c => isWeather(c) !== isWeather(condition)), condition].sort())), sets: true,
+  })));
+  return [...plans, ...setting];
 }

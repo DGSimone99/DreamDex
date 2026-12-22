@@ -1,4 +1,5 @@
 import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { STANDARD_POWER } from '../../engine/damage';
 import { dummyStats, stands, type HoldBand, type TypeCell } from '../../engine/defense';
 import type { FormatId } from '../../engine/format';
 import { TYPES, type TypeName } from '../../engine/types';
@@ -132,7 +133,7 @@ export function TypeAttackers({ formatId }: { formatId: FormatId }) {
   const t = useT();
   return (
     <>
-      <TipHead lead={<TipGlyph icon="shield" />} title={t('hold.attackersTitle')} sub={t('ddetail.attackerTableTip')} />
+      <TipHead lead={<TipGlyph icon="shield" />} title={t('hold.attackersTitle')} sub={t('ddetail.attackerTableTip', { power: STANDARD_POWER })} />
       <TipSec>
         <TypeStatTable cols={attackerCols(formatId, t)} />
       </TipSec>

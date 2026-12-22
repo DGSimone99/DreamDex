@@ -107,8 +107,8 @@ describe('Velocità: Trick Room', () => {
     // Le spinte non contano: niente pezzi a righe; i muri restano grigi anche qui (la Velocità non è il loro lavoro)
     expect(document.querySelectorAll('.sp-seg-own, .sp-seg-team')).toHaveLength(0);
     expect(barOf('Toxapex')).toHaveClass('wall');
-    expect(document.querySelector('.def-members thead')).toHaveTextContent(/Muove prima di… \(i più usati\)/);
-    expect(document.querySelector('.og-legend')).toHaveTextContent('Con Distortozona i più lenti muovono prima: la barra dice prima di quanti del meta muove');
+    expect(document.querySelector('.def-members thead')).toHaveTextContent(/Muove prima di… \(il formato\)/);
+    expect(document.querySelector('.og-legend')).toHaveTextContent('Con Distortozona i più lenti muovono prima: la barra dice prima di quanti Pokémon muove');
     // Il tooltip nell'ordine di Trick Room: sopra il membro chi è più lento (muove prima)
     await user.hover(barOf('Iron Valiant'));
     const ladder = await screen.findByText((_, el) => !!el?.classList.contains('stip-ladder'));

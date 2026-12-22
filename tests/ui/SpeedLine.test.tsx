@@ -19,8 +19,8 @@ describe('Velocità nell’editor', () => {
     expect(final).not.toHaveAttribute('tabindex');
     // La riga sotto le statistiche: "Più veloce del X% del meta"; il confronto intero e i vicini nella descrizione
     const line = within(team).getByTestId('speed-line');
-    expect(line).toHaveTextContent(/^Più veloce del \d+% del meta$/);
-    expect(line).toHaveAccessibleDescription(/^più veloce del \d+% dei \d+ più usati\. Velocità 333\..*Più lenti: /);
+    expect(line).toHaveTextContent(/^Più veloce del \d+% del formato$/);
+    expect(line).toHaveAccessibleDescription(/^più veloce del \d+% dei \d+ Pokémon del formato\. Velocità 333\..*Più lenti: /);
     expect(document.querySelector('.ftip.speed')).toBeNull();
     await user.hover(line);
     // Lo stesso tooltip di Analisi › Velocità: il membro al centro con la sua velocità
@@ -28,7 +28,7 @@ describe('Velocità nell’editor', () => {
     const tip = await vi.waitFor(() => { const el = document.querySelector<HTMLElement>('.ftip.speed .tip-head .tip-num'); if (!el) throw new Error('no tip'); return el; });
     expect(tip).toHaveTextContent(/^333$/);
     expect(tip.children).toHaveLength(0);
-    expect(document.querySelector('.ftip.speed .tip-sub')).toHaveTextContent('Velocità vera, coi set più usati del meta');
+    expect(document.querySelector('.ftip.speed .tip-sub')).toHaveTextContent('Velocità vera, coi set più usati');
     await user.unhover(line);
     // Il tooltip si lascia raggiungere col mouse: si chiude poco dopo (LEAVE_GRACE), non subito
     await vi.waitFor(() => expect(document.querySelector('.ftip.speed')).toBeNull());

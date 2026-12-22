@@ -1,5 +1,6 @@
 import type { Species } from '@pkmn/dex';
 import type { EngineData } from './data';
+import { dexPool } from './coverage';
 import type { SpeciesStats } from './stats';
 import { battleSpecies, dex, getSpecies, isSelectable, toID } from './dex';
 import { parseSpread, type TeamSet } from './sets';
@@ -85,30 +86,52 @@ export interface SpeedTier {
 const top = (shares: Record<string, number> | undefined) => Object.entries(shares ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
 
 /**
- * Il gruppo con cui si confronta la velocità, lo stesso per editor, scheda dei membri e voto. Col meta attivo: tutte
- * le specie delle statistiche del mese (scelta dell'utente 2026-12-21: generico come Attacco e Difesa, di chi è più
- * usato si occupa il Meta), ognuna col suo spread e strumento più comuni (Sciarpa compresa). Senza meta o senza
- * statistiche: i Pokémon del tier del formato alla velocità massima (252 EV, natura che la alza), senza strumento.
+ * Il gruppo con cui si confronta la velocità, lo stesso per editor, scheda dei membri e voto. Col meta attivo: tutti i
+ * completamente evoluti del Pokédex del formato, gli stessi delle statistiche medie di Attacco e Difesa (scelta dell'utente
+ * 2026-12-22; di chi è più usato si occupa il Meta), ognuno col suo spread e strumento più comuni (rivalStats). Senza meta
+ * o senza statistiche: i Pokémon del tier del formato alla velocità massima (252 EV, natura che la alza), senza strumento.
  */
 const pools = new Map<string, SpeedRival[]>();
 export function speedPool(data: EngineData): SpeedRival[] {
   const formatId = data.formatId ?? 'ou';
   const meta = usesMeta(data);
-  const key = `${formatId}|${meta}|${statsKey(data.stats)}`;
+  const key = `${formatId}|${meta}|${rivalsKey(data)}`;
   let pool = pools.get(key);
   if (pool) return pool;
   pool = meta
-    ? Object.entries(data.stats!.pokemon)
-      // Un nome che il Pokédex non conosce darebbe velocità 0: si salta
-      .filter(([name]) => !!getSpecies(name))
-      .sort((a, b) => b[1].usage - a[1].usage)
-      .flatMap(([name, entry]) => rivalVersions(name, entry))
+    ? rivalStats(data).flatMap(([name, entry]) => rivalVersions(name, entry))
     : tierSpecies(formatId).map(s => ({
       species: s.name, value: Math.floor((2 * s.baseStats.spe + 31 + 63 + 5) * 1.1), scarf: false, weight: 1,
       webImmune: isWebImmune(s.name, s.abilities[0], ''), ability: s.abilities[0],
     }));
   pools.set(key, pool);
   return pool;
+}
+
+/** Chiave del gruppo per le cache: le statistiche del formato e quelle di riserva. */
+export const rivalsKey = (data: EngineData): string => `${statsKey(data.stats)},${statsKey(data.fallbackStats)}`;
+
+/**
+ * I completamente evoluti del formato con le loro statistiche: quelle del formato (prima i più usati), se no quelle del
+ * formato in cui il Pokémon è più giocato. Chi non ne ha da nessuna parte non c'è: sono costumi e forme che esistono solo
+ * a lotta iniziata. Fra le forme senza statistiche nel formato, quelle con le stesse statistiche base contano una volta.
+ */
+function rivalStats(data: EngineData): [string, SpeciesStats][] {
+  const byName = (record: Record<string, SpeciesStats>) => new Map(Object.entries(record).map(([name, entry]) => [getSpecies(name)?.name, entry]));
+  const own = byName(data.stats!.pokemon), others = byName(data.fallbackStats ?? {});
+  const pool = dexPool({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' });
+  const build = (s: Species) => `${s.baseSpecies}|${Object.values(s.baseStats).join()}`;
+  const used = pool.filter(s => own.has(s.name));
+  const seen = new Set(used.map(build));
+  const rest = pool.filter(s => {
+    if (own.has(s.name) || !others.has(s.name) || seen.has(build(s))) return false;
+    seen.add(build(s));
+    return true;
+  });
+  return [
+    ...used.map((s): [string, SpeciesStats] => [s.name, own.get(s.name)!]).sort((a, b) => b[1].usage - a[1].usage),
+    ...rest.map((s): [string, SpeciesStats] => [s.name, others.get(s.name)!]),
+  ];
 }
 
 /**

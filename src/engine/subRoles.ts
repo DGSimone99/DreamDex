@@ -10,7 +10,7 @@ import { orbStatus, setKey, SPREAD_TARGETS } from './damage';
 import { withUsableMoves } from './lockedMoves';
 import { rolesMemberOffense } from './offense';
 import { memberSpeed, priorityMoves } from './speedArea';
-import { outspeedShare, poolSpecies, speedPool, speedStat, statsKey, type SpeedRival } from './speed';
+import { outspeedShare, poolSpecies, rivalsKey, speedPool, speedStat, statsKey, type SpeedRival } from './speed';
 import { teamField } from './types';
 import { memoBySet } from './memo';
 import type { Archetype } from './archetype';
@@ -302,13 +302,14 @@ export interface StatusRival { species: string; types: string[]; ability: string
 
 const statusPools = new Map<string, StatusRival[]>();
 
-/** Stesse specie di speedPool; col meta set più comune e uso come peso, senza meta prima abilità e peso uguale. */
+/** Col meta le specie delle statistiche del mese, col set più comune e l'uso come peso; senza meta quelle di speedPool, prima abilità e peso uguale. */
 export function statusPool(data: EngineData): StatusRival[] {
   const key = `${data.formatId ?? 'ou'}|${usesMeta(data)}|${statsKey(data.stats)}`;
   let pool = statusPools.get(key);
   if (pool) return pool;
   const meta = usesMeta(data);
-  pool = poolSpecies(data).flatMap(name => {
+  const names = meta ? Object.entries(data.stats!.pokemon).sort((a, b) => b[1].usage - a[1].usage).map(([name]) => name) : poolSpecies(data);
+  pool = names.flatMap(name => {
     const species = getSpecies(name);
     if (!species) return [];
     const common = meta ? mostCommonSet(data.stats, name) : null;
@@ -535,7 +536,7 @@ function measured(input: TeamSet, inputTeam: TeamSet[], data: EngineData, given?
   // Le mosse di stato che la Choice o l'Assault Vest non lasciano usare non danno ruoli (lockedMoves.ts)
   const set = withUsableMoves(input);
   const team = inputTeam.map(withUsableMoves);
-  const key = `${setKey(set)}|${team.map(setKey).join(',')}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${statsKey(data.stats)}`;
+  const key = `${setKey(set)}|${team.map(setKey).join(',')}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${rivalsKey(data)}`;
   let hit = cache.get(key);
   if (hit) return hit;
   if (cache.size >= CACHE_LIMIT) cache.clear();

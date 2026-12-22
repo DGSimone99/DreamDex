@@ -32,8 +32,9 @@ describe('coachTeam', () => {
   });
 
   it('punti di forza', () => {
-    // Nessun tipo retto da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
+    // Un tipo retto da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
     expect(coaching.strengths).toEqual([
+      'Regge bene Rock',
       // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero e Hazard); fisico, speciale e rimozione sono importanti
       'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero',
       'Copre 18/18 tipi in attacco',
@@ -44,8 +45,8 @@ describe('coachTeam', () => {
     const team = ['Great Tusk', 'Garchomp', 'Dragapult'].map(n => mostCommonSet(fixtureStats, n)!);
     const rows = rateTeam(team, fixtureData, 'it')!.defense.coverageTypes.rows;
     const solid = rows.filter(r => r.heldBy.length >= 2).map(r => r.type);
-    expect(solid).toEqual(['Electric', 'Rock']);
-    expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).strengths[0]).toBe('Regge bene Electric, Rock');
+    expect(solid).toEqual(['Electric', 'Poison', 'Rock']);
+    expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).strengths[0]).toBe('Regge bene Electric, Poison, Rock');
   });
 
   it("punti di forza: \"copre n/18\" conta i tipi che almeno uno manda KO in due colpi, da 15 in su", () => {
