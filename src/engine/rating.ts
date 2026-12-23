@@ -767,7 +767,8 @@ const CATALOG_ORDER: { key: CatalogKey; kind: 'malus' | 'bonus' }[] = [
 
 /** Voci che esistono solo in doppio, e voci del singolo che in doppio non ci sono. */
 const DOUBLES_ONLY = new Set<CatalogKey>(['weatherSabotage', 'coreSynergy', 'coreControl']);
-const SINGLES_ONLY = new Set<CatalogKey>(['conditionUsed', 'coreDefense', 'coreOffense', 'trickRoomFast']);
+// I ruoli mancanti: in doppio non sono giudicati (judgesRoles, 2026-12-23)
+const SINGLES_ONLY = new Set<CatalogKey>(['essentialRole', 'importantRole', 'conditionUsed', 'coreDefense', 'coreOffense', 'trickRoomFast']);
 
 /**
  * Tutti i bonus e malus possibili nel formato (`rules`; senza, quelli del singolo), con il testo per il modale; i punti

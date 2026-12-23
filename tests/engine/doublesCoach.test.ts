@@ -110,7 +110,10 @@ describe('doppio: i ruoli d\'aiuto protetti nei cambi (2026-12-05)', () => {
     const before = rateTeam(base, dd)!;
     expect(before.roles.rows.find(r => r.key === 'redirector')).toMatchObject({ level: 'minor' });
     expect(lostHelpers(before, rateTeam(noRedirect, dd)!)).toEqual(['redirector']);
-    for (const key of DOUBLES_HELPER_ROLES) expect(['redirector', 'pivot', 'hazards']).toContain(key);
+    for (const key of DOUBLES_HELPER_ROLES) expect(['secondProtect', 'spread', 'fakeOut', 'redirector', 'support', 'pivot', 'hazards']).toContain(key);
+    // Anche i due Protect, che non costano più punti (2026-12-23)
+    const oneProtect = base.map((s, i) => (i === 0 ? s : { ...s, moves: s.moves.filter(move => move !== 'Protect') }));
+    expect(lostHelpers(before, rateTeam(oneProtect, dd)!)).toContain('secondProtect');
   });
 
   it('il cambio di mossa che lo toglie scende di un punto in classifica', () => {

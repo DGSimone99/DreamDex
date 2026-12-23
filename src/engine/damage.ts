@@ -51,7 +51,7 @@ export interface HitOptions {
 /** Bersagli di una mossa che in doppio colpisce i due avversari o tutti i vicini. */
 export const SPREAD_TARGETS = new Set(['allAdjacentFoes', 'allAdjacent']);
 /** In doppio la mossa colpisce più bersagli: sempre, o Expanding Force col Campo Psichico se chi la usa è a terra. */
-const hitsMany = (attacker: TeamSet, move: { id: string; target: string }, conditions: readonly FieldCondition[] = []): boolean =>
+export const hitsMany = (attacker: TeamSet, move: { id: string; target: string }, conditions: readonly FieldCondition[] = []): boolean =>
   SPREAD_TARGETS.has(move.target) || (move.id === 'expandingforce' && conditions.includes('psychicterrain') && grounded(attacker));
 /**
  * In doppio una mossa a più bersagli fa il 75% del danno su ciascuno (2026-11-21, scelta dell'autore: il danno dev'essere

@@ -115,12 +115,15 @@ describe('doppio: i ruoli sulla carta', () => {
 describe('doppio: Porta / Toglie', () => {
   const data = { ...fixtureData, formatId: 'natdexdoubles' as const };
 
-  it('team senza Fake Out: il candidato che lo porta lo guadagna', () => {
+  it('nessun ruolo guadagnato o perso: in doppio non se ne giudica nessuno (2026-12-23)', () => {
     const kingambit = mk('Kingambit', 'Black Glasses', 'Defiant', ['Kowtow Cleave', 'Iron Head', 'Swords Dance', 'Protect']);
     const garchomp = mk('Garchomp', 'Life Orb', 'Rough Skin', ['Earthquake', 'Dragon Claw', 'Rock Slide', 'Protect'], 'Jolly');
     const original = mk('Arcanine', 'Sitrus Berry', 'Intimidate', ['Flare Blitz', 'Extreme Speed', 'Close Combat', 'Protect']);
     const diff = diffContribution(original, incineroar, analyzeTeam([kingambit, garchomp], data), [kingambit, garchomp]);
-    expect(diff.gains.roles).toContain('fakeOut');
+    expect(diff.gains.roles).not.toContain('fakeOut');
+    const single = mk('Garchomp', 'Life Orb', 'Rough Skin', ['Stomping Tantrum', 'Dragon Claw', 'Stone Edge', 'Protect'], 'Jolly');
+    const landorus = mk('Landorus-Therian', 'Choice Scarf', 'Intimidate', ['Earthquake', 'Rock Slide', 'U-turn', 'Stomping Tantrum'], 'Jolly');
+    expect(diffContribution(original, landorus, analyzeTeam([kingambit, single], data), [kingambit, single]).gains.roles).toEqual([]);
     // Tutti e due attaccano: "Attaccante" non è né guadagnato né perso, e non compaiono sotto-ruoli d'attacco sciolti
     expect([...diff.gains.roles, ...diff.losses.roles].filter(role => /Sweeper|Breaker|Attacker$/.test(role))).toEqual([]);
   });

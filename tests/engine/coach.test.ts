@@ -35,8 +35,8 @@ describe('coachTeam', () => {
     // Un tipo retto da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
     expect(coaching.strengths).toEqual([
       'Regge bene Rock',
-      // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero e Hazard); fisico, speciale e rimozione sono importanti
-      'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero',
+      // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero, Controllo Hazard e Hazard); fisico e speciale sono importanti
+      'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero, Controllo Hazard',
       'Copre 18/18 tipi in attacco',
     ]);
   });

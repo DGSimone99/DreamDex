@@ -6,12 +6,13 @@ import { statLines } from './statCalc';
 import { attackStyle, PIVOT_MOVES, REMOVAL_MOVES, SPEED_ABILITIES } from './roles';
 import type { EngineData } from './data';
 import { usesMeta } from './analysis';
-import { orbStatus, setKey, SPREAD_TARGETS } from './damage';
+import { hitsMany, orbStatus, setKey, type FieldCondition } from './damage';
 import { withUsableMoves } from './lockedMoves';
 import { rolesMemberOffense } from './offense';
 import { memberSpeed, priorityMoves } from './speedArea';
 import { outspeedShare, poolSpecies, rivalsKey, speedPool, speedStat, statsKey, type SpeedRival } from './speed';
 import { teamField } from './types';
+import { conditionsOf } from './teamField';
 import { memoBySet } from './memo';
 import type { Archetype } from './archetype';
 
@@ -49,24 +50,20 @@ export const ATTACKER_ROLES: SubRole[] = ['physicalAttacker', 'specialAttacker']
  * mostrati di un membro (carte, filtri, somiglianza, "Porta / Toglie"): la lista è DOUBLES_LIST, vedi rolesListFor.
  */
 export const DOUBLES_ROLES: SubRole[] = ['protect', 'fakeOut', 'spread', 'redirector', 'firstStrike'];
-/** La mossa è un attacco che in doppio colpisce più bersagli (Earthquake, Heat Wave). */
-const isSpreadMove = (move: { category: string; target: string } | undefined | null): boolean =>
-  !!move && move.category !== 'Status' && SPREAD_TARGETS.has(move.target);
-
-/** La mossa del set che dà il sotto-ruolo del doppio (la prima), o null. `priority`: gli attacchi con priorità del membro nel suo team. */
-function doublesSource(set: TeamSet, role: SubRole, priority: string[]): string | null {
+/** La mossa del set che dà il sotto-ruolo del doppio (la prima), o null. `priority`: gli attacchi con priorità del membro nel suo team; `field`: meteo e campi del team (Expanding Force colpisce tutti e due col Campo Psichico, come nel danno). */
+function doublesSource(set: TeamSet, role: SubRole, priority: string[], field: FieldCondition[]): string | null {
   const moves = set.moves.map(getMove).filter(isDefined);
   const has = (list: Set<string>) => moves.find(m => list.has(m.id))?.name ?? null;
   if (role === 'protect') return has(PROTECT_MOVES);
   if (role === 'fakeOut') return has(new Set(['fakeout']));
   if (role === 'redirector') return has(REDIRECT_MOVES);
-  if (role === 'spread') return moves.find(isSpreadMove)?.name ?? null;
+  if (role === 'spread') return moves.find(m => m.category !== 'Status' && hitsMany(set, m, field))?.name ?? null;
   if (role === 'firstStrike') return has(new Set(['fakeout'])) ?? priority[0] ?? null;
   return null;
 }
 
 /** Il membro ha Fake Out o una mossa di deviazione (Follow Me, Rage Powder): in doppio un supporto così non è un membro debole. */
-export const hasDoublesRole = (set: TeamSet, role: 'fakeOut' | 'redirector'): boolean => doublesSource(set, role, []) !== null;
+export const hasDoublesRole = (set: TeamSet, role: 'fakeOut' | 'redirector'): boolean => doublesSource(set, role, [], []) !== null;
 
 
 /** Valori 0-1 per sotto-ruolo; solo le voci > 0. */
@@ -195,6 +192,11 @@ const HAZARDS: Record<string, number> = { stealthrock: 1, spikes: 1, stoneaxe: 1
 const PHAZER = new Set(['haze', 'clearsmog', 'whirlwind', 'roar', 'dragontail', 'circlethrow']);
 /** Supporto ai compagni: cure passate (Wish, Healing Wish, Lunar Dance, Revival Blessing) 1, cura degli stati (Heal Bell, Aromatherapy) 0,75. */
 const SUPPORT: Record<string, number> = { wish: 1, healingwish: 1, lunardance: 1, revivalblessing: 1, healbell: 0.75, aromatherapy: 0.75 };
+/**
+ * In doppio (utente, 2026-12-23) è un Cleric anche chi cura il compagno in campo: queste mosse, o l'abilità Hospitality. Lo
+ * fa il 44% dei 128 team certi di Gen 9 Doubles OU; Wish e Heal Bell quasi nessuno. Nel singolo il compagno non è in campo.
+ */
+const ALLY_HEAL = new Set(['pollenpuff', 'lifedew', 'healpulse', 'junglehealing', 'lunarblessing', 'floralhealing']);
 /** Controllo velocità di gruppo (Sticky Web, Tailwind, Trick Room); le mosse su un solo bersaglio (T-Wave) le misura l'area Velocità. */
 const SPEED_CONTROL = new Set(['stickyweb', 'tailwind', 'trickroom']);
 /** Magic Bounce rimanda indietro gli hazard: vale metà controllo hazard quando il set non ha una mossa di rimozione. */
@@ -283,7 +285,9 @@ function computeSetSubRoles(set: TeamSet, rules: FormatRules): SubRoleValues {
   // Doppio: i sotto-ruoli da mossa (qui la priorità è quella del solo set; nel team la decide measureWith)
   if (isOneType(rules)) {
     const priority = moves.filter(m => m.category !== 'Status' && m.priority > 0 && m.id !== 'upperhand').map(m => m.name);
-    for (const role of DOUBLES_ROLES) if (doublesSource(set, role, priority)) put(role, 1);
+    if (ability === 'hospitality' || ids.some(id => ALLY_HEAL.has(id))) put('support', 1);
+    const field = conditionsOf(set, [set]).all;
+    for (const role of DOUBLES_ROLES) if (doublesSource(set, role, priority, field)) put(role, 1);
   }
 
   return v;
@@ -379,7 +383,8 @@ function setSource(role: SubRole, ids: string[], ability: string, item: string):
   if (role === 'hazards') id = best(HAZARDS);
   if (role === 'removal') { id = first(REMOVAL_MOVES); if (!id && ability === 'magicbounce') return 'Magic Bounce'; }
   if (role === 'pivot') id = first(PIVOT_MOVES);
-  if (role === 'support') id = best(SUPPORT);
+  // Le cure al compagno arrivano qui solo in doppio: nel singolo il valore resta 0
+  if (role === 'support') { id = best(SUPPORT) ?? first(ALLY_HEAL); if (!id && ability === 'hospitality') return 'Hospitality'; }
   if (role === 'speedControl') id = first(SPEED_CONTROL);
   if (role === 'phazer') { id = first(PHAZER); if (!id && ability === 'unaware') return 'Unaware'; }
   if (role === 'itemRemoval') {
@@ -456,7 +461,8 @@ export function measureWith(set: TeamSet, team: TeamSet[], data: EngineData, poo
   // Doppio: i sotto-ruoli da mossa, con la priorità come la conta la Velocità (Grassy Glide col campo erboso del team)
   if (isOneType(rules)) {
     const priority = priorityMoves(set, team);
-    for (const role of DOUBLES_ROLES) { const source = doublesSource(set, role, priority); if (source) put(role, 1, source); }
+    const field = conditionsOf(set, team).all;
+    for (const role of DOUBLES_ROLES) { const source = doublesSource(set, role, priority, field); if (source) put(role, 1, source); }
   }
   const wall = wallIndex(set);
   if (base.physicalWall) put('physicalWall', base.physicalWall, 'wall');

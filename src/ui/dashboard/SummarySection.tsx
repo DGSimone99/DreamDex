@@ -449,7 +449,10 @@ export function SummarySection({ summary, members, grade, density, rich = false,
   const coreTip = useFloatAnchor<Core>();
   // Dove porta il clic degli elementi col tooltip (il piede TipGo), anche ai lettori di schermo: una descrizione per destinazione
   const goIds = { roles: useId(), bonusMalus: useId() };
-  const places = { roles: t('area.roles'), bonusMalus: t('analysis.view.bonusMalus') };
+  // In doppio la sezione Ruoli non c'è: tutto porta a Bonus/Malus
+  const noRoles = summary.typeRule === 'oneType';
+  const rolesView = noRoles ? 'bonusMalus' as const : 'roles' as const;
+  const places = noRoles ? { roles: t('area.bonusMalus'), bonusMalus: t('area.bonusMalus') } : { roles: t('area.roles'), bonusMalus: t('analysis.view.bonusMalus') };
   // Tutti i core: prima quelli da 3 (il primo col triangolo grande), poi quelli da 2 (riga piccola). Poi i legami, senza i pivot
   const trios = cores.filter(core => core.members.length === 3);
   // Cruscotto basso su uno schermo basso (1280×620, 1366×657 col team aperto): niente posto per un triangolo leggibile, i
@@ -493,7 +496,7 @@ export function SummarySection({ summary, members, grade, density, rich = false,
     const userLabel = (user: ConditionRow['users'][number]) => (user.via ? `${user.name} · ${viaName(user.via, lang)}` : user.name);
     return (
       // Al passaggio (o col fuoco) il tooltip della condizione: effetti e chi ne approfitta
-      <button type="button" className={`sum-line${packed ? ' sum-pill' : ''}`} onClick={() => onView('roles')}
+      <button type="button" className={`sum-line${packed ? ' sum-pill' : ''}`} onClick={() => onView(rolesView)}
         // Il nome a pezzi separati da virgole (niente "PelipperPioggia"; la freccia è solo a vista)
         aria-label={[row.member, row.label, row.users.length ? t('sum.helps', { names: row.users.map(userLabel).join(', ') }) : ''].filter(Boolean).join(', ')}
         onMouseEnter={e => condTip.open(row, e.currentTarget)} onMouseLeave={condTip.close}
@@ -521,7 +524,7 @@ export function SummarySection({ summary, members, grade, density, rich = false,
     );
   };
   const hazardLine = (row: HazardRow) => (
-    <button type="button" className={`sum-line${packed ? ' sum-pill' : ''}`} onClick={() => onView('roles')}
+    <button type="button" className={`sum-line${packed ? ' sum-pill' : ''}`} onClick={() => onView(rolesView)}
       aria-label={[row.member, ...row.moves.map(move => gameName('move', move, lang))].join(', ')}>
       <Plinth name={row.member} size={small} />
       <span className="sum-name">{row.member}</span>
@@ -634,7 +637,7 @@ export function SummarySection({ summary, members, grade, density, rich = false,
             const view = synergyView(syn);
             // Sui core (a tre e a due): il tooltip con quanto regge chi para ogni tipo e chi protegge, anche col fuoco da tastiera
             const hover = syn.core ? coreTip.bind(syn.core) : undefined;
-            return <SynergyRow syn={syn} view={view} rich={rich} small={small} hover={hover} goId={hover || syn.counted ? goIds.bonusMalus : undefined} second={!rich && !!syn.core && syn.core !== trios[0]} flat={flat} onClick={() => onView(syn.core || syn.counted ? 'bonusMalus' : 'roles')} />;
+            return <SynergyRow syn={syn} view={view} rich={rich} small={small} hover={hover} goId={hover || syn.counted ? goIds.bonusMalus : undefined} second={!rich && !!syn.core && syn.core !== trios[0]} flat={flat} onClick={() => onView(syn.core || syn.counted ? 'bonusMalus' : rolesView)} />;
           }}
           // I due core affiancati, se finiscono nel "+N", vi stanno come due core
           moreTip={hidden => <MoreSynergies items={hidden.flatMap((syn): Synergy[] => (syn.duo ? syn.duo.map(core => ({ core })) : syn.countedDuo ? syn.countedDuo.map(c => ({ counted: c })) : [syn])).map(syn => ({ syn, view: synergyView(syn) }))} label={count('sum.moreSyn', hidden.length)} taken={summary.typedTaken ?? {}} />}

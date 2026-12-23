@@ -11,7 +11,8 @@ describe('doppio: testi col Meta a sé', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Come funziona il voto' }));
     const panel = screen.getByRole('tabpanel');
     expect(panel).toHaveTextContent('(Offesa, Difesa, Velocità e Meta)');
-    expect(panel).toHaveTextContent('In doppio c\'è un solo tipo di team: Offesa, Difesa e Velocità contano uguale e i ruoli che servono sono gli stessi per tutti.');
+    expect(panel).toHaveTextContent('In doppio c\'è un solo tipo di team: Offesa, Difesa e Velocità contano uguale per tutti.');
+    expect(panel).not.toHaveTextContent('Ruoli');
   });
 });
 

@@ -6,6 +6,7 @@ import type { FormatId } from '../engine/format';
 import type { TeamSet } from '../engine/sets';
 import type { TeamRating } from '../engine/rating';
 import { rolesValue as rolesValueOf } from '../engine/rolesArea';
+import { judgesRoles } from '../engine/formatRules';
 import { BonusMalusView, bonusMalusTotals, CatalogueList } from './BonusMalusView';
 import type { EffSide } from './effTag';
 import { useT } from '../i18n/react';
@@ -131,7 +132,7 @@ export const rolesValue = (rating: TeamRating): string => rolesValueOf(rating.ro
  * catalogo con tutte le voci possibili sta nella guida della scheda (il "?" e il link "Tutte le voci possibili"): due
  * pagine, i bonus e i malus, con quando scattano e quanto valgono. Le voci dei ruoli non ci sono (né voci né totali): il
  * catalogo le elenca, ma i loro punti stanno nella sottoscheda Ruoli.
- * Poi la sottoscheda Ruoli (coperti/totale): i Ruoli non hanno un peso nel voto, contano solo coi loro bonus e malus.
+ * Poi, solo nel singolo, la sottoscheda Ruoli (coperti/totale): i Ruoli non hanno un peso nel voto, contano solo coi loro bonus e malus.
  */
 function catalogueTabs(rating: TeamRating, t: T, lang: Lang, ctx: AreaContext): DetailTab[] {
   return [{
@@ -146,5 +147,5 @@ function catalogueTabs(rating: TeamRating, t: T, lang: Lang, ctx: AreaContext): 
       { key: 'bonus', label: t('catalogue.allBonus'), content: <CatalogueList lang={lang} kind="bonus" rules={rating.needs.rules} /> },
       { key: 'malus', label: t('catalogue.allMalus'), content: <CatalogueList lang={lang} kind="malus" rules={rating.needs.rules} /> },
     ],
-  }, rolesTab(rating, t, ctx)];
+  }, ...(judgesRoles(rating.needs.rules) ? [rolesTab(rating, t, ctx)] : [])];
 }

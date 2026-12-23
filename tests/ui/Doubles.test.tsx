@@ -9,6 +9,9 @@ import { EMPTY_FILTERS } from '../../src/engine/filters';
 import { DOUBLES_RULES, NATDEX_OU_RULES } from '../../src/engine/formatRules';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
+import { AnalysisPanel } from '../../src/ui/AnalysisPanel';
+import type { AnalysisView } from '../../src/ui/analysisView';
+import { GradeBadge } from '../../src/ui/RatingPanel';
 import { BonusMalusView, CatalogueList } from '../../src/ui/BonusMalusView';
 import { DefenseGuideSection } from '../../src/ui/defense/DefenseGuide';
 import { reasonsOf } from '../../src/ui/candidateParts';
@@ -32,7 +35,7 @@ const mk = (species: string, item: string, ability: string, moves: string[], nat
 const bulky = { hp: 252, def: 252, spd: 4 };
 const special = { spa: 252, spe: 252, spd: 4 };
 
-// Lo stesso team di doublesRoles.test.ts: copre le nove voci del doppio
+// Lo stesso team di doublesRoles.test.ts: copre le voci del doppio
 const full: TeamSet[] = [
   mk('Incineroar', 'Sitrus Berry', 'Intimidate', ['Fake Out', 'Flare Blitz', 'Knock Off', 'Parting Shot'], 'Adamant', { hp: 252, atk: 252, spd: 4 }),
   mk('Amoonguss', 'Rocky Helmet', 'Regenerator', ['Rage Powder', 'Spore', 'Pollen Puff', 'Protect'], 'Bold', bulky),
@@ -72,14 +75,11 @@ describe('doppio: la guida "Come funziona il voto"', () => {
     expect(dialog).toHaveTextContent(tr('help.general.2.doubles'));
   });
 
-  it("l'argomento Doppio elenca le voci essenziali e importanti (i minori non ci sono più)", () => {
+  it("l'argomento Doppio non parla di Ruoli (2026-12-23)", () => {
     const dialog = open('doubles', doublesData);
     fireEvent.click(within(dialog).getByRole('tab', { name: /^Doppio/ }));
-    const lists = [...dialog.querySelectorAll('.help-points')].map(list => texts(list.querySelectorAll('li')));
-    expect(lists).toEqual([
-      ['Attaccante', 'Protect (2 membri)'],
-      ['Muro', 'Mossa a più bersagli', 'Fake Out'],
-    ]);
+    expect(dialog.querySelectorAll('.help-points')).toHaveLength(0);
+    expect(dialog).not.toHaveTextContent('Ruoli');
   });
 
   it('in singolo gli argomenti restano i cinque tipi, senza Doppio', () => {
@@ -99,22 +99,23 @@ describe('doppio: la scheda e la guida dei Ruoli', () => {
     return renderIt(<RolesGeneral rating={rating} ctx={{ team, analysis: analyzeTeam(team, data) }} />).container;
   };
 
-  it('le cinque voci nelle due fasce, sotto il nome Doppio (i minori non ci sono più)', () => {
-    const view = general(full, doublesData);
-    expect(view.querySelector('.rl-type')).toHaveTextContent('Doppio');
-    expect(texts(view.querySelectorAll('.rl-name')).sort()).toEqual(
-      ['Attaccante', 'Protect (2 membri)', 'Muro', 'Mossa a più bersagli', 'Fake Out'].sort());
-    expect(view.querySelectorAll('.rl-row.bad, .rl-row.warn')).toHaveLength(0);
-  });
-
-  it('con un solo Protect la voce manca (−4) e mostra chi ce l\'ha, non "Nessuno"', () => {
-    const view = general(oneProtect, doublesData);
-    const row = [...view.querySelectorAll<HTMLElement>('.rl-row')].find(r => r.querySelector('.rl-name')?.textContent === 'Protect (2 membri)')!;
-    expect(row).toHaveClass('bad');
-    expect(row.querySelector('.rl-pts')).toHaveTextContent('−4');
-    expect(row.querySelector('.rl-by')).toHaveTextContent('Amoonguss');
-    expect(row.querySelector('.rl-by')).not.toHaveTextContent('Nessuno');
-    expect(row).toHaveAttribute('title', tr('rdetail.needTwo', { name: 'Amoonguss' }));
+  it('in doppio niente sezione Ruoli: né scheda, né riga del voto, né card in Panoramica (2026-12-23)', () => {
+    for (const [data, there] of [[doublesData, false], [ouData, true]] as const) {
+      const analysis = analyzeTeam(oneProtect, data), rating = rateTeam(oneProtect, data, 'it')!;
+      const has = (el: Element | null) => (there ? expect(el).not.toBeNull() : expect(el).toBeNull());
+      const panel = (view: AnalysisView) => renderIt(<AnalysisPanel team={oneProtect} analysis={analysis} rating={rating} data={data} view={view} onView={() => {}} />);
+      const area = panel('bonusMalus');
+      expect(screen.getByRole('tab', { name: there ? 'Ruoli e Bonus' : 'Bonus/Malus', selected: true })).toBeInTheDocument();
+      has(screen.queryByRole('tab', { name: 'Ruoli' }));
+      area.unmount();
+      // Un link vecchio ai Ruoli apre Bonus/Malus, senza errori
+      panel('roles').unmount();
+      const badge = renderIt(<GradeBadge rating={rating} />);
+      if (!badge.container.querySelector('.grade-bm')) fireEvent.click(badge.container.querySelector('button')!);
+      expect(document.querySelector('.grade-bm')).not.toBeNull();
+      has(document.querySelector('.grade-roles'));
+      badge.unmount();
+    }
   });
 
   it('in singolo "2° Attaccante" è un minore: il voto lo misura ancora, ma la lista non lo mostra', () => {
@@ -140,16 +141,6 @@ describe('doppio: la scheda e la guida dei Ruoli', () => {
     for (const name of ['Protect (2 membri)', 'Mossa a più bersagli', 'Fake Out', 'Redirector', 'Priorità (2 membri)', 'Muro']) {
       expect(texts(view.querySelectorAll('.rl-name'))).not.toContain(name);
     }
-  });
-
-  it('la tabella della guida in doppio ha una colonna sola e solo le voci del doppio', () => {
-    const { container } = renderIt(<RolesGuideSection archetype="doubles" typeRule="oneType" />);
-    expect(texts(container.querySelectorAll('thead th')).slice(1)).toEqual(['Doppio']);
-    const names = texts(container.querySelectorAll('tbody tr:not(.rl-fam) th'));
-    expect(names.sort()).toEqual(['Attaccante', 'Protect (2 membri)', 'Muro', 'Mossa a più bersagli', 'Fake Out'].sort());
-    expect(container).not.toHaveTextContent('Controllo Hazard');
-    expect(container).not.toHaveTextContent('Recupero');
-    expect(container.querySelector('.guide-foot')).toBeNull();
   });
 
   it('la tabella della guida in singolo è quella di prima: cinque colonne, nessuna voce del doppio', () => {

@@ -88,7 +88,8 @@ export function OverviewDashboard({ data, summary, members, grade, weak = {}, bo
       <SummarySection summary={summary} members={members} grade={grade} density={density} rich={rich} bonusMalus={bonusMalus} onView={onView} onShowAll={teamCollapsed ? undefined : onCollapseTeam} />
       {/* Team appena iniziato: niente allarmi in Copertura fino a GENTLE_UP_TO membri, nei Ruoli con un membro solo */}
       <CoverageSection coverage={data.coverage} gentle={members <= GENTLE_UP_TO} weak={weak} onView={onView} />
-      <RolesSection roles={data.roles} density={density} gentle={members === 1} onView={onView} />
+      {/* In doppio i Ruoli non sono giudicati: la Velocità prende tutta la riga (analysis.css) */}
+      {summary.typeRule !== 'oneType' && <RolesSection roles={data.roles} density={density} gentle={members === 1} onView={onView} />}
       <SpeedSection speed={data.speed} density={density} weak={weak.speed} onView={onView} />
     </div>
   );

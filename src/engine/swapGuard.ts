@@ -32,8 +32,8 @@ export function lostRoles(before: TeamNeeds, after: TeamNeeds): LostRole[] {
  * recupero e schermi restano fuori: li misurano già Attacco e Difesa.
  */
 const HELPER_ROLES: LevelKey[] = ['dot', 'disruptor', 'itemRemoval', 'pivot', 'phazer', 'support'];
-/** In doppio (2026-12-05) i ruoli d'aiuto sono i minori della sua lista (roleLevels.ts): Redirector, pivot e hazard. */
-export const DOUBLES_HELPER_ROLES: LevelKey[] = ['redirector', 'pivot', 'hazards'];
+/** In doppio (2026-12-05) i ruoli d'aiuto sono i minori della sua lista (roleLevels.ts); dal 2026-12-23, senza più malus, anche i due Protect, la mossa a più bersagli e chi cura il compagno (Cleric). */
+export const DOUBLES_HELPER_ROLES: LevelKey[] = ['secondProtect', 'spread', 'fakeOut', 'redirector', 'support', 'pivot', 'hazards'];
 
 /** Quanto scende in classifica un cambio per ogni ruolo d'aiuto che il team perde (solo l'ordine: il voto mostrato resta quello vero). */
 export const HELPER_PENALTY = 1;

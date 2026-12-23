@@ -15,14 +15,9 @@ export interface RoleLine { key: LevelKey; level: Level; family: Family; value: 
 
 export const FAMILY_ORDER: Family[] = ['attack', 'defense', 'support', 'utility'];
 
-/** Le famiglie delle voci del doppio che non sono sotto-ruoli delle famiglie. */
-const DOUBLES_FAMILY: Partial<Record<LevelKey, Family>> = {
-  anyWall: 'defense', secondProtect: 'support', redirector: 'support', fakeOut: 'utility', spread: 'attack', secondFirstStrike: 'attack',
-};
-
 /** La famiglia di una voce: i gruppi degli attaccanti stanno con gli Attaccanti. */
 export const familyOf = (key: LevelKey): Family =>
-  DOUBLES_FAMILY[key] ?? FAMILY_ORDER.find(f => (FAMILIES[f] as LevelKey[]).includes(key)) ?? 'attack';
+  FAMILY_ORDER.find(f => (FAMILIES[f] as LevelKey[]).includes(key)) ?? 'attack';
 
 /**
  * Tutte le voci della tabella (anche quelle che non contano) coi valori del voto: livello dalle righe del voto, chi la

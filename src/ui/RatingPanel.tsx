@@ -5,6 +5,7 @@ import { GRADES, type CatalogKey, type TeamRating } from '../engine/rating';
 import { teamArchetype, type Archetype } from '../engine/archetype';
 import type { TeamSet } from '../engine/sets';
 import { rolesTally } from '../engine/rolesArea';
+import { judgesRoles } from '../engine/formatRules';
 import { AlertMark } from './AlertMark';
 import { RatingHelp } from './RatingHelp';
 import type { DetailArea } from './AreaDetail';
@@ -271,7 +272,7 @@ function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?: (area:
       {/* Ruoli: una lista, non un'area col peso; senza barra, lo stesso conteggio di Panoramica, Coaching e sottoscheda
           (rolesTally): essenziali e importanti coperte sul totale, nel colore del livello peggiore che manca, poi i punti
           dei Ruoli sul voto (+N / −N / ±0, come Bonus/Malus). Un minore scoperto non è un difetto, quindi non entra nel totale */}
-      {rating.roles.total > 0 && (() => {
+      {judgesRoles(rating.needs.rules) && rating.roles.total > 0 && (() => {
         const { covered, total, missing, missingEssential, points } = rolesTally(rating.roles);
         const state = missing > 1 ? t('rating.rolesMissing', { n: missing }) : missing === 1 ? t('rating.rolesMissingOne') : '';
         const tone = missingEssential > 0 ? 'bad' : missing > 0 ? 'warn' : '';
@@ -291,7 +292,7 @@ function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?: (area:
         const value = net === 0 ? '±0' : signed(net);
         return (
           <button type="button" className={`grade-area grade-bm${net > 0 ? ' pos' : net < 0 ? ' neg' : ''}`}
-            aria-label={t('rating.openBonusMalus', { value })}
+            aria-label={t(judgesRoles(rating.needs.rules) ? 'rating.openBonusMalus' : 'rating.openBonusMalusOnly', { value })}
             onClick={() => onOpen?.('bonusMalus')}>
             <span>{t('area.bonusMalus')}</span>
             <b>{value}</b>

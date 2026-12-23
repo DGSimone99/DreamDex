@@ -13,11 +13,11 @@ export type Level = 'essential' | 'important' | 'minor' | 'ignored';
  * "sweeperOrBreaker" = uno sweeper o un wallbreaker, fisico o speciale (il Balance ne chiede uno dei due),
  * "anyAttacker" = un attaccante fisico o speciale, "secondAttacker" = un secondo membro, diverso, che attacca anche lui
  * (fisico o speciale: il suo valore è il secondo migliore del team, needs.ts).
- * Doppio: "anyWall" = un muro fisico o speciale; "secondProtect" = almeno due membri con Protect o simili;
+ * Doppio: "secondProtect" = almeno due membri con Protect o simili;
  * "secondFirstStrike" = almeno due membri con Fake Out o un attacco con priorità.
  */
 type GroupKey = 'anySweeper' | 'anyBreaker' | 'sweeperOrBreaker' | 'anyPhysical' | 'anySpecial' | 'anyAttacker' | 'secondAttacker'
-  | 'anyWall' | 'secondProtect' | 'secondFirstStrike';
+  | 'secondProtect' | 'secondFirstStrike';
 const ATTACKERS: SubRole[] = ['physicalSweeper', 'specialSweeper', 'physicalBreaker', 'specialBreaker', 'physicalAttacker', 'specialAttacker'];
 export type LevelKey = SubRole | GroupKey;
 /** I sotto-ruoli dietro ogni gruppo (scritti per esteso: subRoles.ts è in un ciclo di import). */
@@ -30,7 +30,6 @@ export const GROUP_ROLES: Record<GroupKey, SubRole[]> = {
   anySpecial: ['specialSweeper', 'specialBreaker', 'specialAttacker'],
   anyAttacker: ATTACKERS,
   secondAttacker: ATTACKERS,
-  anyWall: ['physicalWall', 'specialWall'],
   secondProtect: ['protect'],
   secondFirstStrike: ['firstStrike'],
 };
@@ -44,7 +43,7 @@ export const isGroupKey = (key: LevelKey): key is GroupKey => key in GROUP_ROLES
  */
 export const LEVEL_KEYS: LevelKey[] = [
   'anySweeper', 'anyBreaker', 'sweeperOrBreaker', 'anyPhysical', 'anySpecial', 'anyAttacker', 'secondAttacker', 'secondProtect', 'physicalSweeper', 'specialSweeper', 'physicalBreaker', 'specialBreaker',
-  'physicalWall', 'specialWall', 'anyWall', 'spread', 'fakeOut', 'recovery',
+  'physicalWall', 'specialWall', 'spread', 'fakeOut', 'recovery',
   'support', 'removal', 'screens', 'speedControl', 'phazer', 'redirector',
   'hazards', 'pivot', 'dot', 'disruptor', 'itemRemoval', 'secondFirstStrike',
 ];
@@ -65,8 +64,7 @@ const E = 'essential' as const, I = 'important' as const, M = 'minor' as const, 
 /**
  * Colonne della tabella della specifica: HO, BO, Balance, Semi-stall, Stall.
  * Calibrazione (Task 9): pivot minore in HO (i team HO da torneo spesso hanno lead con hazard e sweeper, senza pivot).
- * Oggi le voci importanti dell'HO e del Bulky Offense sono Hazard e Controllo Hazard (il vecchio gruppo "fieldSetup"
- * del 2026-10-24 non c'è più); dal 2026-11-02 i Ruoli sono una lista con malus e bonus (rolesArea.ts).
+ * Il vecchio gruppo "fieldSetup" del 2026-10-24 non c'è più; dal 2026-11-02 i Ruoli sono una lista con malus e bonus (rolesArea.ts).
  */
 /**
  * Tabella 2026-11-01 (sera), dal censimento dei team da torneo del banco: 422 di Natdex OU (HO 39, BO 201, Balance 138,
@@ -135,7 +133,9 @@ const ROWS: [LevelKey, Level, Level, Level, Level, Level][] = [
   ['recovery', M, I, E, E, E],
   // Support
   ['support', X, X, X, M, E],
-  ['removal', I, E, I, I, I],
+  // Hyper Offense: tolto il 2026-12-23 (utente): gioca veloce e può farne a meno, e senza la voce il voto distingue i team veri quasi uguale (81,5% → 81,3%)
+  // Balance: essenziale dal 2026-12-23 (utente): manca al 2% dei team da torneo e al 16% di quelli peggiorati o mescolati
+  ['removal', X, E, E, I, I],
   // Screens minori ovunque (utente 2026-11-08): un lavoro vero, +1 a chi li ha; le partite non dicono di più (vince ~48%)
   ['screens', M, M, M, M, M],
   ['speedControl', X, X, X, X, X],
@@ -152,17 +152,13 @@ const ROWS: [LevelKey, Level, Level, Level, Level, Level][] = [
 const COLUMNS: Archetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'semiStall', 'stall'];
 
 /**
- * La colonna del doppio (tipo unico, 2026-11-21): un elenco solo, uguale per ogni team, scelto sulle partite vere di
- * National Dex Doubles. Essenziali un attaccante (un ruolo unico: sweeper, wallbreaker o attaccante, fisico o speciale) e
- * due membri con Protect; importanti un muro (fisico o speciale), una mossa a più bersagli e Fake Out; minori il
- * Redirector (Follow Me, Rage Powder), il pivot, gli hazard (l'unico ruolo "da singolo" rimasto) e due membri con Fake
- * Out o un attacco con priorità. Controllo hazard, recupero, schermi, anti-setup, danno nel tempo e gli altri del
- * singolo in doppio non contano (non li usa quasi nessuno, o non separano chi vince); lo speed control lo misura la Velocità.
+ * La colonna del doppio (tipo unico): dal 2026-12-23 (utente) tutti minori, cioè nessun malus e nessuna sezione Ruoli
+ * (judgesRoles, formatRules.ts). Servono solo al Coaching e ai punteggi dei candidati. Sui 128 team certi di Gen 9 Doubles
+ * OU nessun ruolo distingueva abbastanza: Attaccante 100% e Muro 98% come nei team peggiorati, mossa a più bersagli 100%
+ * contro 96–98%, due Protect 97% contro 94–95%, Fake Out mancava al 29%. Senza ruoli il voto distingue uguale (76,9 → 76,6%).
  */
 const DOUBLES_LEVELS: Partial<Record<LevelKey, Level>> = {
-  anyAttacker: E, secondProtect: E,
-  anyWall: I, spread: I, fakeOut: I,
-  redirector: M, pivot: M, hazards: M, secondFirstStrike: M,
+  secondProtect: M, spread: M, fakeOut: M, redirector: M, pivot: M, hazards: M, support: M, secondFirstStrike: M,
 };
 
 /** Livelli per archetipo (bozza della specifica; le voci ignorate sono omesse). */
@@ -197,7 +193,7 @@ export const levelFor = (archetype: Archetype, key: LevelKey, typeRule?: TypeRul
   levelOf(archetype === 'stall' && ATTACK_ROWS.has(key) ? 'stall' : rolesTypeOf(archetype, typeRule), key);
 
 /** Le voci che esistono solo in doppio: nel singolo non compaiono da nessuna parte (né fra quelle che "non contano"). */
-const DOUBLES_ONLY = new Set<LevelKey>(['secondProtect', 'anyWall', 'spread', 'fakeOut', 'redirector', 'secondFirstStrike']);
+const DOUBLES_ONLY = new Set<LevelKey>(['secondProtect', 'spread', 'fakeOut', 'redirector', 'secondFirstStrike']);
 
 /**
  * Le voci da mostrare nel formato (schede, guide): in doppio solo quelle della sua colonna, nel singolo tutte le altre.

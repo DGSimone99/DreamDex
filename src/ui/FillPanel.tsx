@@ -277,7 +277,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
       return change > 0 ? [{ label: t(`area.${area.key}`), value: `+${change}`, gain: true, change }] : [];
     }).sort((a, b) => b.change - a.change);
     const parts = gains.slice(0, 1);
-    const roles = proposal.roles.covered > current.roles.covered
+    const roles = !oneType && proposal.roles.covered > current.roles.covered
       ? { label: t('area.roles'), value: `${proposal.roles.covered}/${proposal.roles.total}`, gain: false, change: 0 } : gains[1];
     return roles ? [...parts, roles] : parts;
   };

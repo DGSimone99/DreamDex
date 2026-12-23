@@ -3,6 +3,7 @@ import { PROBLEM_CATEGORIES, type CoachAdvice, type CoachProblem } from '../engi
 import type { TeamAnalysis } from '../engine/analysis';
 import { gradeFor, type TeamRating } from '../engine/rating';
 import type { EngineData } from '../engine/data';
+import { judgesRoles } from '../engine/formatRules';
 import type { FormatId } from '../engine/format';
 import type { TeamSet } from '../engine/sets';
 import { useLang, useT } from '../i18n/react';
@@ -140,7 +141,7 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const helpButton = useRef<HTMLButtonElement>(null);
   // Il nome della scheda di Analisi (Bonus/Malus si chiama "Ruoli e Bonus")
-  const title = t(viewLabelKey(area));
+  const title = t(viewLabelKey(area, !judgesRoles(rating.needs.rules)));
   // Con una sottoscheda sola (Velocità) il selettore non c'è e il "?" spiega l'area intera: porta il suo nome
   const single = tabs.length === 1;
   const helpLabel = t('area.guide.button', { tab: single ? title : current.label });

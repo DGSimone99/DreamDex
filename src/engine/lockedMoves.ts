@@ -5,6 +5,9 @@ import type { TeamSet } from './sets';
 export const CHOICE_ITEMS = new Set(['choiceband', 'choicespecs', 'choicescarf']);
 /** Con Trick o Switcheroo la Choice passa all'avversario: dopo, tutte le mosse si usano. */
 export const TRICK_MOVES = new Set(['trick', 'switcheroo']);
+/** Il membro resta bloccato sulla mossa che usa: ha una Choice e non la può passare. */
+export const choiceLocked = (set: TeamSet): boolean =>
+  CHOICE_ITEMS.has(toID(set.item)) && !set.moves.some(m => TRICK_MOVES.has(toID(m)));
 /** Potenziamenti che i dati non descrivono come aumenti (`boosts`). */
 const EXTRA_SETUP = new Set(['bellydrum', 'stockpile', 'curse']);
 
@@ -23,10 +26,8 @@ function uselessWhenLocked(move: NonNullable<ReturnType<typeof getMove>>): boole
  * Nel voto valgono come se non ci fossero, e costano un malus (rating.ts).
  */
 export function lockedStatusMoves(set: TeamSet): string[] {
-  const item = toID(set.item);
-  const vest = item === 'assaultvest';
-  if (!vest && !CHOICE_ITEMS.has(item)) return [];
-  if (!vest && set.moves.some(m => TRICK_MOVES.has(toID(m)))) return [];
+  const vest = toID(set.item) === 'assaultvest';
+  if (!vest && !choiceLocked(set)) return [];
   return set.moves.filter(name => {
     const move = getMove(name);
     return move?.category === 'Status' && (vest || uselessWhenLocked(move));

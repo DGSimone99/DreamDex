@@ -335,6 +335,7 @@
   .dash-summary, .dash-coverage { grid-column: 1 / -1; grid-row: auto; }
   .dash-roles { grid-column: 1; grid-row: auto; }
   .dash-speed { grid-column: 2; grid-row: auto; }
+  .dash-coverage + .dash-speed { grid-column: 1 / -1; }
   .dash-speed .dash-ladder { height: auto; flex: 1; min-height: 170px; }
   /* Tablet: la striscia Da sistemare (verso il Coaching) in cima alla Panoramica, non in fondo dopo tutte le carte */
   .overview > .fix-row { order: -1; }

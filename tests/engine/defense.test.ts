@@ -189,6 +189,22 @@ describe('teamDefense: Coverage di tipi sui colpi', () => {
 
 });
 
+describe('mossa di cura con la Choice', () => {
+  const credits = (item: string, ...moves: string[]) =>
+    typedHits(set('Slowbro', item, 'Own Tempo', ['Surf', ...moves], 'Bold', { hp: 252, def: 252 }), noStats).credits;
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+
+  it('cura una volta sola: più di niente, meno di chi non è bloccato', () => {
+    const locked = sum(credits('Choice Scarf', 'Slack Off'));
+    expect(locked).toBeGreaterThan(sum(credits('Choice Scarf')));
+    expect(locked).toBeLessThan(sum(credits('', 'Slack Off')));
+  });
+
+  it('con Trick la Choice passa all\'avversario: cura come senza', () => {
+    expect(credits('Choice Scarf', 'Slack Off', 'Trick')).toEqual(credits('', 'Slack Off', 'Trick'));
+  });
+});
+
 describe('attaccante finto e colpi per tipo', () => {
   const natdex = { stats: null, sets: null, formatId: 'ou' as const };
   const gen9 = { stats: null, sets: null, formatId: 'gen9ou' as const };

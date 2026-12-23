@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { CONTROL_CORE_POINTS, controlPairs, SYNERGY_CORE_POINTS } from '../../src/engine/doublesCores';
 import { rateTeam } from '../../src/engine/rating';
-import { teamNeeds } from '../../src/engine/needs';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
 
@@ -17,7 +16,6 @@ const incineroar = mk('Incineroar', 'Intimidate', ['Fake Out', 'Flare Blitz', 'K
 const tornadus = mk('Tornadus', 'Prankster', ['Tailwind', 'Bleakwind Storm', 'Protect', 'Taunt']);
 const amoonguss = mk('Amoonguss', 'Regenerator', ['Rage Powder', 'Spore', 'Pollen Puff', 'Protect']);
 const hatterene = mk('Hatterene', 'Magic Bounce', ['Trick Room', 'Dazzling Gleam', 'Psychic', 'Protect']);
-const indeedee = mk('Indeedee-F', 'Psychic Surge', ['Follow Me', 'Psychic', 'Helping Hand', 'Protect']);
 
 describe('Core di controllo (doppio, 2026-12-08)', () => {
   it('meteo con chi lo sfrutta, Fake Out con Tailwind, Follow Me / Rage Powder con Trick Room', () => {
@@ -38,14 +36,6 @@ describe('Core di controllo (doppio, 2026-12-08)', () => {
     expect(s.coreSynergy).toBeNull();
     expect(s.coreControl).toBeNull();
     expect(s.bonus.items.some(i => i.catalog === 'coreControl' || i.catalog === 'coreSynergy')).toBe(false);
-  });
-});
-
-describe('Campo Psichico al posto di Fake Out (doppio, 2026-12-08)', () => {
-  it('chi porta il Campo Psichico copre Fake Out: chi lo usa contro di noi non lo può fare', () => {
-    const needs = teamNeeds([indeedee, hatterene, venusaur], doublesData);
-    expect(needs.psychicTerrain).toEqual([{ species: 'Indeedee-F', source: 'Psychic Surge' }]);
-    expect(needs.values.fakeOut).toBe(1);
   });
 });
 

@@ -57,7 +57,7 @@ describe('tabella dei livelli per archetipo', () => {
     expect(levelOf('semiStall', 'secondAttacker')).toBe('minor');
     for (const key of ['anySweeper', 'anyBreaker', 'anyAttacker', 'secondAttacker'] as const) expect(levelOf('stall', key)).toBe('minor');
     for (const a of ['hyperOffense', 'bulkyOffense', 'balance'] as const) expect(levelOf(a, 'anyAttacker')).toBe('ignored');
-    // HO: Hazard e Controllo Hazard importanti; muri, Recupero, Pivot e Rimozione Strumenti minori
+    // HO: solo Hazard importante (Controllo Hazard tolto il 2026-12-23); muri, Recupero, Pivot e Rimozione Strumenti minori
     // BO (201 BO da torneo di Natdex OU, 95 / 70 / 30): sotto il 30% Anti-setup e Cleric sono ignorati
     // Disruptor minore in ogni tipo di team (utente, 2026-11-20)
     for (const a of ['hyperOffense', 'bulkyOffense', 'balance', 'semiStall', 'stall'] as const) expect(levelOf(a, 'disruptor')).toBe('minor');
@@ -104,9 +104,10 @@ describe('tabella dei livelli per archetipo', () => {
     expect(LEVEL_KEYS.indexOf('support')).toBe(LEVEL_KEYS.indexOf('recovery') + 1);
   });
 
-  it('HO: le voci importanti sono Controllo Hazard e Hazard (nell\'ordine delle voci)', () => {
+  it('HO: l\'unica voce importante è Hazard, il Controllo Hazard non conta', () => {
     expect(levelOf('hyperOffense', 'hazards')).toBe('important');
-    expect(LEVEL_KEYS.filter(k => levelOf('hyperOffense', k) === 'important')).toEqual(['removal', 'hazards']);
+    expect(LEVEL_KEYS.filter(k => levelOf('hyperOffense', k) === 'important')).toEqual(['hazards']);
+    expect(levelOf('hyperOffense', 'removal')).toBe('ignored');
     // Il pivot in HO è minore (2026-11-03): manca al 47% degli HO da torneo, non distingue; averlo vale +1
     expect(levelOf('hyperOffense', 'pivot')).toBe('minor');
     const needs = teamNeeds(hyperOffense, fixtureData);
@@ -199,7 +200,7 @@ describe('tabella dei livelli per archetipo', () => {
     const { attack, defense, support, utility } = FAMILIES;
     // I gruppi degli attaccanti (Sweeper, Wallbreaker, fisico, speciale, Attaccante, 2° Attaccante) stanno davanti all'Attacco
     // Le voci del doppio (doublesRoles.test.ts) stanno in mezzo, nell'ordine in cui il doppio le mostra
-    const doubles = ['secondProtect', 'anyWall', 'spread', 'fakeOut', 'redirector', 'secondFirstStrike'];
+    const doubles = ['secondProtect', 'spread', 'fakeOut', 'redirector', 'secondFirstStrike'];
     expect(LEVEL_KEYS.filter(key => doubles.includes(key))).toEqual(doubles);
     expect(LEVEL_KEYS.filter(key => !doubles.includes(key))).toEqual(['anySweeper', 'anyBreaker', 'sweeperOrBreaker', 'anyPhysical', 'anySpecial', 'anyAttacker', 'secondAttacker', ...attack, ...defense, ...support, ...utility]);
   });
@@ -255,15 +256,15 @@ describe('voci a livello di team (teamRolesArea)', () => {
 
   it('Controllo hazard: Hatterene con Magic Bounce e nessun Defog vale metà, con la fonte', () => {
     const removal = area().rows.find(r => r.key === 'removal')!;
-    expect(removal.level).toBe('important');
+    expect(removal.level).toBe('essential');
     expect(removal.value).toBe(0.5);
     expect(removal.by[0]).toMatchObject({ species: 'Hatterene', value: 0.5, source: 'Magic Bounce' });
   });
 
-  it('HO di 6 con hazard e controllo hazard ma senza pivot: nessun malus, e il pivot è una voce minore', () => {
+  it('HO di 6 con hazard ma senza pivot: nessun malus, il pivot è una voce minore e il controllo hazard non è in lista', () => {
     const ho = teamRolesArea(hyperOffense, fixtureData, 'it');
     expect(ho.rows.find(r => r.key === 'hazards')).toMatchObject({ level: 'important', value: 1 });
-    expect(ho.rows.find(r => r.key === 'removal')).toMatchObject({ level: 'important', value: 1 });
+    expect(ho.rows.some(r => r.key === 'removal')).toBe(false);
     expect(ho.rows.find(r => r.key === 'pivot')).toMatchObject({ level: 'minor', value: 0 });
     expect(ho.failures).toEqual([]);
     expect(ho.covered).toBe(ho.rows.filter(r => r.value >= 0.5).length);
@@ -277,16 +278,16 @@ describe('bisogni del team dai sotto-ruoli', () => {
     const members = [{ specialWall: 1, recovery: 1, dot: 1 }, { specialBreaker: 1, specialSweeper: 1 }];
     const needs = teamNeeds(team, fixtureData, members);
     expect(needs.archetype).toBe('balance');
-    // Nel Balance sono essenziali anche gli Hazard, nell'ordine delle voci; "almeno un attaccante fisico" (qui solo
+    // Nel Balance sono essenziali anche gli Hazard e il Controllo Hazard (2026-12-23), nell'ordine delle voci; "almeno un attaccante fisico" (qui solo
     // speciali) è importante (2026-11-11)
-    expect(needs.essentialMissing).toEqual(['physicalWall', 'hazards']);
+    expect(needs.essentialMissing).toEqual(['physicalWall', 'removal', 'hazards']);
     expect(needs.values.specialWall).toBe(1);
     expect(needs.values.anySweeper).toBe(1);
     expect(needs.values.anyBreaker).toBe(1);
     expect(needs.values.anySpecial).toBe(1);
-    // In Balance le importanti sono fisico e speciale (lo speciale è coperto) e la rimozione; pivot e rimozione strumenti sono minori (2026-11-03), phazer minore
-    expect(needs.importantMissing).toEqual(['anyPhysical', 'removal']);
-    expect(needs.missingRoles).toEqual(['physicalWall', 'hazards', 'physicalSweeper', 'physicalBreaker', 'physicalAttacker', 'removal']);
+    // In Balance le importanti sono fisico e speciale (lo speciale è coperto); pivot e rimozione strumenti sono minori (2026-11-03), phazer minore
+    expect(needs.importantMissing).toEqual(['anyPhysical']);
+    expect(needs.missingRoles).toEqual(['physicalWall', 'removal', 'hazards', 'physicalSweeper', 'physicalBreaker', 'physicalAttacker']);
   });
 
   it('il valore del team è il migliore dei membri; senza attaccanti manca il gruppo', () => {
@@ -294,8 +295,8 @@ describe('bisogni del team dai sotto-ruoli', () => {
     const needs = teamNeeds(team, fixtureData, [{ specialWall: 1, recovery: 0.5 }, { physicalWall: 1, recovery: 1, disruptor: 0.3 }]);
     expect(needs.values.recovery).toBe(1);
     expect(needs.values.disruptor).toBe(0.3);
-    // Due muri col Recupero: manca Sweeper o Wallbreaker e gli Hazard (essenziali nel Balance)
-    expect(needs.essentialMissing).toEqual(['sweeperOrBreaker', 'hazards']);
+    // Due muri col Recupero: mancano Sweeper o Wallbreaker, Controllo Hazard e Hazard (essenziali nel Balance)
+    expect(needs.essentialMissing).toEqual(['sweeperOrBreaker', 'removal', 'hazards']);
     expect(needs.importantMissing.slice(0, 2)).toEqual(['anyPhysical', 'anySpecial']);
     expect(needs.missingRoles.slice(0, 4)).toEqual(FAMILIES.attack);
   });
@@ -384,23 +385,24 @@ describe('interruttore del doppio conteggio', () => {
 });
 
 describe('Controllo Hazard coperto dai membri che non soffrono le trappole (2026-11-28)', () => {
-  // L'Hyper Offense di sopra senza chi toglie le trappole: Glimmora e Great Tusk senza Mortal Spin e Rapid Spin
+  // Il team di sopra, giudicato come Bulky Offense (l'Hyper Offense non chiede la voce), senza chi toglie le trappole: Glimmora e Great Tusk senza Mortal Spin e Rapid Spin
   const noRemoval = (items: Record<string, string>, abilities: Record<string, string> = {}): TeamSet[] => hyperOffense.map(m => ({
     ...m, item: items[m.species] ?? m.item, ability: abilities[m.species] ?? m.ability,
     moves: m.moves.map(x => (x === 'Mortal Spin' ? 'Sludge Wave' : x === 'Rapid Spin' ? 'Close Combat' : x)),
   }));
-  const failures = (team: TeamSet[]) => teamRolesArea(team, fixtureData, 'it').failures.map(f => f.text);
+  const needsOf = (team: TeamSet[]) => teamNeeds(team, fixtureData, undefined, 'bulkyOffense');
+  const failures = (team: TeamSet[]) => teamRolesArea(team, fixtureData, 'it', needsOf(team)).failures.map(f => f.text);
 
   it('senza controllo e con un solo membro al sicuro il malus resta', () => {
     const team = noRemoval({ 'Tapu Lele': 'Heavy-Duty Boots' });
-    expect(teamNeeds(team, fixtureData).importantMissing).toContain('removal');
+    expect(needsOf(team).essentialMissing).toContain('removal');
     expect(failures(team).some(f => f.includes('Controllo Hazard'))).toBe(true);
   });
 
   it('con due membri con Heavy-Duty Boots o Magic Guard la voce è coperta, e li mostra come chi la porta', () => {
     const team = noRemoval({ 'Tapu Lele': 'Heavy-Duty Boots' }, { 'Iron Valiant': 'Magic Guard' });
-    const needs = teamNeeds(team, fixtureData);
-    expect(needs.importantMissing).not.toContain('removal');
+    const needs = needsOf(team);
+    expect(needs.essentialMissing).not.toContain('removal');
     expect(needs.hazardProof.map(p => p.species)).toEqual(['Iron Valiant', 'Tapu Lele']);
     const area = teamRolesArea(team, fixtureData, 'it', needs);
     expect(failures(team).some(f => f.includes('Controllo Hazard'))).toBe(false);

@@ -69,8 +69,8 @@ describe('Ruoli in Ruoli e Bonus: la sottoscheda Ruoli a fasce', () => {
     expect(bandTitles(view)).toEqual(['Essenziali', 'Importanti']);
     expect(within(view).queryByRole('region', { name: 'Non contano' })).toBeNull();
     expect(within(view).queryByRole('group', { name: 'Quali ruoli mostrare' })).toBeNull();
-    // Il team incompleto si giudica come Balance: cinque essenziali (Sweeper o Wallbreaker è una voce sola dal 2026-11-13)
-    expect(rows(within(view).getByRole('region', { name: 'Essenziali' }))).toHaveLength(5);
+    // Il team incompleto si giudica come Balance: sei essenziali (Sweeper o Wallbreaker è una voce sola dal 2026-11-13, il Controllo Hazard c'è dal 2026-12-23)
+    expect(rows(within(view).getByRole('region', { name: 'Essenziali' }))).toHaveLength(6);
   });
 
   it("una vista 'roles' (link vecchio o stato salvato prima del cambio) apre Ruoli e Bonus sulla sottoscheda Ruoli", () => {

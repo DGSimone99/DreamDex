@@ -18,7 +18,7 @@ export interface HoldInput {
   hit: (field: FieldCondition[], dances: number, full: boolean, first: boolean) => number;
   /** Quanto cura la bacca, una volta, sotto metà PS. */
   berry: number;
-  /** Quante volte può usare la mossa di cura: 2, Rest 1 (poi dorme). */
+  /** Quante volte può usare la mossa di cura: 2; 1 con Rest (poi dorme) o con la Choice (resta bloccato). */
   healUses: number;
   /** Quanto cura Wish (0 senza). */
   wish?: number;

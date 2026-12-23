@@ -17,7 +17,8 @@ export const ANALYSIS_VIEWS: TabView[] = ['overview', 'coaching', 'strength', 'd
 const TAB_ICON: Record<TabView, IconName> = { overview: 'roles', coaching: 'target', strength: 'sword', defense: 'shield', speed: 'speed', meta: 'globe', bonusMalus: 'star' };
 
 /** Il nome della scheda: le aree col nome dell'area, Bonus/Malus (che tiene anche i Ruoli) col suo, "Ruoli e Bonus". */
-export const viewLabelKey = (view: TabView) => (view === 'overview' || view === 'coaching' || view === 'bonusMalus' ? `analysis.view.${view}` : `area.${view}`) as 'analysis.view.overview';
+/** `noRoles`: in doppio i Ruoli non ci sono, la scheda "Ruoli e Bonus" si chiama Bonus/Malus. */
+export const viewLabelKey = (view: TabView, noRoles = false) => (noRoles && view === 'bonusMalus' ? 'area.bonusMalus' : view === 'overview' || view === 'coaching' || view === 'bonusMalus' ? `analysis.view.${view}` : `area.${view}`) as 'analysis.view.overview';
 
 /** Un "?" che apre un riquadro di aiuto: un titolo e il contenuto. `label`: il nome del pulsante, se diverso dal titolo. */
 export function HelpButton({ title, label = title, className, children }: { title: string; label?: string; className?: string; children: ReactNode }) {
@@ -69,11 +70,13 @@ const badgeTitle = ({ serious, minor }: TabBadge, t: ReturnType<typeof useT>) =>
   minor ? t(minor === 1 ? 'analysis.minorOne' : 'analysis.minorMany', { n: minor }) : null,
 ].filter(Boolean).join(' · ');
 
-export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, scores = {}, badges = {}, noOverview = false, noMeta = false, aside = null }: { view: TabView; onView: (view: AnalysisView) => void; panelId: string; areasDisabled?: boolean; scores?: Partial<Record<TabView, number | string | null>>; badges?: Partial<Record<TabView, TabBadge>>;
+export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, scores = {}, badges = {}, noOverview = false, noMeta = false, noRoles = false, aside = null }: { view: TabView; onView: (view: AnalysisView) => void; panelId: string; areasDisabled?: boolean; scores?: Partial<Record<TabView, number | string | null>>; badges?: Partial<Record<TabView, TabBadge>>;
   /** Telefono: niente scheda Panoramica (l'Analisi si apre sul Coaching). `aside`: in fondo a destra, fuori dalle schede (il voto del team). */
   noOverview?: boolean;
   /** Senza prova di sfondamento (doppio, niente statistiche) la scheda Meta non c'è. */
-  noMeta?: boolean; aside?: ReactNode }) {
+  noMeta?: boolean;
+  /** In doppio i Ruoli non sono giudicati: la scheda è solo Bonus/Malus. */
+  noRoles?: boolean; aside?: ReactNode }) {
 
   const t = useT();
   const VIEWS = ANALYSIS_VIEWS.filter(item => !(noOverview && item === 'overview') && !(noMeta && item === 'meta'));
@@ -111,9 +114,9 @@ export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, sco
             title={badges[item] ? badgeTitle(badges[item]!, t) : undefined}
             onClick={() => { if (!(areasDisabled && item !== 'overview')) onView(item); }} onKeyDown={e => onKey(e, i)}>
             <span className="tab-icon" aria-hidden="true"><Icon name={TAB_ICON[item]} /></span>
-            <span className="tab-name">{t(viewLabelKey(item))}</span>
+            <span className="tab-name">{t(viewLabelKey(item, noRoles))}</span>
             {/* Telefono: la parola corta sotto l'icona su ogni scheda (le aree col voto accanto all'icona) */}
-            <span className="tab-short" aria-hidden="true">{t(item === 'bonusMalus' ? 'analysis.view.bonusMalusShort' : viewLabelKey(item))}</span>
+            <span className="tab-short" aria-hidden="true">{t(item === 'bonusMalus' ? (noRoles ? 'analysis.view.bonusShort' : 'analysis.view.bonusMalusShort') : viewLabelKey(item))}</span>
             {/* Il voto dell'area si vede ma non entra nel nome della scheda */}
             {/* Problemi: numero fuori dal nome della scheda, rosso con almeno un grave (a team completo) */}
             {!!badges[item] && <span className={`tab-badge${badges[item]!.serious && !badges[item]!.neutral ? '' : ' minor'}`} aria-hidden="true">{badges[item]!.n}</span>}

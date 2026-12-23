@@ -8,8 +8,11 @@ import type { EngineData } from '../engine/data';
 import type { TeamRating } from '../engine/rating';
 import { areaSnapshot } from '../engine/teamGain';
 import type { TeamSet } from '../engine/sets';
+import { signed } from '../i18n';
 import { useLang, useT } from '../i18n/react';
 import { rolesValue } from './AreaDetail';
+import { bonusMalusTotals } from './BonusMalusView';
+import { judgesRoles } from '../engine/formatRules';
 import { EeveeMoment } from './EeveeMoment';
 import { Icon } from './icons';
 import { MoreProblems, problemEntries, ProblemChip } from './ProblemPill';
@@ -168,7 +171,9 @@ export function CoachingView({ coaching, advice, members, rating, team, data, on
   const columns = [
     { key: 'offense', name: tr('area.strength'), value: rating?.areas.find(a => a.key === 'strength')?.value },
     { key: 'defense', name: tr('area.defense'), value: rating?.areas.find(a => a.key === 'defense')?.value },
-    { key: 'roles', name: tr('area.roles'), text: rating ? rolesValue(rating) : '' },
+    // In doppio i Ruoli non sono giudicati: al loro posto il netto di Bonus/Malus
+    rating && !judgesRoles(rating.needs.rules) ? { key: 'roles', name: tr('area.bonusMalus'), text: signed(bonusMalusTotals(rating).net, '±0') }
+      : { key: 'roles', name: tr('area.roles'), text: rating ? rolesValue(rating) : '' },
   ].map(c => ({ ...c, text: 'text' in c ? c.text : c.value == null ? '' : String(Math.round(c.value)) }));
   const clean = columns.filter(c => !mapped.some(p => columnOf(p.category) === c.key));
   // Le aree basse (C, D) senza problemi qui (la Velocità sempre): una riga dice il perché, "Velocità bassa: in un Balance

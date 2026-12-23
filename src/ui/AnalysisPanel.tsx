@@ -3,6 +3,7 @@ import type { TeamAnalysis } from '../engine/analysis';
 import type { CoachAdvice, Coaching, CoachProblem, ProblemCategory } from '../engine/coach';
 import type { CoachFix } from '../engine/coachFixes';
 import type { EngineData } from '../engine/data';
+import { judgesRoles, rulesOf } from '../engine/formatRules';
 import type { MoveFix } from '../engine/moveFixes';
 import type { Proposal } from '../engine/coachProposals';
 import type { TeamRating } from '../engine/rating';
@@ -170,7 +171,7 @@ export function AnalysisPanel({ team, analysis, rating, coaching, advice = null,
     <section aria-label={tr('analysis.region')} className="analysis">
       <h2>{tr('analysis.region')}</h2>
       {!(phone && !rating) && <AnalysisTabs view={tabView} onView={openView} panelId="analysis-view" areasDisabled={!rating}
-        noOverview={phone} noMeta={noMeta} aside={phone && rating ? <TabsGrade rating={rating} team={team} broken={problems.some(p => p.category === 'rules')} incomplete={team.length < 6} onOpen={area => openView(area)} /> : null} badges={problems.length ? { coaching: { n: problems.length, serious, minor: problems.length - serious, neutral: team.length < 6 } } : {}}
+        noOverview={phone} noMeta={noMeta} noRoles={!judgesRoles(rulesOf(data))} aside={phone && rating ? <TabsGrade rating={rating} team={team} broken={problems.some(p => p.category === 'rules')} incomplete={team.length < 6} onOpen={area => openView(area)} /> : null} badges={problems.length ? { coaching: { n: problems.length, serious, minor: problems.length - serious, neutral: team.length < 6 } } : {}}
         scores={Object.fromEntries((rating?.areas ?? []).map(a => [a.key, a.value]))} />}
       <div id="analysis-view" role="tabpanel" aria-labelledby={`analysis-view-${tabView}`} className="analysis-view">{body}</div>
     </section>

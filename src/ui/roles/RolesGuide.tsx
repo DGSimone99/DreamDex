@@ -28,8 +28,8 @@ export function RolesGuideSection({ archetype, typeRule }: { archetype: Archetyp
   const tile: Record<Shown, string> = { essential: `−${ESSENTIAL_POINTS}`, important: `−${IMPORTANT_POINTS}` };
 
   // Ruoli per tipo di team: le voci che contano almeno in un tipo di team, per famiglia (quelle che non contano mai non si
-  // elencano più, 2026-12-03, utente). In doppio c'è un tipo solo: una colonna, con le sole voci del doppio
-  const types = typeRule === 'oneType' ? [{ key: 'doubles' as const, short: t('archetype.doubles') }] : ARCHETYPES;
+  // elencano più, 2026-12-03, utente). In doppio la guida dei Ruoli non c'è
+  const types = ARCHETYPES;
   const counts = levelKeysFor(typeRule).filter(key => types.some(a => shownLevel(levelFor(a.key, key, typeRule)) !== 'ignored'));
   return (
     <>

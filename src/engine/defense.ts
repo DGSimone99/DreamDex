@@ -8,6 +8,7 @@ import { battleAbility, battleSpecies, getMove, toID } from './dex';
 import { DEFAULT_FORMAT } from './format';
 import { hitRules } from './formatRules';
 import { pokedexOf } from './formats';
+import { choiceLocked } from './lockedMoves';
 import { metaHoldOf } from './metaHold';
 import { softScore } from './scale';
 import type { TeamSet } from './sets';
@@ -127,8 +128,8 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldPlan[], screen
   const ability = toID(battleAbility(member)), item = toID(member.item);
   const balloon = item === 'airballoon', multiscale = FIRST_HIT_ABILITIES.has(ability);
   const berry = berryOf(item, ability);
-  // Rest una volta sola: dopo dorme
-  const healUses = member.moves.some(m => toID(m) === 'rest') ? 1 : 2;
+  // Rest una volta sola: dopo dorme. Con la Choice anche le altre: resta bloccato sulla cura e deve uscire
+  const healUses = choiceLocked(member) || member.moves.some(m => toID(m) === 'rest') ? 1 : 2;
   const wish = wishOf(member), regen = regenOf(member);
   // Il membro a PS pieni e ferito, con lo strumento e senza: pronti una volta sola per tutti i colpi
   const states = (set: Target) => ({ full: set, hurt: multiscale ? { ...set, noFirstHit: true } : set });

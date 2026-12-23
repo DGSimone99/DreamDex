@@ -161,7 +161,7 @@ function GeneralTopic({ teamType, weights, doubles, metaApart = false, table = t
         ))}
       </ul>
       {/* Col Meta a sé (rating.breakthrough) le aree sono quattro: il Meta ha la sua scheda */}
-      <p>{t(metaApart ? 'help.general.1.meta' : 'help.general.1')}</p>
+      <p>{t(doubles ? (metaApart ? 'help.general.1.meta.doubles' : 'help.general.1.doubles') : metaApart ? 'help.general.1.meta' : 'help.general.1')}</p>
       <p>{t(doubles ? 'help.general.2.doubles' : 'help.general.2')}</p>
       {/* Trick Room solo qui, in Come funziona, non nelle schede dei tipi (scelta dell'utente, confermata 2026-11-13) */}
       <p>{t('help.type.trickRoom')}</p>
@@ -246,7 +246,8 @@ function TypeTopic({ type, weights, typeRule }: { type: Archetype; weights: Area
           );
         })}
       </dl>
-      <h5>{t('area.roles')}</h5>
+      {/* In doppio i Ruoli non sono giudicati */}
+      {typeRule !== 'oneType' && <h5>{t('area.roles')}</h5>}
       {LEVELS.map(level => {
         const keys = LEVEL_KEYS.filter(key => levelFor(type, key, typeRule) === level);
         if (keys.length === 0) return null;

@@ -53,6 +53,13 @@ export const DOUBLES_RULES: FormatRules = { ...DEFAULT_RULES, typeRule: 'oneType
 /** Il formato ha un tipo di team solo (il doppio): niente riconoscimento dei tipi del singolo. */
 export const isOneType = (rules: FormatRules): boolean => rules.typeRule === 'oneType';
 
+/**
+ * Il formato giudica i Ruoli (sezione Ruoli, riga nel voto, malus)? Solo il singolo, dove ogni tipo di team chiede i suoi.
+ * In doppio no (utente, 2026-12-23): il tipo è uno solo e la lista era uguale per tutti; con due voci, che avevano il
+ * 97–100% dei team veri e il 94–98% degli altri, il voto non distingueva di più. I ruoli restano per carte, filtri e Coaching.
+ */
+export const judgesRoles = (rules: FormatRules): boolean => !isOneType(rules);
+
 const RULES: Partial<Record<FormatId, FormatRules>> = {
   ou: NATDEX_OU_RULES, ubers: UBERS_RULES, uu: UU_RULES,
   gen9ou: GEN9_RULES, gen9ubers: GEN9_UBERS_RULES, gen9uu: GEN9_UU_RULES, gen9ag: GEN9_AG_RULES,

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { TeamAnalysis } from '../engine/analysis';
 import type { Coaching, CoachAdvice } from '../engine/coach';
 import type { EngineData } from '../engine/data';
-import { metaIsSeparate } from '../engine/formatRules';
+import { judgesRoles, metaIsSeparate, rulesOf } from '../engine/formatRules';
 import { dashboardData } from '../engine/overviewDashboard';
 import { GRADES, type TeamRating } from '../engine/rating';
 import type { TeamSet } from '../engine/sets';
@@ -59,7 +59,7 @@ export function AnalysisOverview({ team, analysis, rating, coaching, advice = nu
       ['dash-summary', t('sum.title'), t('analysis.ghost.summary')],
       // Col Meta a sé la Copertura mostra solo i tipi: le minacce del meta stanno nella scheda Meta
       ['dash-coverage', t('dash.coverage'), t(metaIsSeparate(data) ? 'analysis.ghost.coverageTypes' : 'analysis.ghost.coverage')],
-      ['dash-roles', t('area.roles'), t('analysis.ghost.roles')],
+      ...(judgesRoles(rulesOf(data)) ? [['dash-roles', t('area.roles'), t('analysis.ghost.roles')] as const] : []),
       ['dash-speed', t('area.speed'), t('analysis.ghost.speed')],
     ] as const;
     return (

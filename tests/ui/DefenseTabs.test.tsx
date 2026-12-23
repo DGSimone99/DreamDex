@@ -49,7 +49,7 @@ describe('Difesa: Generale e guida', () => {
     await user.click(help);
     const dialog = screen.getByRole('dialog', { name: 'Guida: Difesa' });
     expect(dialog).toHaveTextContent('una volta per turno per tre turni');
-    expect(dialog).toHaveTextContent('una mossa come Recover si usa dopo il colpo al primo e al secondo turno (Riposo una volta sola)');
+    expect(dialog).toHaveTextContent('una mossa come Recover si usa dopo il colpo al primo e al secondo turno (una volta sola Riposo, o qualsiasi cura con uno strumento Choice)');
     expect(dialog).toHaveTextContent('contro i colpi fisici e contro quelli speciali, contati a parte: a vita piena prende 100');
     expect(dialog).toHaveTextContent('dimezzano il danno al primo turno, in tutti e tre con Light Clay');
     expect(dialog).toHaveTextContent('Team Coverage è il punteggio del team su quel tipo');

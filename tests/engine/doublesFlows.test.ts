@@ -35,11 +35,11 @@ const doublesData = { ...fixtureData, formatId: 'natdexdoubles' as const };
 const ouData = { ...fixtureData, formatId: 'ou' as const };
 
 describe('doppio: le voci dei Ruoli per formato', () => {
-  it('in doppio le nove voci, in singolo tutte le altre (nessuna del doppio)', () => {
-    expect(levelKeysFor('oneType')).toEqual(['anyAttacker', 'secondProtect', 'anyWall', 'spread', 'fakeOut', 'redirector', 'hazards', 'pivot', 'secondFirstStrike']);
+  it('in doppio le otto voci, in singolo tutte le altre (nessuna del doppio)', () => {
+    expect(levelKeysFor('oneType')).toEqual(['secondProtect', 'spread', 'fakeOut', 'support', 'redirector', 'hazards', 'pivot', 'secondFirstStrike']);
     for (const rule of ['walls', 'recoverySpeed', undefined] as const) {
       const keys = levelKeysFor(rule);
-      for (const key of ['secondProtect', 'anyWall', 'spread', 'fakeOut', 'redirector', 'secondFirstStrike'] as const) expect(keys).not.toContain(key);
+      for (const key of ['secondProtect', 'spread', 'fakeOut', 'redirector', 'secondFirstStrike'] as const) expect(keys).not.toContain(key);
       expect(keys).toContain('removal');
       expect(keys).toHaveLength(24);
     }
@@ -89,15 +89,13 @@ describe('doppio: Completa team non ragiona con le trappole del singolo', () => 
 
 describe('doppio: coach, Panoramica e riassunto', () => {
   it('il coach non parla di ruoli che in doppio non contano e non tiene fermo nessun tipo', () => {
-    // Senza Fake Out e con un solo Protect: i problemi dei ruoli nominano solo voci del doppio
+    // Senza Fake Out (dal 2026-12-23 senza malus) e con un solo Protect: in doppio nessun ruolo è un problema
     const team = full.map(set => (set.species === 'Incineroar' ? { ...set, moves: ['Flare Blitz', 'Knock Off', 'Parting Shot', 'Snarl'] }
       : set.species === 'Landorus-Therian' ? { ...set, moves: ['Earthquake', 'Rock Slide', 'Stealth Rock', 'U-turn'] } : set));
     const coaching = coachTeam(team, doubles, doublesData);
     expect(coaching.teamType).toEqual({ archetype: 'doubles', styles: [] });
     const text = coaching.problems.map(p => p.text).join(' | ');
-    expect(text).toContain('Protect (2 membri)');
-    expect(text).toContain('Fake Out');
-    for (const gone of ['Controllo Hazard', 'Recupero', 'Screen Setter', 'Sweeper', 'Wallbreaker', 'Attaccante Fisico', 'Attaccante Speciale', 'Anti-setup']) expect(text).not.toContain(gone);
+    for (const gone of ['Protect (2 membri)', 'Mossa a più bersagli', 'Fake Out', 'Controllo Hazard', 'Recupero', 'Screen Setter', 'Sweeper', 'Wallbreaker', 'Attaccante Fisico', 'Attaccante Speciale', 'Anti-setup']) expect(text).not.toContain(gone);
   });
 
   it('il riassunto dice Doppio con al massimo uno stile, anche a team incompleto', () => {
