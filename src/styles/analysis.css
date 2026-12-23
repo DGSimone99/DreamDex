@@ -222,7 +222,6 @@
 @media (prefers-reduced-motion: reduce) {
   .tabs.vertical [role='tab'][aria-selected='true'] { animation: none; }
 }
-.area-inactive { margin: 0; font-size: var(--fs-caption); color: var(--faint); }
 @media (prefers-reduced-motion: reduce) {
   .analysis-tabs [role='tab'], .tabs.vertical [role='tab'] { transition: none; }
 }
@@ -381,7 +380,6 @@
 .dash-role-tag .dash-role-name { align-self: center; padding: 0 var(--sp-4) 0 var(--sp-3); }
 .dash-role.bad .dash-role-tag { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); border-color: color-mix(in srgb, var(--bad) 70%, transparent); }
 .dash-role.bad .dash-role-tag .icon { color: var(--text); background: color-mix(in srgb, var(--bad) 55%, var(--panel)); }
-/* Minori: più tenui; mancanti tratteggiati (non sono problemi) */
 .dash-role.minor .dash-role-tag { color: var(--muted); }
 .dash-role.soft .dash-role-tag { color: var(--faint); border-style: dashed; border-color: var(--line); background: none; }
 .dash-role.soft .dash-role-tag .icon { color: var(--faint); background: none; }
@@ -427,10 +425,6 @@
 /* Mancante (essenziale o importante): riga rossa, nome in grassetto, nessun pallino */
 .dash-role-row.bad th, .dash-role-row.bad td { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 .dash-role-row.bad th, .dash-role-row.bad th .icon { font-weight: 600; color: var(--bad); }
-/* Minori: più tenui (coperti col pallino smorzato, mancanti col nome sbiadito); "is-minor" perché .analysis tr.minor colora la riga */
-.dash-role-row.is-minor th { font-weight: 400; color: var(--muted); }
-.dash-role-row.is-minor th .icon { color: var(--faint); }
-.dash-role-row.is-minor .dash-dot { width: 9px; height: 9px; box-shadow: none; background: color-mix(in srgb, var(--accent) 60%, var(--panel)); }
 .dash-role-row.soft th { color: var(--faint); }
 
 /*

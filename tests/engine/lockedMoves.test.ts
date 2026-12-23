@@ -34,7 +34,7 @@ describe('mosse di stato con Choice e Assault Vest', () => {
   });
 
   it('non danno ruoli: Clefable Vest non si cura; Corviknight Scarf con Defog toglie gli hazard', () => {
-    expect(sustainParts(withUsableMoves(vestClef)).sources).not.toContain('Soft-Boiled');
+    expect(sustainParts(withUsableMoves(vestClef)).gains.map(g => g.source)).not.toContain('Soft-Boiled');
     expect(measuredSubRoles(vestClef, [vestClef], noStats).recovery ?? 0).toBe(0);
     expect(measuredSubRoles(scarfCorv, [scarfCorv], noStats).removal ?? 0).toBeGreaterThan(0);
   });

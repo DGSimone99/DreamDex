@@ -44,9 +44,6 @@
 .help-weights-row > div { display: grid; gap: var(--sp-3); min-width: 150px; padding: var(--sp-4) var(--sp-6) var(--sp-5); background: var(--panel); border: 1px solid var(--line-soft); border-radius: 4px; }
 .help-weights-row dt { font-size: var(--fs-label); font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: var(--col-head-track); }
 .help-weights-row dd { margin: 0; font-size: var(--fs-title-s); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.help-weights-row .inactive dt { color: var(--faint); }
-.help-weights-row .inactive dd:not(.help-inactive-note) { opacity: 0.5; }
-.help-weights-row .help-inactive-note { font-size: var(--fs-caption); font-weight: 400; color: var(--muted); }
 /* Il tipo del team nella lista degli argomenti: una piccola scritta "il tuo team" in ciano, non un pallino da indovinare */
 .help-nav .help-yours-tag { margin-left: var(--sp-4); font: 600 var(--fs-label)/1 var(--ui); letter-spacing: 0.02em; color: var(--accent-ink); white-space: nowrap; }
 

@@ -102,7 +102,7 @@ describe('doppio: coach, Panoramica e riassunto', () => {
     const sun = [mk('Torkoal', 'Charcoal', 'Drought', ['Eruption', 'Earth Power', 'Protect'], 'Quiet', { hp: 252, spa: 252, spd: 4 }), mk('Venusaur', 'Life Orb', 'Chlorophyll', ['Sludge Bomb', 'Energy Ball', 'Protect'], 'Modest', special), full[0]];
     const coaching = coachTeam(sun, doubles, doublesData);
     const rating = rateTeam(sun, doublesData)!;
-    const summary = teamSummary(sun, rating, coaching, dashboardData(sun, analyzeTeam(sun, doublesData), rating, coaching.problems, doublesData, 'it'), doublesData);
+    const summary = teamSummary(sun, rating, coaching, dashboardData(sun, analyzeTeam(sun, doublesData), rating, doublesData, 'it'), doublesData);
     expect(summary.archetype).toBe('doubles');
     expect(summary.typeRule).toBe('oneType');
     expect(summary.styles).toEqual(['sun']);
@@ -117,7 +117,7 @@ describe('doppio: coach, Panoramica e riassunto', () => {
     const kinds = (data: typeof doublesData | typeof ouData, format: Format) => {
       const coaching = coachTeam(team, format, data);
       const rating = rateTeam(team, data)!;
-      return teamSummary(team, rating, coaching, dashboardData(team, analyzeTeam(team, data), rating, coaching.problems, data, 'it'), data).links.map(link => link.kind);
+      return teamSummary(team, rating, coaching, dashboardData(team, analyzeTeam(team, data), rating, data, 'it'), data).links.map(link => link.kind);
     };
     expect(kinds(doublesData, doubles)).toEqual(['pivot']);
     expect(kinds(ouData, DEFAULT_FORMAT)).toEqual(['pivot', 'wish']);

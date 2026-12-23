@@ -4,7 +4,7 @@ import { isPassive } from './roles';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
-import { rateTeam, type TeamRating } from './rating';
+import { rateTeam, type TeamRating, type AreaKey } from './rating';
 import { isQuickMeta, setQuickMeta } from './pairBreak';
 import { rolesTally } from './rolesArea';
 import type { TeamSet } from './sets';
@@ -121,7 +121,7 @@ export const extrasDelta = (before: TeamRating, after: TeamRating): number => bo
 /** Quanto cambiano i punti dei Ruoli col cambio. */
 export const rolesDelta = (before: TeamRating, after: TeamRating): number => rolesNet(after) - rolesNet(before);
 
-/** Le aree che calano col cambio, dalla più grande; le aree che non contano o senza valore non si contano. */
+/** Le aree che calano col cambio, dalla più grande. */
 export function areaDrops(before: TeamRating, after: TeamRating): { key: string; label: string; change: number }[] {
   return areaChanges(before, after).filter(a => a.change < 0).sort((a, b) => a.change - b.change);
 }
@@ -131,12 +131,11 @@ function areaGains(before: TeamRating, after: TeamRating): { label: string; chan
   return areaChanges(before, after).filter(a => a.change > 0).sort((a, b) => b.change - a.change).map(({ label, change }) => ({ label, change }));
 }
 
-/** Quanto cambia ogni area col cambio; le aree che non contano o senza valore non si contano. */
+/** Quanto cambia ogni area col cambio. */
 function areaChanges(before: TeamRating, after: TeamRating): { key: string; label: string; change: number }[] {
   return after.areas.flatMap(area => {
     const prev = before.areas.find(a => a.key === area.key);
-    if (area.value === null || prev?.value == null || area.inactive || prev.inactive) return [];
-    return [{ key: area.key, label: area.label, change: area.value - prev.value }];
+    return !prev ? [] : [{ key: area.key, label: area.label, change: area.value - prev.value }];
   });
 }
 
@@ -148,7 +147,7 @@ export function areaPointsOf(before: TeamRating, after: TeamRating): Partial<Rec
     const was = value(before, key);
     const now = value(after, key);
     if (was === null || now === null) continue;
-    points[key] = Math.round((now - was) * (after.weights[key] ?? 0) * 10) / 10;
+    points[key] = Math.round((now - was) * (after.weights[key as AreaKey] ?? 0) * 10) / 10;
   }
   // I Ruoli non sono più un'area del voto: i loro punti sono i malus delle mancanze
   points.roles = rolesDelta(before, after);

@@ -5,7 +5,7 @@ import type { SpeciesStats } from './stats';
 import { battleSpecies, dex, getSpecies, isSelectable, toID } from './dex';
 import { parseSpread, type TeamSet } from './sets';
 import { statLines } from './statCalc';
-import { DEFAULT_FORMAT, type FormatId } from './format';
+import { formatOf, type FormatId } from './format';
 import { usesMeta } from './analysis';
 import { isLegalIn, tierIn } from './formats';
 import { PARADOX } from './synergy';
@@ -119,7 +119,7 @@ export const rivalsKey = (data: EngineData): string => `${statsKey(data.stats)},
 function rivalStats(data: EngineData): [string, SpeciesStats][] {
   const byName = (record: Record<string, SpeciesStats>) => new Map(Object.entries(record).map(([name, entry]) => [getSpecies(name)?.name, entry]));
   const own = byName(data.stats!.pokemon), others = byName(data.fallbackStats ?? {});
-  const pool = dexPool({ ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' });
+  const pool = dexPool(formatOf(data.formatId));
   const build = (s: Species) => `${s.baseSpecies}|${Object.values(s.baseStats).join()}`;
   const used = pool.filter(s => own.has(s.name));
   const seen = new Set(used.map(build));
@@ -227,7 +227,7 @@ const tierPools = new Map<FormatId, Species[]>();
 export function tierSpecies(formatId: FormatId = 'ou'): Species[] {
   let pool = tierPools.get(formatId);
   if (!pool) {
-    const format = { ...DEFAULT_FORMAT, formatId };
+    const format = formatOf(formatId);
     const tiers = SPEED_TIERS[formatId] ?? ['OU'];
     pool = dex.species.all()
       .filter(s => s.exists && !s.nfe && isSelectable(s) && isLegalIn(s, format) && tiers.includes(tierIn(s, format)));

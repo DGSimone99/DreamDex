@@ -1,9 +1,10 @@
 import { ownConditions } from './coverage';
 import { FIRST_HIT_SHARE, FIRST_HIT_SHARE_RECOVERY, orbStatus, type FieldCondition } from './damage';
-import { battleAbility, battleSpecies, getMove, toID } from './dex';
+import { battleAbility, battleSpecies, getMove, isDefined, toID } from './dex';
 import { REMOVAL_MOVES } from './roles';
 import { softScore } from './scale';
 import type { TeamSet } from './sets';
+import { grounded } from './synergy';
 import { effectiveness } from './types';
 
 /** Recupero per turno delle mosse (la migliore del set). */
@@ -32,21 +33,17 @@ export function weatherRecovery(id: string, conditions: FieldCondition[]): numbe
 const RECOIL_LOSS_PER_SHARE = 0.3;
 const HALF_HP_LOSS = 0.5;
 const HALF_HP_MOVES = new Set(['steelbeam', 'mindblown', 'chloroblast']);
-function selfDamage(set: TeamSet, ability: string): number {
-  if (ability === 'magicguard') return 0;
-  const attacks = set.moves.map(getMove).filter(m => !!m && m.category !== 'Status');
-  if (!attacks.length) return 0;
-  const cost = (m: NonNullable<ReturnType<typeof getMove>>) => {
-    if (HALF_HP_MOVES.has(m.id) || m.mindBlownRecoil) return HALF_HP_LOSS;
-    if (m.recoil && ability !== 'rockhead') return RECOIL_LOSS_PER_SHARE * m.recoil[0] / m.recoil[1];
-    return 0;
-  };
-  return attacks.reduce((acc, m) => acc + cost(m!), 0) / attacks.length;
+/** Quanto costa usare la mossa a chi non ha Magic Guard. */
+function moveCost(move: NonNullable<ReturnType<typeof getMove>>, ability: string): number {
+  if (HALF_HP_MOVES.has(move.id) || move.mindBlownRecoil) return HALF_HP_LOSS;
+  return move.recoil && ability !== 'rockhead' ? RECOIL_LOSS_PER_SHARE * move.recoil[0] / move.recoil[1] : 0;
 }
-/** La mossa che costa PS al set (per la colonna delle perdite), o null. */
-function selfDamageMove(set: TeamSet, ability: string): string | null {
-  const found = set.moves.map(getMove).find(m => !!m && m.category !== 'Status' && (HALF_HP_MOVES.has(m.id) || !!m.mindBlownRecoil || (!!m.recoil && ability !== 'rockhead')));
-  return found?.name ?? null;
+/** Quanto perde in media il set coi suoi attacchi, e la prima mossa che costa (per la colonna delle perdite); null se niente. */
+function selfDamage(set: TeamSet, ability: string): { source: string; loss: number } | null {
+  if (ability === 'magicguard') return null;
+  const attacks = set.moves.map(getMove).filter(isDefined).filter(m => m.category !== 'Status');
+  const source = attacks.find(m => moveCost(m, ability) > 0)?.name;
+  return source ? { source, loss: attacks.reduce((acc, m) => acc + moveCost(m, ability), 0) / attacks.length } : null;
 }
 /** Le mosse d'attacco che assorbono (Drain Punch, Giga Drain, Horn Leech, Draining Kiss…): circa un ottavo per turno. */
 const DRAIN_RECOVERY = 0.125;
@@ -57,10 +54,7 @@ const DRAIN_RECOVERY = 0.125;
 export function attackSelfLoss(moveName: string, ability: string): number {
   const move = getMove(moveName);
   if (!move || move.category === 'Status') return 0;
-  const recoil = ability === 'magicguard' ? 0
-    : HALF_HP_MOVES.has(move.id) || move.mindBlownRecoil ? HALF_HP_LOSS
-      : move.recoil && ability !== 'rockhead' ? RECOIL_LOSS_PER_SHARE * move.recoil[0] / move.recoil[1] : 0;
-  return recoil - (move.drain ? DRAIN_RECOVERY : 0);
+  return (ability === 'magicguard' ? 0 : moveCost(move, ability)) - (move.drain ? DRAIN_RECOVERY : 0);
 }
 /** Quanto cura una mossa in un turno, col meteo acceso; 0 se non cura. */
 function moveHeal(name: string, conditions: FieldCondition[]): number {
@@ -92,15 +86,10 @@ const SUSTAIN_FULL = 0.5;
 
 /** Le cure e le perdite di un membro, per turno in quota dei PS. */
 export interface SustainParts {
-  /** Mossa, abilità e strumento che curano (la mossa migliore sola). */
-  sources: string[];
   recovery: number;
   rocks: number;
-  /** Chi toglie gli hazard nel team ("Defog (Corviknight)"): la Stealth Rock è già dimezzata. */
-  rocksHalvedBy: string | null;
-  /** Quanto toglie lo strumento (Life Orb, Flame Orb, Toxic Orb…) e quale. */
+  /** Quanto tolgono lo strumento (Life Orb, Flame Orb, Toxic Orb…), la sabbia e il contraccolpo. */
   itemLoss: number;
-  itemLossFrom: string | null;
   /** Fonte per fonte (solo da mostrare): quanto cura ognuna e quanto toglie ognuna delle perdite che non sono Stealth Rock. */
   gains: { source: string; heal: number }[];
   losses: { source: string; loss: number }[];
@@ -132,13 +121,10 @@ export function sustainParts(set: TeamSet, remover: string | null = null, condit
   const types: string[] = battleSpecies(set)?.types ?? [];
   // Black Sludge cura solo i Pokémon Veleno: agli altri toglie PS
   const itemHeal = item === 'blacksludge' && !types.includes('Poison') ? 0 : RECOVERY_ITEMS[item] ?? 0;
-  const sources = [best, abilityHeal ? battleAbility(set) : null, itemHeal ? set.item : null]
-    .filter((x): x is string => !!x);
   const gross = (best ? moveHeal(best, conditions) : 0) + abilityHeal + itemHeal;
   const magicGuard = ability === 'magicguard';
   const fullRocks = item === 'heavydutyboots' || magicGuard ? 0 : STEALTH_ROCK * effectiveness('Rock', types as never);
-  const rocksHalvedBy = fullRocks > 0 ? remover : null;
-  const rocks = rocksHalvedBy ? fullRocks * ROCKS_WITH_REMOVAL : fullRocks;
+  const rocks = remover ? fullRocks * ROCKS_WITH_REMOVAL : fullRocks;
   // Sheer Force toglie il contraccolpo di Life Orb alle mosse con effetti secondari: la perdita è per la quota degli
   // attacchi senza effetti (con tutti gli attacchi coperti, nessuna perdita)
   const attacksList = set.moves.map(getMove).filter(m => !!m && m.category !== 'Status');
@@ -154,8 +140,7 @@ export function sustainParts(set: TeamSet, remover: string | null = null, condit
     : (ITEM_LOSSES[item] ?? 0) * (status === 'brn' && ability === 'heatproof' ? 0.5 : 1) * (item === 'lifeorb' ? sheerShare : 1);
   // Il campo del team: Grassy Terrain cura chi tocca terra di 1/16, la sabbia toglie 1/16 a chi non è Roccia, Terra o
   // Acciaio (né ha un'abilità o gli Occhialini che la evitano)
-  const grounded = !types.includes('Flying') && ability !== 'levitate' && item !== 'airballoon';
-  const fieldHeal = conditions.includes('grassyterrain') && grounded ? FIELD_TICK : 0;
+  const fieldHeal = conditions.includes('grassyterrain') && grounded(set) ? FIELD_TICK : 0;
   const sandProof = ['Rock', 'Ground', 'Steel'].some(t => types.includes(t)) || SAND_PROOF.has(ability) || item === 'safetygoggles';
   const fieldLoss = conditions.includes('sand') && !sandProof && !magicGuard ? FIELD_TICK : 0;
   // Contraccolpo e mosse che tolgono metà dei PS (nella stessa colonna degli strumenti)
@@ -164,12 +149,9 @@ export function sustainParts(set: TeamSet, remover: string | null = null, condit
     itemHeal ? { source: set.item, heal: itemHeal } : null, fieldHeal ? { source: 'Grassy Terrain', heal: fieldHeal } : null]
     .filter((x): x is { source: string; heal: number } => !!x);
   const losses = [itemLoss ? { source: set.item, loss: itemLoss } : null, fieldLoss ? { source: 'Sandstorm', loss: fieldLoss } : null,
-    moveLoss ? { source: selfDamageMove(set, ability) ?? '', loss: moveLoss } : null].filter((x): x is { source: string; loss: number } => !!x);
+    moveLoss].filter((x): x is { source: string; loss: number } => !!x);
   return {
-    gains, losses,
-    sources: fieldHeal ? [...sources, 'Grassy Terrain'] : sources, recovery: gross + fieldHeal, rocks, rocksHalvedBy,
-    itemLoss: itemLoss + fieldLoss + moveLoss,
-    itemLossFrom: [itemLoss ? set.item : null, fieldLoss ? 'Sandstorm' : null, moveLoss ? selfDamageMove(set, ability) : null].filter(Boolean).join(' + ') || null,
+    gains, losses, recovery: gross + fieldHeal, rocks, itemLoss: itemLoss + fieldLoss + (moveLoss?.loss ?? 0),
   };
 }
 

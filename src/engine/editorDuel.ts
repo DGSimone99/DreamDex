@@ -3,6 +3,7 @@ import { battleAbility, getMove, toID } from './dex';
 import { AVOID_MOVES } from './generatedSet';
 import { hitsToKO } from './duel';
 import type { TeamSet } from './sets';
+import { isWeather } from './synergy';
 import type { StatID } from '@pkmn/dex';
 import { paradoxSpeedBoost, speedStat } from './speed';
 import { PARADOX_SPEED, WEATHER_SPEED } from './speedArea';
@@ -17,7 +18,6 @@ import { teamFieldCombos, teamFieldSources } from './partner';
  */
 const OPTIONS = { incoming: true, firstHitShare: 1 } as const;
 
-const WEATHERS: FieldCondition[] = ['sun', 'rain', 'sand', 'snow'];
 /**
  * Il campo della Sfida: il meteo e il terreno che portano le abilità in campo (Charizard Mega Y col sole, Rillaboom col
  * Grassy Terrain). Conta prima quello di chi attacca; se non ne porta, quello di chi difende (tra i due resta l'ultimo).
@@ -25,9 +25,9 @@ const WEATHERS: FieldCondition[] = ['sun', 'rain', 'sand', 'snow'];
 export function duelField(attacker: TeamSet, defender: TeamSet): FieldCondition[] {
   const a = ownConditions(attacker);
   const d = ownConditions(defender);
-  const pick = (isWeather: boolean) => {
-    const own = a.filter(c => WEATHERS.includes(c) === isWeather);
-    return own.length ? own : d.filter(c => WEATHERS.includes(c) === isWeather);
+  const pick = (weather: boolean) => {
+    const own = a.filter(c => isWeather(c) === weather);
+    return own.length ? own : d.filter(c => isWeather(c) === weather);
   };
   return [...pick(true), ...pick(false)];
 }
@@ -315,7 +315,6 @@ export function mergeEffects(effects: BuffEffect[]): BuffEffect {
 export function buffedHit(attacker: TeamSet, defender: TeamSet, effect: BuffEffect): DuelHit | null {
   // Il campo della Sfida, con quello che portano i potenziamenti accesi al posto suo (un meteo ne sostituisce un altro)
   const added = effect.conditions ?? [];
-  const isWeather = (c: FieldCondition) => WEATHERS.includes(c);
   const base = duelField(attacker, defender).filter(c => !added.some(x => isWeather(x) === isWeather(c)));
   const conditions = [...new Set([...base, ...added])];
   return toDuelHit(bestHit(attacker, defender, { ...OPTIONS, conditions, boosts: effect.boosts }));

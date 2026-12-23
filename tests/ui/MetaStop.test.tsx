@@ -73,7 +73,7 @@ describe('Matchup: "Chi la ferma?" (2026-12-04)', () => {
     const team = [tusk, gholdengo];
     const rating = rateTeam(team, fixtureData, 'it')!;
     const hard = rating.breakthrough!.rows.filter(r => r.score < 70).sort((a, b) => a.score - b.score)[0];
-    const advice: CoachAdvice = { fixes: [], moves: [], steps: [], threats: { [hard.species]: { species: hard.species, from: hard.score, fixes: [], best: null } } };
+    const advice: CoachAdvice = { fixes: [], moves: [], threats: { [hard.species]: { species: hard.species, from: hard.score, fixes: [], best: null } } };
     function Shell() {
       const [view, setView] = useState<AnalysisView>('meta');
       return <AnalysisPanel team={team} analysis={analyzeTeam(team, fixtureData)} rating={rating} data={fixtureData} view={view} onView={setView} advice={advice}
@@ -98,7 +98,7 @@ describe('Matchup: "Chi la ferma?" (2026-12-04)', () => {
       const [team, setTeam] = useState<TeamSet[]>(start);
       change = setTeam;
       const rating = useMemo(() => rateTeam(team, fixtureData, 'it')!, [team]);
-      const advice: CoachAdvice = { fixes: [], moves: [], steps: [],
+      const advice: CoachAdvice = { fixes: [], moves: [],
         threats: withThreat ? { [hard.species]: { species: hard.species, from: hard.score, fixes: [{ proposal: { kind: 'fix', fix }, score: 80, also: [] }], best: null } } : {} };
       return <AnalysisPanel team={team} analysis={analyzeTeam(team, fixtureData)} rating={rating} data={fixtureData} view={view} onView={setView} advice={advice}
         coaching={coachTeam(team, DEFAULT_FORMAT, fixtureData)} onApplyFix={f => setTeam(withCandidate(team, f.set, f.index))}
@@ -125,7 +125,7 @@ describe('Matchup: "Chi la ferma?" (2026-12-04)', () => {
     it('Applica dal Coaching di sempre resta nel Coaching', async () => {
       const user = userEvent.setup();
       renderIt(<AnalysisPanel team={start} analysis={analyzeTeam(start, fixtureData)} rating={startRating} data={fixtureData} view="coaching" onView={vi.fn()}
-        advice={{ fixes: [{ ...fix, solves: ['defense:Fire'] }], moves: [], steps: [], threats: {} }}
+        advice={{ fixes: [{ ...fix, solves: ['defense:Fire'] }], moves: [], threats: {} }}
         coaching={{ verdict: 'x', teamType: null, strengths: [], problems: [{ severity: 'serious', category: 'defense', text: 'Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'] }] }}
         onApplyFix={vi.fn()} />);
       await user.click(screen.getByRole('button', { name: /^Applica/ }));

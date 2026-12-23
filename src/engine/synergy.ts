@@ -350,7 +350,8 @@ export function weatherMitigations(team: TeamSet[]): WeatherMitigation[] {
   })).filter(isDefined);
 }
 
-const WEATHERS: Condition[] = ['sun', 'rain', 'sand', 'snow'];
+export const WEATHERS: Condition[] = ['sun', 'rain', 'sand', 'snow'];
+export const isWeather = (c: Condition): boolean => WEATHERS.includes(c);
 const TERRAINS: Condition[] = ['electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain'];
 
 interface ConditionConflict {

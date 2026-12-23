@@ -505,7 +505,7 @@ export function BonusMalusView({ rating, lang, t, onCatalogue }: { rating: TeamR
   const head = useId();
   const othersHead = useId();
   const list = useRef<HTMLUListElement>(null);
-  const key = `${lang}|${rows.map(r => `${r.key}:${r.points}:${r.details.join('|')}`).join(',')}|${rating.cores?.length ?? 0}|${rating.coreDefense?.members.join('/') ?? ''}|${rating.coreOffense?.members.join('/') ?? ''}|${rating.coreSynergy?.members.join('/') ?? ''}|${rating.coreControl?.members.join('/') ?? ''}`;
+  const key = `${lang}|${rows.map(r => `${r.key}:${r.points}:${r.details.join('|')}`).join(',')}|${rating.coreDefense?.members.join('/') ?? ''}|${rating.coreOffense?.members.join('/') ?? ''}|${rating.coreSynergy?.members.join('/') ?? ''}|${rating.coreControl?.members.join('/') ?? ''}`;
   // Quante medaglie stanno: se non tutte, una casella va a "+N altre" (la conta useFitCount, togliendone una alla volta)
   const fit = useFitCount(list, rows.length, key);
   const shown = fit < rows.length ? rows.slice(0, Math.max(0, fit)) : rows;

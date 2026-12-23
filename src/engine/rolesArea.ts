@@ -34,8 +34,8 @@ export function rolesTally(roles: TeamRoles) {
   return { covered: counted.length - missing, total: counted.length, missing, missingEssential, missingImportant, points };
 }
 
-/** I punti col segno (− tipografico), vuoto se 0: la coda del conteggio ("6/8 −6"). */
-export const rolesPointsLabel = (points: number): string => (points > 0 ? `+${points}` : points < 0 ? `−${-points}` : '');
+/** I punti (solo malus) col − tipografico, vuoto se 0: la coda del conteggio ("6/8 −6"). */
+export const rolesPointsLabel = (points: number): string => (points < 0 ? `−${-points}` : '');
 
 /** Il conteggio in testo: "6/8 −6", "8/8". */
 export const rolesValue = (roles: TeamRoles): string => {

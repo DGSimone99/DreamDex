@@ -26,7 +26,7 @@ const stall: TeamSet[] = [
 describe('team stall', () => {
   it('riconosciuto: ruoli giudicati come stall (niente sweeper né velocità richiesti)', () => {
     const rating = rateTeam(stall, fixtureData)!;
-    expect(rating.archetype).toBe('stall');
+    expect(rating.teamType).toBe('stall');
     // da stall: muri, Recupero, Cleric, Anti-setup e Hazard essenziali ci sono, gli attaccanti non sono richiesti (solo minori);
     // il Danno nel Tempo lo coprono insieme i due Toxic e Scald (2026-11-20: si somma); il Controllo Hazard (importante)
     // c'è; il Disruptor è minore
@@ -40,18 +40,16 @@ describe('team stall', () => {
     // Ruoli: una lista delle voci da stall; nessun essenziale manca, quindi nessun malus essenziale (rolesArea.ts)
     expect(rating.roles.total).toBe(LEVEL_KEYS.filter(k => needs.levels[k] !== 'ignored').length);
     expect(rating.roles.failures.filter(f => f.catalog === 'essentialRole')).toEqual([]);
-    expect(rating.areas.some(a => a.key === 'roles')).toBe(false);
-    // Nello stall la Velocità conta poco (10%) ma conta: nessuna area è inattiva
+    expect(rating.areas.map(a => a.key)).not.toContain('roles');
+    // Nello stall la Velocità conta poco (10%) ma conta
     const speed = rating.areas.find(a => a.key === 'speed')!;
-    expect(speed.inactive).toBeUndefined();
     expect(typeof speed.value).toBe('number');
     expect(rating.weights.speed!).toBeCloseTo(ARCHETYPE_WEIGHTS.stall.speed / 100);
-    expect(rating.areas.every(a => !a.inactive)).toBe(true);
   });
 
   it('un team normale non è stall e non cambia', () => {
     const rating = rateTeam([tusk, gholdengo], fixtureData)!;
-    expect(rating.archetype).toBeNull();
+    expect(rating.teamType).not.toBe('stall');
   });
 });
 
@@ -67,7 +65,7 @@ const ubersStall: TeamSet[] = [
 
 describe('stall con muri dalle statistiche offensive', () => {
   it('riconosciuto: chi è un muro o ha un solo attacco non conta come attaccante', () => {
-    expect(rateTeam(ubersStall, fixtureData)!.archetype).toBe('stall');
+    expect(rateTeam(ubersStall, fixtureData)!.teamType).toBe('stall');
   });
 });
 
@@ -122,18 +120,18 @@ describe('membro passivo e riconoscimento dello stall', () => {
   });
 
   it('lo stall con Mega Sableye è riconosciuto', () => {
-    expect(rateTeam(sableyeStall, fixtureData)!.archetype).toBe('stall');
+    expect(rateTeam(sableyeStall, fixtureData)!.teamType).toBe('stall');
   });
 
   it('muri con due sweeper in setup non sono stall', () => {
-    expect(rateTeam(setupBalance, fixtureData)!.archetype).toBeNull();
+    expect(rateTeam(setupBalance, fixtureData)!.teamType).not.toBe('stall');
   });
 });
 
 describe('voto dello stall', () => {
   // Le aree coi pesi effettivi del voto (la difesa divisa tra Coverage difensiva e Robustezza); il Meta non pesa
   const weighted = (rating: NonNullable<ReturnType<typeof rateTeam>>) =>
-    Math.round(rating.areas.filter(a => !a.inactive).reduce((acc, a) => acc + rating.weights[a.key]! * a.value!, 0));
+    Math.round(rating.areas.reduce((acc, a) => acc + rating.weights[a.key]! * a.value, 0));
   it('anche nello stall l\'Offesa è la media dei membri, ma pesa poco', () => {
     const rating = rateTeam(stall, fixtureData)!;
     // L'Offesa è quella del danno vero (offense.ts), anche per uno stall
@@ -146,9 +144,7 @@ describe('voto dello stall', () => {
     const rating = rateTeam(stall, fixtureData)!;
     expect(Math.abs(rating.base - weighted(rating))).toBeLessThanOrEqual(1);
     expect(rating.weights.defense!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.stall).defense / 100);
-    expect(rating.areas.find(a => a.key === 'speed')!.inactive).toBeUndefined();
     expect(rating.weights.speed!).toBeCloseTo(ARCHETYPE_WEIGHTS.stall.speed / 100);
-    // Il voto non cambia: la base usa solo le aree attive
     expect(rating.overall).toBe(Math.min(100, Math.max(0, rating.base - rating.penalty.total + rating.bonus.total)));
   });
 

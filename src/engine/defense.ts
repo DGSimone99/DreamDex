@@ -5,7 +5,7 @@ import { PINCH_HEAL_BERRIES, RESIST_BERRIES } from './clashRules';
 import { holdPlay, type HoldInput } from './defensePlan';
 import { depthOf, mean } from './depth';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
-import { DEFAULT_FORMAT } from './format';
+import { formatOf } from './format';
 import { hitRules } from './formatRules';
 import { pokedexOf } from './formats';
 import { choiceLocked } from './lockedMoves';
@@ -58,7 +58,7 @@ const dummies = new Map<string, Target>();
  * nessuno strumento né abilità che conti, del tipo del colpo (STAB per tutti allo stesso modo).
  */
 export function dummyAttacker(data: EngineData, side: 'atk' | 'spa', type: string): Target {
-  const format = { ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' };
+  const format = formatOf(data.formatId);
   const key = `${pokedexOf(format)}|${side}|${type}`;
   let dummy = dummies.get(key);
   if (dummy) return dummy;

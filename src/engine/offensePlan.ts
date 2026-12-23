@@ -1,5 +1,6 @@
 import { TURNS, type FieldPlan } from './teamField';
-import { instantCharge, type FieldCondition, type HitOptions, type Target } from './damage';
+import { clampStage } from './clashRules';
+import { FIRST_TURN, instantCharge, isProtean, type FieldCondition, type HitOptions, type Target } from './damage';
 import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
 
@@ -40,8 +41,6 @@ export const afterSwitch = (x: number): number => capped(x) / (1 + capped(x));
 
 /** Le trappole (Infestation, Magma Storm, Whirlpool…): oltre al colpo un ottavo dei PS a fine turno, un sesto con Binding Band. */
 const isTrap = (id: string): boolean => dex.moves.get(id).volatileStatus === 'partiallytrapped';
-/** Mosse che funzionano solo al primo turno in campo. */
-const FIRST_TURN_MOVES = new Set(['fakeout', 'firstimpression']);
 /** Mosse che dipendono dallo strumento del bersaglio (Knock Off lo toglie, Poltergeist fallisce senza). */
 const ITEM_MOVES = new Set(['knockoff', 'poltergeist']);
 /** Mosse che funzionano una volta: chi le usa perde il tipo. */
@@ -60,7 +59,7 @@ const leavesField = (move: { selfdestruct?: unknown; selfSwitch?: unknown }): bo
 function isSpecial(m: string): boolean {
   const move = getMove(m);
   return !!move && (!!move.flags.charge || !!move.flags.recharge || leavesField(move) || isTrap(move.id) || move.id === 'saltcure'
-    || FIRST_TURN_MOVES.has(move.id) || ITEM_MOVES.has(move.id) || ONCE_MOVES.has(move.id) || DELAYED_MOVES.has(move.id));
+    || FIRST_TURN.has(move.id) || ITEM_MOVES.has(move.id) || ONCE_MOVES.has(move.id) || DELAYED_MOVES.has(move.id));
 }
 
 /**
@@ -82,8 +81,7 @@ export function selfStatChange(set: TeamSet, name: string): { atk: number; spa: 
 
 function addBoosts(a: Boosts, b: { atk?: number; spa?: number } | null | undefined): Boosts {
   if (!b) return a;
-  const clamp = (x: number) => Math.max(-6, Math.min(6, x));
-  return { ...a, atk: clamp((a?.atk ?? 0) + (b.atk ?? 0)), spa: clamp((a?.spa ?? 0) + (b.spa ?? 0)) };
+  return { ...a, atk: clampStage((a?.atk ?? 0) + (b.atk ?? 0)), spa: clampStage((a?.spa ?? 0) + (b.spa ?? 0)) };
 }
 
 /** Danno a fine turno: quanto toglie la `n`-esima volta; due dello stesso `kind` non si sommano. */
@@ -186,7 +184,7 @@ export function planPlays(input: PlanInput): Plays[] {
   const attacks = attacksOf(set);
   const wearMoves = set.moves.filter(m => WEAR_STATUS.has(toID(m)));
   const changes = new Map(attacks.map(m => [m, selfStatChange(set, m)] as const));
-  const protean = ['protean', 'libero'].includes(toID(battleAbility(set)));
+  const protean = isProtean(set);
   // Senza niente da giocare turno per turno è il colpo migliore ripetuto: stesso credito, molti meno conti
   const simple = !input.teamField && !wearMoves.length && !attacks.some(m => changes.get(m) || isSpecial(m)) && !(protean && attacks.length > 1)
     && !targets.some((_, i) => attacks.some(m => hit(m, i, { field: own }).acc < 1));
@@ -245,7 +243,7 @@ export function planPlays(input: PlanInput): Plays[] {
         const after: Partial<State> = { pending: null, herb: st.herb && !charges, boosts: charged };
         const { d: full, acc } = hit(m, i, { boosts: charged, tera: mode === 'tera', noItem: st.itemGone, field: now });
         if (DELAYED_MOVES.has(move.id)) return st.active.some(a => a.kind === 'future') ? null : end(0, {}, { at: n => (n === 3 ? full : 0), kind: 'future' });
-        const fails = (FIRST_TURN_MOVES.has(move.id) && turn > 1) || (move.id === 'poltergeist' && st.itemGone) || st.used.includes(move.id);
+        const fails = (FIRST_TURN.has(move.id) && turn > 1) || (move.id === 'poltergeist' && st.itemGone) || st.used.includes(move.id);
         let d = fails ? 0 : full;
         // Protean, Libero: il tipo cambia alla prima mossa; dopo, una mossa d'altro tipo non ha più lo STAB
         if (protean && mode !== 'tera' && st.ptype && move.type !== st.ptype) d /= 1.5;

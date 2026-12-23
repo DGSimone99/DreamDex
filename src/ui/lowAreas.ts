@@ -16,13 +16,13 @@ export const weighsLittle = (rating: TeamRating, key: LowKey): boolean => {
   return (rating.weights[key] ?? 0) < 1 / counted - 1e-6;
 };
 
-/** Le aree basse (C, D) del voto a team completo, nell'ordine del voto; le aree che non contano (peso 0) no. */
+/** Le aree basse (C, D) del voto a team completo, nell'ordine del voto. */
 export function lowAreas(rating: TeamRating | null, members: number): LowArea[] {
   if (!rating || members < 6) return [];
   const out: LowArea[] = [];
   for (const area of rating.areas) {
-    if ((area.key !== 'strength' && area.key !== 'defense' && area.key !== 'speed') || area.value === null || area.inactive) continue;
-    const grade = GRADES.find(g => area.value! >= g.min)?.grade;
+    if ((area.key !== 'strength' && area.key !== 'defense' && area.key !== 'speed')) continue;
+    const grade = GRADES.find(g => area.value >= g.min)?.grade;
     if (grade === 'C' || grade === 'D') out.push({ key: area.key, label: area.label, grade, light: weighsLittle(rating, area.key) });
   }
   return out;

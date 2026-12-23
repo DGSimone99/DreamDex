@@ -1,15 +1,15 @@
 import type { EngineData } from './data';
 import { battleAbility, battleSpecies, dex, getMove, movePriority, toID } from './dex';
-import { hitRules } from './formatRules';
+import { isOneType, rulesOf } from './formatRules';
 import type { TeamSet } from './sets';
 import { paradoxSpeedBoost, type SpeedRival } from './speed';
-import { TERRAIN_SOURCES, WEATHER_SOURCES } from './types';
+import { TURNS, turnsUp } from './teamField';
+import { fieldExtender, TERRAIN_SOURCES, WEATHER_SOURCES } from './types';
 
 /**
  * Velocità in tre turni (2026-12-21, regole dell'utente): la velocità del membro in ognuno dei primi tre turni, per ogni
  * modo in cui può arrivarci. Niente quote: una condizione conta nei turni in cui c'è davvero.
  */
-export const SPEED_TURNS = 3;
 
 /** Le condizioni che fanno muovere prima (la priorità d'attacco e la paralisi non ci sono più: le gioca il Meta). */
 export type SpeedCondition = 'setup' | 'weather' | 'booster' | 'unburden' | 'web' | 'trickroom' | 'tailwind';
@@ -49,17 +49,17 @@ export const WEATHER_SPEED: Record<string, { weather?: string; terrain?: string 
 /** Protosynthesis e Quark Drive: Velocità ×1,5 quando è la statistica più alta. */
 export const PARADOX_SPEED = 1.5;
 
-/** Le rocce che allungano meteo e terreni (8 turni invece di 5). */
-const ROCK: Record<string, string> = { sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock', electric: 'terrainextender', grassy: 'terrainextender', misty: 'terrainextender', psychic: 'terrainextender' };
 /** I semi che si consumano entrando, col campo che li fa scattare. */
 const SEED_TERRAIN: Record<string, string> = { electricseed: 'electric', grassyseed: 'grassy', mistyseed: 'misty', psychicseed: 'psychic' };
 const LAST_ITEMS = new Set(['laggingtail', 'fullincense']);
 /** Sticky Web non rallenta chi ne è immune (vedi isWebImmune). */
-const WEB_SLOW = 2 / 3;
+export const webFactor = (rival: SpeedRival): number => (rival.webImmune ? 1 : 2 / 3);
 
 const name = (set: TeamSet) => battleSpecies(set)?.name ?? set.species;
 const moveIds = (set: TeamSet) => set.moves.map(toID);
 const has = (set: TeamSet, id: string) => moveIds(set).includes(id);
+/** I membri che hanno la mossa, per nome di battaglia. */
+export const holderNames = (team: TeamSet[], id: string): string[] => team.filter(m => has(m, id)).map(name);
 /** Una mossa di stato che parte prima (Prankster; Gale Wings per le mosse Volante). */
 const fastStatus = (set: TeamSet, id: string) => {
   const move = getMove(id);
@@ -73,22 +73,19 @@ interface FieldTurns { field: string; on: boolean[]; ownMove: boolean; source: s
 /** I meteo e i terreni che il team può dare al membro, turno per turno (regole dell'utente 2026-12-21). */
 function fieldOptions(set: TeamSet, team: TeamSet[], doubles: boolean): FieldTurns[] {
   const out: FieldTurns[] = [];
-  const all = (on: boolean) => Array<boolean>(SPEED_TURNS).fill(on);
   const fieldOf = (id: string) => WEATHER_SOURCES[id] ?? TERRAIN_SOURCES[id] ?? null;
   const ability = toID(battleAbility(set));
-  if (fieldOf(ability)) out.push({ field: fieldOf(ability)!, on: all(true), ownMove: false, source: battleAbility(set) });
-  for (const id of moveIds(set)) if (fieldOf(id)) out.push({ field: fieldOf(id)!, on: [false, true, true], ownMove: true, source: getMove(id)?.name ?? id });
+  if (fieldOf(ability)) out.push({ field: fieldOf(ability)!, on: turnsUp(true, 0), ownMove: false, source: battleAbility(set) });
+  for (const id of moveIds(set)) if (fieldOf(id)) out.push({ field: fieldOf(id)!, on: turnsUp(true, 1), ownMove: true, source: getMove(id)?.name ?? id });
   for (const mate of team) {
     if (mate === set) continue;
-    const rock = (field: string) => toID(mate.item) === ROCK[field];
+    const long = (field: string) => toID(mate.item) === fieldExtender(field);
     const mateAbility = toID(battleAbility(mate));
     const byAbility = fieldOf(mateAbility);
-    if (byAbility) out.push({ field: byAbility, on: doubles || rock(byAbility) ? all(true) : [true, false, false], ownMove: false, source: battleAbility(mate) });
+    if (byAbility) out.push({ field: byAbility, on: turnsUp(doubles, 0, long(byAbility)), ownMove: false, source: battleAbility(mate) });
     for (const id of moveIds(mate)) {
       const field = fieldOf(id);
-      if (!field) continue;
-      const on = doubles ? (fastStatus(mate, id) ? all(true) : [false, true, true]) : rock(field) ? all(true) : [true, false, false];
-      out.push({ field, on, ownMove: false, source: getMove(id)?.name ?? id });
+      if (field) out.push({ field, on: turnsUp(doubles, fastStatus(mate, id) ? 0 : 1, long(field)), ownMove: false, source: getMove(id)?.name ?? id });
     }
   }
   return out;
@@ -136,11 +133,11 @@ export function speedDance(set: TeamSet): { stages: 1 | 2; source: string } | nu
  * controllo del team (Tailwind, Trick Room, Sticky Web) sopra ognuno dei suoi. Il voto prende il migliore.
  */
 export function speedScenarios(set: TeamSet, team: TeamSet[], data: EngineData): { own: SpeedScenario[]; control: SpeedScenario[] } {
-  const doubles = !!hitRules(data).doubles;
+  const doubles = isOneType(rulesOf(data));
   const ability = toID(battleAbility(set));
   const item = toID(set.item);
   const fields = fieldOptions(set, team, doubles);
-  const ones = () => Array<number>(SPEED_TURNS).fill(1);
+  const ones = () => Array<number>(TURNS).fill(1);
 
   // Ciò che il membro ha sempre: Speed Boost, Booster, meteo/campo che non costa un turno, Unburden col seme, Iron Ball, Slow Start
   const stages = ones().map((_, t) => (ability === 'speedboost' ? t : 0));
@@ -174,7 +171,7 @@ export function speedScenarios(set: TeamSet, team: TeamSet[], data: EngineData):
       if (added > 0) gains.push([condition, source, added]);
     };
     if (ability === 'speedboost') gains.push(['setup', battleAbility(set), 1]);
-    if (choice === 'dance' || (choice === 'unburden' && unburden?.viaSetup)) { if (!dance) return null; for (let t = 1; t < SPEED_TURNS; t++) st[t] += dance.stages; }
+    if (choice === 'dance' || (choice === 'unburden' && unburden?.viaSetup)) { if (!dance) return null; for (let t = 1; t < TURNS; t++) st[t] += dance.stages; }
     st.forEach((s, t) => (factor[t] *= (2 + Math.min(6, s)) / 2));
     if (choice === 'dance') gains.push(['setup', dance!.source, 1]);
     const withOwn = choice === 'ownField';
@@ -216,28 +213,28 @@ export function speedScenarios(set: TeamSet, team: TeamSet[], data: EngineData):
   // Il controllo del team sopra ogni modo del membro: Tailwind, Trick Room, Sticky Web (anche insieme a uno dei primi due)
   const holders = (id: string) => team.filter(m => has(m, id));
   const control: SpeedScenario[] = [];
-  const webBy = holders('stickyweb');
-  const web = webBy.length ? (r: SpeedRival) => (r.webImmune ? 1 : WEB_SLOW) : undefined;
+  const webBy = holderNames(team, 'stickyweb');
+  const web = webBy.length ? webFactor : undefined;
   const label = (id: string) => getMove(id)?.name ?? id;
   for (const o of ownList) {
     const variants: SpeedScenario[] = [];
     for (const mate of holders('tailwind')) {
       const self = mate === set;
       if (self && o.busy) continue;
-      const on = self ? [false, true, true] : doubles ? (fastStatus(mate, 'tailwind') ? [true, true, true] : [false, true, true]) : [true, false, false];
-      variants.push({ condition: 'tailwind', source: label('tailwind'), by: holders('tailwind').map(name), turns: o.turns.map((t, i) => ({ ...t, factor: t.factor * (on[i] ? 2 : 1) })) });
+      const on = turnsUp(self || doubles, !self && fastStatus(mate, 'tailwind') ? 0 : 1);
+      variants.push({ condition: 'tailwind', source: label('tailwind'), by: holderNames(team, 'tailwind'), turns: o.turns.map((t, i) => ({ ...t, factor: t.factor * (on[i] ? 2 : 1) })) });
     }
     for (const mate of holders('trickroom')) {
       const self = mate === set;
       if (self && o.busy) continue;
-      const room = self || doubles ? [false, true, true] : [true, false, false];
-      variants.push({ condition: 'trickroom', source: label('trickroom'), by: holders('trickroom').map(name), turns: o.turns.map((t, i) => ({ ...t, room: room[i], last: t.last || (self && i === 0) })) });
+      const room = turnsUp(self || doubles, 1);
+      variants.push({ condition: 'trickroom', source: label('trickroom'), by: holderNames(team, 'trickroom'), turns: o.turns.map((t, i) => ({ ...t, room: room[i], last: t.last || (self && i === 0) })) });
     }
     for (const v of variants) {
       control.push(v);
       if (web) control.push({ ...v, rivalFactor: web });
     }
-    if (web) control.push({ ...o, condition: 'web', source: label('stickyweb'), by: webBy.map(name), rivalFactor: web });
+    if (web) control.push({ ...o, condition: 'web', source: label('stickyweb'), by: webBy, rivalFactor: web });
   }
   return { own: ownList.map(({ busy: _, ...s }) => s), control };
 }

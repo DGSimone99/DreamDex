@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memberPower, teamPower } from '../../src/engine/power';
+import { memberPower } from '../../src/engine/power';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 
 const set = (species: string, item = ''): TeamSet => ({ ...emptySet(species), item });
@@ -36,25 +36,6 @@ describe('forza dalle statistiche base', () => {
   it('Pokémon sconosciuto: nessun valore', () => {
     expect(memberPower(set('Fakemon-Xyz'))).toBeNull();
   });
-
-  it('forza del team = media dei membri conosciuti', () => {
-    const team = [set('Great Tusk'), set('Blissey'), set('Fakemon-Xyz')];
-    const result = teamPower(team);
-    const known = result.members.map(m => m.power);
-    expect(result.members.map(m => m.species)).toEqual(['Great Tusk', 'Blissey']);
-    expect(result.value).toBe(Math.round((known[0] + known[1]) / 2));
-    expect(teamPower([set('Fakemon-Xyz')]).value).toBeNull();
-  });
-});
-
-describe('forza con membri passivi (stall)', () => {
-  it('per i passivi conta solo la robustezza', () => {
-    const team = [set('Blissey'), set('Great Tusk')];
-    const blissey = memberPower(team[0])!;
-    const tusk = memberPower(team[1])!;
-    expect(teamPower(team, [true, false]).value).toBe(Math.round((blissey.bulk + tusk.power) / 2));
-    expect(teamPower(team).value).toBe(Math.round((blissey.power + tusk.power) / 2));
-  });
 });
 
 describe('forza dal tipo di attacchi del set', () => {
@@ -81,7 +62,7 @@ describe('forza con lo strumento della specie', () => {
   });
 });
 
-describe('Ditto con Imposter e il danno fisso (2026-12-03)', () => {
+describe('il danno fisso (2026-12-03)', () => {
   const withMoves = (species: string, item: string, ability: string, moves: string[]): TeamSet => ({ ...emptySet(species), item, ability, moves });
   it('chi attacca solo a danno fisso conta come un attaccante medio', () => {
     const shade = memberPower(withMoves('Banette', 'Banettite', 'Prankster', ['Night Shade', 'Destiny Bond', 'Encore', 'Infestation']))!;
@@ -92,28 +73,5 @@ describe('Ditto con Imposter e il danno fisso (2026-12-03)', () => {
     expect(toss.offense).toBeGreaterThan(memberPower(withMoves('Chansey', 'Eviolite', 'Natural Cure', ['Soft-Boiled', 'Toxic']))!.offense);
     // Con un attacco vero accanto conta la statistica, come prima
     expect(medium.offense).toBe(memberPower(withMoves('Banette', 'Banettite', 'Prankster', ['Shadow Claw']))!.offense);
-  });
-  it('Ditto con Imposter vale la forza data (la media del meta), senza: un Pokémon medio', () => {
-    const ditto = withMoves('Ditto', 'Choice Scarf', 'Imposter', ['Transform']);
-    const kyurem = withMoves('Kyurem', 'Leftovers', 'Pressure', ['Icicle Spear', 'Dragon Dance']);
-    const meta = { species: '', offense: 80, bulk: 70, power: 77 };
-    expect(teamPower([ditto, kyurem], [], undefined, meta).members[0]).toMatchObject({ species: 'Ditto', offense: 80, bulk: 70, power: 77 });
-    expect(teamPower([ditto, kyurem]).members[0]).toMatchObject({ species: 'Ditto', offense: 50, bulk: 50, power: 50 });
-    // Il Ditto senza Imposter resta com'è
-    expect(teamPower([withMoves('Ditto', 'Choice Scarf', 'Limber', ['Transform'])]).members[0].power).toBeLessThan(10);
-  });
-});
-
-describe('Ditto con Imposter nel voto: la forza media del meta (2026-12-03)', () => {
-  it('rateTeam mostra Ditto con la forza media delle minacce del meta', async () => {
-    const { rateTeam } = await import('../../src/engine/rating');
-    const { metaThreats } = await import('../../src/engine/attackers');
-    const { fixtureData } = await import('../fixtures/data');
-    const ditto: TeamSet = { ...emptySet('Ditto'), item: 'Choice Scarf', ability: 'Imposter', moves: ['Transform'] };
-    const kyurem: TeamSet = { ...emptySet('Kyurem'), item: 'Leftovers', ability: 'Pressure', moves: ['Icicle Spear', 'Dragon Dance'] };
-    const threats = metaThreats(fixtureData).map(x => memberPower(x.set)!);
-    const mean = Math.round(threats.reduce((a, p) => a + p.power, 0) / threats.length);
-    const shown = rateTeam([ditto, kyurem], fixtureData)!.power.find(p => p.species === 'Ditto')!;
-    expect(shown.power).toBe(mean);
   });
 });

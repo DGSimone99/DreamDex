@@ -11,10 +11,6 @@
 .area-legend-swatch i.ok-full { background: color-mix(in srgb, var(--good) 30%, var(--panel)); border-color: var(--good); }
 .area-legend-swatch i.ok-half { background: color-mix(in srgb, var(--warn) 26%, var(--panel)); border-color: var(--warn); }
 
-/* Wallbreaking: soglie in verde (OHKO forte, 2HKO, 3HKO giallo), diverse dai hold-* della Difesa; testo --text su fondi scuri */
-.ko-ohko { background: color-mix(in srgb, var(--good) 46%, var(--panel)); color: var(--text); }
-.ko-two { background: color-mix(in srgb, var(--good) 22%, var(--panel)); color: var(--text); }
-.ko-three { background: color-mix(in srgb, var(--warn) 24%, var(--panel)); color: var(--text); }
 /* Segno verde nell'angolo: la casella sale di soglia col setup (il triangolo è quello di Coverage tipi, .ct-table td.has-setup) */
 
 /* Il "?" accanto ai bersagli (guida e testate della Generale): la variante in riga del pulsante d'aiuto, stessa icona e stessi

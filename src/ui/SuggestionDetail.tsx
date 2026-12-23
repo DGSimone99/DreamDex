@@ -160,9 +160,9 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
   const rolesChange = before && after ? rolesDelta(before, after) : 0;
   // Le aree nella testata, sotto "B 79 → A 88": solo il verso (sale, uguale, scende), quanto lo dice il +N
   const areaMarks = before && after ? [
-    ...after.areas.filter(area => !area.inactive).map(area => {
+    ...after.areas.map(area => {
       const prev = before.areas.find(a => a.key === area.key);
-      const change = area.value !== null && prev?.value != null && !prev.inactive ? area.value - prev.value : 0;
+      const change = prev ? area.value - prev.value : 0;
       return { key: area.key as string, short: tr(`area.${area.key}Short`), label: area.label, change };
     }),
     ...(rolesChange !== 0 ? [{ key: 'roles', short: tr('area.roles'), label: tr('area.roles'), change: rolesChange }] : []),

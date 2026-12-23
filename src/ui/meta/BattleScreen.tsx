@@ -9,8 +9,8 @@ import { Sprite } from '../Sprite';
 import { StatIcon } from '../StatIcon';
 import { entryText, shotsOf, type Shot, type ShotTurn } from './battleText';
 import { cap, elide } from './roleText';
+import { pct } from './BattleParts';
 
-const pct = (hp: number) => Math.round(Math.max(0, Math.min(1, hp)) * 100);
 
 /** Cambiato rispetto al piano di prima: meglio (verde), peggio (rosso), o solo diverso. */
 export type Change = 'better' | 'worse' | 'same';

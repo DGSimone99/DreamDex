@@ -129,25 +129,30 @@ export function SpeedGeneral({ speed, meta, ctx, room = false, roomNone = false,
   const head = t(room ? (meta ? 'sdetail.head.roomMeta' : 'sdetail.head.roomTier') : meta ? 'sdetail.head.meta' : 'sdetail.head.tier');
   const prioOpen = prio.anchor ? priorityMoves(ctx.team[prio.anchor.key], ctx.team) : [];
 
-  /** Una riga di un membro: il membro (nome, tipi, Velocità reale, "muro", "priorità") e la barra che apre il modale. */
-  const rowOf = (set: TeamSet, slot: number) => {
-    const name = battleSpecies(set)?.name ?? set.species;
+  /** Quello che dicono di un membro la riga della tabella e la sua carta. */
+  const infoOf = (set: TeamSet, slot: number) => {
     const m = memberAt(slot);
     const wall = familyAt(ctx, slot) === 'wall';
+    const parts = m ? partsOf(m) : null;
     const moves = m ? priorityMoves(set, ctx.team) : [];
-    // Il bollino "priorità": dopo il nome sul computer largo; sotto i 1280 px sulla riga della Velocità (sp-prio-alt), così
-    // il nome resta intero
-    const prioTag = (where: 'main' | 'alt') => moves.length > 0 && (
-      <span className={`sp-prio sp-prio-${where}`} tabIndex={0} aria-label={t('sdetail.prio.label', { moves: moves.map(x => gameName('move', x, lang)).join(', ') })} {...prio.bind(slot)}>
+    // Il bollino "priorità": nella tabella dopo il nome sul computer largo; sotto i 1280 px sulla riga della Velocità
+    // (sp-prio-alt), così il nome resta intero
+    const prioTag = (cls: string) => moves.length > 0 && (
+      <span className={`sp-prio ${cls}`} tabIndex={0} aria-label={t('sdetail.prio.label', { moves: moves.map(x => gameName('move', x, lang)).join(', ') })} {...prio.bind(slot)}>
         {t('sdetail.prio')}
       </span>
     );
-    const parts = m ? partsOf(m) : null;
     // I muri restano grigi, anche in Trick Room: la Velocità non è il loro lavoro
-    const cls = parts ? (wall ? 'wall' : tone(parts.total)) : '';
+    return { m, wall, parts, cls: parts ? (wall ? 'wall' : tone(parts.total)) : '', prioTag };
+  };
+
+  /** Una riga di un membro: il membro (nome, tipi, Velocità reale, "muro", "priorità") e la barra che apre il modale. */
+  const rowOf = (set: TeamSet, slot: number) => {
+    const name = battleSpecies(set)?.name ?? set.species;
+    const { m, wall, parts, cls, prioTag } = infoOf(set, slot);
     const mon = (
-      <MemberMon name={name} set={set} stats="speed" nameTag={prioTag('main') || undefined}>
-        {(wall || moves.length > 0) ? <>{prioTag('alt')}{wall && <span className="sp-wall">· {t('sdetail.wall')}</span>}</> : undefined}
+      <MemberMon name={name} set={set} stats="speed" nameTag={prioTag('sp-prio-main') || undefined}>
+        {(wall || prioTag('sp-prio-alt')) ? <>{prioTag('sp-prio-alt')}{wall && <span className="sp-wall">· {t('sdetail.wall')}</span>}</> : undefined}
       </MemberMon>
     );
     const bar = m && parts
@@ -205,11 +210,7 @@ export function SpeedGeneral({ speed, meta, ctx, room = false, roomNone = false,
             const species = battleSpecies(set);
             const name = species?.name ?? set.species;
             const types = species?.types ?? [];
-            const m = memberAt(slot);
-            const wall = familyAt(ctx, slot) === 'wall';
-            const parts = m ? partsOf(m) : null;
-            const cls = parts ? (wall ? 'wall' : tone(parts.total)) : '';
-            const moves = m ? priorityMoves(set, ctx.team) : [];
+            const { m, wall, parts, cls, prioTag } = infoOf(set, slot);
             return (
               <PedanaCard key={`${name}-${slot}`} className={`sp-card${wall ? ' wall' : ''}`} types={types} name={name} species={set.species} item={set.item}
                 openRef={el => { bars.current.set(slot, el); }} disabled={!m}
@@ -220,11 +221,7 @@ export function SpeedGeneral({ speed, meta, ctx, room = false, roomNone = false,
                     {wall && <small>· {t('sdetail.wall')}</small>}
                   </span>
                 )}>
-                {moves.length > 0 && (
-                  <span className="sp-prio sp-card-prio" tabIndex={0} aria-label={t('sdetail.prio.label', { moves: moves.map(x => gameName('move', x, lang)).join(', ') })} {...prio.bind(slot)}>
-                    {t('sdetail.prio')}
-                  </span>
-                )}
+                {prioTag('sp-card-prio')}
                 {parts && (
                   <>
                     <span className={`sp-big ${cls}`}>{parts.total}<i>%</i><small>{t(room ? 'sdetail.cards.beatsRoom' : 'sdetail.cards.beats')}</small></span>

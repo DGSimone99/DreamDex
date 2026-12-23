@@ -39,7 +39,7 @@ describe('Flame Orb e Toxic Orb: lo stato che il membro si dà da solo', () => {
     expect(glis.recovery).toBe(0.125);
     expect(glis.itemLoss).toBe(0);
     // Senza Toxic Orb Poison Heal non cura
-    expect(sustainParts(gliscor('Leftovers')).sources).not.toContain('Poison Heal');
+    expect(sustainParts(gliscor('Leftovers')).gains.map(g => g.source)).not.toContain('Poison Heal');
     expect(sustainParts(conk('Flame Orb')).itemLoss).toBe(0.0625);
     expect(sustainParts(set('Bronzong', 'Flame Orb', 'Heatproof', [], 'Relaxed', {})).itemLoss).toBe(0.03125);
     expect(sustainParts(set('Dewgong', 'Flame Orb', 'Water Veil', [], 'Bold', {})).itemLoss).toBe(0);

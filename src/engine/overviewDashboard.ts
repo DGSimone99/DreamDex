@@ -1,15 +1,14 @@
 import { usesMeta, type TeamAnalysis } from './analysis';
-import { unheldType, type CoachProblem } from './coach';
+import { unheldType } from './coach';
 import { stands } from './defense';
 import type { PctRange } from './damage';
 import type { EngineData } from './data';
 import { battleName } from './dex';
 import { ownersOf } from './needs';
 import type { KoBand } from './offense';
-import { summarizeTeam } from './overviewSummary';
 import type { TeamRating } from './rating';
 import { LEVEL_KEYS, type LevelKey } from './roleLevels';
-import { rolesTally, rolesValue } from './rolesArea';
+import { rolesTally } from './rolesArea';
 import type { TeamSet } from './sets';
 import { poolMedian, speedTier, type SpeedRival } from './speed';
 import type { SpeedCondition } from './speedArea';
@@ -58,16 +57,16 @@ export function speedItem(set: TeamSet): string | undefined {
 export interface DashboardData {
   coverage: { cells: TypeCell[]; defense: string; offense: string };
   /** members: i membri in ordine di team (le colonne della tabella dei ruoli), scritti come gli owners. */
-  /** value: "7/8 −4"; count e points lo stesso diviso (la testata scrive i punti come punti: "7/8 −4 pt"). */
-  roles: { chips: RoleChip[]; members: string[]; value: string; count?: string; points?: number };
+  /** count: "7/8"; points: i punti tolti (la testata li scrive come punti: "7/8 −4 pt"). */
+  roles: { chips: RoleChip[]; members: string[]; count: string; points: number };
   speed: { lanes: SpeedLane[]; median: number | null; vsMeta: boolean; control: { condition: SpeedCondition; move: string; by: string[] }[]; value: string };
 }
 
-/** I dati del cruscotto dell'Analisi; gli stati vengono da summarizeTeam e dalla gravità delle debolezze. */
-export function dashboardData(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRating, problems: CoachProblem[], data: EngineData, lang: Lang): DashboardData {
-  const tiles = summarizeTeam(analysis, rating, problems, data);
-  const tile = (key: string) => tiles.find(x => x.key === key)!;
+/** Quanti tipi sono a posto: "16/18". */
+const okOf = (states: CellState[]) => `${states.filter(s => s === 'ok').length}/${states.length}`;
 
+/** I dati del cruscotto dell'Analisi; i conti sono quelli del voto, come nel coach. */
+export function dashboardData(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRating, data: EngineData, lang: Lang): DashboardData {
   // Copertura: una cella per tipo, coi conti del voto (Coverage tipi della Difesa, pacchetto dell'Offesa) come il coach
   const offense = rating.offense.types;
   const weakness = new Map(analysis.weakness.map(row => [row.type as string, row.multipliers]));
@@ -119,13 +118,13 @@ export function dashboardData(team: TeamSet[], analysis: TeamAnalysis, rating: T
     .sort((a, b) => b.speed - a.speed);
 
   return {
-    coverage: { cells, defense: tile('defense').value, offense: tile('strength').value },
+    coverage: { cells, defense: okOf(cells.map(c => c.defense)), offense: `${offense.rows.length - offense.holes.length}/${offense.rows.length}` },
     // Ruoli: lo stesso conteggio di ovunque (essenziali e importanti coperte sul totale, poi i punti: "8/8 +2")
-    roles: { chips, members: team.map(set => battleName(set)), value: rolesValue(rating.roles), ...rolesCount(rating.roles) },
+    roles: { chips, members: team.map(set => battleName(set)), ...rolesCount(rating.roles) },
     speed: {
       lanes, median: poolMedian(data), vsMeta: usesMeta(data),
       control: rating.speed.sources.map(s => ({ condition: s.condition, move: s.move, by: s.by })),
-      value: tile('speed').value,
+      value: `${lanes.filter(l => l.above).length}/${lanes.length}`,
     },
   };
 }

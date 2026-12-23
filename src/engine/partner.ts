@@ -1,12 +1,11 @@
 import type { FieldCondition } from './damage';
 import { battleAbility, battleSpecies, toID } from './dex';
 import type { TeamSet } from './sets';
-import { enables } from './synergy';
+import { enables, isWeather } from './synergy';
 
 /** Chi porta un meteo o un campo nel team e come (abilità o mossa): per dire "Sole · Ninetales". */
 export interface FieldSource { condition: FieldCondition; species: string; via: string }
 
-const WEATHERS: FieldCondition[] = ['sun', 'rain', 'sand', 'snow'];
 
 /**
  * I meteo e i campi che il team può dare al membro oltre a quelli della sua abilità (sempre attivi per lui): per ognuno
@@ -36,7 +35,6 @@ export function teamFieldSources(set: TeamSet, team: TeamSet[]): FieldSource[] {
  * le condizioni da passare al calcolo e quelle che arrivano dal team.
  */
 export function teamFieldCombos(own: FieldCondition[], sources: FieldSource[]): { conditions: FieldCondition[]; added: FieldCondition[] }[] {
-  const isWeather = (c: FieldCondition) => WEATHERS.includes(c);
   const options = (pick: (c: FieldCondition) => boolean): FieldCondition[][] => (own.some(pick) ? [[]] : [[], ...sources.map(s => s.condition).filter(pick).map(c => [c])]);
   return options(isWeather).flatMap(w => options(c => !isWeather(c)).map(t => [...w, ...t]))
     .filter(added => added.length > 0)

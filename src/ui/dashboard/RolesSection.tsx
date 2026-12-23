@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { needBrief, needLabel } from '../../engine/needs';
+import { rolesPointsLabel } from '../../engine/rolesArea';
 import type { DashboardData, RoleChip } from '../../engine/overviewDashboard';
 import { useLang, useT } from '../../i18n/react';
 import type { AnalysisView } from '../analysisView';
@@ -219,13 +220,12 @@ const roleTableNeed = (roles: DashboardData['roles']) => {
  */
 function RolesHead({ roles }: { roles: DashboardData['roles'] }) {
   const t = useT();
-  if (roles.count === undefined || !roles.points) return <b>{roles.count ?? roles.value}</b>;
-  const pts = roles.points > 0 ? `+${roles.points}` : `−${-roles.points}`;
+  if (!roles.points) return <b>{roles.count}</b>;
   return (
     <>
       <b>{roles.count}</b>{' '}
-      <span className={`dash-pts${roles.points < 0 ? ' bad' : ''}`}>
-        <b>{pts}</b><span aria-hidden="true"> {t('dash.pts')}</span><span className="visually-hidden"> {t('dash.ptsSr')}</span>
+      <span className="dash-pts bad">
+        <b>{rolesPointsLabel(roles.points)}</b><span aria-hidden="true"> {t('dash.pts')}</span><span className="visually-hidden"> {t('dash.ptsSr')}</span>
       </span>
     </>
   );

@@ -1,9 +1,9 @@
-import { useId, type CSSProperties, type KeyboardEvent } from 'react';
+import { useId, type CSSProperties } from 'react';
 import type { BreakRow } from '../../engine/breakthrough';
 import { useT } from '../../i18n/react';
 import { countClass } from '../CardsLegend';
 import { FloatTip, goText, HiddenText, TipGo, useFloatAnchor } from '../FloatTip';
-import { pieceSize } from '../offense/KoBadges';
+import { CountNum, pickProps, pieceSize } from '../offense/KoBadges';
 import { Sprite } from '../Sprite';
 import { TipGlyph, TipHead, TipSec } from '../TipHead';
 
@@ -48,7 +48,7 @@ export function MetaBars({ pieces, rest = 0, n, total, who, mon, of, alarm = fal
           return (
             <span key={p.key} className={`kob mg ${p.cls}${live ? '' : ' zero'}${live && onPick ? ' pick' : ''}`} style={pieceSize(count)}
               data-nav="" {...(live ? tip.bind(p.key) : {})} aria-describedby={live ? `${id}-${p.key}` : undefined}
-              {...(live && onPick ? { role: 'button', onClick: () => pick(p), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p); } } } : { role: 'img' })}
+              {...pickProps(live && onPick ? () => pick(p) : undefined)}
               aria-label={`${p.tag} ${count}`}>
               <em aria-hidden="true">{p.tag}</em>
               <span className="kob-num"><b>{count}</b></span>
@@ -78,8 +78,7 @@ export function MetaBars({ pieces, rest = 0, n, total, who, mon, of, alarm = fal
       </span>
       <span className={`kob-count${alarm ? ` ${countClass(n, total)}` : ''}`} style={{ '--r': total ? n / total : 0 } as CSSProperties} role="img"
         aria-label={t('meta.gen.countAria', { n, total })}>
-        <span className="kob-count-num" aria-hidden="true"><b>{n}</b><small>/{total}</small></span>
-        <span className="kob-count-line" aria-hidden="true" />
+        <CountNum n={n} total={total} />
       </span>
     </span>
   );

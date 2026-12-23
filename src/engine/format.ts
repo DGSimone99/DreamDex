@@ -32,3 +32,6 @@ export const DEFAULT_FORMAT: Format = {
   formatId: 'ou', genLimit: LATEST_GEN, minUsage: 0.01, allowMultipleMegas: false, ignoreBans: false, meta: true,
   game: null, allPokedex: false, legendaries: false,
 };
+
+/** Le impostazioni di base per un formato (senza: National Dex OU). */
+export const formatOf = (formatId: FormatId = 'ou'): Format => ({ ...DEFAULT_FORMAT, formatId });

@@ -89,9 +89,9 @@ describe('punti per area', () => {
 });
 
 describe('cosa spiega il cambio di voto oltre alle aree', () => {
-  const rating = (penalty: number, bonus: number, areas: [string, number | null, boolean?][]) => ({
+  const rating = (penalty: number, bonus: number, areas: [string, number][]) => ({
     penalty: { total: penalty, items: [] }, bonus: { total: bonus, items: [] },
-    areas: areas.map(([key, value, inactive]) => ({ key, label: key, value, ...(inactive ? { inactive } : {}) })),
+    areas: areas.map(([key, value]) => ({ key, label: key, value })),
   }) as never;
 
   // Voci del voto: [punti, catalogo]; i ruoli mancanti (malus) fanno i punti dei Ruoli
@@ -110,9 +110,9 @@ describe('cosa spiega il cambio di voto oltre alle aree', () => {
     expect(extrasDelta(graded([], [], { failures: [] }), graded([[3, 'sameType']], [], { failures: [] }))).toBe(-3);
   });
 
-  it('aree in calo, dalla più grande; le inattive e senza valore no', () => {
-    const before = rating(0, 0, [['defense', 70], ['strength', 80], ['roles', 60], ['speed', 50, true]]);
-    const after = rating(0, 0, [['defense', 73], ['strength', 79], ['roles', 55], ['speed', 40, true]]);
+  it('aree in calo, dalla più grande', () => {
+    const before = rating(0, 0, [['defense', 70], ['strength', 80], ['roles', 60]]);
+    const after = rating(0, 0, [['defense', 73], ['strength', 79], ['roles', 55]]);
     expect(areaDrops(before, after)).toEqual([{ key: 'roles', label: 'roles', change: -5 }, { key: 'strength', label: 'strength', change: -1 }]);
   });
 });

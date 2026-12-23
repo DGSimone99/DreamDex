@@ -92,6 +92,9 @@ export const TERRAIN_SOURCES: Record<string, Field['terrain']> = {
   mistysurge: 'misty', mistyterrain: 'misty',
   psychicsurge: 'psychic', psychicterrain: 'psychic',
 };
+/** Le rocce che allungano il meteo (8 turni invece di 5); i terreni li allunga tutti Terrain Extender. */
+const WEATHER_ROCKS: Record<string, string> = { sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock' };
+export const fieldExtender = (field: string): string => WEATHER_ROCKS[field] ?? 'terrainextender';
 const WEATHER_BALL: Record<NonNullable<Field['weather']>, TypeName> = { sun: 'Fire', rain: 'Water', sand: 'Rock', snow: 'Ice' };
 const TERRAIN_PULSE: Record<NonNullable<Field['terrain']>, TypeName> = { electric: 'Electric', grassy: 'Grass', misty: 'Fairy', psychic: 'Psychic' };
 

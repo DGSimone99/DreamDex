@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { findProblems } from '../../src/engine/coach';
 import type { PctRange } from '../../src/engine/damage';
 import { teamDefense } from '../../src/engine/defense';
-import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { teamOffense } from '../../src/engine/offense';
 import { dashboardData } from '../../src/engine/overviewDashboard';
 import { rateTeam } from '../../src/engine/rating';
@@ -48,7 +46,7 @@ function pairsOf(team: TeamSet[]) {
   const analysis = analyzeTeam(team, fixtureData);
   const rating = rateTeam(team, fixtureData);
   if (rating) {
-    const dash = dashboardData(team, analysis, rating, findProblems(team, DEFAULT_FORMAT, fixtureData, analysis, [], 'it'), fixtureData, 'it');
+    const dash = dashboardData(team, analysis, rating, fixtureData, 'it');
     for (const cell of dash.coverage.cells) {
       for (const h of cell.hits) out.cover.push({ where: `${cell.type} off ${h.species}`, range: h.range, pct: h.pct });
       for (const m of cell.members) out.cover.push({ where: `${cell.type} def ${m.species}`, range: m.range, pct: m.pct });

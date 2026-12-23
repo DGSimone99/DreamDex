@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { STANDARD_POWER } from '../../engine/damage';
 import { dummyStats, stands, type HoldBand, type TypeCell } from '../../engine/defense';
 import type { FormatId } from '../../engine/format';
@@ -11,7 +11,7 @@ import { countClass } from '../CardsLegend';
 import { TipGlyph, TipHead, TipSec } from '../TipHead';
 import { TypeTile } from '../typeIcons';
 import { HOLD_BANDS, HOLD_ORDER } from './holds';
-import { pieceSize, Target } from '../offense/KoBadges';
+import { CountNum, pickProps, pieceSize, Target } from '../offense/KoBadges';
 import { TypeStatTable, type TypeStatCol } from '../offense/TargetsTip';
 
 /*
@@ -87,7 +87,7 @@ export function HoldBars({ targets, who, mon, of, alarm = false, onPick, pickPla
           return (
             <span key={p} className={`kob hb ${PIECE_CLS[p]}${alarm && !stands(p) ? ' hb-alarm' : ''}${onPick ? ' pick' : ''}`} style={pieceSize(items.length)}
               data-nav="" {...tip.bind(p)} aria-describedby={`${id}-${p}`}
-              {...(onPick ? { role: 'button', onClick: () => { tip.close(); onPick(p); }, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tip.close(); onPick(p); } } } : { role: 'img' })}
+              {...pickProps(onPick ? () => { tip.close(); onPick(p); } : undefined)}
               aria-label={`${HOLD_BANDS[p].tag} ${items.length}`}>
               <em aria-hidden="true">{HOLD_BANDS[p].tag}</em>
               <span className="kob-num"><b>{items.length}</b></span>
@@ -106,8 +106,7 @@ export function HoldBars({ targets, who, mon, of, alarm = false, onPick, pickPla
       </span>
       <span className={`kob-count${countTone}`} style={{ '--r': ratio } as CSSProperties} data-nav="" role="img" {...countTip.bind(true)}
         aria-label={t('hold.countAria', { n, total })} aria-describedby={`${id}-count`}>
-        <span className="kob-count-num" aria-hidden="true"><b>{n}</b><small>/{total}</small></span>
-        <span className="kob-count-line" aria-hidden="true" />
+        <CountNum n={n} total={total} />
         <HiddenText id={`${id}-count`}>{t('hold.countTitle')}</HiddenText>
       </span>
       {countTip.anchor && (

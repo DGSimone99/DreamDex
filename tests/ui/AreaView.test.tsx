@@ -87,7 +87,7 @@ describe('vista di un\'area sulla pagina', () => {
 
   /** I consigli del Coaching con una proposta sola che risolve `keys`. */
   const adviceSolving = (...keys: string[]): CoachAdvice =>
-    ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [], steps: [] });
+    ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [] });
 
   it('con una proposta del Coaching la pillola è un pulsante che apre il Coaching su quel problema (clic e tastiera)', async () => {
     const user = userEvent.setup();
@@ -129,7 +129,7 @@ describe('vista di un\'area sulla pagina', () => {
     const onCoaching = vi.fn();
     const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Debole a Fuoco', fixes: [], key: 'defense:Fire' };
     const other = { ...fire, key: 'defense:Water', text: 'Debole a Acqua' };
-    for (const advice of [{ fixes: [], moves: [], steps: [] }, adviceSolving(other.key), null]) {
+    for (const advice of [{ fixes: [], moves: [] }, adviceSolving(other.key), null]) {
       const { unmount } = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} onCoaching={onCoaching} problems={[fire]} advice={advice} />);
       const list = screen.getByRole('list', { name: 'Problemi in Difesa' });
       const chip = within(list).getByText('Debole a Fuoco').closest<HTMLElement>('.area-chip')!;
@@ -290,7 +290,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     ({ severity: 'minor', category: 'meta', text: `Senza check contro ${species}`, fixes: [], key: `meta:${species}`, subjects: [species] });
   const fireProblem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
   const adviceFor = (...keys: string[]): CoachAdvice =>
-    ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [], steps: [] });
+    ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [] });
 
   it('"Sistemalo nel Coaching" solo con almeno un problema; apre il Coaching sul problema che una proposta risolve', async () => {
     const user = userEvent.setup();
@@ -314,7 +314,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
     const user = userEvent.setup();
     const onCoaching = vi.fn();
     renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} onCoaching={onCoaching}
-      problems={[{ severity: 'minor', category: 'coverage', text: 'Nessuno colpisce Acciaio', fixes: [], key: 'coverage:Steel', subjects: ['Steel'] }]} advice={{ fixes: [], moves: [], steps: [] }} />);
+      problems={[{ severity: 'minor', category: 'coverage', text: 'Nessuno colpisce Acciaio', fixes: [], key: 'coverage:Steel', subjects: ['Steel'] }]} advice={{ fixes: [], moves: [] }} />);
     await user.click(screen.getByRole('button', { name: 'Sistemalo nel Coaching' }));
     expect(onCoaching).toHaveBeenLastCalledWith(undefined);
   });
@@ -381,11 +381,8 @@ describe('dai problemi ai fogli, sulle carte', () => {
 });
 
 describe('vista di un\'area: casi particolari', () => {
-  it('un\'area che non conta lo dice nel titolo (Velocità nello stall)', () => {
-    const rating = { ...withMeta(), areas: withMeta().areas.map(a => (a.key === 'speed' ? { ...a, inactive: true } : a)) };
-    renderIt(<AreaView rating={rating} area="speed" team={team} analysis={analysis} problems={[]} />);
-    expect(screen.getByRole('note')).toHaveTextContent(/Non conta nello Stall/);
-    // Il titolo dell'area c'è solo per i lettori di schermo (a vista lo dice la scheda aperta)
+  it('il titolo dell\'area c\'è solo per i lettori di schermo (a vista lo dice la scheda aperta)', () => {
+    renderIt(<AreaView rating={withMeta()} area="speed" team={team} analysis={analysis} problems={[]} />);
     expect(screen.getByRole('heading', { level: 3, name: 'Velocità' })).toHaveClass('visually-hidden');
   });
 });

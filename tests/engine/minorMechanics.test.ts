@@ -27,7 +27,7 @@ describe('piccolezze di meccanica (1.28)', () => {
   it('Grassy Terrain cura chi tocca terra, la sabbia logora chi non la evita', () => {
     const clef = set('Clefable', 'Leftovers', 'Unaware', ['Moonblast']);
     expect(sustainParts(clef, null, ['grassyterrain']).recovery).toBeCloseTo(0.125, 5);
-    expect(sustainParts(set('Corviknight', 'Leftovers', 'Pressure', ['Roost']), null, ['grassyterrain']).sources).not.toContain('Grassy Terrain');
+    expect(sustainParts(set('Corviknight', 'Leftovers', 'Pressure', ['Roost']), null, ['grassyterrain']).gains.map(g => g.source)).not.toContain('Grassy Terrain');
     expect(sustainParts(clef, null, ['sand']).itemLoss).toBeCloseTo(0.0625, 5);
     expect(sustainParts(set('Tyranitar', 'Leftovers', 'Sand Stream', ['Stone Edge']), null, ['sand']).itemLoss).toBe(0);
   });

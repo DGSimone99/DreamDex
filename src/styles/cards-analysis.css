@@ -215,7 +215,7 @@
 /* Nel foglio le barre portano alla sottoscheda: pezzi alti (40 px) da toccare col dito */
 .og-sheet-sec .kob-row > .kob { height: 44px; }
 /* Sulle righe colorate (rossa, gialle, verde) il grigio non basta (sotto 4,5:1): la mossa e il "%" prendono il chiaro del testo */
-.ct-sheet-row:is(.hold-ohko, .hold-2, .hold-3, .hold-4, .ko-ohko, .ko-two, .ko-three) .ct-sheet-pct i { color: var(--text); }
+.ct-sheet-row:is(.hold-ohko, .hold-2, .hold-3, .hold-4) .ct-sheet-pct i { color: var(--text); }
 /* In fondo alla legenda dei fogli: cosa vuol dire ×2 (×½, 0) accanto al danno */
 .ct-sheet-legend .eff-legends { display: inline-flex; gap: var(--sp-5); white-space: nowrap; }
 .ct-sheet-legend .eff-legend b { font: 600 var(--fs-caption)/1 var(--ui); color: var(--text); }

@@ -9,7 +9,7 @@ describe('controllo 2 punto 3.14', () => {
   it('il contraccolpo costa come Life Orb, per la quota degli attacchi', () => {
     const p = sustainParts(set('Talonflame', 'Heavy-Duty Boots', 'Gale Wings', ['Brave Bird', 'Flare Blitz', 'Roost', 'Swords Dance']));
     expect(p.itemLoss).toBeCloseTo(0.1, 2);
-    expect(p.itemLossFrom).toBe('Brave Bird');
+    expect(p.losses.map(l => l.source)).toEqual(['Brave Bird']);
     const half = sustainParts(set('Talonflame', 'Heavy-Duty Boots', 'Gale Wings', ['Brave Bird', 'U-turn', 'Roost', 'Swords Dance']));
     expect(half.itemLoss).toBeCloseTo(0.05, 2);
   });

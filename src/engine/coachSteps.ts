@@ -1,38 +1,20 @@
 import type { CoachProblem, ProblemCategory } from './coach';
-import type { CoachFix } from './coachFixes';
-import type { MoveFix } from './moveFixes';
-import { netGain } from './teamGain';
-
 
 /**
- * Un buco di coverage diventa tappa solo se il tipo è scoperto del tutto (taglia 2: nessun colpo super efficace al 33%)
+ * Un buco di coverage guida una proposta solo se il tipo è scoperto del tutto (taglia 2: nessun colpo super efficace al 33%)
  * e pesa abbastanza (`MIN_COVERAGE_WEIGHT`: allora il problema è grave). Un tipo coperto a metà (solo in tre colpi, taglia 1)
  * o leggero resta un problema minore, ma non basta da solo a consigliare un cambio.
  */
 const STEP_MIN_COVERAGE_SIZE = 2;
 
 /**
- * Un problema che può guidare una tappa o comparire nel suo titolo (la coverage minore finisce solo in "risolve anche").
+ * Un problema che può guidare una proposta del Coaching (la coverage minore finisce solo in "risolve anche").
  * Ogni problema di difesa può guidare: c'è solo sotto il livello 50 della Coverage tipi.
  */
 export const leads = (p: CoachProblem) => {
   if (p.category === 'coverage') return p.severity === 'serious' && (p.size ?? 0) >= STEP_MIN_COVERAGE_SIZE;
   return true;
 };
-
-export interface CoachStep {
-  problem: CoachProblem;
-  /** Cambio di Pokémon (sostituzione o aggiunta) e cambio di mossa: almeno uno dei due c'è. */
-  swap: CoachFix | null;
-  move: MoveFix | null;
-  /** Altri problemi che la tappa copre (risolti da almeno una delle due proposte), chiavi. */
-  alsoSolves: string[];
-  /**
-   * Il titolo della tappa: il suo problema e quelli della stessa categoria che ogni proposta della tappa risolve
-   * (es. "Debole a Acqua, Ghiaccio"), chiavi nell'ordine dei problemi, il problema della tappa per primo.
-   */
-  group: string[];
-}
 
 /** Le colonne dei problemi (le aree in cui il Coaching e le testate delle aree li mettono). */
 type MapColumn = 'defense' | 'offense' | 'roles' | 'rules';
@@ -46,51 +28,4 @@ export function columnOf(category: ProblemCategory): MapColumn {
     case 'rules': return 'rules';
     default: return 'roles';
   }
-}
-
-/**
- * Le tappe come passata golosa: problemi dal più grave, a pari gravità da quello col +N migliore (swap o mossa che lo risolve).
- * Ogni tappa prende il cambio e la mossa migliori che risolvono il problema, senza riusare specie o membri;
- * i problemi che quelle proposte risolvono pure finiscono in `alsoSolves`. Un problema già risolto dalla mossa di una
- * tappa non diventa tappa; uno risolto solo dallo swap di una tappa sì, se una mossa libera lo risolve (così i cambi
- * di mossa, più piccoli, non spariscono dietro uno swap che risolve tutto).
- */
-export function buildSteps(problems: CoachProblem[], fixes: CoachFix[], moves: MoveFix[]): CoachStep[] {
-  const seen = new Set<string>();
-  const unique = problems.filter(p => !seen.has(p.key) && !!seen.add(p.key));
-  const best = (key: string) => Math.max(0, ...[...fixes, ...moves].filter(f => f.solves.includes(key)).map(f => f.gain));
-  const ordered = unique
-    .map((problem, i) => ({ problem, i, gain: best(problem.key) }))
-    .sort((a, b) => Number(b.problem.severity === 'serious') - Number(a.problem.severity === 'serious') || b.gain - a.gain || a.i - b.i)
-    .map(x => x.problem);
-  const byGain = <T extends { gain: number; penalty?: number }>(items: T[]) => [...items].sort((a, b) => netGain(b) - netGain(a));
-  const sortedFixes = byGain(fixes);
-  const sortedMoves = byGain(moves);
-
-  // Coperti da una tappa (il suo problema o la sua mossa) e coperti solo dallo swap di una tappa
-  const covered = new Set<string>();
-  const bySwap = new Set<string>();
-  const usedSpecies = new Set<string>();
-  const usedMembers = new Set<number>();
-  const steps: CoachStep[] = [];
-  for (const problem of ordered) {
-    if (covered.has(problem.key)) continue;
-    if (!leads(problem)) continue;
-    const move = sortedMoves.find(m => m.solves.includes(problem.key) && !usedMembers.has(m.index)) ?? null;
-    if (bySwap.has(problem.key) && !move) continue;
-    const swap = sortedFixes.find(f => f.solves.includes(problem.key) && !usedSpecies.has(f.species)) ?? null;
-    if (!swap && !move) continue;
-    if (swap) usedSpecies.add(swap.species);
-    if (move) usedMembers.add(move.index);
-    for (const key of swap?.solves ?? []) bySwap.add(key);
-    for (const key of move?.solves ?? []) covered.add(key);
-    covered.add(problem.key);
-    const solved = new Set([...(swap?.solves ?? []), ...(move?.solves ?? [])]);
-    const shown = [swap, move].filter(f => f !== null);
-    const group = [problem.key, ...unique
-      .filter(p => p.key !== problem.key && p.category === problem.category && leads(p) && shown.every(f => f.solves.includes(p.key)))
-      .map(p => p.key)];
-    steps.push({ problem, swap, move, alsoSolves: [...solved].filter(key => key !== problem.key), group });
-  }
-  return steps;
 }

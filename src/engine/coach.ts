@@ -18,7 +18,6 @@ import { memberIssues, rateTeam, roleAndTypeRedundancies, weakenedMoveNotes, wea
 import { conditionLabel, viaName, enables, teamSynergies, unmetBeneficiaries, unusedEnablers, usesCondition } from './synergy';
 import type { TeamSet } from './sets';
 import { coachFixes, type CoachFix } from './coachFixes';
-import { buildSteps, type CoachStep } from './coachSteps';
 import { moveFixes, type MoveFix } from './moveFixes';
 import { threatAdvice, type ThreatAdvice } from './coachThreats';
 import { PIVOT_POINTS } from './pivotBonus';
@@ -62,11 +61,6 @@ export interface CoachAdvice {
   fixes: CoachFix[];
   /** Cambi di una mossa che alzano il voto (o a pari voto risolvono), coi problemi che risolvono o riducono. */
   moves: MoveFix[];
-  /**
-   * Le tappe (passata golosa per problema, buildSteps): la scheda Coaching non le usa più (mostra tutte le proposte,
-   * coachProposals.ts); restano per i controlli del motore.
-   */
-  steps: CoachStep[];
   /** "Chi la ferma?" (2026-12-04): per ogni minaccia difficile o senza risposta del Meta, i cambi che la sistemano (specie → consigli). */
   threats?: Record<string, ThreatAdvice>;
 }
@@ -382,11 +376,11 @@ export function coachTeam(team: TeamSet[], format: Format, data: EngineData, lan
   };
 }
 
-/** I cambi della classifica di Sostituisci e i cambi di mossa per i problemi di coachTeam, e le tappe. */
+/** I cambi della classifica di Sostituisci e i cambi di mossa per i problemi di coachTeam. */
 export function coachAdvice(team: TeamSet[], format: Format, data: EngineData, problems: CoachProblem[], lang: Lang = 'it'): CoachAdvice {
-  if (team.length < 2) return { fixes: [], moves: [], steps: [], threats: {} };
+  if (team.length < 2) return { fixes: [], moves: [], threats: {} };
   if (data.formatId !== format.formatId) data = { ...data, formatId: format.formatId };
   const fixes = coachFixes(team, format, data, problems, lang);
   const moves = data.stats ? moveFixes(team, format, data, problems, lang) : [];
-  return { fixes, moves, steps: buildSteps(problems, fixes, moves), threats: threatAdvice(team, format, data, lang, moves) };
+  return { fixes, moves, threats: threatAdvice(team, format, data, lang, moves) };
 }

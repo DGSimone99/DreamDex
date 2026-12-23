@@ -4,7 +4,7 @@ import type { Coaching, CoachAdvice } from '../engine/coach';
 import type { EngineData } from '../engine/data';
 import { judgesRoles, metaIsSeparate, rulesOf } from '../engine/formatRules';
 import { dashboardData } from '../engine/overviewDashboard';
-import { GRADES, type TeamRating } from '../engine/rating';
+import type { TeamRating } from '../engine/rating';
 import type { TeamSet } from '../engine/sets';
 import { teamSummary } from '../engine/teamSummary';
 import { useLang, useT } from '../i18n/react';
@@ -38,20 +38,11 @@ export function AnalysisOverview({ team, analysis, rating, coaching, advice = nu
   const t = useT();
   const lang = useLang();
   const problems = coaching?.problems;
-  const dash = useMemo(() => (rating ? dashboardData(team, analysis, rating, problems ?? [], data, lang) : null), [team, analysis, rating, problems, data, lang]);
+  const dash = useMemo(() => (rating ? dashboardData(team, analysis, rating, data, lang) : null), [team, analysis, rating, data, lang]);
   const bonusMalus = useMemo(() => (rating ? bonusMalusLine(rating, lang) : undefined), [rating, lang]);
   // A team completo le aree deboli (C, D): il loro numero nelle testate delle card prende il colore del voto
-  const weak = useMemo(() => {
-    const out: Partial<Record<'strength' | 'defense' | 'speed', 'C' | 'D'>> = {};
-    if (!rating || team.length < 6) return out;
-    for (const area of rating.areas) {
-      if ((area.key !== 'strength' && area.key !== 'defense' && area.key !== 'speed') || area.value === null || area.inactive) continue;
-      const grade = GRADES.find(g => area.value! >= g.min)?.grade;
-      if (grade === 'C' || grade === 'D') out[area.key] = grade;
-    }
-    return out;
-  }, [rating, team.length]);
   const lows = useMemo(() => lowAreas(rating, team.length), [rating, team.length]);
+  const weak: Partial<Record<'strength' | 'defense' | 'speed', 'C' | 'D'>> = Object.fromEntries(lows.map(low => [low.key, low.grade]));
   const summary = useMemo(() => (rating && coaching && dash ? teamSummary(team, rating, coaching, dash, data, lang) : null), [team, rating, coaching, dash, data, lang]);
   if (team.length === 0) {
     // Team vuoto: l'invito e, sotto, le quattro carte della Panoramica vuote (tratteggiate) con cosa mostreranno

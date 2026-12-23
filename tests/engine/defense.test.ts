@@ -29,16 +29,16 @@ describe('sustainability: recupero contro perdite per turno', () => {
     expect(sustainability(clef)).toBeCloseTo(0.5);
   });
 
-  it('con chi toglie gli hazard nel team la Stealth Rock pesa metà (e lo dice), Life Orb no', () => {
+  it('con chi toglie gli hazard nel team la Stealth Rock pesa metà, Life Orb no', () => {
     const zard = set('Charizard', 'Life Orb', 'Blaze', ['Flamethrower'], 'Timid', { spa: 252 });
     const corv = set('Corviknight', 'Leftovers', 'Pressure', ['Defog', 'Roost'], 'Impish', { hp: 252, def: 252 });
     const remover = hazardRemover([zard, corv]);
     expect(remover).toBe('Defog (Corviknight)');
-    expect(sustainParts(zard, remover)).toMatchObject({ rocks: 0.25, rocksHalvedBy: 'Defog (Corviknight)', itemLoss: 0.1 });
-    expect(sustainParts(zard)).toMatchObject({ rocks: 0.5, rocksHalvedBy: null });
+    expect(sustainParts(zard, remover)).toMatchObject({ rocks: 0.25, itemLoss: 0.1 });
+    expect(sustainParts(zard).rocks).toBe(0.5);
     expect(hazardRemover([zard])).toBeNull();
     // Chi non prende la Stealth Rock non ha niente da dimezzare
-    expect(sustainParts({ ...zard, item: 'Heavy-Duty Boots' }, remover).rocksHalvedBy).toBeNull();
+    expect(sustainParts({ ...zard, item: 'Heavy-Duty Boots' }, remover).rocks).toBe(0);
   });
 
   it('Sheer Force toglie il costo di Life Orb solo se una mossa ha effetti secondari', () => {
@@ -49,7 +49,7 @@ describe('sustainability: recupero contro perdite per turno', () => {
 
   it('gli strumenti che tolgono PS: Flame Orb e Toxic Orb (non a chi è immune allo stato), Sticky Barb, Black Sludge fuori dai Veleno', () => {
     const ursa = set('Ursaluna', 'Flame Orb', 'Guts', ['Facade', 'Headlong Rush'], 'Adamant', { atk: 252 });
-    expect(sustainParts(ursa)).toMatchObject({ itemLoss: 0.0625, itemLossFrom: 'Flame Orb' });
+    expect(sustainParts(ursa)).toMatchObject({ itemLoss: 0.0625, losses: [{ source: 'Flame Orb', loss: 0.0625 }] });
     // Un Fuoco non si brucia, Magic Guard non prende danno
     expect(sustainParts({ ...ursa, species: 'Arcanine' }).itemLoss).toBe(0);
     expect(sustainParts({ ...ursa, ability: 'Magic Guard' }).itemLoss).toBe(0);
@@ -64,8 +64,8 @@ describe('sustainability: recupero contro perdite per turno', () => {
 
   it('Poison Heal cura solo con Toxic Orb (senza, il Pokémon non è avvelenato)', () => {
     const gliscor = set('Gliscor', 'Toxic Orb', 'Poison Heal', ['Earthquake', 'Protect'], 'Impish', { hp: 252, def: 252 });
-    expect(sustainParts(gliscor)).toMatchObject({ sources: ['Poison Heal'], recovery: 0.125 });
-    expect(sustainParts({ ...gliscor, item: 'Leftovers' })).toMatchObject({ sources: ['Leftovers'], recovery: 0.0625 });
+    expect(sustainParts(gliscor)).toMatchObject({ gains: [{ source: 'Poison Heal' }], recovery: 0.125 });
+    expect(sustainParts({ ...gliscor, item: 'Leftovers' })).toMatchObject({ gains: [{ source: 'Leftovers' }], recovery: 0.0625 });
   });
 
   it('Regenerator vale 0,33, in più della mossa di cura', () => {
@@ -74,17 +74,17 @@ describe('sustainability: recupero contro perdite per turno', () => {
 
   it('fonti nuove: Leech Seed e le mosse che assorbono un ottavo, Pain Split un quarto; conta la mossa migliore', () => {
     const ferro = set('Ferrothorn', 'Heavy-Duty Boots', 'Iron Barbs', ['Leech Seed', 'Power Whip', 'Stealth Rock'], 'Relaxed', { hp: 252, def: 252 });
-    expect(sustainParts(ferro)).toMatchObject({ sources: ['Leech Seed'], recovery: 0.125 });
+    expect(sustainParts(ferro)).toMatchObject({ gains: [{ source: 'Leech Seed' }], recovery: 0.125 });
     const breloom = set('Breloom', 'Heavy-Duty Boots', 'Technician', ['Drain Punch', 'Mach Punch'], 'Jolly', { atk: 252 });
-    expect(sustainParts(breloom)).toMatchObject({ sources: ['Drain Punch'], recovery: 0.125 });
+    expect(sustainParts(breloom)).toMatchObject({ gains: [{ source: 'Drain Punch' }], recovery: 0.125 });
     const giratina = set('Giratina', 'Heavy-Duty Boots', 'Pressure', ['Pain Split', 'Leech Seed'], 'Impish', { hp: 252, def: 252 });
-    expect(sustainParts(giratina)).toMatchObject({ sources: ['Pain Split'], recovery: 0.25 });
+    expect(sustainParts(giratina)).toMatchObject({ gains: [{ source: 'Pain Split' }], recovery: 0.25 });
   });
 
   it('Rain Dish e Dry Skin curano solo con la pioggia del team, Ice Body con la neve', () => {
     const ludi = set('Ludicolo', 'Heavy-Duty Boots', 'Rain Dish', ['Hydro Pump'], 'Modest', { spa: 252 });
     expect(sustainParts(ludi).recovery).toBe(0);
-    expect(sustainParts(ludi, null, ['rain'])).toMatchObject({ sources: ['Rain Dish'], recovery: 0.0625 });
+    expect(sustainParts(ludi, null, ['rain'])).toMatchObject({ gains: [{ source: 'Rain Dish' }], recovery: 0.0625 });
     const toxi = set('Toxicroak', 'Heavy-Duty Boots', 'Dry Skin', ['Drain Punch'], 'Adamant', { atk: 252 });
     expect(sustainParts(toxi, null, ['rain']).recovery).toBeCloseTo(0.125 + 0.125);
     const glalie = set('Glalie', 'Heavy-Duty Boots', 'Ice Body', ['Freeze-Dry'], 'Timid', { spa: 252 });

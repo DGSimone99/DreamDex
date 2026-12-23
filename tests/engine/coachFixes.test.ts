@@ -3,7 +3,6 @@ import { analyzeTeam } from '../../src/engine/analysis';
 import { coachAdvice, coachTeam, findProblems } from '../../src/engine/coach';
 import { teamOffense } from '../../src/engine/offense';
 import { coachFixes, keepSwaps, ZERO_GAIN_SWAPS } from '../../src/engine/coachFixes';
-import { buildSteps } from '../../src/engine/coachSteps';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { moveFixes } from '../../src/engine/moveFixes';
 import { improveReplacements } from '../../src/engine/replace';
@@ -71,8 +70,6 @@ describe('candidati del Coaching dalla classifica di Sostituisci', () => {
     const noStats = { ...data, stats: null };
     expect(coachFixes(six, format, noStats, problemsOf(six), 'it')).toEqual([]);
     expect(adviceOf(six, format, noStats).fixes).toEqual([]);
-    expect(adviceOf(six, format, noStats).steps).toEqual([]);
-    expect(adviceOf(six, format, noStats).steps.some(s => s.move)).toBe(false);
   });
 
   it('meta spento con le statistiche: candidati sì, problemi del meta no', () => {
@@ -173,16 +170,14 @@ describe('keepSwaps', () => {
 });
 
 describe('coachAdvice', () => {
-  it('porta i candidati, i cambi di mossa e le tappe per i problemi di coachTeam', () => {
+  it('porta i candidati e i cambi di mossa per i problemi di coachTeam', () => {
     const coaching = coachTeam(three, format, fixtureData);
     const advice = coachAdvice(three, format, fixtureData, coaching.problems, 'it');
     expect(advice.fixes).toEqual(fixesOf(three));
     expect(advice.moves).toEqual(moveFixes(three, format, { ...fixtureData, formatId: format.formatId }, coaching.problems, 'it'));
-    expect(advice.steps).toEqual(buildSteps(coaching.problems, advice.fixes, advice.moves));
-    expect(advice.steps.length).toBeGreaterThan(0);
     // Ogni cambio porta i valori delle aree col cambio (il "da → a" delle righe del Coaching)
     for (const fix of [...advice.fixes, ...advice.moves]) expect(fix.after).toEqual(expect.objectContaining({ bonusMalus: expect.any(Number) }));
-    expect(coachAdvice([three[0]], format, fixtureData, [], 'it')).toEqual({ fixes: [], moves: [], steps: [], threats: {} });
+    expect(coachAdvice([three[0]], format, fixtureData, [], 'it')).toEqual({ fixes: [], moves: [], threats: {} });
   });
 });
 

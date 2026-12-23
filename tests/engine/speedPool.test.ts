@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { outspeedShare, poolMedian, poolSpecies, speedPool, speedTier } from '../../src/engine/speed';
-import { memberSpeed } from '../../src/engine/speedArea';
 import { statusPool } from '../../src/engine/subRoles';
 import type { SpeciesStats, StatsData } from '../../src/engine/stats';
+import { fixtureData } from '../fixtures/data';
 
 const entry = (usage: number, spread: string, items: Record<string, number>, abilities: Record<string, number> = {}): SpeciesStats => ({
   usage, count: 100, abilities, items, moves: {}, teraTypes: {}, spreads: { [spread]: 0.5 }, teammates: {}, checks: {},
@@ -124,5 +124,15 @@ describe('gruppo della velocità: Sciarpa e Booster come due versioni della stes
     // Le forme con le stesse statistiche contano una volta; la riserva che cambia rifà il gruppo
     expect(names.filter(n => n.startsWith('Silvally'))).toHaveLength(1);
     expect(speedPool(own).map(r => r.species)).toEqual(['Gholdengo']);
+  });
+});
+
+describe('poolMedian', () => {
+  it('è la Velocità a metà del gruppo, pesando le versioni con la Sciarpa', () => {
+    const sorted = [...speedPool(fixtureData)].sort((a, b) => a.value - b.value);
+    const half = sorted.reduce((acc, r) => acc + r.weight, 0) / 2;
+    let cumulative = 0;
+    const expected = sorted.find(r => (cumulative += r.weight) >= half)!.value;
+    expect(poolMedian(fixtureData)).toBe(expected);
   });
 });

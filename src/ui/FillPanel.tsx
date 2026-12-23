@@ -266,14 +266,14 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
   // Il perché di una proposta, in una riga corta: l'area che guadagna di più e i Ruoli coperti se salgono (altrimenti la
   // seconda area); col team vuoto le due aree più forti. Solo dai numeri che la proposta porta già, niente calcoli nuovi
   const why = (proposal: Proposal): { label: string; value: string; gain: boolean }[] => {
-    const areas = proposal.areas.filter(area => !area.inactive && area.value !== null);
+    const { areas } = proposal;
     if (!current) {
-      return [...areas].sort((a, b) => b.value! - a.value!).slice(0, 2)
+      return [...areas].sort((a, b) => b.value - a.value).slice(0, 2)
         .map(area => ({ label: t(`area.${area.key}`), value: String(area.value), gain: false }));
     }
     const gains = areas.flatMap(area => {
       const was = current.areas.find(other => other.key === area.key);
-      const change = was?.value != null && !was.inactive ? area.value! - was.value : 0;
+      const change = was ? area.value - was.value : 0;
       return change > 0 ? [{ label: t(`area.${area.key}`), value: `+${change}`, gain: true, change }] : [];
     }).sort((a, b) => b.change - a.change);
     const parts = gains.slice(0, 1);

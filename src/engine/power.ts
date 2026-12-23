@@ -1,8 +1,7 @@
 import type { Species } from '@pkmn/dex';
-import { battleAbility, battleSpecies, dex, effectiveStats, isLegal, toID } from './dex';
-import { DEFAULT_FORMAT, type FormatId } from './format';
+import { battleSpecies, dex, effectiveStats, isLegal } from './dex';
+import { formatOf, type FormatId } from './format';
 import { isLegalIn } from './formats';
-import type { FormatRules } from './formatRules';
 import { attackStyle } from './roles';
 import type { TeamSet } from './sets';
 
@@ -26,7 +25,7 @@ const references = new Map<FormatId | 'all', Reference>();
 function referencePool(formatId: FormatId | null = null) {
   let reference = references.get(formatId ?? 'all');
   if (!reference) {
-    const format = formatId ? { ...DEFAULT_FORMAT, formatId } : null;
+    const format = formatId ? formatOf(formatId) : null;
     const pool = dex.species.all().filter(s => s.exists && !s.nfe && isLegal(s) && (!format || isLegalIn(s, format)));
     const sorted = (f: (s: Species) => number) => pool.map(f).sort((a, b) => a - b);
     reference = {
@@ -81,9 +80,6 @@ function fixedDamageOnly(set: TeamSet): boolean {
   return attacks.some(m => !!m.damage) && attacks.every(m => !!m.damage || m.basePower < WEAK_ATTACK);
 }
 
-/** La forza di un Pokémon medio: per Ditto con Imposter quando non c'è un meta da copiare. */
-const MEDIUM: Omit<MemberPower, 'species'> = { offense: 50, bulk: 50, power: 50 };
-
 /**
  * Forza di un membro dalle statistiche base della forma in battaglia (la Mega se tiene la pietra) e dal tipo dei suoi attacchi.
  * `pool`: formato con cui confrontarlo (null = tutti i Pokémon).
@@ -100,23 +96,4 @@ export function memberPower(set: TeamSet, pool: FormatId | null = null): MemberP
   const bulk = percentile(ref.bulk, bulkIndex(stats));
   const power = Math.round(STRONG_SIDE * Math.max(offense, bulk) + (1 - STRONG_SIDE) * Math.min(offense, bulk));
   return { species: species.name, offense, bulk, power };
-}
-
-/**
- * Forza del team: media dei membri presenti nel Pokédex (null se nessuno lo è).
- * `passive[i]` vero: il membro è un muro passivo di uno stall e conta solo la sua robustezza.
- */
-export function teamPower(team: TeamSet[], passive: boolean[] = [], rules?: FormatRules, imposter?: MemberPower | null): { value: number | null; members: MemberPower[] } {
-  // Ditto con Imposter (2026-12-03, utente): diventa l'avversario, vale la forza media del meta (`imposter`); senza, un Pokémon medio
-  const powerOf = (set: TeamSet) => {
-    const own = memberPower(set, rules?.strengthPool ?? null);
-    return own && toID(battleAbility(set)) === 'imposter' ? { ...(imposter ?? MEDIUM), species: own.species } : own;
-  };
-  const scored = team
-    .map((set, i) => ({ member: powerOf(set), passive: passive[i] ?? false }))
-    .filter((x): x is { member: MemberPower; passive: boolean } => x.member !== null);
-  const members = scored.map(x => x.member);
-  if (members.length === 0) return { value: null, members };
-  const sum = scored.reduce((acc, x) => acc + (x.passive ? x.member.bulk : x.member.power), 0);
-  return { value: Math.round(sum / members.length), members };
 }

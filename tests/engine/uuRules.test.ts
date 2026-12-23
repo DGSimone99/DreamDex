@@ -4,8 +4,8 @@ import type { EngineData } from '../../src/engine/data';
 import { getSpecies, initTiers, natDexTier } from '../../src/engine/dex';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { isLegalIn } from '../../src/engine/formats';
-import { DEFAULT_RULES, formatRules, NATDEX_OU_RULES, UU_RULES } from '../../src/engine/formatRules';
-import { memberPower, teamPower } from '../../src/engine/power';
+import { formatRules, NATDEX_OU_RULES, UU_RULES } from '../../src/engine/formatRules';
+import { memberPower } from '../../src/engine/power';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { unusedEnablers } from '../../src/engine/synergy';
@@ -86,7 +86,6 @@ describe('regole di UU', () => {
   it('le statistiche si confrontano coi Pokémon legali in UU: un Pokémon di UU vale di più che contro tutti', () => {
     const scizor = team[4];
     expect(memberPower(scizor, 'uu')!.power).toBeGreaterThan(memberPower(scizor)!.power);
-    expect(teamPower(team, [], UU_RULES).value).toBeGreaterThan(teamPower(team, [], DEFAULT_RULES).value!);
   });
 });
 

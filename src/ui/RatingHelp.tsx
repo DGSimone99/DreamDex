@@ -235,16 +235,12 @@ function TypeTopic({ type, weights, typeRule }: { type: Archetype; weights: Area
       <p>{t(`help.type.${type}`)}</p>
       <h5>{t('help.type.weights')}</h5>
       <dl className="help-weights-row">
-        {WEIGHT_AREAS.map(area => {
-          const inactive = weights[type][area] === 0;
-          return (
-            <div key={area} className={inactive ? 'inactive' : undefined}>
-              <dt>{t(`area.${area}`)}</dt>
-              <dd><WeightBar weight={shareOf(weights, type, area)} step={stepOf(weights, type, area)} /></dd>
-              {inactive && <dd className="help-inactive-note">{t('rating.notCounted')}</dd>}
-            </div>
-          );
-        })}
+        {WEIGHT_AREAS.map(area => (
+          <div key={area}>
+            <dt>{t(`area.${area}`)}</dt>
+            <dd><WeightBar weight={shareOf(weights, type, area)} step={stepOf(weights, type, area)} /></dd>
+          </div>
+        ))}
       </dl>
       {/* In doppio i Ruoli non sono giudicati */}
       {typeRule !== 'oneType' && <h5>{t('area.roles')}</h5>}

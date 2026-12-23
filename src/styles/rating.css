@@ -44,8 +44,6 @@
 .grade-area b { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .grade-area .meter { height: 5px; background: var(--raised); }
 .grade-area .meter > span { display: block; height: 100%; background: var(--accent); }
-.grade-area.inactive { color: var(--faint); }
-.grade-area.inactive .meter { opacity: 0.5; }
 .grade-badge.grade-C .letter { color: var(--warn); }
 .grade-badge.grade-D .letter { color: var(--bad); }
 .grade-badge.none .letter { color: var(--line); }
@@ -80,8 +78,6 @@
 .grade-tools .help-button::after, :is(.grade-badge, .analysis-grade) button.grade-area::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
 .grade-tools .help-button { position: relative; width: 20px; height: 20px; color: var(--on-plate); border-color: color-mix(in srgb, var(--on-plate) 40%, transparent); background: transparent; }
 .band.collapsed .grade-badge .grade-areas, .band.collapsed .grade-badge .grade-tools { display: none; }
-:is(.grade-badge, .analysis-grade) button.grade-area.inactive,
-:is(.grade-badge, .analysis-grade) button.grade-area.inactive b { color: var(--faint); }
 /* Bonus/Malus: etichetta su due colonne (niente barra), valore netto colorato dal segno */
 :is(.grade-badge, .analysis-grade) button.grade-area.grade-bm { grid-template-columns: 1fr 24px 10px; }
 :is(.grade-badge, .analysis-grade) button.grade-area.grade-bm.pos b { color: var(--good); }
@@ -97,7 +93,6 @@
 /* Il conteggio prima dei punti: grigio, giallo se manca un importante, rosso se manca un essenziale */
 .grade-roles-count { margin-right: var(--sp-3); color: var(--muted); }
 .grade-roles-val em.grade-roles-count.warn { color: var(--warn); }
-:is(.grade-badge, .analysis-grade) button.grade-area.grade-roles.pos b { color: var(--good); }
 :is(.grade-badge, .analysis-grade) button.grade-area.grade-roles.neg b { color: var(--bad); }
 
 /* Team ridotto: lettera e punteggio sono il pulsante della tendina "Voto delle aree" (freccia che si gira aperta) */
@@ -137,7 +132,6 @@
 .grade-mini-row.band-B .meter > span { background: var(--accent); }
 .grade-mini-row.band-C .meter > span { background: var(--warn); }
 .grade-mini-row.band-D .meter > span { background: var(--bad); }
-.grade-mini-row.inactive b, .grade-mini-row.inactive .grade-mini-label { color: var(--faint); }
 .grade-mini .meter > span { display: block; height: 100%; background: var(--accent); }
 /* Team ridotto su desktop: le caselle vuote strette quanto il cerchio col +, lo spazio va ai nomi e al voto con le aree */
 @media (min-width: 1100px) {

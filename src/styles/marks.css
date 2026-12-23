@@ -70,11 +70,9 @@
 .combobox .option-head .option-detail, .combobox .option-head > .move-meta { margin-left: auto; }
 
 /* Nomi dei Pokémon nei testi: grassetto con le icone del tipo davanti (due sovrapposte per i doppi tipi) */
-.mon-ref, .mon-name { display: inline; white-space: nowrap; }
-.mon-ref .type-dot, .mon-name .type-dot { margin-right: var(--sp-2); vertical-align: -3px; }
-.mon-name .mon-icon { vertical-align: middle; }
-.mon-ref strong, .mon-name strong { font-weight: 700; color: var(--text); }
-.mon-name.muted strong { color: var(--muted); }
+.mon-ref { display: inline; white-space: nowrap; }
+.mon-ref .type-dot { margin-right: var(--sp-2); vertical-align: -3px; }
+.mon-ref strong { font-weight: 700; color: var(--text); }
 /* Mini sprite solo nelle raccomandazioni: 40×30 con margini vuoti, rientra nella riga */
 .mon-icon { display: inline-block; flex: none; margin: -10px -2px -8px -4px; image-rendering: pixelated; }
 /* Icone tonde dei tipi: la seconda scivola sotto la prima, staccata da un anello nel colore del pannello (isolation: lo z-index resta dentro, mai sopra la paginazione o i pannelli vicini) */

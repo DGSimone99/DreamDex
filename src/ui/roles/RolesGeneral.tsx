@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { signed } from '../../i18n';
 import type { TeamRating } from '../../engine/rating';
-import type { Level } from '../../engine/roleLevels';
+import { rolesTally } from '../../engine/rolesArea';
 import { useT } from '../../i18n/react';
 import { ROLES_SUB, type AreaContext, type T } from '../AreaDetail';
 import { Icon } from '../icons';
@@ -52,7 +52,7 @@ export function RolesGeneral({ rating, ctx }: { rating: TeamRating; ctx: AreaCon
     const rows = lines.filter(l => l.level === level);
     return { level, rows: missingFirst(rows), sum: bandSum(rows, full) };
   }).filter(b => b.rows.length > 0);
-  const net = -roles.failures.reduce((n, f) => n + f.points, 0);
+  const { points: net } = rolesTally(roles);
   const archetype = t(`archetype.${needs.archetype}`);
   const frame = useRef<HTMLDivElement>(null);
   const three = useRolesLayout(frame, `${t('area.roles')}|${lines.map(l => `${l.key}${l.level}${l.missing}${l.by.length}`).join()}`);
@@ -65,7 +65,7 @@ export function RolesGeneral({ rating, ctx }: { rating: TeamRating; ctx: AreaCon
           <span className="rl-type" title={t(`archetype.${needs.archetype}.note`)}><span>{archetype}</span></span>
           {roles.members.length < 6 && <small className="rl-incomplete">{t('rdetail.incomplete')}</small>}
         </p>
-        <p className={`rl-net ${net > 0 ? 'good' : net < 0 ? 'bad' : 'zero'}`}>{t('area.roles')} <b>{signed(net, '±0')}</b></p>
+        <p className={`rl-net ${net < 0 ? 'bad' : 'zero'}`}>{t('area.roles')} <b>{signed(net, '±0')}</b></p>
         {ctx.guide && (
           <button type="button" className="rl-more" onClick={() => ctx.guide!(ROLES_SUB)}>
             {t('rdetail.rolesTableLink')} <span aria-hidden="true">›</span>
@@ -101,7 +101,7 @@ function RoleBand({ level, rows, sum, full, rating, ctx }: { level: Band; rows: 
 }
 
 /** Lo stato di una riga per il colore: essenziale che manca rossa, importante gialla. */
-const rowState = (level: Level, missing: boolean) => (!missing ? '' : level === 'essential' ? 'bad' : level === 'important' ? 'warn' : 'off');
+const rowState = (level: Band, missing: boolean) => (!missing ? '' : level === 'essential' ? 'bad' : 'warn');
 
 /**
  * Una voce: nome, chi la copre, i punti. Una voce che manca dice "Nessuno". Solo il DoT si somma: se lo coprono più
@@ -130,8 +130,6 @@ function RoleRow({ line, full, rating, ctx }: { line: RoleLine; full: boolean; r
         {kind === 'ok' && <><Icon name="check" /><span className="visually-hidden">{t('rdetail.pts.covered')}</span></>}
         {kind === 'malus' && <><span className="visually-hidden">{t('rdetail.pts.missing')} </span>{signed(points)}</>}
         {kind === 'missing' && t('rdetail.pts.missing')}
-        {kind === 'zero' && <><span className="visually-hidden">{t('rdetail.pts.notCovered')} </span>0</>}
-        {kind === 'none' && <><span className="visually-hidden">{t('rdetail.pts.notCovered')}</span><span aria-hidden="true">–</span></>}
       </span>
     </li>
   );

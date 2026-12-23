@@ -151,6 +151,14 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
   };
   const nameOf = (slot: number) => battleSpecies(team[slot])?.name ?? team[slot].species;
 
+  /** Il piede della griglia e delle tessere: da dove si è arrivati (con la ✕), se no la legenda. */
+  const foot = (
+    <div className="rob-legend ht-foot">{focus
+      ? <FocusNote name={battleSpecies(ctx.team[focus.slot])?.name ?? ctx.team[focus.slot]?.species ?? ''} band={focus.band} onClear={ctx.clearFocus} />
+      : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus, lang) })} onClear={ctx.clearFocus} />
+      : <span className="area-legend" aria-hidden="true"><OffenseTypesLegend /></span>}</div>
+  );
+
   if (tiles) {
     /** Il colpo di un membro su un tipo come nella casella del computer: la fascia, il danno, la mossa, l'efficacia. */
     const hitOf = (slot: number, type: (typeof TYPES)[number]) => {
@@ -193,10 +201,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
             );
           })}
         </ul>
-        <div className="rob-legend ht-foot">{focus
-          ? <FocusNote name={battleSpecies(ctx.team[focus.slot])?.name ?? ctx.team[focus.slot]?.species ?? ''} band={focus.band} onClear={ctx.clearFocus} />
-          : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus, lang) })} onClear={ctx.clearFocus} />
-          : <span className="area-legend" aria-hidden="true"><OffenseTypesLegend /></span>}</div>
+        {foot}
         {open && (
           <AnalysisSheet title={typeName(open, lang)} lead={<TypeIcons types={[open]} />} onClose={() => setSheetType(null)} className="ct-sheet"
             foot={<SheetCoachLink ctx={ctx} subject={open} onClose={() => setSheetType(null)} />}
@@ -283,10 +288,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
           <TypeHitTip species={open.member.species} set={team[open.slot]} type={open.type} hit={openHit} setupMove={open.member.setupMove} onceName={onceName(open.member, t, lang)} onceIdle={open.member.oneUse?.kind === 'z' && !openHit.zCounts} />
         </FloatTip>
       )}
-      <div className="rob-legend ht-foot">{focus
-        ? <FocusNote name={battleSpecies(ctx.team[focus.slot])?.name ?? ctx.team[focus.slot]?.species ?? ''} band={focus.band} onClear={ctx.clearFocus} />
-        : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus, lang) })} onClear={ctx.clearFocus} />
-        : <span className="area-legend" aria-hidden="true"><OffenseTypesLegend /></span>}</div>
+      {foot}
     </div>
   );
 }

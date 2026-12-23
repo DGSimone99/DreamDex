@@ -1075,7 +1075,6 @@ html { -webkit-tap-highlight-color: transparent; }
   .help-weights-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
   .help-weights-row > div { min-width: 0; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-5); }
   .help-weights-row .help-wbar { min-width: 0; width: 100%; }
-  .help-weights-row .help-inactive-note { font-size: var(--fs-label); }
 }
 
 /* ── Guida: Indietro accanto al titolo; Completa team: lucchetti in fila e carte più semplici (telefono) ──── */

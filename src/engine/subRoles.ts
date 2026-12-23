@@ -435,8 +435,6 @@ export const PIVOT_ATTACKS = new Set(['uturn', 'voltswitch', 'flipturn']);
 /** Attacchi di un lato (senza i pivot) che fanno di un membro un "Attaccante fisico/speciale", con Offesa almeno SWEEPER_OFFENSE. */
 const ATTACKER_MOVES = 2;
 
-const isPriorityAttack = (set: TeamSet) => hasPriorityAttack(set);
-
 /** Calcolo con i gruppi dati (i test li passano a mano); restituisce valori e motivi per la scheda. */
 export function measureWith(set: TeamSet, team: TeamSet[], data: EngineData, pool: StatusRival[], speeds: SpeedRival[]): { values: SubRoleValues; reasons: SubRoleReason[] } {
   const values: SubRoleValues = {};
@@ -492,7 +490,7 @@ export function measureWith(set: TeamSet, team: TeamSet[], data: EngineData, poo
       const speed = memberSpeed(set, team, data);
       const fast = !!speed && speed.total >= SWEEPER_SPEED;
       const setupSpeed = !!speed?.gains.some(g => g.condition === 'setup');
-      if (fast || setupSpeed || (offense.setupMove && isPriorityAttack(set))) put(`${side}Sweeper`, 1, offense.bestMove!);
+      if (fast || setupSpeed || (offense.setupMove && hasPriorityAttack(set))) put(`${side}Sweeper`, 1, offense.bestMove!);
     }
   }
   // Attaccante di un lato: almeno 2 attacchi di quel lato (U-turn, Volt Switch e Flip Turn non contano) e Offesa
@@ -512,11 +510,13 @@ export function measureWith(set: TeamSet, team: TeamSet[], data: EngineData, poo
   // Taunt ed Encore: quota del gruppo superata; Prankster: 1 meno la quota Dark
   const total = pool.reduce((a, r) => a + r.weight, 0);
   const share = (pred: (r: StatusRival) => boolean) => (total > 0 ? pool.filter(pred).reduce((a, r) => a + r.weight, 0) / total : 0);
-  const open = ability === 'prankster'
-    ? 1 - share(r => r.types.includes('Dark'))
-    : outspeedShare(speedStat(set).value, speeds, set.species);
-  if (ids.includes('taunt')) put('disruptor', open, 'Taunt', open);
-  if (ids.includes('encore')) put('disruptor', open, 'Encore', open);
+  const stoppers = ['taunt', 'encore'].filter(id => ids.includes(id));
+  if (stoppers.length) {
+    const open = ability === 'prankster'
+      ? 1 - share(r => r.types.includes('Dark'))
+      : outspeedShare(speedStat(set).value, speeds, set.species);
+    for (const id of stoppers) put('disruptor', open, moveName(id), open);
+  }
   if (ability === 'prankster') for (const r of reasons) if (r.role === 'disruptor') r.prankster = true;
 
   // Stati: valore x quota del gruppo che li può subire; il DoT somma le fonti come probabilità, la fonte è la migliore

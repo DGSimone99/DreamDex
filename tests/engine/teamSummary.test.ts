@@ -23,7 +23,7 @@ const build = (team: TeamSet[] = base, data = fixtureData, tweak?: (c: Coaching)
   const analysis = analyzeTeam(team, data);
   const rating = rateTeam(team, data)!;
   const coaching = tweak ? tweak(coachTeam(team, DEFAULT_FORMAT, data)) : coachTeam(team, DEFAULT_FORMAT, data);
-  const dash = dashboardData(team, analysis, rating, coaching.problems, data, 'it');
+  const dash = dashboardData(team, analysis, rating, data, 'it');
   return { rating, coaching, dash, summary: teamSummary(team, rating, coaching, dash, data), data };
 };
 

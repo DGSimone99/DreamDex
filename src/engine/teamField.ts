@@ -1,12 +1,21 @@
 import type { FieldCondition } from './damage';
 import type { EngineData } from './data';
 import { battleAbility, toID } from './dex';
-import { hitRules } from './formatRules';
+import { isOneType, rulesOf } from './formatRules';
 import type { TeamSet } from './sets';
-import { enables } from './synergy';
+import { ownConditions } from './coverage';
+import { enables, isWeather } from './synergy';
+import { fieldExtender } from './types';
 
 /** I turni che giocano l'Offesa (offensePlan.ts) e la Difesa (defensePlan.ts): i primi tre. */
 export const TURNS = 3;
+
+/**
+ * In quali turni il membro ha quello che porta un compagno (schermi, meteo, terreni, Tailwind, Trick Room). In campo insieme
+ * (`live`: il doppio, o una mossa sua) dal turno `from` in poi; se no solo al primo, o in tutti con lo strumento che allunga.
+ */
+export const turnsUp = (live: boolean, from: number, long = false): boolean[] =>
+  Array.from({ length: TURNS }, (_, turn) => (live ? turn >= from : turn === 0 || long));
 
 /** Quanto passa del danno con lo schermo: metà in singolo, due terzi in doppio (2732/4096). */
 export const SCREEN_CUT = { singles: 0.5, doubles: 2732 / 4096 };
@@ -35,7 +44,7 @@ export type ScreenPlan = [physical: boolean[], special: boolean[]];
  * Con due schermi non si sa quale viene prima: tornano i due ordini. Vuoto senza schermi.
  */
 export function screenPlans(set: TeamSet, team: TeamSet[], data: EngineData): ScreenPlan[] {
-  const doubles = !!hitRules(data).doubles;
+  const doubles = isOneType(rulesOf(data));
   const setters = team.map(member => ({ member, ...screenMoves(member, team) })).filter(s => s.reflect || s.light || s.veil);
   if (!setters.length) return [];
   const orders = setters.some(s => s.reflect && s.light) ? [0, 1] : [0];
@@ -47,9 +56,7 @@ export function screenPlans(set: TeamSet, team: TeamSet[], data: EngineData): Sc
       [reflect || veil, light || veil].forEach((on, side) => {
         if (!on) return;
         const from = start + (reflect && light && side !== first ? 1 : 0);
-        for (let turn = 0; turn < TURNS; turn++) {
-          if (live ? turn >= from : turn === 0 || toID(member.item) === 'lightclay') plan[side][turn] = true;
-        }
+        turnsUp(live, from, toID(member.item) === 'lightclay').forEach((up, turn) => { if (up) plan[side][turn] = true; });
       });
     }
     return plan;
@@ -59,20 +66,13 @@ export function screenPlans(set: TeamSet, team: TeamSet[], data: EngineData): Sc
 /** Condizioni di campo (meteo, terreni) che il team porta; quelle che il set porta con la sua abilità sono sempre attive per lui. */
 export function conditionsOf(set: TeamSet, team: TeamSet[]) {
   const field = (links: ReturnType<typeof enables>) => links.map(l => l.condition).filter((c): c is FieldCondition => c !== 'trickroom');
-  const own = field(enables(set).filter(l => toID(l.via) === toID(battleAbility(set))));
+  const own = ownConditions(set);
   const all = [...new Set([...own, ...team.flatMap(member => field(enables(member)))])].sort();
   // Quelle che nel team arrivano solo da una mossa (Sunny Day, Rain Dance…): costano un turno, valgono meno (MOVE_FIELD_SHARE)
-  const fromAbility = new Set(team.flatMap(member => field(enables(member).filter(l => toID(l.via) === toID(battleAbility(member))))));
+  const fromAbility = new Set(team.flatMap(ownConditions));
   return { own: [...new Set(own)], all, moveOnly: all.filter(c => !fromAbility.has(c)) };
 }
 
-/** Gli strumenti che allungano meteo e terreni (8 turni invece di 5). */
-const EXTENDER: Partial<Record<FieldCondition, string>> = {
-  sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock',
-  electricterrain: 'terrainextender', grassyterrain: 'terrainextender', psychicterrain: 'terrainextender', mistyterrain: 'terrainextender',
-};
-const WEATHERS: FieldCondition[] = ['sun', 'rain', 'sand', 'snow'];
-export const isWeather = (c: FieldCondition) => WEATHERS.includes(c);
 
 /**
  * Le combinazioni di campo che il team può dare al membro, oltre alle sue: un meteo e un terreno alla volta
@@ -101,7 +101,7 @@ const LEAVING = new Set(['chillyreception']);
  * è una scelta: ci spende il primo turno e ce l'ha dal secondo, oppure non la usa.
  */
 export function turnFields(set: TeamSet, team: TeamSet[], data: EngineData): FieldPlan[] {
-  const doubles = !!hitRules(data).doubles;
+  const doubles = isOneType(rulesOf(data));
   const all = Array.from({ length: TURNS }, (_, k) => k);
   const linksOf = (member: TeamSet) => enables(member).filter((l): l is typeof l & { condition: FieldCondition } => l.condition !== 'trickroom')
     .map(l => ({ condition: l.condition, via: toID(l.via), byMove: toID(l.via) !== toID(battleAbility(member)) }));
@@ -109,12 +109,13 @@ export function turnFields(set: TeamSet, team: TeamSet[], data: EngineData): Fie
   const mine = linksOf(set);
   const own = mine.filter(l => !l.byMove).map(l => l.condition);
   // In quali turni c'è ogni campo portato dai compagni
-  const mates = new Map<FieldCondition, Set<number>>();
+  const mates = new Map<FieldCondition, boolean[]>();
   for (const mate of team) {
     if (mate === set) continue;
     for (const { condition, byMove } of linksOf(mate)) {
-      const on = doubles ? all.slice(byMove && !prankster(mate) ? 1 : 0) : toID(mate.item) === EXTENDER[condition] ? all : [0];
-      mates.set(condition, new Set([...(mates.get(condition) ?? []), ...on]));
+      const up = turnsUp(doubles, byMove && !prankster(mate) ? 1 : 0, toID(mate.item) === fieldExtender(condition));
+      const before = mates.get(condition);
+      mates.set(condition, up.map((on, turn) => on || !!before?.[turn]));
     }
   }
   // Un meteo e un terreno alla volta: il suo, se no uno di quelli dei compagni
@@ -123,7 +124,7 @@ export function turnFields(set: TeamSet, team: TeamSet[], data: EngineData): Fie
     return his.length || !theirs.length ? [his] : theirs.map(c => [c]);
   };
   const plans: FieldPlan[] = pick(isWeather).flatMap(w => pick(c => !isWeather(c)).map(t => ({
-    turns: all.map(turn => [...w, ...t].filter(c => own.includes(c) || mates.get(c)!.has(turn))), sets: false,
+    turns: all.map(turn => [...w, ...t].filter(c => own.includes(c) || mates.get(c)![turn])), sets: false,
   })));
   const from = prankster(set) ? 0 : 1;
   const moves = mine.filter(l => l.byMove && !LEAVING.has(l.via) && !own.some(c => isWeather(c) === isWeather(l.condition)));

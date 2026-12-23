@@ -139,8 +139,6 @@ export function problemChanges(format: Format, data: EngineData, problems: Coach
  */
 export function coachFixes(team: TeamSet[], format: Format, data: EngineData, problems: CoachProblem[], lang: Lang): CoachFix[] {
   if (!data.stats || team.length < 2) return [];
-  // Tipo di team Qualunque, come l'impostazione predefinita del pannello: il voto vero del team
-  const archetype: Archetype | undefined = undefined;
   const changes = problemChanges(format, data, problems, lang);
 
   // Membri con un problema di regole (specie, Mega, strumento… non legali nel formato)
@@ -152,7 +150,7 @@ export function coachFixes(team: TeamSet[], format: Format, data: EngineData, pr
     // I preferiti non si propongono come membri da sostituire; niente doppioni (stesse regole di bestSwaps)
     const fresh = freshFor(team, index);
     if (!fresh) return;
-    const ranked = rankedReplacements(team, index, format, data, swapsPerMember(rulesOf(data)), lang, archetype)
+    const ranked = rankedReplacements(team, index, format, data, swapsPerMember(rulesOf(data)), lang)
       .filter(c => fresh(c.set));
     const delta = (x: (typeof ranked)[number]) => changes(withCandidate(team, x.set, index));
     const kept = keepSwaps(ranked, delta, FIXES_PER_MEMBER);

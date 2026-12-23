@@ -3,7 +3,7 @@ import type { FieldCondition, Target } from './damage';
 import type { EngineData } from './data';
 import type { Species } from '@pkmn/dex';
 import { battleAbility, battleSpecies, dex, isSelectable, toID } from './dex';
-import { DEFAULT_FORMAT, type Format } from './format';
+import { formatOf, type Format } from './format';
 import { pokedexOf, speciesInPokedex } from './formats';
 import { enables } from './synergy';
 import { mostCommonSet, type TeamSet } from './sets';
@@ -11,7 +11,7 @@ import { topThreats, usageOf } from './stats';
 import { TYPES } from './types';
 
 /** Quanti Pokémon del meta, dal più usato, danno le combinazioni di tipi da coprire. */
-export const TARGET_SCAN = 40;
+const TARGET_SCAN = 40;
 interface CoverageTarget {
   /** Combinazione di tipi ("Water/Ground") o, senza meta, il tipo. */
   label: string;
@@ -57,7 +57,7 @@ const typeAverages = new Map<string, { hp: number; def: number; spd: number }>()
  * (in National Dex anche le Mega, in Gen 9 no; niente forme Totem). Un doppio tipo conta per entrambi i suoi tipi.
  */
 export function typeAverage(type: string, data: EngineData): { hp: number; def: number; spd: number } {
-  const format = { ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' };
+  const format = formatOf(data.formatId);
   const key = `${pokedexOf(format)}|${type}`;
   let average = typeAverages.get(key);
   if (average) return average;
@@ -75,7 +75,7 @@ const typeWeights = new Map<string, number>();
  * con quel tipo. Serve al manichino: prima era Mew, 4 kg, e Low Kick e Grass Knot facevano sempre 20 di potenza (2026-11-08).
  */
 function typeWeight(type: string, data: EngineData): number {
-  const format = { ...DEFAULT_FORMAT, formatId: data.formatId ?? 'ou' };
+  const format = formatOf(data.formatId);
   const key = `${pokedexOf(format)}|${type}`;
   let weight = typeWeights.get(key);
   if (weight) return weight;

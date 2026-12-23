@@ -49,6 +49,17 @@ export function Target({ target }: { target: KoTarget }) {
 
 const TAG: Record<KoBand, string> = { ohko: 'OHKO', two: '2HKO' };
 
+/** Un pezzo di barra: col clic è un pulsante (anche Invio e Spazio), se no una figura. */
+export const pickProps = (run?: () => void) => (run
+  ? { role: 'button', onClick: run, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } } }
+  : { role: 'img' });
+/** "11/18" accanto alla barra: il numero grande e il totale piccolo, sotto una lineetta che si riempie quanto copre. */
+export const CountNum = ({ n, total }: { n: number; total: number }) => (
+  <>
+    <span className="kob-count-num" aria-hidden="true"><b>{n}</b><small>/{total}</small></span>
+    <span className="kob-count-line" aria-hidden="true" />
+  </>
+);
 /**
  * La misura di un pezzo, la stessa nelle Generali dell'Offesa (KoBadges) e della Difesa (HoldBars): il CSS dà a ogni pezzo
  * il minimo per etichetta e numero, più una parte dello spazio che resta in proporzione al suo conto (`--n`, flex-grow).
@@ -94,9 +105,7 @@ export function KoBadges({ bands, who, mon, of, total, setupMove, onceName, onPi
   // Ogni pezzo si raggiunge con le frecce (data-nav: il gruppo è la tabella della Generale); col clic è un pulsante
   const piece = (b: KoBand | 'rest', pick: boolean) => ({
     'data-nav': '', ...tip.bind(b), 'aria-describedby': `${id}-${b}`,
-    ...(pick && onPick
-      ? { role: 'button', onClick: () => { tip.close(); onPick(b); }, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tip.close(); onPick(b); } } }
-      : { role: 'img' }),
+    ...pickProps(pick && onPick ? () => { tip.close(); onPick(b); } : undefined),
   });
   const list = (items: KoTarget[]) => <div className={`kot-list${items[0]?.kind === 'mon' ? ' mons' : ''}`}>{items.map(x => <Target key={x.label} target={x} />)}</div>;
   const rest = bands.rest.length;
@@ -159,10 +168,8 @@ export function KoBadges({ bands, who, mon, of, total, setupMove, onceName, onPi
         </FloatTip>
       )}
     </span>
-    {/* Staccato dalla barra: il numero grande e il totale piccolo, sotto una lineetta che si riempie quanto copre */}
     <span className={`kob-count${countTone}`} style={{ '--r': ratio } as CSSProperties} aria-label={t('kob.countAria', { n: hit, total })}>
-      <span className="kob-count-num" aria-hidden="true"><b>{hit}</b><small>/{total}</small></span>
-      <span className="kob-count-line" aria-hidden="true" />
+      <CountNum n={hit} total={total} />
     </span>
     </span>
   );

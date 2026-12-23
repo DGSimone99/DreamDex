@@ -1,7 +1,7 @@
 import { formatRules, isOneType } from '../../engine/formatRules';
 import { Z_TYPES } from '../../engine/offense';
 import { LOW_PCT } from './lowPct';
-import { DEFAULT_FORMAT, type FormatId } from '../../engine/format';
+import { formatOf, DEFAULT_FORMAT, type FormatId } from '../../engine/format';
 import { pokedexOf, teraAllowed } from '../../engine/formats';
 import { useLang, useT } from '../../i18n/react';
 import { DEPTH_SUMS, DepthBar, fieldRule, GuideLines, Rows } from '../guideParts';
@@ -22,7 +22,7 @@ export function OffenseGuide({ formatId = DEFAULT_FORMAT.formatId }: {
   const g = (key: string, params?: Record<string, string | number>) => t(`guide.off.${key}` as Key, params);
   // Quello che conta meno, in una riga sola: Tera solo dove il formato lo ammette, mosse Z solo nel National Dex (in
   // Scarlatto/Violetto non esistono); il meteo del membro stesso conta pieno
-  const format = { ...DEFAULT_FORMAT, formatId };
+  const format = formatOf(formatId);
   const tera = teraAllowed(format);
   // Doppio: le mosse a più bersagli fanno meno danno (una riga in più sotto la regola del colpo)
   const doubles = isOneType(formatRules(formatId));

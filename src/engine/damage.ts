@@ -532,7 +532,7 @@ export const OVERLORD_SHARE = 1.25;
  * ogni entrata; la libreria dà lo STAB a ogni mossa. Lo STAB in più si conta a metà: ×1,25 invece di ×1,5 (2026-11-10).
  */
 export const PROTEAN_STAB = 1.25;
-const isProtean = (set: Target) => ['protean', 'libero'].includes(toID(battleAbility(set)));
+export const isProtean = (set: Target) => ['protean', 'libero'].includes(toID(battleAbility(set)));
 /** Quanto togliere al danno della libreria per Protean e Libero: il tipo della mossa non è del Pokémon e non c'è Tera. */
 function proteanScale(attacker: Target, moveType: string, tera: boolean): number {
   if (!isProtean(attacker) || tera) return 1;
@@ -544,8 +544,8 @@ function proteanScale(attacker: Target, moveType: string, tera: boolean): number
 const overlordScale = (attacker: Target) => (toID(battleAbility(attacker)) === 'supremeoverlord' ? OVERLORD_SHARE : 1);
 /** Mosse che funzionano solo se l'avversario usa una mossa con priorità (Upper Hand): non si contano. */
 const IF_TARGET_PRIORITY = new Set(['upperhand']);
-/** Mosse prioritarie che funzionano solo al primo turno in campo: metà. */
-const FIRST_TURN = new Set(['fakeout', 'firstimpression']);
+/** Mosse prioritarie che funzionano solo al primo turno in campo: qui valgono metà, nella giocata dell'Offesa falliscono dopo. */
+export const FIRST_TURN = new Set(['fakeout', 'firstimpression']);
 /** Mosse prioritarie che falliscono se l'avversario non attacca (setup, mosse di stato): tre quarti. */
 export const IF_ATTACKED = new Set(['suckerpunch', 'thunderclap']);
 const IF_ATTACKED_SHARE = 0.75;

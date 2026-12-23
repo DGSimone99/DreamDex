@@ -15,6 +15,7 @@ import { cap } from './roleText';
 import { ThreatBanner } from './ThreatBanner';
 import { TurnsDialog } from './TurnsDialog';
 import { watchSize } from '../watchSize';
+import { pct } from './BattleParts';
 
 /** Un piano mostrabile: i passi, chi è anonimo, quanti membri costa. */
 interface RoutePlan { steps: BreakStep[]; anon: boolean; lost: number }
@@ -38,7 +39,6 @@ const TRAY_HEAD = 30;
 const TRAY_PAD = 14;
 const FAN_GAP = 10;
 
-const pct = (hp: number) => Math.round(Math.max(0, Math.min(1, hp)) * 100);
 const low = (text: string) => (text ? text[0].toLocaleLowerCase() + text.slice(1) : text);
 
 /**

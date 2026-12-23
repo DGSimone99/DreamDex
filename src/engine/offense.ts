@@ -1,13 +1,14 @@
 import { usesMeta } from './analysis';
 import { teamFieldSources, type FieldSource } from './partner';
 import { coverageTargets } from './coverage';
-import { bestHit, hasZMove, hitRange, setKey, type FieldCondition, type Hit, type HitOptions, type PctRange, type Target, recordingHits } from './damage';
+import { bestHit, FIRST_HIT_ABILITIES, FIRST_HIT_SHARE, hasZMove, hitRange, setKey, type FieldCondition, type Hit, type HitOptions, type PctRange, type Target, recordingHits } from './damage';
 import type { EngineData } from './data';
 import { defenderPanel, isDefensiveSet } from './defenders';
 import { depthOf, DEPTH, depthShares, mean, roundToTotal } from './depth';
 import { attacksOf, battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import { teraAllowedIn } from './formats';
 import { hitRules, rulesOf } from './formatRules';
+import { holdsChoice } from './lockedMoves';
 import { afterSwitch, better, EPS, planPlays, type Play, type Plays } from './offensePlan';
 import { mostCommonSet, type TeamSet } from './sets';
 import { setupBoosts } from './setupBoosts';
@@ -31,10 +32,6 @@ const STEP_FULL = 1.25;
 const REFERENCE_RANK = 3;
 /** Quanti Pokémon del meta, dal più usato, si scorrono per trovare gli attaccanti di riferimento dei Ruoli. */
 const REFERENCE_SCAN = 40;
-/** Band, Specs e Scarf: il membro resta sulla mossa che sceglie. */
-const isChoiceItem = (item: string | undefined): boolean => toID(item ?? '').startsWith('choice');
-/** Resta su una mossa: uno strumento Scelta o Gorilla Tactics. */
-const isLocked = (set: TeamSet): boolean => isChoiceItem(set.item) || toID(battleAbility(set)) === 'gorillatactics';
 /** Solo per i Ruoli (wallbreaker, sweeper): il vecchio valore del membro, Potenza e Wallbreaking 50 e 35. */
 const ROLES_WEIGHTS = { power: 0.5, wallbreaking: 0.35 };
 
@@ -199,6 +196,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   if (!species) return null;
   const attackMoves = attacksOf(set);
   const attacks = attackMoves.length > 0;
+  const locked = holdsChoice(set);
   // Il set con una mossa sola
   const single = new Map(attackMoves.map((m): [string, TeamSet] => [m, { ...set, moves: [m] }]));
   const withMove = (m: string): TeamSet => single.get(m)!;
@@ -220,7 +218,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
     let best: { expected: number; step: number; range: PctRange | null; acc: number } | null = null;
     let move: string | null = null;
     let team: { expected: number; conditions: FieldCondition[]; move: string | null; range: PctRange | null } | null = null;
-    const firstHit = firstHitShare(target);
+    const firstHit = FIRST_HIT_ABILITIES.has(toID(battleAbility(target))) ? firstHitShare(target) : FIRST_HIT_SHARE;
     const variants = oneUse === true ? oneUseVariants : oneUse ? oneUseVariants.filter(v => v[oneUse]) : [{ tera: false, z: false }];
     for (const variant of variants) {
       const base = { ...variant, boosts, firstHitShare: firstHit, ...hitRules(data), ...(measure === 'power' ? { turnByTurn: true } : {}) };
@@ -257,7 +255,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   // Bersaglio per bersaglio: senza niente, dopo una danza, con Tera/Z (mai sotto il danno senza)
   // Strumento Scelta (2026-11-28, utente): il membro resta sulla mossa che sceglie. La principale (la migliore in media
   // sui bersagli) vale piena; per usarne un'altra deve uscire e rientrare, un turno in più: il danno x vale x / (1 + x).
-  const perMove = isLocked(set) && attackMoves.length > 1 ? attackMoves.map(m => targets.map(target => against(target.set, { attacker: withMove(m) }))) : null;
+  const perMove = locked && attackMoves.length > 1 ? attackMoves.map(m => targets.map(target => against(target.set, { attacker: withMove(m) }))) : null;
   const lockedHits = (perMove: ReturnType<typeof against>[][], main: number) => targets.map((_, i) => perMove.reduce((best, hits, k) => {
     if (k === main) return best;
     const x = afterSwitch(hits[i].expected);
@@ -276,22 +274,30 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
   // Meteo e terreno dei compagni turno per turno (turnFields): valgono anche quando fanno male (Fuoco nella pioggia)
   const teamField = all.some(c => !own.includes(c));
   const ownField = Array<FieldCondition[]>(TURNS).fill(own);
-  const input: Parameters<typeof planPlays>[0] = {
-    set, targets, own, teamField, locked: isLocked(set), setup: setup?.boosts ?? null,
+  // La giocata chiede lo stesso colpo in molti rami: si calcola una volta
+  const bare = targets.map(target => ({ ...target.set, item: '' }));
+  const asked = new Map<string, { d: number; acc: number }>();
+  // La giocata dei turni è del voto: ai Ruoli serve solo il colpo
+  const input: Parameters<typeof planPlays>[0] | null = measure !== 'power' ? null : {
+    set, targets, own, teamField, locked, setup: setup?.boosts ?? null,
     // Con uno strumento Scelta, messo il meteo con una mossa, non potrebbe più attaccare
-    fields: teamField ? turnFields(set, team, data).filter(f => !f.sets || !isLocked(set)) : [{ turns: ownField, sets: false }],
+    fields: teamField ? turnFields(set, team, data).filter(f => !f.sets || !locked) : [{ turns: ownField, sets: false }],
     plain: plainHits.map(h => h.expected), danced,
     z: zOk && attacks ? (i, field) => against(targets[i].set, { oneUse: 'z', field }).expected : null,
     tera: teraOk && attacks ? targets.map(target => against(target.set, { oneUse: 'tera' }).expected) : null,
     hit: (m, i, { boosts, tera, noItem, field }) => {
-      const target = noItem ? { ...targets[i].set, item: '' } : targets[i].set;
-      const { expected, acc } = against(target, { boosts, oneUse: tera ? 'tera' : false, attacker: withMove(m), field });
-      return { d: expected, acc: Math.min(1, acc) };
+      const key = `${m}|${i}|${boosts ? JSON.stringify(boosts) : ''}|${!!tera}|${!!noItem}|${field ? field.join() : '-'}`;
+      let found = asked.get(key);
+      if (!found) {
+        const { expected, acc } = against(noItem ? bare[i] : targets[i].set, { boosts, oneUse: tera ? 'tera' : false, attacker: withMove(m), field });
+        asked.set(key, found = { d: expected, acc: Math.min(1, acc) });
+      }
+      return found;
     },
   };
-  const plays = measure === 'power' ? planPlays(input) : [];
+  const plays = input ? planPlays(input) : [];
   // Senza il campo dei compagni: il colpo semplice delle schede
-  const alone = !teamField ? plays : measure === 'power' ? planPlays({ ...input, teamField: false, fields: [{ turns: ownField, sets: false }], setup: null, danced: null, z: null, tera: null }) : [];
+  const alone = !input || !teamField ? plays : planPlays({ ...input, teamField: false, fields: [{ turns: ownField, sets: false }], setup: null, danced: null, z: null, tera: null });
   // Strumento Scelta: la mossa principale è quella del voto, anche nei colpi che il voto non conta
   const main = alone.find(p => p.base.ko && p.base.move && !p.base.switched)?.base.move;
   if (perMove && main) plainHits = lockedHits(perMove, attackMoves.indexOf(main)).map(shown);
@@ -355,7 +361,7 @@ const raws = new Map<string, Raw | null>();
 const conditionKey = ({ all, moveOnly }: ReturnType<typeof conditionsOf>) => all.map(c => (moveOnly.includes(c) ? `${c}*` : c)).join(',');
 const RAW_LIMIT = 5000;
 
-function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure = 'power'): Raw | null {
+function rawOf(set: TeamSet, team: TeamSet[], data: EngineData, measure: Measure): Raw | null {
   const key = `${measure}|${setKey(set)}|${data.formatId ?? 'ou'}|${usesMeta(data)}|${conditionKey(conditionsOf(set, team))}|${measure === 'power' ? JSON.stringify(turnFields(set, team, data)) : ''}`;
   if (raws.has(key) && !recordingHits()) return raws.get(key)!;
   if (raws.size >= RAW_LIMIT) raws.clear();

@@ -4,8 +4,6 @@ import { attacksOf } from './dex';
 import { mostCommonSet, type TeamSet } from './sets';
 import { topThreats, usageOf, type StatsData } from './stats';
 
-/** Quante minacce del meta si mostrano nei testi delle schede ("i primi 40"): da rivedere con le schermate. */
-export const THREATS = 40;
 /**
  * Chi è "comune" nel formato: uso di almeno il 4,52%, la soglia di Smogon per l'OU (più di metà delle probabilità di
  * incontrarlo in 15 partite). La lista delle minacce prende tutti quelli sopra, mai meno di 30 e mai più di 50.

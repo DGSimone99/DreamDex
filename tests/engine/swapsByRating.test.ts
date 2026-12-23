@@ -57,7 +57,7 @@ describe('sostituzioni in uno stall', () => {
     // posto di Clodsire, +8) lo porta a semi-stall con un voto più alto: il cambio si propone. Con un passivo (Rotom-Wash)
     // il team resta stall. Prima dei nuovi pesi (76/24/0) uscivano solo sostituti passivi: era un effetto dei pesi, non una regola.
     const before = rateTeam(stall, ouData)!;
-    expect(before.archetype).toBe('stall');
+    expect(before.teamType).toBe('stall');
     const fixes = adviceOf(stall, DEFAULT_FORMAT, fixtureData).fixes;
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.some(fix => isPassive(fix.set, DEFAULT_RULES))).toBe(true);
@@ -65,9 +65,9 @@ describe('sostituzioni in uno stall', () => {
       const after = rateTeam(swapped(stall, fix.index!, fix.set), ouData)!;
       expect(after.overall - before.overall).toBe(fix.gain);
       expect(fix.gain).toBeGreaterThanOrEqual(0);
-      if (isPassive(fix.set, DEFAULT_RULES)) expect(after.archetype).toBe('stall');
+      if (isPassive(fix.set, DEFAULT_RULES)) expect(after.teamType).toBe('stall');
       // Se il tipo di team cambia, cambia per un voto più alto (e resta un team difensivo: semi-stall)
-      if (after.archetype !== 'stall') {
+      if (after.teamType !== 'stall') {
         expect(fix.gain).toBeGreaterThan(0);
         expect(after.teamType).toBe('semiStall');
       }

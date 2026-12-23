@@ -5,12 +5,12 @@ import { RolesGeneral } from './RolesGeneral';
 import { RolesGuideSection } from './RolesGuide';
 
 /**
- * La sottoscheda Ruoli di Ruoli e Bonus: il valore "X/Y" e i punti ±N sono lo stesso conteggio di Panoramica, Coaching
- * e carta del voto (rolesTally). X/Y conta solo essenziali e importanti (coperti sul totale per questo tipo di team); ±N
- * sono i punti dei Ruoli sul voto (minori coperti meno le mancanze), solo se non 0. Sul selettore c'è solo il nome:
+ * La sottoscheda Ruoli di Ruoli e Bonus: il valore "X/Y" e i punti −N sono lo stesso conteggio di Panoramica, Coaching
+ * e carta del voto (rolesTally). X/Y conta solo essenziali e importanti (coperti sul totale per questo tipo di team); −N
+ * sono i punti tolti dalle mancanze, solo se non 0. Sul selettore c'è solo il nome:
  * tutto a parole nella descrizione della scheda.
- * I Ruoli non hanno un peso nel voto, contano coi loro punti. Dentro una vista sola, le tre
- * fasce Essenziali, Importanti e Minori (RolesGeneral). La guida dei Ruoli sta sul suo "?": Come funziona, Ruoli per
+ * I Ruoli non hanno un peso nel voto, contano coi loro punti. Dentro una vista sola, le due
+ * fasce Essenziali e Importanti (RolesGeneral). La guida dei Ruoli sta sul suo "?": Come funziona, Ruoli per
  * tipo di team.
  */
 export function rolesTab(rating: TeamRating, t: T, ctx: AreaContext): DetailTab {

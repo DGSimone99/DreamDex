@@ -147,6 +147,17 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
     <span className="row-plate"><span className="plate-long">{long}</span><span className="plate-short" aria-hidden="true">{short}</span></span>
   );
 
+  /** Il piede della griglia e delle tessere: da dove si è arrivati (con la ✕), se no la legenda con la sua nota e il meteo. */
+  const foot = (note: string) => (
+    <div className="rob-legend ht-foot">
+      {focus
+        ? <FocusNote name={battleName(team[focus.slot])} band="two" text={t(`hold.focus.${focus.band}`, { name: battleName(team[focus.slot]) })} onClear={ctx.clearFocus} />
+        : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus as TypeName, lang) })} onClear={ctx.clearFocus} />
+        : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend note={note} /></span>}
+      {!focus && !typeFocus && notes.length > 0 && <NotesLine id={notesId} notes={notes} mitigations={mitigations} />}
+    </div>
+  );
+
   if (narrow) {
     const nameOf = (slot: number) => battleName(team[slot]);
     const held = rows.length - weak.length;
@@ -180,13 +191,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
             );
           })}
         </ul>
-        <div className="rob-legend ht-foot">
-          {focus
-            ? <FocusNote name={battleName(team[focus.slot])} band="two" text={t(`hold.focus.${focus.band}`, { name: battleName(team[focus.slot]) })} onClear={ctx.clearFocus} />
-            : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus as TypeName, lang) })} onClear={ctx.clearFocus} />
-            : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend note={t('ddetail.tiles.note')} /></span>}
-          {!focus && !typeFocus && notes.length > 0 && <NotesLine id={notesId} notes={notes} mitigations={mitigations} />}
-        </div>
+        {foot(t('ddetail.tiles.note'))}
         {openRow && sheetCol !== null && (
           <AnalysisSheet title={typeName(openRow.type as TypeName, lang)} lead={<TypeIcons types={[openRow.type]} />} onClose={() => setSheetCol(null)} className="ct-sheet"
             foot={<SheetCoachLink ctx={ctx} subject={openRow.type} onClose={() => setSheetCol(null)} />}
@@ -272,15 +277,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
             mult={multipliers.get(openType as TypeName)?.[anchor!.slot] ?? 1} />
         </FloatTip>
       )}
-      <div className="rob-legend ht-foot">
-        {focus
-          ? <FocusNote name={battleName(team[focus.slot])} band="two" text={t(`hold.focus.${focus.band}`, { name: battleName(team[focus.slot]) })} onClear={ctx.clearFocus} />
-          : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus as TypeName, lang) })} onClear={ctx.clearFocus} />
-          : <span className="area-legend" aria-hidden="true"><DefenseTypesLegend note={t('ddetail.types.note')} /></span>}
-        {!focus && !typeFocus && notes.length > 0 && (
-          <NotesLine id={notesId} notes={notes} mitigations={mitigations} />
-        )}
-      </div>
+      {foot(t('ddetail.types.note'))}
     </div>
   );
 }

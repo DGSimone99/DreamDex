@@ -1,10 +1,12 @@
 import { IF_ATTACKED, type FieldCondition, type Target } from './damage';
 import type { EngineData } from './data';
 import { statsEntry } from './stats';
-import { effectiveness, MOLD_BREAKERS } from './types';
+import { effectiveness, fieldExtender, MOLD_BREAKERS } from './types';
 import { attackSelfLoss, sustainParts } from './sustain';
 import { battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
+
+export { holdsChoice } from './lockedMoves';
 
 /**
  * Le regole di battaglia comuni alle prove del Meta del singolo (breakthrough.ts) e del doppio (pairClash.ts), in un
@@ -94,8 +96,6 @@ export const dropImmune = (set: TeamSet): boolean => NO_FOE_DROP.has(toID(battle
 
 // ── Strumenti Scelta, Protect, Intimidate ──
 
-/** Strumento Scelta o Gorilla Tactics: resta sul primo attacco che usa. */
-export const holdsChoice = (set: TeamSet): boolean => ['choiceband', 'choicescarf', 'choicespecs'].includes(toID(set.item)) || toID(battleAbility(set)) === 'gorillatactics';
 export const PROTECT_MOVES = new Set(['protect', 'detect', 'spikyshield', 'kingsshield', 'banefulbunker', 'silktrap', 'burningbulwark', 'obstruct']);
 /** Abilità su cui Intimidate non fa effetto (o si ritorce: Defiant, Competitive e Contrary sono gestite a parte). */
 export const NO_INTIMIDATE = new Set(['clearbody', 'whitesmoke', 'fullmetalbody', 'hypercutter', 'innerfocus', 'owntempo', 'oblivious', 'scrappy', 'guarddog', 'mirrorarmor']);
@@ -219,14 +219,12 @@ export function trueBoosts(move: string): { atk: number; spa: number; def: numbe
   return { atk: b.atk ?? 0, spa: b.spa ?? 0, def: b.def ?? 0, spd: b.spd ?? 0, spe: b.spe ?? 0 };
 }
 
-/** Le rocce che allungano il meteo a 8 turni; Terrain Extender allunga i terreni. */
-const WEATHER_ROCKS: Partial<Record<FieldCondition, string>> = { sun: 'heatrock', rain: 'damprock', sand: 'smoothrock', snow: 'icyrock' };
 /** Quanti turni dura il meteo o il terreno messo da `set` (con l'abilità o con la mossa): 5, 8 con la roccia o Terrain Extender. */
 export function fieldTurns(set: TeamSet, condition: FieldCondition): number {
   const item = toID(set.item), ability = toID(battleAbility(set));
   // Il meteo dei Primal (Desolate Land, Primordial Sea) resta finché lui è in campo
   if ((ability === 'desolateland' && condition === 'sun') || (ability === 'primordialsea' && condition === 'rain')) return Infinity;
-  return condition.endsWith('terrain') ? (item === 'terrainextender' ? 8 : 5) : item === WEATHER_ROCKS[condition] ? 8 : 5;
+  return item === fieldExtender(condition) ? 8 : 5;
 }
 
 /**

@@ -5,7 +5,7 @@ import { detectRoles, hasSetup, isFast, isPassive, isStall, legacyRoles, RECOVER
 import { ATTACKER_ROLES, FAMILIES, primaryFamily, rolesListFor, setSubRoles, type SubRole, type SubRoleValues } from './subRoles';
 import { isOneType, type FormatRules } from './formatRules';
 import type { TeamSet } from './sets';
-import { benefits, enables, usesCondition, type Condition } from './synergy';
+import { benefits, enables, isWeather, usesCondition, type Condition } from './synergy';
 import { isTank, TANK_BRAKE } from './tank';
 
 /** Archetipi di Smogon, dal più offensivo al più difensivo; 'doubles' è il tipo unico del doppio (formatRules.ts, 'oneType'). */
@@ -206,11 +206,10 @@ export function fitsTeamType(set: TeamSet, archetype: Archetype, rules: FormatRu
 
 /** Ruoli della carta del team: i ruoli mostrati (in doppio anche "Attaccante" e "Muro"), più il meteo e il setup, che compaiono solo lì. */
 type CardRole = ShownRole | 'weather' | 'setup';
-const WEATHERS: Condition[] = ['rain', 'sun', 'sand', 'snow'];
 
 /** Il meteo che il membro porta, con abilità o mossa (non la neve di passaggio di Chilly Reception). */
 export function weatherOf(set: TeamSet): { condition: Condition; via: string } | null {
-  const link = enables(set).find(e => WEATHERS.includes(e.condition) && toID(e.via) !== 'chillyreception');
+  const link = enables(set).find(e => isWeather(e.condition) && toID(e.via) !== 'chillyreception');
   return link ? { condition: link.condition, via: link.via } : null;
 }
 

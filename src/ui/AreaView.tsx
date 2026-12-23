@@ -208,8 +208,6 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
             <span className="area-grade-letter">{grade.grade}</span> <span className="area-grade-word">{grade.label}</span>
           </p>
         )}
-        {/* Un'area che non conta nel voto (Velocità nello stall) lo dice accanto al voto */}
-        {areaInfo?.inactive && <span className="area-inactive" role="note">{t('rating.notCounted')}</span>}
         <AreaProblems area={title} problems={problems} advice={advice} onCoaching={onCoaching} low={grade?.grade === 'C' || grade?.grade === 'D' || hardThreats > 0} lowKey={area === 'strength' ? 'offense' : area === 'defense' || area === 'speed' ? area : null}
           lowText={metaText ?? lightText}
           jumpOf={jumpOf} onJump={jump => (jump.area ? onArea?.(jump.area, jump.focus) : openFocus(jump.key, jump.focus))} />

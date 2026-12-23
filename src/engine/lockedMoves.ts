@@ -1,4 +1,4 @@
-import { getMove, toID } from './dex';
+import { battleAbility, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
 
 /** Gli strumenti Choice: bloccano su una mossa finché il membro non esce. */
@@ -8,6 +8,8 @@ export const TRICK_MOVES = new Set(['trick', 'switcheroo']);
 /** Il membro resta bloccato sulla mossa che usa: ha una Choice e non la può passare. */
 export const choiceLocked = (set: TeamSet): boolean =>
   CHOICE_ITEMS.has(toID(set.item)) && !set.moves.some(m => TRICK_MOVES.has(toID(m)));
+/** Strumento Scelta o Gorilla Tactics: resta sul primo attacco che usa (anche con Trick, a differenza di `choiceLocked`). */
+export const holdsChoice = (set: TeamSet): boolean => CHOICE_ITEMS.has(toID(set.item)) || toID(battleAbility(set)) === 'gorillatactics';
 /** Potenziamenti che i dati non descrivono come aumenti (`boosts`). */
 const EXTRA_SETUP = new Set(['bellydrum', 'stockpile', 'curse']);
 

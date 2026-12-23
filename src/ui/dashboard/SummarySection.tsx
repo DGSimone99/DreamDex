@@ -452,7 +452,7 @@ export function SummarySection({ summary, members, grade, density, rich = false,
   // In doppio la sezione Ruoli non c'è: tutto porta a Bonus/Malus
   const noRoles = summary.typeRule === 'oneType';
   const rolesView = noRoles ? 'bonusMalus' as const : 'roles' as const;
-  const places = noRoles ? { roles: t('area.bonusMalus'), bonusMalus: t('area.bonusMalus') } : { roles: t('area.roles'), bonusMalus: t('analysis.view.bonusMalus') };
+  const places = { roles: t(noRoles ? 'area.bonusMalus' : 'area.roles'), bonusMalus: t(noRoles ? 'area.bonusMalus' : 'analysis.view.bonusMalus') };
   // Tutti i core: prima quelli da 3 (il primo col triangolo grande), poi quelli da 2 (riga piccola). Poi i legami, senza i pivot
   const trios = cores.filter(core => core.members.length === 3);
   // Cruscotto basso su uno schermo basso (1280×620, 1366×657 col team aperto): niente posto per un triangolo leggibile, i
@@ -573,7 +573,7 @@ export function SummarySection({ summary, members, grade, density, rich = false,
                     </span>
                   )))}
                 {/* In doppio c'è un tipo solo: la guida ai tipi di team non serve */}
-                {summary.typeRule !== 'oneType' && <TeamTypeHelp />}
+                {!noRoles && <TeamTypeHelp />}
               </div>
             )}
             {/* I malus pesanti (−4 e oltre) in vista sotto il tipo: tolgono molto al voto e in fondo, nella riga Bonus/Malus,

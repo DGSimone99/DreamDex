@@ -217,10 +217,8 @@ Bold Nature
     ].join('\n\n'));
     await user.click(screen.getByRole('button', { name: 'Importa' }));
     const speed = within(band()).getByRole('button', { name: /^Velocità \d+, apri il dettaglio/ });
-    // Dal 2026-11-03 la Velocità pesa il 10% anche nello stall: nessuna riga è grigia
-    expect(speed).not.toHaveClass('inactive');
+    // Dal 2026-11-03 la Velocità pesa il 10% anche nello stall: si apre come le altre
     expect(speed).not.toHaveAccessibleName(/Non conta nello Stall/);
-    expect(within(band()).getByRole('button', { name: /^Difesa \d+, apri il dettaglio/ })).not.toHaveClass('inactive');
     await user.click(speed);
     expect(within(document.getElementById('panel-analysis')!).getByRole('region', { name: 'Velocità' })).toBeInTheDocument();
   });
@@ -228,7 +226,7 @@ Bold Nature
 
 /** Valutazione minima, solo con ciò che serve alla barra Bonus/Malus. */
 const fakeRating = (penalty: [string, number][], bonus: [string, number][], penaltyTotal?: number): TeamRating => ({
-  teamType: 'balance', trickRoom: false, grade: 'B', overall: 70, label: 'Buono', archetype: 'balance', meta: false, areas: [],
+  teamType: 'balance', grade: 'B', overall: 70, label: 'Buono', meta: false, areas: [],
   // Bonus/Malus ha anche la sottoscheda Ruoli (coperti/totale e la guida del tipo di team)
   roles: { covered: 0, total: 0, rows: [], failures: [], members: [] }, needs: { archetype: 'balance', rules: {} },
   penalty: { total: penaltyTotal ?? penalty.reduce((n, [, p]) => n + p, 0), items: penalty.map(([text, points]) => ({ text, points })) },

@@ -1,5 +1,6 @@
 import type { EngineData } from './data';
 import { battleAbility, battleSpecies, getMove, movePriority, toID } from './dex';
+import { mean } from './depth';
 import { softScore } from './scale';
 import { setKey, recordingHits } from './damage';
 import { ownConditions } from './coverage';
@@ -8,7 +9,7 @@ import type { TeamSet } from './sets';
 import { isWebImmune, paradoxSpeedBoost, rivalsKey, sameSelf, speedPool, speedStat, type SpeedRival } from './speed';
 import { ownField } from './types';
 import {
-  PARADOX_SPEED, speedDance, speedScenarios, unburdenIn, WEATHER_SPEED,
+  holderNames, PARADOX_SPEED, speedDance, speedScenarios, unburdenIn, WEATHER_SPEED, webFactor,
   type SpeedCondition, type SpeedScenario, type TurnState,
 } from './speedTurns';
 
@@ -33,7 +34,7 @@ export const shownTotal = (m: MemberSpeed): number =>
 export const roomShare = (m: MemberSpeed): number => (m.cells.some(c => c.weight > 0) ? 1 - m.raw : 0);
 
 /** Una misura del team come il voto della Velocità: la media semplice dei membri, sulla scala 0-100. */
-export const teamSpeedOf = (list: MemberSpeed[], pick: (m: MemberSpeed) => number): number => softScore(mean(list, pick));
+export const teamSpeedOf = (list: MemberSpeed[], pick: (m: MemberSpeed) => number): number => softScore(mean(list.map(pick)));
 
 /** Una mossa d'attacco che qui colpisce con priorità (Grassy Glide solo col campo erboso; Upper Hand non conta). */
 const priorityHere = (set: TeamSet, move: NonNullable<ReturnType<typeof getMove>>, grassy: boolean) =>
@@ -59,7 +60,7 @@ interface SpeedGain {
 }
 
 /** Un rivale del gruppo visto dal membro (la lista della finestra del membro). */
-export interface SpeedCell {
+interface SpeedCell {
   species: string;
   speed: number;
   scarf: boolean;
@@ -88,15 +89,6 @@ export interface MemberSpeed {
   /** Un rivale per cella, nell'ordine del gruppo (speedPool). */
   cells: SpeedCell[];
 }
-
-const moveName = (set: TeamSet, ids: Set<string>) => set.moves.find(m => ids.has(toID(m))) ?? null;
-const teamMove = (team: TeamSet[], ids: Set<string>) => {
-  for (const member of team) { const found = moveName(member, ids); if (found) return getMove(found)?.name ?? found; }
-  return null;
-};
-/** I membri che hanno la mossa (per nome di battaglia). */
-const holders = (team: TeamSet[], move: string) =>
-  team.filter(member => member.moves.some(m => toID(m) === toID(move))).map(member => battleSpecies(member)?.name ?? member.species);
 
 /**
  * Una condizione che fa arrivare prima il membro: le sue (setup, meteo, Booster, Unburden) moltiplicano la sua velocità,
@@ -142,12 +134,13 @@ export function speedOptions(set: TeamSet, team: TeamSet[]): SpeedOption[] {
   // Solo se il membro consuma lo strumento per scelta sua (come nel voto); nelle prove del Meta solo se attivo da subito
   const unburden = unburdenIn(set, team);
   if (unburden) options.push({ condition: 'unburden', source: battleAbility(set), memberFactor: 2, ...(unburden.atOnce ? { atOnce: true } : {}) });
-  const web = teamMove(team, new Set(['stickyweb']));
-  if (web) options.push({ condition: 'web', source: web, by: holders(team, web), memberFactor: 1, rivalFactor: r => (r.webImmune ? 1 : 2 / 3) });
-  const trickRoom = teamMove(team, new Set(['trickroom']));
-  if (trickRoom) options.push({ condition: 'trickroom', source: trickRoom, by: holders(team, trickRoom), memberFactor: 1, trickRoom: true });
-  const tailwind = teamMove(team, new Set(['tailwind']));
-  if (tailwind) options.push({ condition: 'tailwind', source: tailwind, by: holders(team, tailwind), memberFactor: 2 });
+  const control = (id: string, effect: Pick<SpeedOption, 'memberFactor' | 'rivalFactor' | 'trickRoom'>) => {
+    const by = holderNames(team, id);
+    if (by.length) options.push({ condition: CONTROL_OF[id], source: getMove(id)?.name ?? id, by, ...effect });
+  };
+  control('stickyweb', { memberFactor: 1, rivalFactor: webFactor });
+  control('trickroom', { memberFactor: 1, trickRoom: true });
+  control('tailwind', { memberFactor: 2 });
   return options;
 }
 
@@ -171,14 +164,34 @@ export function memberSpeed(set: TeamSet, team: TeamSet[], data: EngineData): Me
 const firstAt = (mine: number, theirs: number, turn: TurnState): number =>
   (turn.last ? 0 : mine === theirs ? 0.5 : (turn.room ? mine < theirs : mine > theirs) ? 1 : 0);
 
+interface Rivals { weights: number[]; totalWeight: number; cells: SpeedCell[] }
+const rivals = new WeakMap<SpeedRival[], Map<string, Rivals>>();
+/**
+ * Il gruppo visto da una specie: la propria pesa 0 (non si confronta con sé), le versioni di una specie pesano per la loro
+ * quota. Uguale in ogni team: si tiene una copia sola, il Coaching misura la stessa specie in centinaia di team.
+ */
+function rivalsOf(pool: SpeedRival[], species: string): Rivals {
+  let bySpecies = rivals.get(pool);
+  if (!bySpecies) rivals.set(pool, bySpecies = new Map());
+  let found = bySpecies.get(species);
+  if (!found) {
+    const weights = pool.map(r => (sameSelf(r.species, species) ? 0 : r.weight));
+    bySpecies.set(species, found = {
+      weights, totalWeight: weights.reduce((a, b) => a + b, 0),
+      cells: pool.map((r, i) => ({
+        species: r.species, speed: r.value, scarf: r.scarf, booster: !!r.booster, webImmune: !!r.webImmune, itemShare: r.itemShare, weight: weights[i],
+      })),
+    });
+  }
+  return found;
+}
+
 function measure(set: TeamSet, team: TeamSet[], data: EngineData): MemberSpeed | null {
   const species = battleSpecies(set);
   if (!species) return null;
   const pool = speedPool(data);
   const speed = speedStat(set).value;
-  // Ogni rivale del gruppo: la propria specie pesa 0 (non si confronta con sé); le versioni di una specie pesano per la loro quota
-  const weights = pool.map(r => (sameSelf(r.species, set.species) ? 0 : r.weight));
-  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const { weights, totalWeight, cells } = rivalsOf(pool, set.species);
   const wmean = (values: number[]) => (totalWeight ? values.reduce((acc, v, i) => acc + weights[i] * v, 0) / totalWeight : 0);
   const plainTurn: TurnState = { factor: 1, room: false, last: false };
   const bases = pool.map((r, i) => (weights[i] ? firstAt(speed, r.value, plainTurn) : 0));
@@ -207,24 +220,11 @@ function measure(set: TeamSet, team: TeamSet[], data: EngineData): MemberSpeed |
     if (found) found.gain = Math.max(found.gain, gain);
     else controlOptions.push({ condition: c.sc.condition, source: c.sc.source ?? '', gain, ...(c.sc.by ? { by: c.sc.by } : {}) });
   }
-  const cells: SpeedCell[] = pool.map((r, i) => ({
-    species: r.species, speed: r.value, scarf: r.scarf, booster: !!r.booster, webImmune: !!r.webImmune, itemShare: r.itemShare, weight: weights[i],
-  }));
   return { species: species.name, speed, raw, gains, own: bestOwn.value, total: bestTotal.value, controlOptions, cells };
 }
 
-/** Media semplice dei membri (2026-12-21: anche i tank contano come gli altri). */
-function mean(list: MemberSpeed[], pick: (m: MemberSpeed) => number): number {
-  return list.length ? list.reduce((acc, m) => acc + pick(m), 0) / list.length : 0;
-}
-
-/** La condizione di controllo che dà una mossa (null se non ne dà). */
-function controlConditionOf(id: string): SpeedCondition | null {
-  if (id === 'stickyweb') return 'web';
-  if (id === 'trickroom') return 'trickroom';
-  if (id === 'tailwind') return 'tailwind';
-  return null;
-}
+/** La condizione di controllo che dà una mossa. */
+const CONTROL_OF: Record<string, SpeedCondition> = { stickyweb: 'web', trickroom: 'trickroom', tailwind: 'tailwind' };
 
 export interface TeamSpeed {
   /** L'area: la media dei membri col controllo del team. */
@@ -233,7 +233,7 @@ export interface TeamSpeed {
   speed: number;
   /** Controllo velocità: i punti che Web, Trick Room e Tailwind aggiungono alla Velocità (l'area meno la Velocità). */
   control: number;
-  /** Chi porta il controllo: la mossa, quanti compagni aiuta e quanti punti aggiunge da sola. */
+  /** Chi porta il controllo: la mossa e quanti punti aggiunge da sola. */
   sources: ControlSource[];
   members: MemberSpeed[];
 }
@@ -242,7 +242,6 @@ interface ControlSource {
   condition: SpeedCondition;
   move: string;
   by: string[];
-  helped: number;
   plus: number;
 }
 
@@ -253,24 +252,22 @@ export function teamSpeedArea(team: TeamSet[], data: EngineData): TeamSpeed {
   const value = teamSpeedOf(list, m => m.total);
   const speed = teamSpeedOf(list, m => m.own);
   // Ogni mossa di controllo che il team porta, anche se non aiuta nessuno (Trick Room in un team veloce):
-  // quanti compagni ne guadagnano e quanti punti aggiunge da sola alla Velocità
+  // quanti punti aggiunge da sola alla Velocità
   const moves = new Map<string, { condition: SpeedCondition; move: string; by: string[] }>();
   for (const member of team) {
     for (const name of member.moves) {
       const move = getMove(name);
-      const condition = move && controlConditionOf(move.id);
+      const condition = move && CONTROL_OF[move.id];
       if (!move || !condition) continue;
-      const key = `${condition}|${move.name}`;
       const holder = battleSpecies(member)?.name ?? member.species;
-      const entry = moves.get(key);
-      if (entry) { if (!entry.by.includes(holder)) entry.by.push(holder); } else moves.set(key, { condition, move: move.name, by: [holder] });
+      const entry = moves.get(move.name);
+      if (entry) { if (!entry.by.includes(holder)) entry.by.push(holder); } else moves.set(move.name, { condition, move: move.name, by: [holder] });
     }
   }
   const sources = [...moves.values()].map(src => {
     const gainOf = (m: MemberSpeed) => m.controlOptions.find(g => g.condition === src.condition && g.source === src.move)?.gain ?? 0;
     return {
       ...src,
-      helped: list.filter(m => gainOf(m) > 0).length,
       plus: teamSpeedOf(list, m => Math.min(1, m.own + gainOf(m))) - speed,
     };
   }).sort((a, b) => b.plus - a.plus);

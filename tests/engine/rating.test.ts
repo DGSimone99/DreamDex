@@ -85,7 +85,7 @@ describe('rateTeam', () => {
     expect(rating.weights.defense!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.balance).defense / 100);
     expect(rating.weights.meta!).toBeCloseTo(withMetaWeight(ARCHETYPE_WEIGHTS.balance).meta / 100);
     // La Coverage offensiva non è più un'area: è dentro l'Offesa
-    expect(rating.areas.some(a => a.key === 'coverage')).toBe(false);
+    expect(rating.areas.map(a => a.key)).not.toContain('coverage');
     // Offesa: il danno vero dei set contro i difensori del meta
     expect(value(rating, 'strength')).toBe(offenseArea([tusk, gholdengo]));
   });
@@ -161,7 +161,6 @@ describe('Ruoli nel voto', () => {
     const rating = rateTeam(team, fixtureData)!;
     const roles = teamRolesArea(team, fixtureData, 'it');
     expect(rating.roles).toMatchObject({ covered: roles.covered, total: roles.total });
-    expect(rating.areas.find(a => a.key === 'roles')).toBeUndefined();
     expect(rating.areas.map(a => a.key)).not.toContain('roles');
     expect(Object.keys(rating.weights)).not.toContain('roles');
     expect(Object.values(rating.weights).reduce((a, b) => a + (b ?? 0), 0)).toBeCloseTo(1);

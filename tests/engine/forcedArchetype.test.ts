@@ -40,20 +40,17 @@ describe('archetipo forzato nel voto', () => {
   it('archetipo forzato: pesi, tipo e Velocità', () => {
     const rating = rateTeam(balance, fixtureData, 'it', { archetype: 'stall' })!;
     expect(rating.teamType).toBe('stall');
-    expect(rating.archetype).toBe('stall');
-    // Nello stall la Velocità conta (10%): le tre aree sono attive e i pesi sono quelli della tabella su 100
+    // Nello stall la Velocità conta (10%): i pesi sono quelli della tabella su 100
     const w = withMetaWeight(ARCHETYPE_WEIGHTS.stall);
     const total = w.defense + w.strength + w.speed + w.meta;
     expect(rating.weights.defense).toBeCloseTo(w.defense / total);
     expect(rating.weights.strength).toBeCloseTo(w.strength / total);
     expect(rating.weights.speed).toBeCloseTo(w.speed / total);
-    expect(rating.areas.find(a => a.key === 'speed')?.inactive).toBeUndefined();
   });
 
-  it('archetipo forzato non stall su uno stall: niente modalità stall', () => {
+  it('archetipo forzato non stall su uno stall: vince quello forzato', () => {
     const rating = rateTeam(stall, fixtureData, 'it', { archetype: 'hyperOffense' })!;
     expect(rating.teamType).toBe('hyperOffense');
-    expect(rating.archetype).toBeNull();
   });
 
   it('archetipo forzato: livelli dei ruoli', () => {

@@ -8,8 +8,6 @@
 .rl-tag { display: inline-block; flex: none; padding: 1px 7px; border-radius: 3px; font: 600 var(--fs-label)/1.4 var(--ui); letter-spacing: 0.02em; white-space: nowrap; color: var(--muted); background: var(--raised); }
 .rl-tag.essential { color: var(--text); background: color-mix(in srgb, var(--accent) 34%, var(--panel)); }
 .rl-tag.important { color: var(--text); background: var(--accent-soft); }
-.rl-tag.minor { color: var(--muted); background: var(--raised); }
-.rl-tag.ignored { color: var(--faint); background: none; border: 1px solid var(--line-soft); padding: 0 var(--sp-3); }
 
 /* Le misure della griglia, una per tutte le fasce: colonne uguali divise da un filo, e in ogni voce le stesse piste
    (nome largo quanto il nome più lungo, misurato dalla vista in --rl-name; chi la copre; punti a larghezza fissa).
@@ -34,7 +32,6 @@
 .rl-incomplete { font-size: var(--fs-small); color: var(--muted); }
 .ad-panel .rl-net { margin: 0; font: 600 var(--fs-section)/1 var(--ui); color: var(--muted); white-space: nowrap; }
 .rl-net b { margin-left: var(--sp-1); font: 800 var(--fs-title-l)/1 var(--display); font-style: italic; font-variant-numeric: tabular-nums; color: var(--faint); }
-.rl-net.good b { color: var(--good); }
 .rl-net.bad b { color: var(--bad); }
 .rl-more { margin-left: auto; padding: 0; background: none; border: 0; color: var(--accent); font: 600 var(--fs-small) var(--ui); cursor: pointer; }
 .rl-more:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -102,7 +99,6 @@
 /* I minori più quieti: nome grigio e un filo più piccolo; scoperti più tenui ancora */
 .rl-band.minor .rl-name { font-size: var(--fs-small); color: var(--muted); }
 .rl-general.three .rl-band.minor .rl-name { font-size: var(--fs-caption); }
-.rl-row.off .rl-name { font-weight: 400; color: var(--faint); }
 .rl-by { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); min-width: 0; }
 .rl-nobody { font-size: var(--fs-small); color: var(--faint); }
 .rl-row.bad .rl-nobody { color: var(--bad); }

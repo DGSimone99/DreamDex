@@ -1,5 +1,5 @@
 import { attackStyle } from '../../engine/roles';
-import { isGroupKey, type Level, type LevelKey } from '../../engine/roleLevels';
+import { isGroupKey, type LevelKey } from '../../engine/roleLevels';
 import { MISSING_BELOW } from '../../engine/needs';
 import type { TeamRoles } from '../../engine/rolesArea';
 import type { TeamSet } from '../../engine/sets';
@@ -43,8 +43,8 @@ export function holderReason(key: LevelKey, h: RoleHolder, roles: TeamRoles, tea
   return [why, kindNote(key, h, roles, team, t)].filter(Boolean).join(' · ');
 }
 
-/** Il livello come etichetta piccola (Essenziale, Importante, Minore, Non conta). */
-export function LevelTag({ level, t }: { level: Level; t: T }) {
+/** Il livello come etichetta piccola (Essenziale, Importante). */
+export function LevelTag({ level, t }: { level: 'essential' | 'important'; t: T }) {
   return <span className={`rl-tag ${level}`}>{t(`rdetail.level.${level}`)}</span>;
 }
 

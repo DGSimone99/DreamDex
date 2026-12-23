@@ -38,7 +38,7 @@ function sample(overrides: Partial<DashboardData> = {}): DashboardData {
         { need: 'pivot', level: 'important', covered: false, owners: [], soft: false },
       ],
       members: ['Great Tusk', 'Corviknight', 'Toxapex', 'Dragapult'],
-      value: '2/3',
+      count: '2/3', points: 0,
     },
     speed: {
       lanes: [
@@ -114,11 +114,11 @@ const manyRoles: DashboardData['roles'] = {
     ...(['screens', 'phazer'] as const).map(need => ({ need, level: 'important' as const, covered: false, owners: [], soft: false })),
   ],
   members: ['Great Tusk'],
-  value: '4/6',
+  count: '4/6', points: 0,
 };
 
 /** Solo i quattro essenziali coperti di manyRoles. */
-const essentialsOnly: DashboardData['roles'] = { chips: manyRoles.chips.filter(c => c.level === 'essential'), members: ['Great Tusk'], value: '4/4' };
+const essentialsOnly: DashboardData['roles'] = { chips: manyRoles.chips.filter(c => c.level === 'essential'), members: ['Great Tusk'], count: '4/4', points: 0 };
 
 function mount({ density = 'normal' as Density, data = sample(), summary = summaryOf(), members = 6 } = {}) {
   const onView = vi.fn();
@@ -237,14 +237,14 @@ describe('Cruscotto della Panoramica', () => {
   });
 
   it('Ruoli: in testata i punti tolti si leggono come punti ("−4 pt", "−4 punti" ai lettori di schermo); senza punti solo il conto', () => {
-    const { unmount } = mount({ data: sample({ roles: { ...sample().roles, value: '7/8 −4', count: '7/8', points: -4 } }) });
+    const { unmount } = mount({ data: sample({ roles: { ...sample().roles, count: '7/8', points: -4 } }) });
     const head = screen.getByRole('region', { name: 'Ruoli' }).querySelector('.dash-meta')!;
     expect(head.querySelector('.dash-pts')).toHaveClass('bad');
     expect([...head.querySelectorAll('b')].map(b => b.textContent)).toEqual(['7/8', '−4']);
     expect(head).toHaveTextContent('7/8 −4 pt punti');
     expect(head.querySelector('[aria-hidden="true"]')).toHaveTextContent('pt');
     unmount();
-    mount({ data: sample({ roles: { ...sample().roles, value: '8/8', count: '8/8', points: 0 } }) });
+    mount({ data: sample({ roles: { ...sample().roles, count: '8/8', points: 0 } }) });
     expect(screen.getByRole('region', { name: 'Ruoli' }).querySelector('.dash-meta')).toHaveTextContent(/^8\/8$/);
   });
 
@@ -325,7 +325,7 @@ describe('Cruscotto della Panoramica', () => {
       { need: 'pivot', level: 'important', covered: false, owners: [], soft: true },
     ];
     for (const density of ['normal', 'roomy'] as const) {
-      const { unmount } = mount({ density, data: sample({ roles: { chips, members: ['Great Tusk'], value: '0/2' } }) });
+      const { unmount } = mount({ density, data: sample({ roles: { chips, members: ['Great Tusk'], count: '0/2', points: 0 } }) });
       const roles = screen.getByRole('region', { name: 'Ruoli' });
       const items = density === 'roomy' ? roleRows(roles) : within(roles).getAllByRole('listitem');
       expect(items).toHaveLength(2);
@@ -344,7 +344,7 @@ describe('Cruscotto della Panoramica', () => {
       { need: 'pivot', level: 'essential', covered: true, owners: ['Corviknight'], soft: false },
       { need: 'removal', level: 'essential', covered: false, owners: [], soft: false },
     ] as const;
-    mount({ density: 'tight', data: sample({ roles: { chips: chips.map(c => ({ ...c, owners: [...c.owners] })), members: ['Great Tusk', 'Corviknight'], value: '2/3' } }) });
+    mount({ density: 'tight', data: sample({ roles: { chips: chips.map(c => ({ ...c, owners: [...c.owners] })), members: ['Great Tusk', 'Corviknight'], count: '2/3', points: 0 } }) });
     const rows = within(roleBand(screen.getByRole('region', { name: 'Ruoli' }), 'Essenziali')).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveClass('bad');
@@ -875,7 +875,7 @@ describe('Cruscotto: misure', () => {
       { need: 'pivot', level: 'important', covered: true, owners: ['Corviknight'], soft: false },
       ...many,
     ];
-    mount({ density: 'normal', data: sample({ roles: { chips, members: ['Great Tusk', 'Corviknight'], value: '2/9' } }) });
+    mount({ density: 'normal', data: sample({ roles: { chips, members: ['Great Tusk', 'Corviknight'], count: '2/9', points: 0 } }) });
     const roles = screen.getByRole('region', { name: 'Ruoli' });
     expect(roles.querySelector('.more')).toBeNull();
     expect(within(roleBand(roles, 'Importanti')).getAllByRole('listitem')).toHaveLength(8);

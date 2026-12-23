@@ -28,14 +28,12 @@ describe('area Velocità', () => {
     expect(none.sources).toEqual([]);
   });
 
-  it('chi porta il controllo: la mossa, quanti compagni aiuta e quanti punti aggiunge', () => {
+  it('chi porta il controllo: la mossa e quanti punti aggiunge', () => {
     const whimsi = set('Whimsicott', 'Leftovers', 'Prankster', ['Tailwind', 'Moonblast'], 'Timid');
     const chomp = set('Garchomp', 'Rocky Helmet', 'Rough Skin', ['Earthquake'], 'Jolly');
     const area = teamSpeedArea([whimsi, chomp, toxapex], noMeta);
     const tail = area.sources.find(src => src.move === 'Tailwind')!;
     expect(tail).toMatchObject({ condition: 'tailwind', by: ['Whimsicott'] });
-    expect(tail.helped).toBe(area.members.filter(m => m.controlOptions.some(g => g.source === 'Tailwind')).length);
-    expect(tail.helped).toBeGreaterThan(0);
     expect(tail.plus).toBeGreaterThan(0);
     // Il guadagno di Garchomp dice da chi viene: non è lui ad avere Tailwind
     expect(area.members.find(m => m.species === 'Garchomp')!.gains.find(g => g.condition === 'tailwind')!.by).toEqual(['Whimsicott']);
@@ -135,7 +133,7 @@ describe('controllo e malus: casi limite', () => {
     const roomPult = set('Dragapult', 'Choice Specs', 'Infiltrator', ['Trick Room', 'Shadow Ball'], 'Timid');
     const area = teamSpeedArea([roomPult, fast('Iron Valiant')], fixtureData);
     const room = area.sources.find(src => src.move === 'Trick Room')!;
-    expect(room).toMatchObject({ by: ['Dragapult'], helped: 0, plus: 0 });
+    expect(room).toMatchObject({ by: ['Dragapult'], plus: 0 });
   });
 
   it('un solo membro veloce: il testo è al singolare', () => {

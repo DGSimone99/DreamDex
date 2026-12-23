@@ -1,8 +1,7 @@
-import { analyzeTeam, usesMeta, type TeamAnalysis } from './analysis';
-import { metaThreats } from './attackers';
+import { usesMeta, type TeamAnalysis } from './analysis';
 import type { EngineData } from './data';
 import { battleAbility, battleName, battleSpecies, dex, getMove, toID } from './dex';
-import { memberPower, teamPower, type MemberPower } from './power';
+import { memberPower } from './power';
 import { teamOffense, type TeamOffense } from './offense';
 import { teamDefense, type TeamDefense } from './defense';
 import { teamBreakthrough, noAnswer, type TeamBreakthrough } from './breakthrough';
@@ -10,9 +9,9 @@ import { BALANCE_SPAN, resistPoints, typeSafety } from './typeSafety';
 
 export { BALANCE_SPAN, resistPoints, typeSafety };
 import { type Archetype } from './archetype';
-import { isPassive, isStall } from './roles';
+import { isPassive } from './roles';
 import { isOneType, metaIsSeparate, rulesOf, type FormatRules } from './formatRules';
-import type { TeamNeeds } from './needs';
+import { teamNeeds, type TeamNeeds } from './needs';
 import { FAMILIES, hasDoublesRole, type SubRoleValues } from './subRoles';
 import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, pivotChain, pivotLinks, type PivotChain, type PivotParts } from './pivotBonus';
 import { ESSENTIAL_POINTS, IMPORTANT_POINTS, teamRolesArea, type TeamRoles } from './rolesArea';
@@ -23,21 +22,16 @@ import { t, type Lang } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
 import { conditionConflicts, conditionLabel, enables, teamEnabler, usesCondition, viaName, unmetBeneficiaries, unusedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
 import { CONTROL_CORE_POINTS, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MAX_SHARED, SYNERGY_MIN_ATTACKED, type ControlCore, type SynergyCore } from './doublesCores';
-import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, offensiveCore, teamCores, type Core, type DefensiveCore, type HeldBy, type OffensiveCore } from './cores';
+import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, offensiveCore, type DefensiveCore, type OffensiveCore } from './cores';
+import { weaknessTable } from './types';
 
 export { PIVOT_CHAIN_POINTS };
 import { blockedReason, voteTeam } from './legalTeam';
 
-export type AreaKey = 'coverage' | 'defense' | 'strength' | 'bulk' | 'roles' | 'speed' | 'meta';
-/** Le aree del voto senza meta. */
-/**
- * La Coverage offensiva è una sottostatistica dell'Offesa (offense.ts); Robustezza, Coverage difensiva e Meta
- * sono parti della Difesa (defense.ts).
- */
-type BaseArea = Exclude<AreaKey, 'meta' | 'coverage' | 'bulk' | 'roles'>;
 /** Le aree che fanno il voto di base: le tre di sempre più il Meta, dove è un'area a sé. */
-type VoteArea = BaseArea | 'meta';
-const VOTE_AREAS: VoteArea[] = ['defense', 'strength', 'speed', 'meta'];
+export type AreaKey = 'defense' | 'strength' | 'speed' | 'meta';
+type BaseArea = Exclude<AreaKey, 'meta'>;
+const VOTE_AREAS: AreaKey[] = ['defense', 'strength', 'speed', 'meta'];
 /**
  * Il peso del Meta (Meta unico, 2026-11-27) viene da dove stava prima: la quota del meta dentro la Difesa (40%) e dentro
  * l'Offesa (50%). Con i pesi 25/50/25 di un Hyper Offense: Difesa 15, Offesa 25, Velocità 25, Meta 35. È il punto di
@@ -45,7 +39,7 @@ const VOTE_AREAS: VoteArea[] = ['defense', 'strength', 'speed', 'meta'];
  */
 const META_FROM = { defense: 0.4, strength: 0.5 };
 /** I pesi delle aree con il Meta a sé, dai pesi del tipo di team. */
-export function withMetaWeight(table: Record<BaseArea, number>): Record<VoteArea, number> {
+export function withMetaWeight(table: Record<BaseArea, number>): Record<AreaKey, number> {
   return {
     defense: table.defense * (1 - META_FROM.defense), strength: table.strength * (1 - META_FROM.strength), speed: table.speed,
     meta: table.defense * META_FROM.defense + table.strength * META_FROM.strength,
@@ -115,7 +109,7 @@ let DOUBLES_WEIGHTS: AreaWeightTable = NATDEX_OU_WEIGHTS;
  * Difesa e Velocità. Velocità 15 e non 10 da Bulky Offense in giù: sui 205 team da torneo distingue un po' meglio i veri dai
  * peggiorati, e un team che cambia tipo si sposta di meno (in media meno di un punto per i soli pesi).
  */
-export const NATDEX_OU_META_WEIGHTS: Record<Exclude<Archetype, 'doubles'>, Record<VoteArea, number>> = {
+export const NATDEX_OU_META_WEIGHTS: Record<Exclude<Archetype, 'doubles'>, Record<AreaKey, number>> = {
   hyperOffense: { defense: 10, strength: 30, speed: 20, meta: 40 },
   bulkyOffense: { defense: 20, strength: 25, speed: 15, meta: 40 },
   balance: { defense: 25, strength: 20, speed: 15, meta: 40 },
@@ -127,7 +121,7 @@ export const NATDEX_OU_META_WEIGHTS: Record<Exclude<Archetype, 'doubles'>, Recor
  * Doppio col Meta a sé (2026-12-05, utente): il Meta pesa 35, il resto in parti uguali fra le tre aree
  * (il doppio ha un tipo di team solo).
  */
-export const DOUBLES_META_WEIGHTS: Record<VoteArea, number> = { defense: 65 / 3, strength: 65 / 3, speed: 65 / 3, meta: 35 };
+export const DOUBLES_META_WEIGHTS: Record<AreaKey, number> = { defense: 65 / 3, strength: 65 / 3, speed: 65 / 3, meta: 35 };
 
 /** Per test e bench (confronto dei pesi del doppio): `null` rimette i terzi. Non va cambiato a runtime nell'interfaccia. */
 export function setDoublesWeights(w: Record<BaseArea, number> | null): void {
@@ -137,10 +131,6 @@ export function setDoublesWeights(w: Record<BaseArea, number> | null): void {
 /** I pesi delle aree del formato: quelli di National Dex OU con la sua regola dei tipi, il set fisso del doppio, altrimenti quelli di sempre. */
 export const areaWeightTable = (rules: FormatRules): AreaWeightTable =>
   isOneType(rules) ? DOUBLES_WEIGHTS : rules.typeRule === 'recoverySpeed' ? NATDEX_OU_WEIGHTS : ARCHETYPE_WEIGHTS;
-
-
-
-
 
 /**
  * Soglie tarate sul banco col meta (2026-10-31, scripts/bench): team da torneo mediana 80 (S il 5%, A il 57%),
@@ -158,10 +148,8 @@ export const GRADES: { min: number; grade: 'S' | 'A' | 'B' | 'C' | 'D' }[] = [
 export interface RatingArea {
   key: AreaKey;
   label: string;
-  /** 0–100, o null se mancano i dati per calcolarla. */
-  value: number | null;
-  /** Ha un valore ma peso 0 nel voto (oggi nessuna area: lo stall ha Velocità 10): si mostrerebbe in grigio. */
-  inactive?: boolean;
+  /** 0–100; un'area senza dati per calcolarla non c'è. */
+  value: number;
 }
 
 /** Chiave della voce del catalogo bonus/malus a cui appartiene una voce del voto. */
@@ -194,8 +182,6 @@ export interface TeamRating {
   base: number;
   penalty: Redundancies;
   bonus: Redundancies;
-  /** Forza dei singoli membri dalle statistiche base. */
-  power: MemberPower[];
   overall: number;
   grade: string;
   label: string;
@@ -204,12 +190,8 @@ export interface TeamRating {
   /** Avviso "Voto provvisorio" (giallo): specie, mosse o strumenti sconosciuti, membri senza mosse. Il voto non cambia. */
   notes: string[];
   areas: RatingArea[];
-  /** Stall riconosciuto: i membri passivi si giudicano dalla robustezza nella forza mostrata (non cambia i pesi né i ruoli). */
-  archetype: 'stall' | null;
   /** Tipo di team con cui si sono scelti i pesi delle aree (balance per un team incompleto). */
   teamType: Archetype;
-  /** Il team usa Trick Room (premia i membri lenti nella Velocità; in un team veloce è un malus). */
-  trickRoom: boolean;
   /** Il voto usa il meta (statistiche presenti e modalità senza meta non scelta). */
   meta: boolean;
   /** Peso di ogni area nel voto (somma 1); il Meta non pesa, è una penalità. */
@@ -228,8 +210,6 @@ export interface TeamRating {
   roles: TeamRoles;
   /** Bisogni del team (tipo, livelli e valori dei Ruoli) con cui si è calcolato il voto. */
   needs: TeamNeeds;
-  /** I core a tre che il voto conta (al massimo due), nell'ordine del bonus: la scheda Bonus/Malus li disegna. */
-  cores: Core[];
   /** I core che il voto conta in singolo (uno difensivo, uno offensivo), coi dati per disegnarli; null in doppio o se mancano. */
   coreDefense: DefensiveCore | null;
   coreOffense: OffensiveCore | null;
@@ -286,9 +266,8 @@ export function weatherClashes(team: TeamSet[], lang: Lang = 'it'): Redundancy[]
  * danno col meteo del team (a metà); un malus in più contava due volte e premiava chi toglieva la mossa STAB (2026-11-06).
  */
 export function weakenedMoveNotes(team: TeamSet[], lang: Lang = 'it'): Redundancy[] {
-  const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   return weakenedMoves(team).map(w => ({
-    text: t(lang, 'rating.redundancy.weakens', { condition: cap(conditionLabel(w.condition, lang)), setter: w.setter, type: typeName(w.type, lang), member: w.member }),
+    text: t(lang, 'rating.redundancy.weakens', { condition: capitalize(conditionLabel(w.condition, lang)), setter: w.setter, type: typeName(w.type, lang), member: w.member }),
     points: 0,
     key: `weakens:${w.condition}:${w.member}:${w.type}`,
   }));
@@ -302,12 +281,11 @@ export function weakenedMoveNotes(team: TeamSet[], lang: Lang = 'it'): Redundanc
 export const SABOTAGE_POINTS = 2;
 
 export function weatherSabotage(team: TeamSet[], data: EngineData, lang: Lang = 'it'): Redundancy[] {
-  const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   return sabotagedMembers(team, data).map(w => {
     const parts = { condition: conditionLabel(w.condition, lang), setter: w.setter, type: typeName(w.type, lang), member: w.member };
     return {
       // Se la mossa non è nel set il testo lo dice: "di solito usa mosse…"
-      text: cap(t(lang, w.usual ? 'rating.redundancy.sabotageUsual' : 'rating.redundancy.sabotage', parts)), points: SABOTAGE_POINTS, catalog: 'weatherSabotage' as const,
+      text: capitalize(t(lang, w.usual ? 'rating.redundancy.sabotageUsual' : 'rating.redundancy.sabotage', parts)), points: SABOTAGE_POINTS, catalog: 'weatherSabotage' as const,
       key: `sabotage:${w.member}`, parts,
     };
   });
@@ -427,7 +405,8 @@ const UNMET_POINTS = 3;
  * anche "attivatore inutilizzato" (stessa mossa, un malus solo). Meteo e campi inutilizzati restano. In doppio (2026-12-09) la
  * Trick Room non è mai un attivatore inutilizzato: in un team veloce è una seconda modalità o serve a ribaltare quella avversaria.
  */
-export function redundancies(team: TeamSet[], analysis: TeamAnalysis, lang: Lang = 'it', roomFast?: string, doubles = false): Redundancies {
+export function redundancies(team: TeamSet[], analysis: Pick<TeamAnalysis, 'weakness' | 'needs'>, lang: Lang = 'it', roomFast?: string): Redundancies {
+  const doubles = isOneType(analysis.needs.rules);
   // Le debolezze si contano su tutti i 18 tipi, senza il meta; in doppio da 3 membri deboli (il primo malus a −1)
   const from = doubles ? SHARED_WEAK_FROM_DOUBLES : 2;
   const weaknesses = analysis.weakness
@@ -464,10 +443,6 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * dei tipi; ora chi para deve reggere davvero: 2026-11-10); le coppie non danno punti.
  */
 export const CORE_TRIO_POINTS = 3;
-
-/** I trii fra i core dell'Analisi (al massimo due): quelli che il voto conta. */
-const coreTrios = (team: TeamSet[], held?: HeldBy): Core[] => teamCores(team, 2, held).filter(core => core.members.length === 3);
-
 
 /**
  * I core del singolo (2026-11-30, utente): un core difensivo e uno offensivo sono la base di un team, uno per tipo e non
@@ -514,7 +489,7 @@ export function pivotChainBonus(chain: PivotChain | null, lang: Lang = 'it'): Re
 
 /**
  * +1 (una volta sola, anche con più pivot) se una mossa pivot è sfruttata dal team (pivotBonus.ts): un pivot lento e
- * difensivo che fa entrare un attaccante fragile, o un pivot non lento con chi para ogni sua debolezza. In doppio non si dà.
+ * difensivo che fa entrare un attaccante fragile, o un pivot non lento con chi para ogni sua debolezza.
  */
 export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it'): Redundancy[] {
   const link = pivotLinks(team, parts)[0];
@@ -532,7 +507,7 @@ export const FAST_MEMBER_POINTS = 1;
  * +1 se un membro, coi suoi potenziamenti (setup, meteo, Scarf: `own` della Velocità), supera almeno il 90% dei rivali
  * (2026-11-28, utente): chi finisce un avversario indebolito. È la forma dei team da torneo, uno velocissimo e il resto
  * robusto (85% dei team da torneo, 63% degli stessi set mescolati a caso); un secondo velocissimo non dà altro (lo hanno
- * più i team mescolati). Una volta sola, col più veloce. In doppio non si dà (rateTeamAs).
+ * più i team mescolati). Una volta sola, col più veloce.
  */
 export function fastMemberBonus(members: Pick<MemberSpeed, 'species' | 'own'>[], lang: Lang = 'it'): Redundancy[] {
   const best = members.reduce<Pick<MemberSpeed, 'species' | 'own'> | null>((a, m) => (!a || m.own > a.own ? m : a), null);
@@ -610,46 +585,27 @@ export function rateTeam(given: TeamSet[], data: EngineData, lang: Lang = 'it', 
   return rateTeamAs(input, data, lang, opts);
 }
 
-/** Il voto con un solo tipo: quello riconosciuto, o `opts.archetype`. */
-const metaPowers = new WeakMap<object, MemberPower | null>();
-/** La forza media delle minacce del meta (null senza meta): quella di Ditto con Imposter, che diventa l'avversario. */
-function metaPower(data: EngineData, rules: FormatRules): MemberPower | null {
-  const threats = metaThreats(data);
-  if (metaPowers.has(threats)) return metaPowers.get(threats)!;
-  const list = threats.map(x => memberPower(x.set, rules.strengthPool)).filter((p): p is MemberPower => !!p);
-  const mean = (f: (p: MemberPower) => number) => Math.round(list.reduce((a, p) => a + f(p), 0) / list.length);
-  const result = list.length ? { species: '', offense: mean(p => p.offense), bulk: mean(p => p.bulk), power: mean(p => p.power) } : null;
-  metaPowers.set(threats, result);
-  return result;
-}
-
-function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts: RateOptions = {}): TeamRating | null {
+/** Il voto col tipo di team riconosciuto, o con `opts.archetype`. */
+function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang, opts: RateOptions): TeamRating | null {
   if (input.length === 0) return null;
   // Le mosse di stato che con la Choice o l'Assault Vest non servono valgono come se non ci fossero (lockedMoves.ts)
   const team = input.map(withUsableMoves);
-  const analysis = analyzeTeam(team, data, opts.archetype);
-
+  const needs = teamNeeds(team, data, undefined, opts.archetype);
+  const type = needs.archetype;
   const rules = rulesOf(data);
-  // Stall riconosciuto: cambia solo la forza mostrata dei membri passivi (sotto), non i pesi né i ruoli
-  const stallMode = isOneType(rules) ? false : opts.archetype ? opts.archetype === 'stall' : isStall(team, rules);
-  const archetype = stallMode ? 'stall' as const : null;
-  // Nello stall un muro passivo non deve fare danni: conta la sua robustezza, e i suoi colpi valgono pieni
-  const passive = archetype ? team.map(set => isPassive(set, rules)) : [];
+  const oneType = isOneType(rules);
 
   // Ruoli: la lista delle voci del tipo di team, coi malus delle mancanze (rolesArea.ts)
-  const roles = teamRolesArea(team, data, lang, analysis.needs);
-  const power = teamPower(team, passive, rules, metaPower(data, rules));
+  const roles = teamRolesArea(team, data, lang, needs);
   const offense = teamOffense(team, data);
   const defense = teamDefense(team, data);
-  const trickRoom = team.some(set => set.moves.some(move => toID(move) === 'trickroom'));
   // I pesi dal tipo di team (un team incompleto si giudica come balance)
   const weightTable = areaWeightTable(rules);
-  const table = weightTable[analysis.needs.archetype];
+  const table = weightTable[type];
   // Trick Room non azzera più la Velocità: è una sua condizione (speedArea.ts), che premia i membri lenti
   // Col Meta a sé (singolo col meta) la prova di sfondamento è la quarta area
   const breakthrough = metaIsSeparate(data) ? teamBreakthrough(team, data) : null;
-  const type = analysis.needs.archetype;
-  const effective: Record<VoteArea, number> = !breakthrough ? { ...table, meta: 0 }
+  const effective: Record<AreaKey, number> = !breakthrough ? { ...table, meta: 0 }
     : type === 'doubles' ? DOUBLES_META_WEIGHTS
     : weightTable === NATDEX_OU_WEIGHTS ? NATDEX_OU_META_WEIGHTS[type] : withMetaWeight(table);
   // Velocità: ogni membro coi guadagni suoi e del controllo del team (speedArea.ts); col meta contro i più usati
@@ -657,7 +613,7 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
 
   // Offesa e Difesa dal danno vero (offense.ts, defense.ts)
   const attack = offense.members.length ? offense.value / 100 : null;
-  const raw: Record<VoteArea, number | null> = {
+  const raw: Record<AreaKey, number | null> = {
     defense: defense.members.length ? defense.value / 100 : null, strength: attack,
     speed: speed.members.length ? speed.value / 100 : null,
     meta: breakthrough ? Math.round(breakthrough.value) / 100 : null,
@@ -665,15 +621,14 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   const available = VOTE_AREAS.filter(key => raw[key] !== null && effective[key] > 0);
   const totalWeight = sum(available.map(key => effective[key]));
   const areaWeights = Object.fromEntries(available.map(key => [key, effective[key] / totalWeight])) as Partial<Record<AreaKey, number>>;
-  let score = sum(available.map(key => areaWeights[key]! * raw[key]!));
+  const score = sum(available.map(key => areaWeights[key]! * raw[key]!));
   const areas = (Object.keys(raw) as (keyof typeof raw)[])
-    // Un'area con peso 0 resterebbe visibile (inattiva); senza dati l'area non c'è
+    // Senza dati l'area non c'è
     .filter(key => raw[key] !== null)
     .map(key => ({
       key,
       label: t(lang, `area.${key}`),
       value: Math.round(100 * raw[key]!),
-      ...(!((areaWeights[key] ?? 0) > 0) && { inactive: true }),
     }));
   // Le aree sono numeri interi: il piccolo margine evita che un ,5 esatto (56,4999… per i calcoli in virgola) scenda
   // di un punto rispetto al conto fatto a mano con le aree mostrate
@@ -681,20 +636,18 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   const base = Math.round(100 * score + 1e-9);
   // Trick Room in un team veloce: −1 per ogni membro che supera da solo almeno metà del meta (sotto Trick Room perde), fino a −3
   // Solo in singolo (2026-12-09, utente): in doppio la Trick Room in un team veloce è una seconda modalità normale
-  const roomSetter = isOneType(rules) ? undefined : team.find(set => set.moves.some(move => toID(move) === 'trickroom'));
+  const roomSetter = oneType ? undefined : team.find(set => set.moves.some(move => toID(move) === 'trickroom'));
   const fastMembers = roomSetter ? speed.members.filter(m => m.raw >= TRICK_ROOM_FAST) : [];
   // Con quel malus la stessa Trick Room non conta anche come attivatore inutilizzato
-  const redundant = redundancies(team, analysis, lang, fastMembers.length ? battleName(roomSetter!) : undefined, isOneType(rules));
+  const redundant = redundancies(team, { weakness: weaknessTable(team), needs }, lang, fastMembers.length ? battleName(roomSetter!) : undefined);
   const roomItems = fastMembers.length
     ? [{ text: t(lang, fastMembers.length === 1 ? 'rating.redundancy.trickRoomFastOne' : 'rating.redundancy.trickRoomFast', { setter: battleName(roomSetter!), n: fastMembers.length, list: fastMembers.map(m => m.species).join(', ') }), points: Math.min(TRICK_ROOM_MAX, fastMembers.length * TRICK_ROOM_FAST_POINTS), catalog: 'trickRoomFast' as const, parts: { list: fastMembers.map(m => m.species).join(', ') } }]
     : [];
   // Le mancanze dei Ruoli (essenziali e importanti, solo team di 6) si sommano alle altre penalità
   const complete = team.filter(set => !!battleSpecies(set)).length >= 6;
-  const holeItems = complete
-    ? defense.coverageTypes.weak.map(type => ({ text: t(lang, 'rating.redundancy.defenseHole', { type: typeName(type, lang) }), points: DEFENSE_HOLE_POINTS, catalog: 'defenseHole' as const, key: `defenseHole:${type}`, parts: { type: typeName(type, lang) } }))
-    : [];
+  const holes = complete ? defense.coverageTypes.weak : [];
   // Un tipo che nessuno regge paga solo il buco, non anche la debolezza condivisa dello stesso tipo
-  const holeKeys = new Set(holeItems.map(i => `sharedWeak:${i.key.slice('defenseHole:'.length)}`));
+  const holeKeys = new Set(holes.map(hole => `sharedWeak:${hole}`));
   const redundantItems = redundant.items.filter(i => !i.key || !holeKeys.has(i.key));
   // Senza risposta (né retto né battuto, solo team di 6): sul tipo prende il posto del Buco in Difesa
   const open = complete ? unanswered(offense, defense) : [];
@@ -708,9 +661,11 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
       points: UNANSWERED_META_POINTS, catalog: 'unanswered' as const, key: `unanswered:meta:${row.species}`,
     })),
   ];
-  const shownHoles = holeItems.filter(i => !open.includes(i.key.slice('defenseHole:'.length)));
+  const shownHoles = holes.filter(hole => !open.includes(hole)).map(hole => {
+    const parts = { type: typeName(hole, lang) };
+    return { text: t(lang, 'rating.redundancy.defenseHole', parts), points: DEFENSE_HOLE_POINTS, catalog: 'defenseHole' as const, key: `defenseHole:${hole}`, parts };
+  });
   // Doppio: il sabotaggio del meteo è un malus, e il bonus "condizione usata" non si dà
-  const oneType = isOneType(rules);
   const sabotageItems = oneType ? weatherSabotage(team, data, lang) : [];
   const extraItems = [...unansweredItems, ...roles.failures, ...roomItems, ...shownHoles, ...lockedStatusIssues(input, lang), ...sabotageItems];
   const allItems = [...redundantItems, ...extraItems];
@@ -720,8 +675,6 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   // 2026-11-07: tolto il bonus Tera (+1 per debolezza coperta da un Tera, fino a +3): lo prendevano quasi tutti allo
   // stesso modo (torneo 2,1, ladder 2,2) e il Tera si usa una volta sola, scelto in partita: troppe variabili
   const held = heldByOf(defense.coverageTypes.rows);
-  // I triangoli del Riassunto (la vecchia regola del giro): solo da mostrare finché le schermate non si rifanno
-  const trios = coreTrios(team, held);
   // Un core difensivo e uno offensivo (dal 2026-12-05 anche in doppio), tenuti anche nel risultato per disegnarli (carta dei Core, Riassunto)
   // In doppio (2026-12-08) al loro posto il Core di sinergia e il Core di controllo (doublesCores.ts)
   const coreDefense = oneType ? null : defensiveCore(team, held);
@@ -743,9 +696,9 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang = 'it', opts:
   // Sulle mosse scritte (input), non su quelle usabili: una Choice con sole mosse di stato ha già il suo avviso
   const notes = provisionalNotes(input, lang);
   return {
-    base, penalty, bonus, power: power.members, overall, ...gradeFor(overall, lang), provisional: !complete, notes, areas, archetype, meta: usesMeta(data),
-    teamType: analysis.needs.archetype, trickRoom, needs: analysis.needs,
-    weights: areaWeights, weightTable, offense, defense, breakthrough, speed, roles, cores: trios, coreDefense, coreOffense,
+    base, penalty, bonus, overall, ...gradeFor(overall, lang), provisional: !complete, notes, areas, meta: usesMeta(data),
+    teamType: type, needs,
+    weights: areaWeights, weightTable, offense, defense, breakthrough, speed, roles, coreDefense, coreOffense,
     coreSynergy: doubled.synergy, coreControl: doubled.control,
   };
 }

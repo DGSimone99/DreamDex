@@ -33,11 +33,11 @@ async function importTeam(text: string) {
 }
 
 
-const NO_ADVICE: CoachAdvice = { fixes: [], moves: [], steps: [] };
+const NO_ADVICE: CoachAdvice = { fixes: [], moves: [] };
 /** I consigli del Coaching con una proposta sola che risolve `keys`. */
 const adviceSolving = (...keys: string[]): CoachAdvice => ({
   fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: { species: 'Rotom-Wash', item: '', ability: '', moves: [], nature: 'Serious', evs: {} }, index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as unknown as CoachFix],
-  moves: [], steps: [],
+  moves: [],
 });
 describe('Panoramica di Analisi', () => {
   it('il cruscotto: quattro sezioni coi titoli, senza "Cosa fare" e "Minacce non gestite"', async () => {
@@ -355,7 +355,7 @@ describe('Panoramica: la riga del Coaching', () => {
     const a = problem({ text: 'Debole a Fuoco', key: 'a', severity: 'serious' });
     const b = problem({ text: 'Manca Pivot', key: 'b' });
     // Due posti diversi: due righe del Coaching; la migliore +4
-    const advice: CoachAdvice = { fixes: [fix(0, 2, ['a']), fix(1, 4, ['b'])], moves: [], steps: [] };
+    const advice: CoachAdvice = { fixes: [fix(0, 2, ['a']), fix(1, 4, ['b'])], moves: [] };
     expect(coachingOffer([a, b], advice)).toEqual({ count: 2, best: 4 });
     render(<LangProvider lang="it"><FixRow problems={[a, b]} advice={advice} onView={onView} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
@@ -379,7 +379,7 @@ describe('Panoramica: la riga del Coaching', () => {
 
   it('le proposte si contano come le righe del Coaching: stesso posto e stesso problema sono una riga', () => {
     const p = problem({ text: 'x', key: 'x' });
-    const advice: CoachAdvice = { fixes: [fix(0, 3, ['x'], 'A'), fix(0, 2, ['x'], 'B'), fix(0, 1, ['x'], 'C')], moves: [], steps: [] };
+    const advice: CoachAdvice = { fixes: [fix(0, 3, ['x'], 'A'), fix(0, 2, ['x'], 'B'), fix(0, 1, ['x'], 'C')], moves: [] };
     expect(coachingOffer([p], advice)).toEqual({ count: 1, best: 3 });
   });
 

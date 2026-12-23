@@ -25,7 +25,7 @@ const swap = (species: string, index: number, gain: number): CoachFix => ({
 const tf = (fix: CoachFix, score: number, also: ThreatFix['also'] = []): ThreatFix => ({ proposal: { kind: 'fix', fix }, score, also });
 const ZAP = 'Zapdos';
 const threats = (a: Partial<ThreatAdvice>): Record<string, ThreatAdvice> => ({ [ZAP]: { species: ZAP, from: 52, fixes: [], best: null, ...a } });
-const adviceOf = (t: Record<string, ThreatAdvice>): CoachAdvice => ({ fixes: [], moves: [], steps: [], threats: t });
+const adviceOf = (t: Record<string, ThreatAdvice>): CoachAdvice => ({ fixes: [], moves: [], threats: t });
 const FIXES = [tf(swap('Garchomp', 1, 2), 79, [{ species: 'Kingambit', from: 60, to: 75, none: false }]), tf(swap('Tyranitar', 3, 0), 85)];
 
 const view = (advice: CoachAdvice | null, problems: CoachProblem[] = []) => {
@@ -130,7 +130,7 @@ describe('Coaching su una minaccia del Meta ("Chi la ferma?", 2026-12-04)', () =
       const other: CoachProblem = { severity: 'serious', category: 'defense', text: 'Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'] };
       const fix = { ...swap('Garchomp', 1, 2), solves: [none.key] };
       const fire = { ...swap('Tyranitar', 3, 1), solves: [other.key] };
-      const advice: CoachAdvice = { fixes: [fix, fire], moves: [], steps: [], threats: threats({ fixes: [tf(fix, 79)] }) };
+      const advice: CoachAdvice = { fixes: [fix, fire], moves: [], threats: threats({ fixes: [tf(fix, 79)] }) };
       const props = { coaching: coachingOf([none, other]), advice, members: 6, rating, onFix: vi.fn(), onMoveFix: vi.fn(), onApplyFix: vi.fn(), onApplyMove: vi.fn() };
       const { rerender } = renderIt(<CoachingView {...props} threat={{ species: ZAP, from: 52 }} focus={{ key: none.key, nonce: 1 }} />);
       rerender(<CoachingView {...props} threat={null} focus={{ key: none.key, nonce: 1 }} />);

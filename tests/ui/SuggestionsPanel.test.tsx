@@ -519,7 +519,7 @@ describe('dettaglio: abilità in battaglia', () => {
     const { tusk } = await import('../fixtures/data');
     const real = rateTeam([tusk] as never, fixtureData)!;
     // Un "prima" con la Difesa al massimo: col candidato non può che scendere
-    const before = { ...real, areas: real.areas.map(area => (area.key === 'defense' ? { ...area, value: 100, inactive: false } : area)) };
+    const before = { ...real, areas: real.areas.map(area => (area.key === 'defense' ? { ...area, value: 100 } : area)) };
     const set = { species: 'Rotom-Wash', item: 'Leftovers', ability: 'Levitate', moves: ['Hydro Pump'], nature: 'Bold', evs: { hp: 252 } };
     const item = {
       species: 'Rotom-Wash', set, score: 50, components: {}, tags: [], penalty: 0, facts: { clashes: [] },
