@@ -21,7 +21,7 @@ import { lockedStatusMoves, lockName, withUsableMoves } from './lockedMoves';
 import { t, type Lang } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
 import { conditionConflicts, conditionLabel, enables, gainsFromCondition, needsCondition, teamEnabler, viaName, unmetBeneficiaries, wastedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
-import { CONTROL_CORE_POINTS, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MAX_SHARED, SYNERGY_MIN_ATTACKED, type ControlCore, type SynergyCore } from './doublesCores';
+import { CONTROL_CORE_POINTS, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE, type ControlCore, type SynergyCore } from './doublesCores';
 import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, OFF_CORE_COVER, offensiveCore, type DefensiveCore, type OffensiveCore } from './cores';
 import { weaknessTable, type TypeName } from './types';
 
@@ -749,9 +749,10 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang, opts: RateOp
   const held = heldByOf(defense.coverageTypes.rows);
   // Un core difensivo e uno offensivo (dal 2026-12-05 anche in doppio), tenuti anche nel risultato per disegnarli (carta dei Core, Riassunto)
   // In doppio (2026-12-08) al loro posto il Core di sinergia e il Core di controllo (doublesCores.ts)
+  const attackers = needs.primary.map(family => family === 'attack');
   const coreDefense = oneType ? null : defensiveCore(team, held);
-  const coreOffense = oneType ? null : offensiveCore(team, offense, needs.primary.map(family => family === 'attack'));
-  const doubled = oneType ? doublesCores(team, held, offense) : { synergy: null, control: null };
+  const coreOffense = oneType ? null : offensiveCore(team, offense, attackers);
+  const doubled = oneType ? doublesCores(team, offense, defense, speed, attackers) : { synergy: null, control: null };
   const coreItems = [...defensiveCoreBonus(coreDefense, lang), ...offensiveCoreBonus(coreOffense, lang), ...synergyCoreBonus(doubled.synergy, lang), ...controlCoreBonus(doubled.control, lang)];
   const bonusItems = [
     ...coreItems, ...conditionUsedBonus(team, lang),
@@ -820,7 +821,7 @@ export function bonusMalusCatalog(lang: Lang, rules?: FormatRules): CatalogEntry
     trio: CORE_TRIO_POINTS, pair: CORE_PAIR_POINTS, offCore: OFFENSIVE_CORE_POINTS, chain: PIVOT_CHAIN_POINTS,
     trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * FAST_MEMBER_MIN),
     pivot: PIVOT_POINTS, pivotFast: Math.round(100 * PIVOT_SLOW_BELOW), used: CONDITION_USED_POINTS, sabotage: SABOTAGE_POINTS,
-    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackedMin: SYNERGY_MIN_ATTACKED, sharedMax: SYNERGY_MAX_SHARED, offCover: Math.round(100 * OFF_CORE_COVER),
+    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackMin: Math.round(100 * SYNERGY_MIN_ATTACK), defenseMin: Math.round(100 * SYNERGY_MIN_DEFENSE), offCover: Math.round(100 * OFF_CORE_COVER),
     gorilla: gameName('ability', 'Gorilla Tactics', lang), sandForce: gameName('ability', 'Sand Force', lang), weatherBall: gameName('move', 'Weather Ball', lang), terrainPulse: gameName('move', 'Terrain Pulse', lang),
   };
   return CATALOG_ORDER.filter(({ key }) => !(doubles ? SINGLES_ONLY : DOUBLES_ONLY).has(key)).map(({ key, kind }) => ({

@@ -167,7 +167,7 @@ function useSynergyView() {
     const text = counted.kind === 'defense'
       ? t('catalogue.cores.defFacts', { held: counted.core.held, total: TYPES.length, covered: counted.core.covered, weak: counted.core.weak })
       : counted.kind === 'offense' ? t('catalogue.cores.offFacts', { n: attackedTogether(counted.core, TYPES.length), total: TYPES.length })
-      : counted.kind === 'synergy' ? t(counted.core.shared.length ? 'catalogue.cores.synFactsShared' : 'catalogue.cores.synFacts', { n: counted.core.attacked, total: TYPES.length, type: counted.core.shared.map(ty => typeName(ty, lang)).join('') })
+      : counted.kind === 'synergy' ? t('catalogue.cores.synFacts', { n: counted.core.attacked, total: TYPES.length })
       : t(`catalogue.cores.ctl.${counted.core.kind}`, { opener: counted.core.members[0], user: counted.core.members[1], via: counted.core.via, uses: counted.core.uses, condition: counted.core.condition ? conditionLabel(counted.core.condition, lang) : '' });
     return {
       key: `${counted.kind}:${counted.core.members.join('+')}`, tag: t(COUNTED_TAG[counted.kind]),
@@ -219,7 +219,7 @@ function useSynergyView() {
 /** Chi para o attacca cosa in un core contato dal voto, una frase per chi para o attacca (come le righe della carta). */
 function countedLines(counted: Counted, t: ReturnType<typeof useT>, lang: string): string[] {
   const types = (list: string[]) => list.map(ty => typeName(ty, lang as never)).join(', ');
-  if (counted.kind === 'synergy') return parryLines(synergyAsDefense(counted.core)).map(row => t('catalogue.cores.defLine', { name: row.from, types: types(row.types) }));
+  if (counted.kind === 'synergy') return parryLines(synergyAsDefense(counted.core)).map(row => t('catalogue.cores.synLine', { name: row.from, types: types(row.types) }));
   if (counted.kind === 'control') return [];
   return counted.kind === 'defense'
     ? parryLines(counted.core).map(row => t('catalogue.cores.defLine', { name: row.from, types: types(row.types) }))

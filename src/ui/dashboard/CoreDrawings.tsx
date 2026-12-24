@@ -158,7 +158,7 @@ export const attackedTogether = (core: OffensiveCore, total: number): number => 
 
 /**
  * I core del doppio (2026-12-08) con gli stessi disegni del singolo:
- * - Core di sinergia (verde): la coppia del difensivo, una freccia per chi para l'altro.
+ * - Core di sinergia (verde): la coppia del difensivo, una freccia per chi batte ciò che minaccia l'altro.
  * - Core di controllo (azzurro): due Pokémon affiancati e una freccia sola, da chi apre (meteo, Fake Out, Follow Me) a chi
  *   ne approfitta.
  */

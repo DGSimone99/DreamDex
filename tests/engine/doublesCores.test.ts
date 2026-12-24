@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
-import { CONTROL_CORE_POINTS, controlPairs, SYNERGY_CORE_POINTS } from '../../src/engine/doublesCores';
+import { CONTROL_CORE_POINTS, controlPairs, doublesCores, SYNERGY_CORE_POINTS } from '../../src/engine/doublesCores';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
+import { TYPES, type TypeName } from '../../src/engine/types';
 import { fixtureData } from '../fixtures/data';
 
 const mk = (species: string, ability: string, moves: string[], item = ''): TeamSet =>
@@ -18,11 +19,36 @@ const amoonguss = mk('Amoonguss', 'Regenerator', ['Rage Powder', 'Spore', 'Polle
 const hatterene = mk('Hatterene', 'Magic Bounce', ['Trick Room', 'Dazzling Gleam', 'Psychic', 'Protect']);
 
 describe('Core di controllo (doppio, 2026-12-08)', () => {
+  /** Per ogni membro: attaccante?, quanti rivali supera, mossa di potenziamento. */
+  const pairs = (team: TeamSet[], members: [boolean, number, string?][] = team.map(() => [false, 1])) =>
+    controlPairs(team, members.map(([attacker, speed, setup]) => ({ attacker, speed, setup: setup ?? null })));
+
   it('meteo con chi lo sfrutta, Fake Out con Tailwind, Follow Me / Rage Powder con Trick Room', () => {
-    expect(controlPairs([torkoal, venusaur]).map(c => [c.kind, ...c.members])).toContainEqual(['condition', 'Torkoal', 'Venusaur']);
-    expect(controlPairs([incineroar, tornadus]).map(c => [c.kind, ...c.members, c.via, c.uses])).toContainEqual(['fakeOut', 'Incineroar', 'Tornadus', 'Fake Out', 'Tailwind']);
-    expect(controlPairs([amoonguss, hatterene]).map(c => [c.kind, ...c.members, c.uses])).toContainEqual(['redirect', 'Amoonguss', 'Hatterene', 'Trick Room']);
-    expect(controlPairs([incineroar, venusaur])).toEqual([]);
+    expect(pairs([torkoal, venusaur]).map(c => [c.kind, ...c.members])).toEqual([['condition', 'Torkoal', 'Venusaur']]);
+    expect(pairs([incineroar, tornadus]).map(c => [c.kind, ...c.members, c.via, c.uses])).toEqual([['fakeOut', 'Incineroar', 'Tornadus', 'Fake Out', 'Tailwind']]);
+    expect(pairs([amoonguss, hatterene]).map(c => [c.kind, ...c.members, c.uses])).toEqual([['redirect', 'Amoonguss', 'Hatterene', 'Trick Room']]);
+    expect(pairs([incineroar, venusaur])).toEqual([]);
+  });
+
+  it('nei campi non basta un attacco del tipo potenziato: serve una mossa, un\'abilità o il Seme', () => {
+    const indeedee = mk('Indeedee-F', 'Psychic Surge', ['Protect']);
+    expect(pairs([indeedee, mk('Latios', 'Levitate', ['Psychic'])])).toEqual([]);
+    expect(pairs([indeedee, mk('Gallade', 'Sharpness', ['Psycho Cut'])])).toEqual([]);
+    expect(pairs([indeedee, mk('Armarouge', 'Flash Fire', ['Expanding Force'])]).map(c => c.condition)).toEqual(['psychicterrain']);
+  });
+
+  it('Trick Room con un attaccante che supera meno di metà dei rivali', () => {
+    const ursaluna = mk('Ursaluna', 'Guts', ['Facade', 'Protect']);
+    expect(pairs([hatterene, ursaluna], [[false, 0], [true, 0.49]]).map(c => [c.kind, c.condition, ...c.members])).toEqual([['condition', 'trickroom', 'Hatterene', 'Ursaluna']]);
+    expect(pairs([hatterene, ursaluna], [[false, 0], [true, 0.5]])).toEqual([]);
+    expect(pairs([hatterene, ursaluna], [[false, 0], [false, 0.1]])).toEqual([]);
+  });
+
+  it('chi attira i colpi con un attaccante che si potenzia; Fake Out no', () => {
+    const kingambit = mk('Kingambit', 'Defiant', ['Swords Dance', 'Kowtow Cleave', 'Protect']);
+    expect(pairs([amoonguss, kingambit], [[false, 0], [true, 0.6, 'Swords Dance']]).map(c => [c.kind, ...c.members, c.uses])).toEqual([['redirect', 'Amoonguss', 'Kingambit', 'Swords Dance']]);
+    expect(pairs([amoonguss, kingambit], [[false, 0], [false, 0.6, 'Swords Dance']])).toEqual([]);
+    expect(pairs([incineroar, kingambit], [[false, 0], [true, 0.6, 'Swords Dance']])).toEqual([]);
   });
 
   it('nel voto solo in doppio, +2 ciascuno; in singolo restano i core del singolo', () => {
@@ -36,6 +62,41 @@ describe('Core di controllo (doppio, 2026-12-08)', () => {
     expect(s.coreSynergy).toBeNull();
     expect(s.coreControl).toBeNull();
     expect(s.bonus.items.some(i => i.catalog === 'coreControl' || i.catalog === 'coreSynergy')).toBe(false);
+  });
+});
+
+describe('Core di sinergia (doppio, 2026-12-24)', () => {
+  // Debolezze: Incineroar Water, Fighting, Ground, Rock; Venusaur Fire, Ice, Flying, Psychic
+  const pair = [incineroar, venusaur];
+  const offense = (kos: TypeName[][], credit = 0.33) => ({
+    members: kos.map(list => ({ setupMove: null, hits: TYPES.map(label => ({ label, credit, ko: { base: list.includes(label) ? 'two' as const : null } })) })),
+  });
+  const defense = (worst = 0.05) => ({ typed: pair.map(() => ({ credits: TYPES.flatMap((_, i) => [i === 0 ? worst : 1, 1]) })) });
+  /** Ognuno batte due delle quattro debolezze dell'altro. */
+  const good: TypeName[][] = [['Ice', 'Psychic', 'Grass'], ['Water', 'Ground']];
+  const synergy = (off = offense(good), def = defense(), team = pair) => doublesCores(team, off, def, { members: pair.map(() => ({ raw: 1 })) }, [true, true]).synergy;
+
+  it('la coppia in cui ognuno batte un terzo delle minacce dell\'altro, e quali tipi', () => {
+    expect(synergy()).toEqual({
+      members: ['Incineroar', 'Venusaur'], attacked: 5,
+      sides: [{ from: 'Incineroar', to: 'Venusaur', types: ['Ice', 'Psychic'] }, { from: 'Venusaur', to: 'Incineroar', types: ['Water', 'Ground'] }],
+    });
+  });
+
+  it('serve nei due versi, almeno un terzo', () => {
+    expect(synergy(offense([['Ice', 'Psychic'], ['Water']]))).toBeNull();
+    expect(synergy(offense([['Ice', 'Psychic'], []]))).toBeNull();
+  });
+
+  it('chi è debole a un tipo non lo batte per il compagno', () => {
+    const cinderace = mk('Cinderace', 'Blaze', ['Pyro Ball', 'Protect']);
+    // Cinderace è debole ad Acqua, Terra e Roccia come Incineroar: anche mandandole KO non lo aiuta
+    expect(synergy(offense([['Water', 'Ground', 'Rock'], ['Water', 'Ground', 'Rock']]), defense(), [incineroar, cinderace])).toBeNull();
+  });
+
+  it('nessun tipo sotto 33 di Attacco o sotto 5 di Difesa', () => {
+    expect(synergy(offense(good, 0.32))).toBeNull();
+    expect(synergy(offense(good), defense(0.04))).toBeNull();
   });
 });
 

@@ -6,8 +6,9 @@ import { TYPES } from '../engine/types';
 import type { FormatRules } from '../engine/formatRules';
 import { bonusMalusCatalog, CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, type CatalogEntry, type CatalogKey, type Redundancy, type TeamRating } from '../engine/rating';
 import { useLang, useT } from '../i18n/react';
+import { PIVOT_SLOW_BELOW } from '../engine/pivotBonus';
 import { attackedTogether, ControlCoreArt, DefenseCoreArt, GhostCore, GhostPair, OffenseCoreArt, parryLines, SynergyCoreArt, synergyAsDefense } from './dashboard/CoreDrawings';
-import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACKED, type ControlCore, type SynergyCore } from '../engine/doublesCores';
+import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE, type ControlCore, type SynergyCore } from '../engine/doublesCores';
 import { isOneType } from '../engine/formatRules';
 import { conditionLabel } from '../engine/synergy';
 import { DashCard } from './dashboard/DashCard';
@@ -269,19 +270,19 @@ function SlotBody({ slot, open, lang, t }: { slot: Slot; open: boolean; lang: La
   if (!slot.core) {
     body = <p className="bm-core-how">{slot.kind === 'defense'
       ? t('catalogue.cores.noDefHow', { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD })
-      : slot.kind === 'synergy' ? t('catalogue.cores.noSynHow', { n: SYNERGY_MIN_ATTACKED })
-      : slot.kind === 'control' ? t('catalogue.cores.noCtlHow')
+      : slot.kind === 'synergy' ? t('catalogue.cores.noSynHow', { attackMin: Math.round(100 * SYNERGY_MIN_ATTACK), defenseMin: Math.round(100 * SYNERGY_MIN_DEFENSE) })
+      : slot.kind === 'control' ? t('catalogue.cores.noCtlHow', { slow: Math.round(100 * PIVOT_SLOW_BELOW) })
       : t('catalogue.cores.noOffHow', { offCover: Math.round(100 * OFF_CORE_COVER) })}</p>;
   } else if (slot.kind === 'synergy') {
     const core = slot.core as SynergyCore;
     body = (
       <>
-        <p className="bm-core-facts">{t(core.shared.length ? 'catalogue.cores.synFactsShared' : 'catalogue.cores.synFacts', { n: core.attacked, total: TYPES.length, type: core.shared.map(ty => typeName(ty, lang)).join('') })}</p>
+        <p className="bm-core-facts">{t('catalogue.cores.synFacts', { n: core.attacked, total: TYPES.length })}</p>
         <ul className="bm-core-lines">
           {parryLines(synergyAsDefense(core)).map(row => (
             <li key={row.from}>
               <TypeTile type={row.types[0]} />
-              <span>{line(t('catalogue.cores.defLine', { name: row.from, types: typeList(row.types, lang) }), row.from)}</span>
+              <span>{line(t('catalogue.cores.synLine', { name: row.from, types: typeList(row.types, lang) }), row.from)}</span>
             </li>
           ))}
         </ul>
