@@ -355,7 +355,7 @@ export const it: Record<keyof typeof en, string> = {
   'catalog.pivotLink.when': "Un pivot lento che regge almeno un terzo dei colpi sui 18 tipi e fa entrare senza danni un attaccante forte, o un pivot che supera almeno il {pivotFast}% dei rivali con un compagno che resiste o è immune a ogni sua debolezza e regge il colpo",
   'catalog.pivotLink.points': "+{pivot}",
   'catalog.conditionUsed.name': "Clima sfruttato",
-  'catalog.conditionUsed.when': "Un meteo, un campo o Distortozona con un compagno che ne ha bisogno (abilità, mossa, Seme o Velocità bassa) e un secondo membro che ci guadagna, anche chi lo porta (basta una mossa potenziata del suo tipo)",
+  'catalog.conditionUsed.when': "Un meteo, un campo o Distortozona con un compagno che ne ha bisogno (abilità, mossa, Seme; per Distortozona, un attaccante che supera meno del {pivotFast}% dei rivali) e un secondo membro che ci guadagna, anche chi lo porta (basta una mossa potenziata del suo tipo)",
   'catalog.conditionUsed.points': "+{used} per condizione",
   'catalog.fastMember.name': "Scheggia",
   'catalog.fastMember.when': "Un attaccante che supera almeno il {fastMin}% dei rivali senza spendere un turno",

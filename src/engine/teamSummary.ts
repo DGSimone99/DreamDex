@@ -10,7 +10,8 @@ import type { TeamRating } from './rating';
 import type { TeamSet } from './sets';
 import { FAMILIES, measuredSubRoles } from './subRoles';
 import { hasSetup, HAZARD_MOVES } from './roles';
-import { benefits, conditionName, enables } from './synergy';
+import { slowRated } from './trickRoom';
+import { benefitsOf, conditionName, enables } from './synergy';
 import { teamLinks, type TeamLink } from './teamLinks';
 import { gameName } from '../i18n/game';
 import type { Lang } from '../i18n';
@@ -61,6 +62,7 @@ export function teamSummary(team: TeamSet[], rating: TeamRating, coaching: Coach
   const walls: string[] = [];
   const conditions: ConditionRow[] = [];
   const hazards: HazardRow[] = [];
+  const slow = slowRated(team, rating);
   const named = team.map(set => ({ set, name: battleName(set), roles: cardRoles(set, rules, measuredSubRoles(set, team, data)) }));
   named.forEach(({ set, name, roles }) => {
     // Attaccante principale: chi ha un ruolo d'attacco sulla carta, qualunque sia la sua Offesa
@@ -70,7 +72,7 @@ export function teamSummary(team: TeamSet[], rating: TeamRating, coaching: Coach
     // Meteo, campi e Trick Room: chi ne approfitta tra i compagni (mai il portatore stesso)
     for (const link of enables(set)) {
       const users = others.flatMap(o => {
-        const use = benefits(o.set).find(b => b.condition === link.condition);
+        const use = benefitsOf(o.set, slow).find(b => b.condition === link.condition);
         return use ? [{ name: o.name, via: use.via }] : [];
       });
       conditions.push({ member: name, label: conditionName(link.condition, lang), key: link.condition, users, via: link.via, item: set.item });

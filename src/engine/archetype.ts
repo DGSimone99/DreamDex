@@ -5,7 +5,8 @@ import { detectRoles, hasSetup, isFast, isPassive, isStall, legacyRoles, RECOVER
 import { ATTACKER_ROLES, FAMILIES, primaryFamily, rolesListFor, setSubRoles, type SubRole, type SubRoleValues } from './subRoles';
 import { isOneType, type FormatRules } from './formatRules';
 import type { TeamSet } from './sets';
-import { benefits, enables, isWeather, usesCondition, type Condition } from './synergy';
+import { benefitsOf, enables, isWeather, usesCondition, type Condition } from './synergy';
+import type { SlowTest } from './trickRoom';
 import { isTank, TANK_BRAKE } from './tank';
 
 /** Archetipi di Smogon, dal più offensivo al più difensivo; 'doubles' è il tipo unico del doppio (formatRules.ts, 'oneType'). */
@@ -127,20 +128,25 @@ function archetypeOf(team: TeamSet[], rules: FormatRules): Archetype {
   return 'bulkyOffense';
 }
 
+/** Attaccanti lenti da cui Trick Room è uno stile. In singolo oltre a chi la porta. */
+const ROOM_USERS_SINGLES = 2;
+/** In doppio (2026-12-24, utente) in tutto, compreso chi la porta se è lento anche lui (Hatterene): con 2 usciva nel 30% dei team veri. */
+const ROOM_SLOW_DOUBLES = 3;
+
 /**
  * Quanti membri portano o sfruttano la condizione, se è uno stile; altrimenti 0. Meteo e Trick Room contano come stile
- * solo se qualcun altro li sfrutta (due membri lenti per Trick Room). `terrain`: chi sfrutta un campo è chi lo usa
+ * solo se qualcun altro li sfrutta (per Trick Room almeno ROOM_USERS_SINGLES lenti). `terrain`: chi sfrutta un campo è chi lo usa
  * davvero (usesCondition: anche chi attacca a terra col tipo che il campo potenzia).
  */
-function styleMembers(team: TeamSet[], condition: Condition, terrain = false): number {
+function styleMembers(team: TeamSet[], condition: Condition, slow: SlowTest, terrain = false): number {
   const setters = team.filter(set => enables(set).some(e => e.condition === condition && toID(e.via) !== 'chillyreception'));
   const users = team.filter(set => !setters.includes(set)
-    && (terrain ? usesCondition(set, condition) : benefits(set).some(b => b.condition === condition && toID(b.via) !== 'weatherball')));
-  return setters.length > 0 && users.length >= (condition === 'trickroom' ? 2 : 1) ? setters.length + users.length : 0;
+    && (terrain ? usesCondition(set, condition) : benefitsOf(set, slow).some(b => b.condition === condition && toID(b.via) !== 'weatherball')));
+  return setters.length > 0 && users.length >= (condition === 'trickroom' ? ROOM_USERS_SINGLES : 1) ? setters.length + users.length : 0;
 }
 
-function conditionStyles(team: TeamSet[]): TeamStyle[] {
-  return CONDITION_STYLES.filter(([condition]) => styleMembers(team, condition) > 0).map(([, style]) => style);
+function conditionStyles(team: TeamSet[], slow: SlowTest): TeamStyle[] {
+  return CONDITION_STYLES.filter(([condition]) => styleMembers(team, condition, slow) > 0).map(([, style]) => style);
 }
 
 /** Gli stili del doppio nell'ordine che decide i pari merito: meteo, campi, Trick Room, Tailwind. */
@@ -152,17 +158,25 @@ const DOUBLES_STYLES: TeamStyle[] = ['sun', 'rain', 'sand', 'snow', 'grassyterra
  * almeno un altro che lo sfrutta); Tailwind esiste appena un membro ha la mossa e conta solo chi la porta, così compare
  * quando non c'è altro.
  */
-function doublesStyle(team: TeamSet[]): TeamStyle[] {
-  const counts = doublesStyleCounts(team);
+function doublesStyle(team: TeamSet[], slow: SlowTest): TeamStyle[] {
+  const counts = doublesStyleCounts(team, slow);
   // Il primo col conto più alto: l'ordine della lista decide i pari merito
   const best = counts.reduce<{ style: TeamStyle; n: number } | null>((a, s) => (!a || s.n > a.n ? s : a), null);
   return best ? [best.style] : [];
 }
 
+/** Trick Room in doppio: chi la porta e gli attaccanti lenti, se i lenti sono almeno ROOM_SLOW_DOUBLES; altrimenti 0. */
+function roomMembers(team: TeamSet[], slow: SlowTest): number {
+  const setters = team.filter(set => enables(set).some(e => e.condition === 'trickroom'));
+  const users = team.filter(slow);
+  return setters.length > 0 && users.length >= ROOM_SLOW_DOUBLES ? new Set([...setters, ...users]).size : 0;
+}
+
 /** Quanti membri contano per ogni stile del doppio che il team ha (almeno uno), nell'ordine di DOUBLES_STYLES. */
-function doublesStyleCounts(team: TeamSet[]): { style: TeamStyle; n: number }[] {
+function doublesStyleCounts(team: TeamSet[], slow: SlowTest): { style: TeamStyle; n: number }[] {
   const count = (style: TeamStyle): number =>
-    style === 'tailwind' ? team.filter(set => set.moves.some(m => toID(m) === 'tailwind')).length : styleMembers(team, style, style.endsWith('terrain'));
+    style === 'tailwind' ? team.filter(set => set.moves.some(m => toID(m) === 'tailwind')).length
+      : style === 'trickroom' ? roomMembers(team, slow) : styleMembers(team, style, slow, style.endsWith('terrain'));
   return DOUBLES_STYLES.map(style => ({ style, n: count(style) })).filter(s => s.n > 0);
 }
 
@@ -170,7 +184,7 @@ function doublesStyleCounts(team: TeamSet[]): { style: TeamStyle; n: number }[] 
  * Doppio: TUTTI gli stili che il team ha, non solo quello dell'etichetta (un team di pioggia con Tailwind li ha tutti
  * e due). Lo usa Completa team per dire se il team ha lo stile chiesto; l'etichetta mostrata resta una (doublesStyle).
  */
-export const doublesStyles = (team: TeamSet[]): TeamStyle[] => doublesStyleCounts(team).map(s => s.style);
+export const doublesStyles = (team: TeamSet[], slow: SlowTest): TeamStyle[] => doublesStyleCounts(team, slow).map(s => s.style);
 
 /** Archetipi per cui ha senso cercare un singolo Pokémon (Balance: ci rientrerebbero quasi tutti). */
 export type FitArchetype = 'stall' | 'hyperOffense' | 'bulkyOffense';
@@ -270,9 +284,12 @@ function doublesCardRoles(set: TeamSet, roles: SubRole[], values: SubRoleValues,
   return [...(main ? [main] : []), ...rest].slice(0, 2);
 }
 
-/** Tipo di team con archetipo e stili, solo per un team completo; in doppio (tipo unico) per qualunque team non vuoto. */
-export function teamArchetype(team: TeamSet[], rules: FormatRules): TeamArchetype | null {
-  if (isOneType(rules)) return team.length ? { archetype: archetypeOf(team, rules), styles: doublesStyle(team) } : null;
+/**
+ * Tipo di team con archetipo e stili, solo per un team completo; in doppio (tipo unico) per qualunque team non vuoto. `slow` (trickRoom.ts) serve solo
+ * allo stile Trick Room: chi legge soltanto l'archetipo non lo passa.
+ */
+export function teamArchetype(team: TeamSet[], rules: FormatRules, slow: SlowTest = () => false): TeamArchetype | null {
+  if (isOneType(rules)) return team.length ? { archetype: archetypeOf(team, rules), styles: doublesStyle(team, slow) } : null;
   if (team.length < 6 || team.some(set => !battleSpecies(set))) return null;
-  return { archetype: archetypeOf(team, rules), styles: conditionStyles(team).slice(0, MAX_STYLES) };
+  return { archetype: archetypeOf(team, rules), styles: conditionStyles(team, slow).slice(0, MAX_STYLES) };
 }

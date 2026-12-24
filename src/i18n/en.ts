@@ -353,7 +353,7 @@ export const en = {
   'catalog.pivotLink.when': "A slow pivot that takes at least a third of the hits across the 18 types and brings in a strong attacker unharmed, or a pivot that outspeeds at least {pivotFast}% of rivals with a teammate that resists or is immune to each of its weaknesses and takes the hit",
   'catalog.pivotLink.points': "+{pivot}",
   'catalog.conditionUsed.name': "Field Abusers",
-  'catalog.conditionUsed.when': "A weather, terrain or Trick Room with a teammate that needs it (ability, move, Seed or low Speed) and a second member that gains from it, setter included (a boosted move of its own type is enough)",
+  'catalog.conditionUsed.when': "A weather, terrain or Trick Room with a teammate that needs it (ability, move, Seed; for Trick Room, an attacker that outspeeds less than {pivotFast}% of rivals) and a second member that gains from it, setter included (a boosted move of its own type is enough)",
   'catalog.conditionUsed.points': "+{used} per condition",
   'catalog.fastMember.name': "Speedster",
   'catalog.fastMember.when': "An attacker that outspeeds at least {fastMin}% of rivals without spending a turn",

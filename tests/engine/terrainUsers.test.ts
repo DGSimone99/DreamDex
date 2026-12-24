@@ -7,6 +7,8 @@ const set = (species: string, item: string, ability: string, moves: string[]): T
 const lele = set('Tapu Lele', 'Terrain Extender', 'Psychic Surge', ['Psyshock', 'Moonblast']);
 const hawlucha = set('Hawlucha', 'Psychic Seed', 'Unburden', ['Close Combat', 'Acrobatics', 'Swords Dance']);
 const polteageist = set('Polteageist', 'Focus Sash', 'Weak Armor', ['Shadow Ball', 'Stored Power', 'Shell Smash']);
+/** `slow`: chi sfrutta Trick Room (slowAttackers). */
+const used = (team: TeamSet[], slow: TeamSet[] = []) => conditionUsedBonus(team, new Set(slow));
 
 describe('chi sfrutta un campo', () => {
   it('il Seme del campo: chi lo tiene ne dipende', () => {
@@ -23,6 +25,6 @@ describe('chi sfrutta un campo', () => {
   });
 
   it('un team costruito sul Campo Psichico prende il bonus', () => {
-    expect(conditionUsedBonus([lele, hawlucha, polteageist]).map(i => i.catalog)).toEqual(['conditionUsed']);
+    expect(used([lele, hawlucha, polteageist]).map(i => i.catalog)).toEqual(['conditionUsed']);
   });
 });

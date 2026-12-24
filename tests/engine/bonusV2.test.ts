@@ -4,6 +4,7 @@ import {
   CONDITION_USED_POINTS, FAST_MEMBER_POINTS,
   conditionUsedBonus, fastFinishers, fastMemberBonus, rateTeam, redundancies,
 } from '../../src/engine/rating';
+import { slowAttackers } from '../../src/engine/trickRoom';
 import { teamSpeedArea } from '../../src/engine/speedArea';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -12,13 +13,15 @@ const mk = (species: string, moves: string[] = [], ability?: string): TeamSet =>
 const garchomp = mk('Garchomp', ['Earthquake'], 'Rough Skin');
 const scizor = mk('Scizor', ['Bullet Punch'], 'Technician');
 const valiant = mk('Iron Valiant', ['Moonblast'], 'Quark Drive');
+/** `slow`: chi sfrutta Trick Room (slowAttackers). */
+const used = (team: TeamSet[], slow: TeamSet[] = []) => conditionUsedBonus(team, new Set(slow));
 
 describe('bonus condizione sfruttata', () => {
   const pelipper = mk('Pelipper', ['Hurricane', 'U-turn'], 'Drizzle');
   const barraskewda = mk('Barraskewda', ['Liquidation'], 'Swift Swim');
   const kingdra = mk('Kingdra', ['Hydro Pump'], 'Swift Swim');
   it('pioggia sfruttata da due compagni: +1, col nome del portatore', () => {
-    const items = conditionUsedBonus([pelipper, barraskewda, kingdra, garchomp]);
+    const items = used([pelipper, barraskewda, kingdra, garchomp]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ points: CONDITION_USED_POINTS, catalog: 'conditionUsed' });
     expect(items[0].text).toContain('Pelipper');
@@ -26,33 +29,40 @@ describe('bonus condizione sfruttata', () => {
   });
   it('uno che ne ha bisogno e un secondo che ci guadagna, anche chi la porta (2026-12-24)', () => {
     // Barraskewda ha bisogno della pioggia, Pelipper la porta e ci guadagna (Hurricane)
-    const one = conditionUsedBonus([pelipper, barraskewda, garchomp]);
+    const one = used([pelipper, barraskewda, garchomp]);
     expect(one).toHaveLength(1);
     expect(one[0].text).toContain('ne approfitta anche Barraskewda');
     // Se chi la porta non ci guadagna, Barraskewda da solo non basta
     const passive = mk('Pelipper', ['U-turn', 'Roost'], 'Drizzle');
-    expect(conditionUsedBonus([passive, barraskewda, garchomp])).toEqual([]);
+    expect(used([passive, barraskewda, garchomp])).toEqual([]);
     // Con un secondo compagno che attacca con l'Acqua del suo tipo sì
-    expect(conditionUsedBonus([passive, barraskewda, mk('Urshifu-Rapid-Strike', ['Surging Strikes'])])).toHaveLength(1);
+    expect(used([passive, barraskewda, mk('Urshifu-Rapid-Strike', ['Surging Strikes'])])).toHaveLength(1);
   });
   it('nessuno che ne ha bisogno, o solo una mossa di un altro tipo: niente', () => {
     // Slowbro attacca con lo Psico ma non ha bisogno del campo
     const lele = mk('Tapu Lele', ['Psychic'], 'Psychic Surge');
-    expect(conditionUsedBonus([lele, mk('Slowbro', ['Psychic'])])).toEqual([]);
+    expect(used([lele, mk('Slowbro', ['Psychic'])])).toEqual([]);
     // Thunder Punch di Urshifu non è del suo tipo: non è il secondo
     const koko = mk('Tapu Koko', ['U-turn'], 'Electric Surge');
     const quark = mk('Iron Valiant', ['Moonblast'], 'Quark Drive');
-    expect(conditionUsedBonus([koko, quark, mk('Urshifu-Rapid-Strike', ['Thunder Punch'])])).toEqual([]);
-    expect(conditionUsedBonus([koko, quark, mk('Zapdos', ['Thunderbolt'])])).toEqual([]); // in volo: il campo non lo tocca
-    expect(conditionUsedBonus([mk('Tapu Koko', ['Thunderbolt'], 'Electric Surge'), quark])).toHaveLength(1);
+    expect(used([koko, quark, mk('Urshifu-Rapid-Strike', ['Thunder Punch'])])).toEqual([]);
+    expect(used([koko, quark, mk('Zapdos', ['Thunderbolt'])])).toEqual([]); // in volo: il campo non lo tocca
+    expect(used([mk('Tapu Koko', ['Thunderbolt'], 'Electric Surge'), quark])).toHaveLength(1);
   });
-  it('Trick Room con due lenti che attaccano conta come condizione', () => {
+  it('Trick Room con due attaccanti lenti conta come condizione (2026-12-24: la Velocità vera, non quella base)', () => {
     const room = mk('Dragapult', ['Trick Room', 'Shadow Ball']);
     const torkoal = mk('Torkoal', ['Lava Plume'], 'Drought');
     const hippowdon = mk('Hippowdon', ['Earthquake'], 'Sand Stream');
-    // Torkoal e Hippowdon sono lenti (≤ 50 di base) e attaccano
-    const items = conditionUsedBonus([room, torkoal, hippowdon, garchomp]);
-    expect(items.some(i => i.text.includes('Dragapult'))).toBe(true);
+    const team = [room, torkoal, hippowdon, garchomp];
+    expect(used(team, [torkoal, hippowdon]).some(i => i.text.includes('Dragapult'))).toBe(true);
+    expect(used(team, [torkoal]).some(i => i.text.includes('Dragapult'))).toBe(false);
+    expect(used(team)).toEqual([]);
+  });
+  it('lento: un attaccante che supera meno di metà dei rivali', () => {
+    const team = [mk('Torkoal', ['Lava Plume']), mk('Garchomp', ['Earthquake']), mk('Blissey', ['Seismic Toss'])];
+    const speed = (...raw: number[]) => ({ members: raw.map(r => ({ raw: r })) });
+    expect([...slowAttackers(team, speed(0.49, 0.5, 0), [true, true, false])]).toEqual([team[0]]);
+    expect(slowAttackers(team, speed(0), [true, true, false]).size).toBe(0);
   });
 });
 

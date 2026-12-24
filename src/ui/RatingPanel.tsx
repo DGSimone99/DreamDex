@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, u
 import { signed } from '../i18n';
 import { useEditing } from './editing';
 import { GRADES, type CatalogKey, type TeamRating } from '../engine/rating';
+import { slowRated } from '../engine/trickRoom';
 import { teamArchetype, type Archetype } from '../engine/archetype';
 import type { TeamSet } from '../engine/sets';
 import { rolesTally } from '../engine/rolesArea';
@@ -191,7 +192,7 @@ export function TabsGrade({ rating, team = [], broken = false, incomplete = fals
   broken?: boolean; incomplete?: boolean; onOpen: (area: DetailArea) => void }) {
   const t = useT();
   // "Balance · 2 core · Pioggia": il tipo solo col team completo (prima sarebbe provvisorio), i core che il voto conta, gli stili
-  const found = team.length ? teamArchetype(team, rating.needs.rules) : null;
+  const found = team.length ? teamArchetype(team, rating.needs.rules, slowRated(team, rating)) : null;
   // I core che danno punti: in singolo il difensivo e l'offensivo (uno ciascuno), in doppio i trii a giro
   const cores = rating.bonus.items.filter(item => item.catalog && CORE_KEYS.has(item.catalog)).length;
   // Il tipo di team come nella carta del voto del computer: "Incompleto · 5/6" finché mancano membri, poi il tipo (o "Misto")

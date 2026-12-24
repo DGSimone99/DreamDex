@@ -11,6 +11,7 @@ import { rateTeam, type RatingArea } from './rating';
 import { detectRoles, isPassive } from './roles';
 import { defensiveMultiplier, type TypeName } from './types';
 import { scoreSets, suggest, type Suggestion } from './scoring';
+import { slowIn } from './trickRoom';
 import { asSetter, asUser, setsUp, setterOnly, stylePool, uses } from './styleSets';
 import { presetsForSet, type TeamSet } from './sets';
 import { benefits, enables, opposesWeather } from './synergy';
@@ -166,14 +167,15 @@ export function proposalOrder(a: Proposal, b: Proposal, mode: FavoriteMode): num
  * cui si chiede il Campo Erboso lo ha anche se l'etichetta resta "Pioggia". Per Tailwind e il Campo Nebbioso basta
  * chi lo porta (setterOnly).
  */
-export function matchesChoice(team: TeamSet[], choice: FillChoice, format: Format): boolean {
+export function matchesChoice(team: TeamSet[], choice: FillChoice, format: Format, data: EngineData): boolean {
   const rules = formatRules(format.formatId);
-  const found = teamArchetype(team, rules);
+  const slow = slowIn(team, data);
+  const found = teamArchetype(team, rules, slow);
   if (!found) return false;
   // Col tipo unico (doppio) un tipo scelto, anche rimasto da prima, non conta
   if (isOneType(rules)) {
     const style = choice.style;
-    return !style || (setterOnly(style) ? team.some(set => setsUp(set, style)) : doublesStyles(team).includes(style));
+    return !style || (setterOnly(style) ? team.some(set => setsUp(set, style)) : doublesStyles(team, slow).includes(style));
   }
   if (choice.archetype && found.archetype !== choice.archetype) return false;
   return !choice.style || found.styles.includes(choice.style);
@@ -351,7 +353,7 @@ export function* fillProposals(
       const needSetter = !current.some(s => setsUp(s, style));
       // Trick Room: dopo chi la porta, tutti lenti; meteo: almeno WEATHER_USERS che lo sfruttino
       // Tailwind e Campo Nebbioso: basta chi lo porta
-      const needUsers = !needSetter && !setterOnly(style) && (style === 'trickroom' || current.filter(s => !setsUp(s, style) && uses(s, style)).length < WEATHER_USERS);
+      const needUsers = !needSetter && !setterOnly(style) && (style === 'trickroom' || current.filter(s => !setsUp(s, style) && uses(s, style, data)).length < WEATHER_USERS);
       // Slot libero di un team meteo: chi lo sfrutta (anche fuori dal meta) entra tra i candidati, senza restringere la lista
       const freeWeatherSlot = !needSetter && !needUsers && style !== 'trickroom' && !setterOnly(style);
       if (needSetter || needUsers || freeWeatherSlot) {
@@ -362,7 +364,7 @@ export function* fillProposals(
         const inMeta = new Set(all.map(s => formeId(s.set)));
         const usable = stylePool(current, style, format, data)
           .filter(set => !inMeta.has(formeId(set)) && !taken.has(formeId(set)) && !deadEnds.has(formeId(set)) && !bandSkip.has(formeId(set))
-            && !opposes(set, style) && allowed(set) && differs([...added, set]) && adapt(set, style, format.genLimit) !== null);
+            && !opposes(set, style) && allowed(set) && differs([...added, set]) && adapt(set, style, format.genLimit, data) !== null);
         const seen = (set: TeamSet) => exclude.has(formeId(set));
         // Per sfruttarlo, dalla pagina 2 anche i già mostrati, dopo i mai mostrati
         const wanted = [
@@ -372,7 +374,7 @@ export function* fillProposals(
         const extras = scoreSets(current, { ...format, allowMultipleMegas: true }, data, wanted, 'en');
         const adapted = (source: Suggestion[]) => {
           const seen = new Set<string>();
-          return sensibleAll(source, current, set => adapt(set, style, format.genLimit))
+          return sensibleAll(source, current, set => adapt(set, style, format.genLimit, data))
             .filter(s => !seen.has(formeId(s.set)) && !!seen.add(formeId(s.set)))
             .sort((a, b) => b.score - a.score);
         };
@@ -386,7 +388,7 @@ export function* fillProposals(
         const links = needSetter ? enables : benefits;
         const byAbility = (source: Suggestion[]) => source.filter(s => links(s.set).some(e => e.condition === style && toID(e.via) === toID(battleAbility(s.set))));
         // Trick Room: chi la porta è lento anche lui, se si può
-        const slow = (source: Suggestion[]) => source.filter(s => uses(s.set, 'trickroom'));
+        const slow = (source: Suggestion[]) => source.filter(s => uses(s.set, 'trickroom', data));
         // I già mostrati si alternano dentro il loro gruppo (per abilità, lenti, con la mossa)
         const order = needSetter && style === 'trickroom' ? [slow(fresh), byRotation(slow(again)), fresh, byRotation(again)]
           : needSetter ? [byAbility(fresh), byRotation(byAbility(again)), fresh, byRotation(again)]
@@ -409,13 +411,13 @@ export function* fillProposals(
     // Negli slot liberi si valutano anche i migliori tra chi sfrutta il meteo, così la precedenza può contare
     if (style && style !== 'trickroom') {
       const shown = new Set(top.map(formeId));
-      top = [...top, ...list.filter(s => !shown.has(formeId(s.set)) && !setsUp(s.set, style) && uses(s.set, style)).slice(0, WEATHER_EXTRA).map(s => s.set)];
+      top = [...top, ...list.filter(s => !shown.has(formeId(s.set)) && !setsUp(s.set, style) && uses(s.set, style, data)).slice(0, WEATHER_EXTRA).map(s => s.set)];
     }
     if (last) {
       // Ultimo slot: solo chi completa il tipo e lo stile chiesti, e tra questi chi lascia meno buchi di coerenza (prima
       // chi non ne lascia nessuno, cercato in tutta la lista: il controllo dei buchi è veloce, quello del tipo meno);
       // tra quelli scelti una Mega, se non c'è ancora e ce n'è una che va bene
-      const fits = (set: TeamSet) => matchesChoice([...current, set], choice, format);
+      const fits = (set: TeamSet) => matchesChoice([...current, set], choice, format, data);
       const gapCount = (set: TeamSet) => coherenceGaps([...current, set], rules).length;
       // Dalla pagina 2 prima i mai mostrati, poi gli altri
       const ordered = strict ? list : [...list.filter(s => !repeated(s.set)), ...list.filter(s => repeated(s.set))];
@@ -432,7 +434,7 @@ export function* fillProposals(
       top = preferFresh(megas.length ? megas : chosen, LAST_TOP);
     }
     // Negli slot liberi chi sfrutta il meteo ha una piccola precedenza (vale WEATHER_BONUS punti di voto): coverage ed equilibrio restano prima
-    const bonus = (set: TeamSet) => (style && style !== 'trickroom' && !setsUp(set, style) && uses(set, style) ? WEATHER_BONUS : 0);
+    const bonus = (set: TeamSet) => (style && style !== 'trickroom' && !setsUp(set, style) && uses(set, style, data) ? WEATHER_BONUS : 0);
     // Allo stesso modo, negli slot prima dell'ultimo, chi porta un ruolo che manca (COHERENCE_BONUS); all'ultimo i buchi
     // hanno già deciso chi resta
     const coherence = (set: TeamSet) => (!last && brings(set) ? COHERENCE_BONUS : 0);
@@ -582,7 +584,7 @@ export function* fillProposals(
       if (sameSet(aligned, member)) return;
       const trial = final.map((s, j) => (j === i ? aligned : s));
       if (overallOf(trial) <= overallOf(final)) return;
-      if (!matchesChoice(trial, choice, format)) return;
+      if (!matchesChoice(trial, choice, format, data)) return;
       const before = coherenceGaps(final, rules);
       if (coherenceGaps(trial, rules).some(gap => !before.some(other => sameGap(gap, other)))) return;
       final = trial;
@@ -590,7 +592,7 @@ export function* fillProposals(
     });
     const added = final.slice(team.length);
     const rating = rateTeam(final, data, 'en');
-    const found = teamArchetype(final, rules);
+    const found = teamArchetype(final, rules, slowIn(final, data));
     if (!rating || !found || rating.overall < minimum) {
       // Sotto il voto minimo non si mostra: si scarta il membro più debole e si riprova
       deadEnds.add(formeId(weakestOf(added, added)));

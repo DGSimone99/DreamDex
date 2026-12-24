@@ -6,6 +6,7 @@ import type { Format } from './format';
 import { isLegalIn } from './formats';
 import { isLearnable, legalAbilities, legalMoves } from './learnsets';
 import type { TeamSet } from './sets';
+import { slowIn } from './trickRoom';
 import { benefits, conditionTools, enables, usesCondition } from './synergy';
 
 /** Mosse e abilità che non contano come stile (come in teamArchetype): Chilly Reception porta la neve di passaggio, Weather Ball la sfrutta poco. */
@@ -20,11 +21,12 @@ export const setsUp = (set: TeamSet, style: FillStyle): boolean => (style === 't
   ? set.moves.some(m => toID(m) === 'tailwind')
   : enables(set).some(e => e.condition === style && toID(e.via) !== NOT_A_SETTER));
 /**
- * Il set sfrutta lo stile. Meteo e Trick Room come sempre (benefits); un campo con la regola dell'etichetta di stile
+ * Il set sfrutta lo stile. Meteo come sempre (benefits); Trick Room gli attaccanti lenti (trickRoom.ts); un campo con la regola dell'etichetta di stile
  * (usesCondition: anche chi attacca a terra col tipo che il campo potenzia); Tailwind non ha "chi lo sfrutta": ne
  * beneficiano tutti.
  */
-export const uses = (set: TeamSet, style: FillStyle): boolean => (style === 'tailwind' ? false
+export const uses = (set: TeamSet, style: FillStyle, data: EngineData): boolean => (style === 'tailwind' ? false
+  : style === 'trickroom' ? slowIn([], data)(set)
   : style.endsWith('terrain') ? usesCondition(set, style)
   : benefits(set).some(b => b.condition === style && toID(b.via) !== NOT_A_USER));
 /**
@@ -107,9 +109,9 @@ export function asSetter(set: TeamSet, style: FillStyle, genLimit: number): Team
  * Il set che sfrutta lo stile: già lo sfrutta, o con l'abilità, o con la mossa (mai Weather Ball). Trick Room: solo i
  * lenti. Tailwind: nessuno (non servono membri che lo sfruttano).
  */
-export function asUser(set: TeamSet, style: FillStyle, genLimit: number): TeamSet | null {
+export function asUser(set: TeamSet, style: FillStyle, genLimit: number, data: EngineData): TeamSet | null {
   if (style === 'tailwind') return null;
-  if (uses(set, style)) return set;
+  if (uses(set, style, data)) return set;
   if (style === 'trickroom') return null;
   const tools = conditionTools(style);
   const ability = pickAbility(set, tools.benefitAbilities, genLimit);
@@ -117,7 +119,7 @@ export function asUser(set: TeamSet, style: FillStyle, genLimit: number): TeamSe
   const move = pickMove(set, tools.benefitMoves.filter(id => id !== NOT_A_USER), genLimit);
   if (!move) return null;
   const adapted = withMove(set, moveName(move));
-  return adapted && uses(adapted, style) ? adapted : null;
+  return adapted && uses(adapted, style, data) ? adapted : null;
 }
 
 
@@ -138,7 +140,7 @@ export function stylePool(team: TeamSet[], style: FillStyle, format: Format, dat
     // Solo Pokémon completamente evoluti; i più forti per statistiche base prima (ne serve una manciata)
     pool = searchPool([], format, data, EMPTY_FILTERS)
       .filter(set => { const forme = battleSpecies(set); return !!forme && isLegalIn(forme, format) && !getSpecies(set.species)?.nfe; })
-      .filter(set => asSetter(set, style, format.genLimit) !== null || asUser(set, style, format.genLimit) !== null)
+      .filter(set => asSetter(set, style, format.genLimit) !== null || asUser(set, style, format.genLimit, data) !== null)
       .sort((a, b) => (battleSpecies(b)?.bst ?? 0) - (battleSpecies(a)?.bst ?? 0));
     cache.set(key, pool);
   }

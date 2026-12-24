@@ -1,3 +1,4 @@
+import { slowIn } from './trickRoom';
 import type { Lang } from '../i18n';
 import type { EngineData } from './data';
 import { battleName, battleSpecies, dex, getSpecies, isCosmeticForme, isDefined, isMega, isTeambuildable, toID, withinGen } from './dex';
@@ -11,7 +12,7 @@ import { scoreSets, uniqueFormes, type Suggestion } from './scoring';
 import { defaultSet, type TeamSet } from './sets';
 import { isUserFavorite } from './lists';
 import { usageOf } from './stats';
-import { benefits, enables, type Condition } from './synergy';
+import { benefitsOf, enables, type Condition } from './synergy';
 import { defensiveMultiplier, superEffectiveMove, type TypeName } from './types';
 
 /**
@@ -140,7 +141,7 @@ function matchesFilters(candidate: { species: string; set: TeamSet }, f: Candida
   if (f.favoritesOnly && !isUserFavorite(set, data.userLists)) return false;
   if (f.roles.length && !f.roles.every(r => hasFilterRole(set, r, rules))) return false;
   if (f.provides && !enables(set).some(e => e.condition === f.provides)) return false;
-  if (f.benefitsFrom && !benefits(set).some(b => b.condition === f.benefitsFrom)) return false;
+  if (f.benefitsFrom && !benefitsOf(set, slowIn([], data)).some(b => b.condition === f.benefitsFrom)) return false;
   if (!f.resists.every(type => defensiveMultiplier(type, set) < 1)) return false;
   if (!f.hits.every(type => superEffectiveMove(set, type) !== null)) return false;
   if (!included(f.mega, isMega(set))) return false;

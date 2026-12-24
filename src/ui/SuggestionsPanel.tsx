@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { EngineData } from '../engine/data';
+import { slowIn } from '../engine/trickRoom';
 import type { Format } from '../engine/format';
 import type { Archetype } from '../engine/archetype';
 import { formatRules, isOneType } from '../engine/formatRules';
@@ -344,7 +345,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   // Sostituendo un setter di cui altri membri hanno bisogno, si mostrano solo setter della stessa condizione
   let setterNote: string | null = null;
   if (replacing) {
-    const needed = neededConditions(team, replaceIndex);
+    const needed = neededConditions(team, replaceIndex, slowIn(team, data));
     if (needed.length) {
       const labels = needed.map(n => conditionLabel(n.condition, lang)).join(` ${tr('suggest.and')} `);
       const who = [...new Set(needed.flatMap(n => n.beneficiaries.map(b => b.species)))].join(', ');

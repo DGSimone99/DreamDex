@@ -57,8 +57,8 @@ describe('doppio: un tipo scelto a mano si ignora', () => {
 
   it('Completa team: una scelta salvata col tipo "stall" vale come nessun tipo, senza errori', () => {
     const stale: FillChoice = { ...defaultChoice(full), archetype: 'stall' };
-    expect(matchesChoice(full, stale, doubles)).toBe(true);
-    expect(matchesChoice(full, stale, DEFAULT_FORMAT)).toBe(false);
+    expect(matchesChoice(full, stale, doubles, doublesData)).toBe(true);
+    expect(matchesChoice(full, stale, DEFAULT_FORMAT, ouData)).toBe(false);
     const data = { ...fillData, formatId: 'natdexdoubles' as const };
     const run = (choice: FillChoice) => [...fillProposals(full.slice(0, 4), choice, [], doubles, data)].filter((p): p is NonNullable<typeof p> => !!p);
     const withType = run(stale);

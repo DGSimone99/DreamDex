@@ -35,26 +35,26 @@ const format = { ...DEFAULT_FORMAT, minUsage: 0 };
 
 describe('condizioni di cui il team ha bisogno', () => {
   it('Ninetales porta il sole e Leafeon ne ha bisogno', () => {
-    expect(neededConditions([ninetales, leafeon], 0)).toEqual([
+    expect(neededConditions([ninetales, leafeon], 0, () => false)).toEqual([
       { condition: 'sun', beneficiaries: [{ species: 'Leafeon', via: 'Chlorophyll' }] },
     ]);
   });
 
   it('i Paradox non contano: funzionano anche senza', () => {
-    expect(neededConditions([ninetales, tusk], 0)).toEqual([]);
+    expect(neededConditions([ninetales, tusk], 0, () => false)).toEqual([]);
   });
 
   it('chi ne beneficia lo porta già da sé (Charizard Mega Y con Drought): nessun vincolo', () => {
     const zard = { ...set('Charizard', 'Drought', ['Solar Beam']), item: 'Charizardite Y' };
-    expect(neededConditions([ninetales, zard], 0)).toEqual([]);
+    expect(neededConditions([ninetales, zard], 0, () => false)).toEqual([]);
   });
 
   it('un altro membro porta lo stesso meteo: nessun vincolo', () => {
-    expect(neededConditions([ninetales, leafeon, set('Torkoal', 'Drought', ['Lava Plume'])], 0)).toEqual([]);
+    expect(neededConditions([ninetales, leafeon, set('Torkoal', 'Drought', ['Lava Plume'])], 0, () => false)).toEqual([]);
   });
 
   it('nessuno ne beneficia: nessun vincolo', () => {
-    expect(neededConditions([ninetales, set('Garchomp', 'Rough Skin', ['Earthquake'])], 0)).toEqual([]);
+    expect(neededConditions([ninetales, set('Garchomp', 'Rough Skin', ['Earthquake'])], 0, () => false)).toEqual([]);
   });
 });
 

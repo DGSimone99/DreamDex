@@ -3,7 +3,6 @@ import { handledTypes } from './cores';
 import { enables, teamEnabler, needsCondition, type Condition } from './synergy';
 import type { TeamSet } from './sets';
 import type { TypeKos } from './offense';
-import { PIVOT_SLOW_BELOW } from './pivotBonus';
 import { REDIRECT_MOVES } from './clashRules';
 import { defensiveMultiplier, TYPES, type TypeName } from './types';
 
@@ -102,11 +101,11 @@ function synergyPairs(team: TeamSet[], offense: SynergyOffense, defense: Synergy
   return out.sort((x, y) => (Math.abs(x.share - y.share) > EPS ? y.share - x.share : y.core.attacked - x.core.attacked || (key(x.core) < key(y.core) ? -1 : 1))).map(x => x.core);
 }
 
-/** Un membro per il Core di controllo: se il suo ruolo principale è l'attacco, quanti rivali supera (0–1), la mossa di potenziamento. */
-interface ControlMember { attacker: boolean; speed: number; setup: string | null }
+/** Un membro per il Core di controllo: se il suo ruolo principale è l'attacco, e la mossa di potenziamento. */
+interface ControlMember { attacker: boolean; setup: string | null }
 
-/** Le coppie del Core di controllo, nell'ordine del team. `members`: uno per ogni specie riconosciuta. */
-export function controlPairs(team: TeamSet[], members: ControlMember[]): ControlCore[] {
+/** Le coppie del Core di controllo, nell'ordine del team. `members`: uno per ogni specie riconosciuta; `slow`: slowAttackers. */
+export function controlPairs(team: TeamSet[], members: ControlMember[], slow: ReadonlySet<TeamSet>): ControlCore[] {
   const present = team.filter(set => battleSpecies(set) !== null);
   if (members.length !== present.length) return [];
   const names = present.map(battleName);
@@ -114,7 +113,7 @@ export function controlPairs(team: TeamSet[], members: ControlMember[]): Control
   present.forEach((a, i) => present.forEach((b, k) => {
     if (i === k) return;
     for (const link of enables(a).filter(teamEnabler)) {
-      const uses = link.condition === 'trickroom' ? members[k].attacker && members[k].speed < PIVOT_SLOW_BELOW : needsCondition(b, link.condition);
+      const uses = link.condition === 'trickroom' ? slow.has(b) : needsCondition(b, link.condition);
       if (uses) out.push({ kind: 'condition', members: [names[i], names[k]], condition: link.condition, via: link.via, uses: '' });
     }
     const speed = moveOf(b, SPEED);
@@ -132,15 +131,14 @@ export function controlPairs(team: TeamSet[], members: ControlMember[]): Control
 /**
  * I core del doppio che il voto conta: il miglior Core di sinergia e un Core di controllo, scelti in modo che insieme
  * abbiano almeno 3 Pokémon diversi. Se ogni scelta di controllo usa la stessa coppia della sinergia, conta solo la sinergia.
- * `attackers`: per ogni set del team, se il suo ruolo principale è l'attacco.
+ * `attackers`: per ogni set del team, se il suo ruolo principale è l'attacco; `slow`: chi sfrutta Trick Room (slowAttackers).
  */
 export function doublesCores(
-  team: TeamSet[], offense: SynergyOffense, defense: SynergyDefense, speed: { members: { raw: number }[] }, attackers: boolean[],
+  team: TeamSet[], offense: SynergyOffense, defense: SynergyDefense, attackers: boolean[], slow: ReadonlySet<TeamSet>,
 ): { synergy: SynergyCore | null; control: ControlCore | null } {
   const synergies = synergyPairs(team, offense, defense);
   const attacks = attackers.filter((_, i) => battleSpecies(team[i]) !== null);
-  const controls = offense.members.length === speed.members.length
-    ? controlPairs(team, speed.members.map((m, i) => ({ attacker: attacks[i], speed: m.raw, setup: offense.members[i].setupMove }))) : [];
+  const controls = controlPairs(team, offense.members.map((m, i) => ({ attacker: attacks[i], setup: m.setupMove })), slow);
   const apart = (s: SynergyCore, c: ControlCore) => new Set([...s.members, ...c.members]).size >= 3;
   for (const s of synergies) {
     const c = controls.find(x => apart(s, x));

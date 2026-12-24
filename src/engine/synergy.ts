@@ -1,8 +1,8 @@
 import { battleAbility, battleName, battleSpecies, dex, getMove, isDefined, toID } from './dex';
-import { attackStyle } from './roles';
 import type { TeamSet } from './sets';
 import type { EngineData } from './data';
 import { statsEntry } from './stats';
+import type { SlowTest } from './trickRoom';
 import { t, type Lang } from '../i18n';
 import { anyGameName } from '../i18n/game';
 import { attackingMoves, defensiveMultiplier, type TypeName } from './types';
@@ -87,8 +87,7 @@ const RULES: Record<Condition, Rule> = {
 
 export const CONDITIONS = Object.keys(RULES) as Condition[];
 
-/** Attaccanti con velocità base fino a questa soglia beneficiano di Trick Room. */
-const TRICK_ROOM_SPEED = 50;
+/** Come si sfrutta Trick Room: chi è lento lo dice trickRoom.ts. */
 const SLOW = 'Velocità bassa';
 
 /** Come si attiva o si sfrutta una condizione, nella lingua data: abilità, mossa o "velocità bassa". */
@@ -178,12 +177,12 @@ export function benefits(set: TeamSet): ConditionLink[] {
       else if (item && TERRAIN_SEEDS[condition] === item) links.push({ condition, via: dex.items.get(item).name });
     }
   }
-  const species = battleSpecies(set);
-  if (species && species.baseStats.spe <= TRICK_ROOM_SPEED && attackStyle(set) !== 'none') {
-    links.push({ condition: 'trickroom', via: SLOW });
-  }
   return links;
 }
+
+/** Come `benefits`, più Trick Room per chi è un attaccante lento (`slow`: la regola di trickRoom.ts). */
+export const benefitsOf = (set: TeamSet, slow: SlowTest): ConditionLink[] =>
+  (slow(set) ? [...benefits(set), { condition: 'trickroom', via: SLOW }] : benefits(set));
 
 interface MechanicalLink {
   text: string;
@@ -194,10 +193,10 @@ interface MechanicalLink {
 }
 
 /** Legami meccanici tra un candidato e i membri: chi lo abilita e chi abilita lui. */
-export function mechanicalLinks(candidate: TeamSet, team: TeamSet[], lang: Lang = 'it'): MechanicalLink[] {
+export function mechanicalLinks(candidate: TeamSet, team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): MechanicalLink[] {
   const links: MechanicalLink[] = [];
   // Weather Ball e Terrain Pulse funzionano con qualunque meteo/campo: non bastano per un legame
-  const specific = (set: TeamSet) => benefits(set).filter(b => !GENERIC_MOVES.has(toID(b.via)));
+  const specific = (set: TeamSet) => benefitsOf(set, slow).filter(b => !GENERIC_MOVES.has(toID(b.via)));
   const candidateBenefits = specific(candidate);
   for (const member of team) {
     const enabler = enables(member).find(e => candidateBenefits.some(b => b.condition === e.condition));
@@ -240,7 +239,7 @@ const BOOSTED_TYPE: Partial<Record<Condition, TypeName>> = {
 /** Sabbia e neve rinforzano le difese dei tipi Roccia (Dif. Sp.) e Ghiaccio (Dif.). */
 const DEFENDED_TYPE: Partial<Record<Condition, string>> = { sand: 'Rock', snow: 'Ice' };
 
-/** L'abilitatore sfrutta da sé la condizione (mosse potenziate, difese, Weather Ball, Solar Beam, velocità bassa in Trick Room). */
+/** L'abilitatore sfrutta da sé la condizione (mosse potenziate, difese, Weather Ball, Solar Beam). */
 function boostsItself(set: TeamSet, condition: Condition): boolean {
   if (benefits(set).some(b => b.condition === condition)) return true;
   if (SELF_BOOST_ENABLERS.has(toID(battleAbility(set)))) return true;
@@ -265,7 +264,7 @@ export function usesCondition(set: TeamSet, condition: Condition): boolean {
   return !!boosted && grounded(set) && attackingMoves(set).some(m => m.type === boosted);
 }
 
-/** Ha bisogno della condizione: un'abilità, una mossa, il Seme del campo o la Velocità bassa in Trick Room (non Weather Ball e Terrain Pulse). */
+/** Ha bisogno della condizione: un'abilità, una mossa o il Seme del campo (non Weather Ball e Terrain Pulse); per Trick Room vedi trickRoom.ts. */
 export function needsCondition(set: TeamSet, condition: Condition): boolean {
   // Con la Booster l'abilità Paradox non conta, le mosse sì (Walking Wake con Hydro Steam sfrutta il sole)
   const booster = toID(set.item) === 'boosterenergy' && PARADOX.has(toID(battleAbility(set)));
@@ -289,27 +288,27 @@ export function grounded(set: TeamSet): boolean {
 /** Il membro porta la condizione per il team (non Chilly Reception, che serve a cambiare, né un meteo primordiale). */
 export const teamEnabler = (link: ConditionLink): boolean => !isPrimal(link) && !isIncidental(link);
 
-/** Membri che portano un meteo/campo/Trick Room che nessuno sfrutta, nemmeno loro stessi. */
+/** Membri che portano un meteo o un campo che nessuno sfrutta, nemmeno loro stessi. Trick Room no: la giudica "Troppo veloci per la Room". */
 export function unusedEnablers(team: TeamSet[]): TeamConditionIssue[] {
   return team.flatMap(member => {
     const usedByOthers = new Set(CONDITIONS.filter(c => team.some(o => o !== member && usesCondition(o, c))));
     return enables(member)
-      .filter(e => teamEnabler(e) && !isTerrainAbility(e))
+      .filter(e => e.condition !== 'trickroom' && teamEnabler(e) && !isTerrainAbility(e))
       .filter(e => !usedByOthers.has(e.condition) && !CHIP.includes(e.condition) && !boostsItself(member, e.condition))
       .map(e => ({ member: battleName(member), ...e }));
   });
 }
 
 /**
- * Gli attivatori a vuoto da segnalare. In singolo (2026-12-24, utente) non la Trick Room, che giudica "Troppo veloci per la
- * Room", né quelli il cui meteo (o campo) è già in uno Scontro di climi: il problema è uno solo e si paga una volta
+ * Gli attivatori a vuoto da segnalare. In singolo (2026-12-24, utente) non quelli il cui meteo (o campo) è già in uno
+ * Scontro di climi: il problema è uno solo e si paga una volta
  * (Pelipper con Barraskewda, e Sunny Day su un compagno).
  */
 export function wastedEnablers(team: TeamSet[], doubles: boolean): TeamConditionIssue[] {
   const unused = unusedEnablers(team);
   if (doubles || !unused.length) return unused;
   const clashes = new Set(conditionConflicts(team).map(c => c.kind));
-  return unused.filter(({ condition }) => condition !== 'trickroom' && !(isWeather(condition) && clashes.has('meteo')) && !(TERRAINS.includes(condition) && clashes.has('campi')));
+  return unused.filter(({ condition }) => !(isWeather(condition) && clashes.has('meteo')) && !(TERRAINS.includes(condition) && clashes.has('campi')));
 }
 
 interface UnmetIssue {
@@ -356,11 +355,10 @@ const unmetNeeds = (member: TeamSet, available: Set<Condition>): ConditionLink[]
     .filter(b => !PARADOX.has(toID(b.via)) && !OPTIONAL_MOVES.has(toID(b.via)) && !PASSIVE_ABILITIES.has(toID(b.via)))
     .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && toID(member.item) === 'powerherb'))
     // Col cristallo Z del suo tipo la mossa a due turni parte subito (Heatran con Grassium Z e Solar Beam: Bloom Doom)
-    .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && !!getMove(b.via) && dex.items.get(member.item).zMoveType === getMove(b.via)!.type))
-    .filter(b => b.via !== SLOW);
+    .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && !!getMove(b.via) && dex.items.get(member.item).zMoveType === getMove(b.via)!.type));
 
 /** Sinergie già attive nel team, una riga per abilitatore: "Ninetales (Drought) → Leafeon (Chlorophyll)". */
-export function teamSynergies(team: TeamSet[], lang: Lang = 'it'): string[] {
+export function teamSynergies(team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): string[] {
   const lines: string[] = [];
   for (const member of team) {
     for (const enabler of enables(member)) {
@@ -368,7 +366,7 @@ export function teamSynergies(team: TeamSet[], lang: Lang = 'it'): string[] {
         .filter(other => other !== member)
         .map(other => ({
           other,
-          benefit: benefits(other).find(b => b.condition === enabler.condition && !GENERIC_MOVES.has(toID(b.via))),
+          benefit: benefitsOf(other, slow).find(b => b.condition === enabler.condition && !GENERIC_MOVES.has(toID(b.via))),
         }))
         .filter(x => x.benefit)
         .map(x => `${battleName(x.other)} (${viaName(x.benefit!.via, lang)})`);
@@ -520,7 +518,7 @@ interface NeededCondition {
  * (es. il sole di Ninetales per il Chlorophyll di Leafeon). Weather Ball, Terrain Pulse
  * e i Paradox non contano: funzionano anche senza.
  */
-export function neededConditions(team: TeamSet[], index: number): NeededCondition[] {
+export function neededConditions(team: TeamSet[], index: number, slow: SlowTest): NeededCondition[] {
   const others = team.filter((_, i) => i !== index);
   // Se un altro membro porta già la condizione (anche chi ne beneficia, come Charizard Mega Y con Drought), non dipende da questo
   const kept = new Set(others.flatMap(member => enables(member).map(e => e.condition)));
@@ -529,7 +527,7 @@ export function neededConditions(team: TeamSet[], index: number): NeededConditio
     .map(e => ({
       condition: e.condition,
       beneficiaries: others.flatMap(member => {
-        const benefit = benefits(member).find(b =>
+        const benefit = benefitsOf(member, slow).find(b =>
           b.condition === e.condition && !GENERIC_MOVES.has(toID(b.via)) && !PARADOX.has(toID(b.via)));
         return benefit ? [{ species: battleName(member), via: benefit.via }] : [];
       }),

@@ -19,9 +19,9 @@ const amoonguss = mk('Amoonguss', 'Regenerator', ['Rage Powder', 'Spore', 'Polle
 const hatterene = mk('Hatterene', 'Magic Bounce', ['Trick Room', 'Dazzling Gleam', 'Psychic', 'Protect']);
 
 describe('Core di controllo (doppio, 2026-12-08)', () => {
-  /** Per ogni membro: attaccante?, quanti rivali supera, mossa di potenziamento. */
-  const pairs = (team: TeamSet[], members: [boolean, number, string?][] = team.map(() => [false, 1])) =>
-    controlPairs(team, members.map(([attacker, speed, setup]) => ({ attacker, speed, setup: setup ?? null })));
+  /** Per ogni membro: attaccante?, mossa di potenziamento. `slow`: chi sfrutta Trick Room. */
+  const pairs = (team: TeamSet[], members: [boolean, string?][] = team.map(() => [false]), slow: TeamSet[] = []) =>
+    controlPairs(team, members.map(([attacker, setup]) => ({ attacker, setup: setup ?? null })), new Set(slow));
 
   it('meteo con chi lo sfrutta, Fake Out con Tailwind, Follow Me / Rage Powder con Trick Room', () => {
     expect(pairs([torkoal, venusaur]).map(c => [c.kind, ...c.members])).toEqual([['condition', 'Torkoal', 'Venusaur']]);
@@ -37,18 +37,17 @@ describe('Core di controllo (doppio, 2026-12-08)', () => {
     expect(pairs([indeedee, mk('Armarouge', 'Flash Fire', ['Expanding Force'])]).map(c => c.condition)).toEqual(['psychicterrain']);
   });
 
-  it('Trick Room con un attaccante che supera meno di metà dei rivali', () => {
+  it('Trick Room con un attaccante lento', () => {
     const ursaluna = mk('Ursaluna', 'Guts', ['Facade', 'Protect']);
-    expect(pairs([hatterene, ursaluna], [[false, 0], [true, 0.49]]).map(c => [c.kind, c.condition, ...c.members])).toEqual([['condition', 'trickroom', 'Hatterene', 'Ursaluna']]);
-    expect(pairs([hatterene, ursaluna], [[false, 0], [true, 0.5]])).toEqual([]);
-    expect(pairs([hatterene, ursaluna], [[false, 0], [false, 0.1]])).toEqual([]);
+    expect(pairs([hatterene, ursaluna], [[false], [true]], [ursaluna]).map(c => [c.kind, c.condition, ...c.members])).toEqual([['condition', 'trickroom', 'Hatterene', 'Ursaluna']]);
+    expect(pairs([hatterene, ursaluna], [[false], [true]])).toEqual([]);
   });
 
   it('chi attira i colpi con un attaccante che si potenzia; Fake Out no', () => {
     const kingambit = mk('Kingambit', 'Defiant', ['Swords Dance', 'Kowtow Cleave', 'Protect']);
-    expect(pairs([amoonguss, kingambit], [[false, 0], [true, 0.6, 'Swords Dance']]).map(c => [c.kind, ...c.members, c.uses])).toEqual([['redirect', 'Amoonguss', 'Kingambit', 'Swords Dance']]);
-    expect(pairs([amoonguss, kingambit], [[false, 0], [false, 0.6, 'Swords Dance']])).toEqual([]);
-    expect(pairs([incineroar, kingambit], [[false, 0], [true, 0.6, 'Swords Dance']])).toEqual([]);
+    expect(pairs([amoonguss, kingambit], [[false], [true, 'Swords Dance']]).map(c => [c.kind, ...c.members, c.uses])).toEqual([['redirect', 'Amoonguss', 'Kingambit', 'Swords Dance']]);
+    expect(pairs([amoonguss, kingambit], [[false], [false, 'Swords Dance']])).toEqual([]);
+    expect(pairs([incineroar, kingambit], [[false], [true, 'Swords Dance']])).toEqual([]);
   });
 
   it('nel voto solo in doppio, +2 ciascuno; in singolo restano i core del singolo', () => {
@@ -74,7 +73,7 @@ describe('Core di sinergia (doppio, 2026-12-24)', () => {
   const defense = (worst = 0.05) => ({ typed: pair.map(() => ({ credits: TYPES.flatMap((_, i) => [i === 0 ? worst : 1, 1]) })) });
   /** Ognuno batte due delle quattro debolezze dell'altro. */
   const good: TypeName[][] = [['Ice', 'Psychic', 'Grass'], ['Water', 'Ground']];
-  const synergy = (off = offense(good), def = defense(), team = pair) => doublesCores(team, off, def, { members: pair.map(() => ({ raw: 1 })) }, [true, true]).synergy;
+  const synergy = (off = offense(good), def = defense(), team = pair) => doublesCores(team, off, def, [true, true], new Set()).synergy;
 
   it('la coppia in cui ognuno batte un terzo delle minacce dell\'altro, e quali tipi', () => {
     expect(synergy()).toEqual({

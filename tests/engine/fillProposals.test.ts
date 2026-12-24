@@ -14,6 +14,7 @@ import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { effectiveLists, EMPTY_LISTS, isUserFavorite } from '../../src/engine/lists';
 import { benefits, enables } from '../../src/engine/synergy';
 import { fillData } from '../fixtures/fillData';
+import { slowIn } from '../../src/engine/trickRoom';
 
 // File lento (calcola le proposte o monta l'App intera): sotto il carico della suite completa supera i 15 s del default
 vi.setConfig({ testTimeout: 60000 });
@@ -46,7 +47,7 @@ describe('proposte di Completa team', () => {
       expect(list.length, archetype).toBeGreaterThanOrEqual(1);
       for (const p of list) {
         expect(p.archetype).toBe(archetype);
-        expect(matchesChoice(p.team, choice, DEFAULT_FORMAT)).toBe(true);
+        expect(matchesChoice(p.team, choice, DEFAULT_FORMAT, fillData)).toBe(true);
       }
     }
   });
@@ -197,7 +198,7 @@ describe('proposte di Completa team', () => {
     expect(list.length).toBeGreaterThanOrEqual(1);
     for (const p of list) {
       const others = p.added.filter(s => !enables(s).some(e => e.condition === 'trickroom'));
-      for (const s of others) expect(benefits(s).some(b => b.condition === 'trickroom'), s.species).toBe(true);
+      for (const s of others) expect(slowIn(p.team, fillData)(s), s.species).toBe(true);
     }
   }, 60000);
 

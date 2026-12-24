@@ -74,7 +74,7 @@ describe('teamSummary', () => {
     team[0] = { ...emptySet('Hatterene'), ability: 'Magic Bounce', moves: ['Trick Room', 'Psychic'] };
     const row = build(team).summary.conditions.find(c => c.key === 'trickroom')!;
     expect(row.member).toBe('Hatterene');
-    expect(row.users.map(u => u.name)).toEqual(['Torkoal', 'Kingambit', 'Toxapex']);
+    expect(row.users.map(u => u.name)).toEqual(['Torkoal', 'Kingambit']);
     // Il lento ne approfitta per la velocità bassa (viaName la traduce)
     expect(viaName(row.users[0].via!, 'it')).toBe(t('it', 'synergy.slow'));
   });

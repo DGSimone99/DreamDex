@@ -20,6 +20,7 @@ import type { TeamSet } from './sets';
 import { lockedStatusMoves, lockName, withUsableMoves } from './lockedMoves';
 import { t, type Lang } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
+import { slowAttackers } from './trickRoom';
 import { conditionConflicts, conditionLabel, enables, gainsFromCondition, needsCondition, teamEnabler, viaName, unmetBeneficiaries, wastedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
 import { CONTROL_CORE_POINTS, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE, type ControlCore, type SynergyCore } from './doublesCores';
 import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, OFF_CORE_COVER, offensiveCore, type DefensiveCore, type OffensiveCore } from './cores';
@@ -477,7 +478,7 @@ export function redundancies(team: TeamSet[], analysis: Pick<TeamAnalysis, 'weak
       const parts = { member: i.member, via: viaName(i.via, lang), condition: conditionLabel(i.condition, lang) };
       return { text: t(lang, 'rating.redundancy.unmet', parts), points: UNMET_POINTS, catalog: 'unmetCondition' as const, parts };
     }),
-    ...wastedEnablers(team, doubles).filter(i => i.condition !== 'trickroom').map(i => {
+    ...wastedEnablers(team, doubles).map(i => {
       const parts = { via: viaName(i.via, lang), member: i.member };
       return { text: t(lang, 'rating.redundancy.unused', parts), points: UNUSED_ENABLER_POINTS, catalog: 'unusedEnabler' as const, parts };
     }),
@@ -586,16 +587,18 @@ export const CONDITION_USED_POINTS = 1;
  * Dal 2026-12-24 (utente) anche in doppio, dove con la regola vecchia era spento: lo prende il 50% dei team da torneo e il
  * 19-26% degli stessi set mescolati.
  */
-export function conditionUsedBonus(team: TeamSet[], lang: Lang = 'it'): Redundancy[] {
+export function conditionUsedBonus(team: TeamSet[], slow: ReadonlySet<TeamSet>, lang: Lang = 'it'): Redundancy[] {
   const items: Redundancy[] = [];
   const seen = new Set<Condition>();
+  const needs = (set: TeamSet, c: Condition) => (c === 'trickroom' ? slow.has(set) : needsCondition(set, c));
+  const gains = (set: TeamSet, c: Condition) => (c === 'trickroom' ? slow.has(set) : gainsFromCondition(set, c));
   for (const set of team) {
     for (const link of enables(set).filter(teamEnabler)) {
       if (seen.has(link.condition)) continue;
       const mates = team.filter(other => other !== set);
-      if (!mates.some(other => needsCondition(other, link.condition))) continue;
-      const users = mates.filter(other => gainsFromCondition(other, link.condition));
-      if (users.length < 2 && !gainsFromCondition(set, link.condition)) continue;
+      if (!mates.some(other => needs(other, link.condition))) continue;
+      const users = mates.filter(other => gains(other, link.condition));
+      if (users.length < 2 && !gains(set, link.condition)) continue;
       seen.add(link.condition);
       const parts = { condition: capitalize(conditionLabel(link.condition, lang)), setter: battleName(set), list: users.map(battleName).join(', ') };
       items.push({ text: t(lang, users.length === 1 ? 'rating.bonus.conditionUsedOne' : 'rating.bonus.conditionUsed', parts), points: CONDITION_USED_POINTS, catalog: 'conditionUsed', parts });
@@ -750,12 +753,13 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang, opts: RateOp
   // Un core difensivo e uno offensivo (dal 2026-12-05 anche in doppio), tenuti anche nel risultato per disegnarli (carta dei Core, Riassunto)
   // In doppio (2026-12-08) al loro posto il Core di sinergia e il Core di controllo (doublesCores.ts)
   const attackers = needs.primary.map(family => family === 'attack');
+  const slow = slowAttackers(team, speed, attackers);
   const coreDefense = oneType ? null : defensiveCore(team, held);
   const coreOffense = oneType ? null : offensiveCore(team, offense, attackers);
-  const doubled = oneType ? doublesCores(team, offense, defense, speed, attackers) : { synergy: null, control: null };
+  const doubled = oneType ? doublesCores(team, offense, defense, attackers, slow) : { synergy: null, control: null };
   const coreItems = [...defensiveCoreBonus(coreDefense, lang), ...offensiveCoreBonus(coreOffense, lang), ...synergyCoreBonus(doubled.synergy, lang), ...controlCoreBonus(doubled.control, lang)];
   const bonusItems = [
-    ...coreItems, ...conditionUsedBonus(team, lang),
+    ...coreItems, ...conditionUsedBonus(team, slow, lang),
     // 2026-11-28 (utente): tolto "Scudo del clima" (+1 se il meteo del team toglieva una debolezza a un compagno): quasi
     // sempre un doppione di "Clima sfruttato", e l'effetto è già nella Difesa sui tipi e nel Meta
     ...pivotBonus(team, { offense, defense, speed, roles }, lang),

@@ -1,3 +1,4 @@
+import { slowIn } from './trickRoom';
 import { analyzeTeam, type TeamAnalysis } from './analysis';
 import type { Archetype } from './archetype';
 import type { EngineData } from './data';
@@ -72,7 +73,7 @@ function candidatesFor(team: TeamSet[], index: number, format: Format, data: Eng
     // Lo stesso Pokémon del membro non è un sostituto: si confronta la forma in battaglia (Gardevoir con la Gardevoirite è Gardevoir-Mega)
     .filter(s => battleName(s.set) !== battleName(original));
   // Se l'originale è l'unico a portare un meteo/campo di cui altri hanno bisogno, chi lo porta va in cima (gli altri restano)
-  const needed = neededConditions(team, index);
+  const needed = neededConditions(team, index, slowIn(team, data));
   const marked = needed.length
     ? keepersFirst(scored.map(s => ({ ...s, keeps: providesAll(s.set, needed) })))
     : scored;

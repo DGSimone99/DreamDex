@@ -1,3 +1,4 @@
+import { slowIn } from './trickRoom';
 import { t, type Lang } from '../i18n';
 import { typeName } from '../i18n/game';
 import { analyzeTeam, checksThreat, type TeamAnalysis } from './analysis';
@@ -227,6 +228,7 @@ export function scoreCandidates(team: TeamSet[], format: Format, data: EngineDat
   const analysis = analyzeTeam(team, data);
   // Ogni fonte di suggerimenti passa da qui: i bannati dall'utente non arrivano mai alla valutazione
   const entries = candidateEntries(team, format, data, extraSets).filter(({ set }) => !isUserBanned(set, data.userLists));
+  const slow = slowIn(team, data);
   const partial = entries.map(({ species, set }) => {
     const usage = usageOf(data.stats, battleName(set));
     if (team.length === 0) return { species, set, usage, empty: true as const };
@@ -237,7 +239,7 @@ export function scoreCandidates(team: TeamSet[], format: Format, data: EngineDat
       coverage: coverageComponent(set, analysis, team),
       roles: rolesComponent(set, analysis),
       synergy: synergyRaw(set, team, data),
-      mechanical: mechanicalLinks(set, team, lang),
+      mechanical: mechanicalLinks(set, team, slow, lang),
       clash: clashFacts(set, team, lang),
     };
   });

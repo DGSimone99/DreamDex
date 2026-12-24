@@ -1,3 +1,4 @@
+import { slowIn, type SlowTest } from './trickRoom';
 import { analyzeTeam, type TeamAnalysis } from './analysis';
 import { teamArchetype, type TeamArchetype } from './archetype';
 import type { EngineData } from './data';
@@ -86,7 +87,7 @@ function fixesFor(candidates: Suggestion[], rank: (s: Suggestion) => number): st
     .map(x => x.s.species);
 }
 
-function findStrengths(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRating | null, lang: Lang): string[] {
+function findStrengths(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRating | null, slow: SlowTest, lang: Lang): string[] {
   const strengths: string[] = [];
   // Tipi retti da almeno due membri (Coverage tipi della Difesa)
   const solid = (rating?.defense.coverageTypes.rows ?? []).filter(r => r.heldBy.length >= 2).map(r => r.type);
@@ -95,7 +96,7 @@ function findStrengths(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRati
   const { levels, essentialMissing } = analysis.needs;
   const roles = LEVEL_KEYS.filter(key => levels[key] === 'essential' && !essentialMissing.includes(key)).map(need => needLabel(need, lang));
   if (roles.length) strengths.push(t(lang, 'coach.strength.roles', { roles: list(roles) }));
-  const synergies = teamSynergies(team, lang);
+  const synergies = teamSynergies(team, slow, lang);
   if (synergies.length) strengths.push(t(lang, 'coach.strength.synergies', { list: synergies.join('; ') }));
   // Tipi coperti nel pacchetto dell'Offesa
   const covered = rating ? rating.offense.types.rows.length - rating.offense.types.holes.length : 0;
@@ -369,10 +370,11 @@ export function coachTeam(team: TeamSet[], format: Format, data: EngineData, lan
   const rating = rateTeam(team, data, lang);
   const candidates = data.stats ? scoreCandidates(team, format, data) : [];
   const problems = findProblems(team, format, data, analysis, candidates, lang, rating);
+  const slow = slowIn(team, data);
   return {
     verdict: verdictFor(team, problems.filter(p => p.category !== 'meta'), rating?.grade ?? 'D', lang),
-    teamType: teamArchetype(team, analysis.needs.rules),
-    strengths: findStrengths(team, analysis, rating, lang),
+    teamType: teamArchetype(team, analysis.needs.rules, slow),
+    strengths: findStrengths(team, analysis, rating, slow, lang),
     problems,
     bannedCount: data.stats ? bannedInPool(team, format, data) : 0,
   };

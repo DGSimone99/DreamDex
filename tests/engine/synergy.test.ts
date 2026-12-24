@@ -5,7 +5,7 @@ import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { scoreCandidates } from '../../src/engine/scoring';
 import { emptySet, mostCommonSet, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
-import { benefits, conditionConflicts, enables, mechanicalLinks, teamSynergies, unmetBeneficiaries, unusedEnablers, weakenedMoves, weatherMitigations } from '../../src/engine/synergy';
+import { benefits, benefitsOf, conditionConflicts, enables, mechanicalLinks, teamSynergies, unmetBeneficiaries, unusedEnablers, weakenedMoves, weatherMitigations } from '../../src/engine/synergy';
 
 const set = (species: string, ability: string, moves: string[] = [], item = ''): TeamSet =>
   ({ ...emptySet(species), ability, moves, item });
@@ -13,6 +13,9 @@ const set = (species: string, ability: string, moves: string[] = [], item = ''):
 const ninetales = set('Ninetales', 'Drought', ['Flamethrower']);
 const venusaur = set('Venusaur', 'Chlorophyll', ['Giga Drain', 'Sludge Bomb']);
 const tusk = set('Great Tusk', 'Protosynthesis', ['Headlong Rush']);
+
+/** Nessuno sfrutta Trick Room (la regola è in trickRoom.ts). */
+const noSlow = () => false;
 
 describe('chi abilita e chi beneficia', () => {
   it('abilità e mosse che abilitano', () => {
@@ -29,20 +32,22 @@ describe('chi abilita e chi beneficia', () => {
     expect(benefits(venusaur)).toEqual([{ condition: 'sun', via: 'Chlorophyll' }]);
     expect(benefits(tusk)).toEqual([{ condition: 'sun', via: 'Protosynthesis' }]);
     expect(benefits(set('Kingdra', 'Sniper', ['Hurricane']))).toEqual([{ condition: 'rain', via: 'Hurricane' }]);
-    expect(benefits(set('Hatterene', 'Magic Bounce', ['Psyshock']))).toContainEqual({ condition: 'trickroom', via: 'Velocità bassa' });
+    const hatterene = set('Hatterene', 'Magic Bounce', ['Psyshock']);
+    expect(benefitsOf(hatterene, () => true)).toContainEqual({ condition: 'trickroom', via: 'Velocità bassa' });
+    expect(benefitsOf(hatterene, noSlow)).toEqual([]);
     expect(benefits(set('Blissey', 'Natural Cure', ['Soft-Boiled']))).toEqual([]);
   });
 });
 
 describe('legami nel team', () => {
   it('candidato abilitato da un membro e candidato che abilita', () => {
-    expect(mechanicalLinks(venusaur, [ninetales]).map(l => l.text)).toEqual(['Abilitato da Ninetales (Drought): Chlorophyll']);
-    expect(mechanicalLinks(venusaur, [ninetales]).map(l => l.short)).toEqual(['Abilitato da Ninetales']);
-    expect(mechanicalLinks(ninetales, [venusaur], 'en').map(l => l.short)).toEqual(['Enables Venusaur']);
-    expect(mechanicalLinks(venusaur, [ninetales]).map(l => l.symbol)).toEqual([{ kind: 'link', species: 'Ninetales' }]);
-    expect(mechanicalLinks(ninetales, [venusaur, tusk]).map(l => l.text))
+    expect(mechanicalLinks(venusaur, [ninetales], noSlow).map(l => l.text)).toEqual(['Abilitato da Ninetales (Drought): Chlorophyll']);
+    expect(mechanicalLinks(venusaur, [ninetales], noSlow).map(l => l.short)).toEqual(['Abilitato da Ninetales']);
+    expect(mechanicalLinks(ninetales, [venusaur], noSlow, 'en').map(l => l.short)).toEqual(['Enables Venusaur']);
+    expect(mechanicalLinks(venusaur, [ninetales], noSlow).map(l => l.symbol)).toEqual([{ kind: 'link', species: 'Ninetales' }]);
+    expect(mechanicalLinks(ninetales, [venusaur, tusk], noSlow).map(l => l.text))
       .toEqual(['Abilita Venusaur: Drought → Chlorophyll', 'Abilita Great Tusk: Drought → Protosynthesis']);
-    expect(mechanicalLinks(venusaur, [tusk])).toEqual([]);
+    expect(mechanicalLinks(venusaur, [tusk], noSlow)).toEqual([]);
   });
 
   it('abilitatori non sfruttati e beneficiari senza condizione', () => {
@@ -55,8 +60,8 @@ describe('legami nel team', () => {
 
   it('Weather Ball e Terrain Pulse non creano legami (meteo rivali non sono sinergia)', () => {
     const charizardY = set('Charizard', 'Blaze', ['Weather Ball'], 'Charizardite Y');
-    expect(mechanicalLinks(set('Tyranitar', 'Sand Stream'), [charizardY])).toEqual([]);
-    expect(mechanicalLinks(set('Pelipper', 'Drizzle'), [set('Ninetales', 'Drought', ['Weather Ball'])])).toEqual([]);
+    expect(mechanicalLinks(set('Tyranitar', 'Sand Stream'), [charizardY], noSlow)).toEqual([]);
+    expect(mechanicalLinks(set('Pelipper', 'Drizzle'), [set('Ninetales', 'Drought', ['Weather Ball'])], noSlow)).toEqual([]);
   });
 
   it('i Paradox non vengono segnalati senza meteo o campo', () => {
@@ -87,7 +92,7 @@ describe('legami nel team', () => {
 
   it('Hurricane resta una sinergia con la pioggia', () => {
     const team = [set('Pelipper', 'Drizzle', ['U-turn']), set('Tornadus-Therian', 'Regenerator', ['Hurricane'])];
-    expect(teamSynergies(team)).toEqual(['Pelipper (Drizzle) → Tornadus-Therian (Hurricane)']);
+    expect(teamSynergies(team, noSlow)).toEqual(['Pelipper (Drizzle) → Tornadus-Therian (Hurricane)']);
   });
 
   it('Weather Ball senza nessun meteo e Terrain Pulse senza nessun campo: contano in singolo, non in doppio (2026-12-24)', () => {
@@ -118,13 +123,13 @@ describe('sinergie già presenti nel team', () => {
   const leafeon = set('Leafeon', 'Chlorophyll', ['Swords Dance', 'Solar Blade', 'Knock Off', 'Weather Ball']);
 
   it('elenca abilitatore → beneficiari, senza Weather Ball', () => {
-    expect(teamSynergies([ninetales, leafeon])).toEqual(['Ninetales (Drought) → Leafeon (Chlorophyll)']);
-    expect(teamSynergies([ninetales, leafeon, tusk]))
+    expect(teamSynergies([ninetales, leafeon], noSlow)).toEqual(['Ninetales (Drought) → Leafeon (Chlorophyll)']);
+    expect(teamSynergies([ninetales, leafeon, tusk], noSlow))
       .toEqual(['Ninetales (Drought) → Leafeon (Chlorophyll), Great Tusk (Protosynthesis)']);
   });
 
   it('nessuna sinergia: lista vuota', () => {
-    expect(teamSynergies([ninetales, set('Garchomp', 'Rough Skin', ['Earthquake'])])).toEqual([]);
+    expect(teamSynergies([ninetales, set('Garchomp', 'Rough Skin', ['Earthquake'])], noSlow)).toEqual([]);
   });
 
   it('il coaching la mostra tra i punti di forza', () => {
@@ -246,7 +251,7 @@ describe('Misty Explosion senza campo', () => {
     expect(unmetBeneficiaries([hatterene, set('Cresselia', 'Levitate', ['Moonlight'])])).toEqual([]);
   });
   it('col Campo Nebbioso resta una sinergia', () => {
-    const lines = teamSynergies([hatterene, set('Tapu Fini', 'Misty Surge', ['Moonblast'])]);
+    const lines = teamSynergies([hatterene, set('Tapu Fini', 'Misty Surge', ['Moonblast'])], noSlow);
     expect(lines.some(l => l.includes('Hatterene'))).toBe(true);
   });
 });

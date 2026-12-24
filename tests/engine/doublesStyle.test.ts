@@ -5,7 +5,8 @@ import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { t } from '../../src/i18n';
 
 const mk = (species: string, ability: string, moves: string[], item = ''): TeamSet => ({ ...emptySet(species), item, ability, moves });
-const style = (team: TeamSet[]) => teamArchetype(team, DOUBLES_RULES)!.styles;
+/** `slow`: chi sfrutta Trick Room (trickRoom.ts). */
+const style = (team: TeamSet[], slow: TeamSet[] = []) => teamArchetype(team, DOUBLES_RULES, set => slow.includes(set))!.styles;
 
 // Chi porta e chi sfrutta
 const torkoal = mk('Torkoal', 'Drought', ['Eruption', 'Protect']);
@@ -19,7 +20,7 @@ const tornadus = mk('Tornadus', 'Prankster', ['Tailwind', 'Bleakwind Storm']);
 const tyranitar = mk('Tyranitar', 'Sand Stream', ['Rock Slide', 'Crunch']);
 const incineroar = mk('Incineroar', 'Intimidate', ['Fake Out', 'Flare Blitz']);
 const garchomp = mk('Garchomp', 'Rough Skin', ['Earthquake', 'Protect']);
-// Trick Room: chi la porta e due lenti
+// Trick Room: chi la porta e due attaccanti lenti
 const cresselia = mk('Cresselia', 'Levitate', ['Trick Room', 'Moonblast']);
 const ursaluna = mk('Rhyperior', 'Solid Rock', ['Rock Slide', 'High Horsepower', 'Ice Punch', 'Protect']);
 const amoonguss = mk('Amoonguss', 'Regenerator', ['Sludge Bomb', 'Giga Drain', 'Clear Smog', 'Spore']);
@@ -38,19 +39,22 @@ describe("doppio: l'etichetta di stile", () => {
     expect(style([torkoal, venusaur, indeedee, hatterene, incineroar, garchomp])).toEqual(['sun']);
     // Pioggia 2 e sole 2: fra due meteo vince il primo dell'ordine (sole, pioggia, sabbia, neve)
     expect(style([pelipper, kingdra, torkoal, venusaur, incineroar, garchomp])).toEqual(['sun']);
-    // Campo Psichico 3 (Indeedee, Alakazam, Armarouge) e Trick Room 3 (Cresselia + 2 lenti)
+    // Campo Psichico 4 (Indeedee e chi ha Expanding Force) e Trick Room 4 (Cresselia e tre lenti)
     const armarouge = mk('Armarouge', 'Flash Fire', ['Expanding Force', 'Heat Wave']);
-    // (Alakazam e non Hatterene: Hatterene è lenta e conterebbe anche per Trick Room)
     const alakazam = mk('Alakazam', 'Magic Guard', ['Expanding Force', 'Dazzling Gleam']);
-    expect(style([indeedee, alakazam, armarouge, cresselia, ursaluna, amoonguss])).toEqual(['psychicterrain']);
+    expect(style([indeedee, alakazam, armarouge, hatterene, cresselia, ursaluna], [alakazam, armarouge, ursaluna])).toEqual(['psychicterrain']);
   });
 
   it('il campo psichico con chi lo sfrutta è uno stile', () => {
     expect(style([indeedee, hatterene, incineroar, garchomp])).toEqual(['psychicterrain']);
   });
 
-  it('Trick Room con due membri lenti è uno stile, anche con Tailwind nel team', () => {
-    expect(style([cresselia, ursaluna, amoonguss, tornadus, incineroar, garchomp])).toEqual(['trickroom']);
+  it('Trick Room con tre attaccanti lenti è uno stile, anche con Tailwind nel team; con due no', () => {
+    const team = [cresselia, ursaluna, amoonguss, tornadus, incineroar, garchomp];
+    expect(style(team, [ursaluna, amoonguss, incineroar])).toEqual(['trickroom']);
+    expect(style(team, [ursaluna, amoonguss])).toEqual(['tailwind']);
+    // Chi la porta conta fra i tre, se è lento anche lui
+    expect(style(team, [cresselia, ursaluna, amoonguss])).toEqual(['trickroom']);
   });
 
   it("Tailwind compare solo se non c'è altro", () => {

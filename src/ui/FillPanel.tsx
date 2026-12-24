@@ -4,6 +4,7 @@ import { supportsPopover, useAnchoredPop } from './useAnchoredPop';
 import { teamArchetype, type Archetype, type SinglesArchetype } from '../engine/archetype';
 import type { Gap } from '../engine/coherence';
 import type { EngineData } from '../engine/data';
+import { slowIn } from '../engine/trickRoom';
 import { battleAbility, battleName, battleSpecies } from '../engine/dex';
 import { fillStylesFor, PROPOSALS_PER_ROUND, proposalOrder, type FavoriteMode, type FillChoice, type FillStyle, type Proposal } from '../engine/fillProposals';
 import type { Format } from '../engine/format';
@@ -137,10 +138,10 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
     if (!tournamentSeen) return null;
     const rules = formatRules(format.formatId);
     return tournament.map(({ entry }) => {
-      const found = teamArchetype(entry.team, rules);
+      const found = teamArchetype(entry.team, rules, slowIn(entry.team, data));
       return found ? [t(`archetype.${found.archetype}`), ...found.styles.map(style => t(`teamStyle.${style}`))].join(' · ') : '';
     });
-  }, [tournamentSeen, tournament, format.formatId, t]);
+  }, [tournamentSeen, tournament, format.formatId, data, t]);
 
   // Le proposte del giro, dal calcolo in sottofondo: ognuna entra al suo posto nell'ordine finale
   useEffect(() => {
