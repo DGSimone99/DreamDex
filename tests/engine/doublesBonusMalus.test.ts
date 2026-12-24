@@ -98,10 +98,10 @@ describe('doppio: il sabotaggio del meteo', () => {
     expect(weakenedMoveNotes([torkoal, basculegion, garchomp])).toHaveLength(1);
   });
 
-  it('il catalogo: in doppio c\'è il sabotaggio e non "condizione usata"; in singolo il contrario', () => {
+  it('il catalogo: in doppio c\'è il sabotaggio, in singolo no; "Clima sfruttato" in tutti e due (2026-12-24)', () => {
     const keys = (rules?: typeof DOUBLES_RULES) => bonusMalusCatalog('it', rules).map(e => e.key);
     expect(keys(DOUBLES_RULES)).toContain('weatherSabotage');
-    expect(keys(DOUBLES_RULES)).not.toContain('conditionUsed');
+    expect(keys(DOUBLES_RULES)).toContain('conditionUsed');
     expect(keys(NATDEX_OU_RULES)).not.toContain('weatherSabotage');
     expect(keys(NATDEX_OU_RULES)).toContain('conditionUsed');
     expect(keys()).toEqual(keys(NATDEX_OU_RULES));
@@ -112,10 +112,10 @@ describe('doppio: il sabotaggio del meteo', () => {
 });
 
 describe('doppio: condizione usata e membro debole', () => {
-  it('in doppio niente bonus "condizione usata"', () => {
+  it('"Clima sfruttato" vale in singolo e in doppio (2026-12-24)', () => {
     const sun = [torkoal, venusaur, lilligant, garchomp];
     expect(bonusKeys(sun, ouData)).toContain('conditionUsed');
-    expect(bonusKeys(sun, doublesData)).not.toContain('conditionUsed');
+    expect(bonusKeys(sun, doublesData)).toContain('conditionUsed');
   });
 
   const clefairy = mk('Clefairy', 'Friend Guard', ['Follow Me', 'Helping Hand', 'Protect', 'Moonblast'], 'Eviolite');
@@ -140,12 +140,18 @@ describe('doppio: condizione usata e membro debole', () => {
 
 describe('doppio: core e bonus come in singolo (2026-12-05)', () => {
   const keys = bonusMalusCatalog('it', DOUBLES_RULES).map(e => e.key);
-  it('il catalogo ha Core di sinergia e di controllo, pivot, catena di pivot e membro veloce; non il trio né i core del singolo', () => {
-    for (const key of ['coreSynergy', 'coreControl', 'pivotLink', 'pivotChain', 'fastMember', 'weatherSabotage']) expect(keys).toContain(key);
+  it('il catalogo ha Core di sinergia e di controllo, Pivot sfruttato, Scheggia e Clima sfruttato; non il pivot a catena, il trio né i core del singolo', () => {
+    for (const key of ['coreSynergy', 'coreControl', 'pivotLink', 'conditionUsed', 'fastMember', 'weatherSabotage']) expect(keys).toContain(key);
     expect(keys).not.toContain('coreTrio');
-    expect(keys).not.toContain('conditionUsed');
+    expect(keys).not.toContain('pivotChain');
     expect(keys).not.toContain('coreDefense');
     expect(keys).not.toContain('coreOffense');
+  });
+  it('le voci in comune hanno lo stesso testo in singolo e in doppio (2026-12-24)', () => {
+    for (const lang of ['it', 'en'] as const) for (const key of ['pivotLink', 'fastMember', 'conditionUsed']) {
+      const entry = (rules: typeof DOUBLES_RULES) => bonusMalusCatalog(lang, rules).find(e => e.key === key);
+      expect(entry(DOUBLES_RULES)).toEqual(entry(NATDEX_OU_RULES));
+    }
   });
   it('il voto non dà i core del singolo né il bonus del trio', () => {
     const six = [torkoal, venusaur, lilligant, basculegion, garchomp, mk('Corviknight', 'Pressure', ['Brave Bird', 'Roost', 'U-turn', 'Protect'])];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
 import {
-  CONDITION_USED_POINTS, FAST_MEMBER_MIN_DOUBLES, FAST_MEMBER_POINTS,
+  CONDITION_USED_POINTS, FAST_MEMBER_POINTS,
   conditionUsedBonus, fastFinishers, fastMemberBonus, rateTeam, redundancies,
 } from '../../src/engine/rating';
 import { teamSpeedArea } from '../../src/engine/speedArea';
@@ -76,14 +76,13 @@ describe('bonus Scheggia: un membro velocissimo', () => {
       expect.objectContaining({ text: 'Zamazenta supera il 93% dei rivali', points: FAST_MEMBER_POINTS, catalog: 'fastMember', parts: { member: 'Zamazenta', pct: '93' } }),
     ]);
   });
-  it('sotto l\'85% niente (in doppio sotto il 90%); due velocissimi valgono come uno', () => {
+  it('sotto l\'85% niente; due velocissimi valgono come uno', () => {
     expect(fastMemberBonus([m('Garchomp', 0.84), m('Toxapex', 0.1)])).toEqual([]);
     expect(fastMemberBonus([m('Cinderace', 0.85)])).toHaveLength(1);
-    expect(fastMemberBonus([m('Cinderace', 0.85)], 'it', FAST_MEMBER_MIN_DOUBLES)).toEqual([]);
     expect(fastMemberBonus([])).toEqual([]);
     expect(fastMemberBonus([m('Zamazenta', 0.93), m('Weavile', 0.95)])).toHaveLength(1);
   });
-  it('in singolo contano gli attaccanti, con la velocità che hanno senza spendere un turno (2026-12-24)', () => {
+  it('contano gli attaccanti, con la velocità che hanno senza spendere un turno (2026-12-24)', () => {
     const fast = (species: string, ready: number) => ({ species, ready });
     expect(fastFinishers([fast('Zamazenta', 0.93), fast('Iron Treads', 0.8), fast('Weavile', 0.95)], ['wall', 'attack', 'attack']))
       .toEqual([{ species: 'Iron Treads', own: 0.8 }, { species: 'Weavile', own: 0.95 }]);

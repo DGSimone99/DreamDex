@@ -9,7 +9,6 @@ import { formatOf } from './format';
 import { hitRules } from './formatRules';
 import { pokedexOf } from './formats';
 import { choiceLocked } from './lockedMoves';
-import { metaHoldOf } from './metaHold';
 import { softScore } from './scale';
 import type { TeamSet } from './sets';
 import { healOf, passiveTick, regenOf, wishOf } from './sustain';
@@ -44,8 +43,6 @@ interface MemberDefense {
   species: string;
   /** Quota (0–100) dei 36 colpi di tipo che regge: quattro colpi o più 1, tre a metà. */
   hold: number;
-  /** Quota (0–100, pesata per uso) delle minacce del meta che regge, per il bonus pivot (metaHold.ts); null senza meta. */
-  metaHold: number | null;
   /** La media dei 36 crediti (la vita che resta contro i colpi fisici e speciali), 0–100. */
   value: number;
 }
@@ -239,8 +236,8 @@ export function teamDefense(team: TeamSet[], data: EngineData): TeamDefense {
         heldBy: known.filter(m => [0, 1].every(side => m.hits.bands[2 * i + side] === 'four')).map(m => m.species),
       })),
     },
-    members: known.map(({ set, species, hits }) => ({
-      species, hold: Math.round(100 * mean(hits.bands.map(b => BAND_SHARE[b]))), metaHold: metaHoldOf(set, data, team), value: Math.round(100 * mean(hits.credits)),
+    members: known.map(({ species, hits }) => ({
+      species, hold: Math.round(100 * mean(hits.bands.map(b => BAND_SHARE[b]))), value: Math.round(100 * mean(hits.credits)),
     })),
     typed: known.map(m => cellsOf(m.species, m.hits)),
   };

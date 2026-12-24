@@ -13,7 +13,7 @@ import { isPassive } from './roles';
 import { isOneType, metaIsSeparate, rulesOf, type FormatRules } from './formatRules';
 import { teamNeeds, type TeamNeeds } from './needs';
 import { FAMILIES, hasDoublesRole, type SubRoleValues } from './subRoles';
-import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, PIVOT_SLOW_BELOW, pivotChain, pivotLinks, usedPivotChain, type PivotChain, type PivotParts } from './pivotBonus';
+import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, PIVOT_SLOW_BELOW, pivotLinks, usedPivotChain, type PivotChain, type PivotParts } from './pivotBonus';
 import { ESSENTIAL_POINTS, IMPORTANT_POINTS, teamRolesArea, type TeamRoles } from './rolesArea';
 import { teamSpeedArea, type MemberSpeed, type TeamSpeed } from './speedArea';
 import type { TeamSet } from './sets';
@@ -532,19 +532,19 @@ function controlCoreBonus(core: ControlCore | null, lang: Lang = 'it'): Redundan
   return [{ text: t(lang, key, parts), points: CONTROL_CORE_POINTS, catalog: 'coreControl', parts }];
 }
 
-/** +1 se due pivot lavorano insieme (pivotBonus.ts), in più a "Pivot sfruttato": in singolo tutti e due sfruttati, in doppio si parano a vicenda. */
-export function pivotChainBonus(chain: PivotChain | null, lang: Lang = 'it', doubles = false): Redundancy[] {
+/** +1 se due pivot lavorano insieme (pivotBonus.ts), in più a "Pivot sfruttato". Solo in singolo. */
+export function pivotChainBonus(chain: PivotChain | null, lang: Lang = 'it'): Redundancy[] {
   if (!chain) return [];
   const parts = { list: chain.members.join(', ') };
-  return [{ text: t(lang, doubles ? 'rating.bonus.pivotChainDoubles' : 'rating.bonus.pivotChain', parts), points: PIVOT_CHAIN_POINTS, catalog: 'pivotChain', parts }];
+  return [{ text: t(lang, 'rating.bonus.pivotChain', parts), points: PIVOT_CHAIN_POINTS, catalog: 'pivotChain', parts }];
 }
 
 /**
  * +1 (una volta sola, anche con più pivot) se una mossa pivot è sfruttata dal team (pivotBonus.ts): un pivot lento che
  * regge il colpo e fa entrare un attaccante forte, o un pivot non lento con chi para ogni sua debolezza.
  */
-export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it', doubles = false): Redundancy[] {
-  const link = pivotLinks(team, parts, doubles)[0];
+export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it'): Redundancy[] {
+  const link = pivotLinks(team, parts)[0];
   if (!link) return [];
   const values = { pivot: link.pivot, move: link.move, list: link.partners.join(', ') };
   const text = link.kind === 'slow' ? 'rating.bonus.pivotSlow' : link.partners.length === 1 ? 'rating.bonus.pivotCoverOne' : 'rating.bonus.pivotCover';
@@ -552,26 +552,25 @@ export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it'
 }
 
 /** Quota dei rivali che il membro più veloce deve superare perché valga il bonus. */
-/** 2026-12-24 (utente): 85% in singolo; col 90 restavano fuori per poco Tapu Koko, Weavile, Tornadus e Cinderace. In doppio resta 90. */
+/** 2026-12-24 (utente): 85%; col 90 restavano fuori per poco Tapu Koko, Weavile, Tornadus e Cinderace. */
 const FAST_MEMBER_MIN = 0.85;
-export const FAST_MEMBER_MIN_DOUBLES = 0.9;
 export const FAST_MEMBER_POINTS = 1;
 
-/** I membri che contano per Scheggia in singolo: gli attaccanti, con la Velocità che hanno senza spendere un turno. */
+/** I membri che contano per Scheggia: gli attaccanti, con la Velocità che hanno senza spendere un turno. */
 export const fastFinishers = (members: Pick<MemberSpeed, 'species' | 'ready'>[], primary: TeamNeeds['primary']) =>
   members.filter((_, i) => primary[i] === 'attack').map(m => ({ species: m.species, own: m.ready }));
 
 /**
- * +1 se un membro, coi suoi potenziamenti (setup, meteo, Scarf: `own` della Velocità), supera quasi tutti i rivali (`min`)
+ * +1 se un membro, coi suoi potenziamenti (setup, meteo, Scarf: `own` della Velocità), supera quasi tutti i rivali
  * (2026-11-28, utente): chi finisce un avversario indebolito. È la forma dei team da torneo, uno velocissimo e il resto
  * robusto (85% dei team da torneo, 63% degli stessi set mescolati a caso); un secondo velocissimo non dà altro (lo hanno
  * più i team mescolati). Una volta sola, col più veloce.
- * 2026-12-24 (utente), solo in singolo: deve essere un attaccante e arrivarci senza spendere un turno (fastFinishers):
+ * 2026-12-24 (utente), in singolo e in doppio: deve essere un attaccante e arrivarci senza spendere un turno (fastFinishers):
  * chi ha bisogno di Rapid Spin o Trailblaze non è pronto a finire nessuno, e un muro veloce nemmeno.
  */
-export function fastMemberBonus(members: Pick<MemberSpeed, 'species' | 'own'>[], lang: Lang = 'it', min = FAST_MEMBER_MIN): Redundancy[] {
+export function fastMemberBonus(members: Pick<MemberSpeed, 'species' | 'own'>[], lang: Lang = 'it'): Redundancy[] {
   const best = members.reduce<Pick<MemberSpeed, 'species' | 'own'> | null>((a, m) => (!a || m.own > a.own ? m : a), null);
-  if (!best || best.own < min) return [];
+  if (!best || best.own < FAST_MEMBER_MIN) return [];
   const parts = { member: best.species, pct: String(Math.round(100 * best.own)) };
   return [{ text: t(lang, 'rating.bonus.fastMember', parts), points: FAST_MEMBER_POINTS, catalog: 'fastMember', parts }];
 }
@@ -584,7 +583,8 @@ export const CONDITION_USED_POINTS = 1;
  * (gainsFromCondition), anche chi la porta. Prima servivano due compagni con qualunque mossa potenziata: valeva Thunder
  * Punch nel Campo Elettrico e non il Fuoco col sole. Fra i team da torneo con una condizione lo prende il 30% (era il 20),
  * fra gli altri il 5-21%. Non scatta mai insieme al malus: chi ne ha bisogno è già uno che la usa (usesCondition).
- * In doppio non si dà (rateTeamAs): sulle partite è l'unica voce che va al contrario (i giocatori forti ce l'hanno meno).
+ * Dal 2026-12-24 (utente) anche in doppio, dove con la regola vecchia era spento: lo prende il 50% dei team da torneo e il
+ * 19-26% degli stessi set mescolati.
  */
 export function conditionUsedBonus(team: TeamSet[], lang: Lang = 'it'): Redundancy[] {
   const items: Redundancy[] = [];
@@ -735,7 +735,7 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang, opts: RateOp
     const parts = { type: typeName(hole, lang) };
     return { text: t(lang, 'rating.redundancy.defenseHole', parts), points: holePoints(hole), catalog: 'defenseHole' as const, key: `defenseHole:${hole}`, parts };
   });
-  // Doppio: il sabotaggio del meteo è un malus, e il bonus "condizione usata" non si dà
+  // Doppio: il sabotaggio del meteo è un malus
   const sabotageItems = oneType ? weatherSabotage(team, data, lang) : [];
   // Peso morto: in singolo da quello che il membro fa nel team; in doppio, o senza dati del meta, dalla sua forza
   const deadItems = oneType || !breakthrough ? memberIssues(team, lang, needs) : complete ? deadWeights(team, lang, needs, defense, breakthrough, i => extraMegas.has(input[i])) : [];
@@ -754,13 +754,12 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang, opts: RateOp
   const doubled = oneType ? doublesCores(team, held, offense) : { synergy: null, control: null };
   const coreItems = [...defensiveCoreBonus(coreDefense, lang), ...offensiveCoreBonus(coreOffense, lang), ...synergyCoreBonus(doubled.synergy, lang), ...controlCoreBonus(doubled.control, lang)];
   const bonusItems = [
-    ...coreItems, ...(oneType ? [] : conditionUsedBonus(team, lang)),
+    ...coreItems, ...conditionUsedBonus(team, lang),
     // 2026-11-28 (utente): tolto "Scudo del clima" (+1 se il meteo del team toglieva una debolezza a un compagno): quasi
     // sempre un doppione di "Clima sfruttato", e l'effetto è già nella Difesa sui tipi e nel Meta
-    ...pivotBonus(team, { offense, defense, speed, roles }, lang, oneType),
-    ...(oneType ? pivotChainBonus(pivotChain(team, held), lang, true)
-      : pivotChainBonus(usedPivotChain(team, pivotLinks(team, { offense, defense, speed, roles }), held), lang)),
-    ...fastMemberBonus(oneType ? speed.members : fastFinishers(speed.members, needs.primary.filter((_, i) => battleSpecies(team[i]))), lang, oneType ? FAST_MEMBER_MIN_DOUBLES : FAST_MEMBER_MIN),
+    ...pivotBonus(team, { offense, defense, speed, roles }, lang),
+    ...(oneType ? [] : pivotChainBonus(usedPivotChain(team, pivotLinks(team, { offense, defense, speed, roles }), held), lang)),
+    ...fastMemberBonus(fastFinishers(speed.members, needs.primary.filter((_, i) => battleSpecies(team[i]))), lang),
   ];
   const bonus = { total: sum(bonusItems.map(i => i.points)), items: bonusItems };
   // 2026-11-13: via il punto fisso per membro (+6 a un team completo, non mostrato). Lo sostituiscono le quote di Offesa e
@@ -794,10 +793,10 @@ const CATALOG_ORDER: { key: CatalogKey; kind: 'malus' | 'bonus' }[] = [
 /** Voci che esistono solo in doppio, e voci del singolo che in doppio non ci sono. */
 const DOUBLES_ONLY = new Set<CatalogKey>(['weatherSabotage', 'coreSynergy', 'coreControl']);
 // I ruoli mancanti: in doppio non sono giudicati (judgesRoles, 2026-12-23)
-const SINGLES_ONLY = new Set<CatalogKey>(['essentialRole', 'importantRole', 'conditionUsed', 'coreDefense', 'coreOffense', 'trickRoomFast', 'extraZ']);
+const SINGLES_ONLY = new Set<CatalogKey>(['essentialRole', 'importantRole', 'pivotChain', 'coreDefense', 'coreOffense', 'trickRoomFast', 'extraZ']);
 
 /** Voci che in doppio hanno una regola loro, quindi un testo loro (`whenDoubles`). */
-const DOUBLES_WHEN = ['sharedWeak', 'unmetCondition', 'weakMember', 'unanswered', 'fastMember', 'pivotLink', 'pivotChain'] as const;
+const DOUBLES_WHEN = ['sharedWeak', 'unmetCondition', 'weakMember', 'unanswered'] as const;
 const whenKey = (key: CatalogKey, doubles: boolean) => {
   const own = doubles ? DOUBLES_WHEN.find(k => k === key) : undefined;
   return own ? `catalog.${own}.whenDoubles` as const : `catalog.${key}.when` as const;
@@ -819,8 +818,8 @@ export function bonusMalusCatalog(lang: Lang, rules?: FormatRules): CatalogEntry
     shared: SHARED_WEAK_POINTS, sharedFrom: doubles ? SHARED_WEAK_FROM_DOUBLES : SHARED_WEAK_FROM, sharedRare: SHARED_WEAK_FROM_RARE, hole: DEFENSE_HOLE_POINTS, unanswered: UNANSWERED_POINTS, unansweredMeta: UNANSWERED_META_POINTS, unmet: UNMET_POINTS, hazard: HAZARD_DUPLICATE, deadDealt: Math.round(100 * DEAD_WEIGHT_DEALT), deadHeld: DEAD_WEIGHT_HELD, member: WEAK_MEMBER_POINTS, memberMax: WEAK_MEMBER_MAX, locked: LOCKED_STATUS_POINTS, extraZ: EXTRA_Z_POINTS,
     essential: ESSENTIAL_POINTS, important: IMPORTANT_POINTS, room: TRICK_ROOM_MAX, roomEach: TRICK_ROOM_FAST_POINTS, roomFast: Math.round(100 * TRICK_ROOM_FAST), clash: WEATHER_CLASH_POINTS, unused: UNUSED_ENABLER_POINTS,
     trio: CORE_TRIO_POINTS, pair: CORE_PAIR_POINTS, offCore: OFFENSIVE_CORE_POINTS, chain: PIVOT_CHAIN_POINTS,
-    trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * (doubles ? FAST_MEMBER_MIN_DOUBLES : FAST_MEMBER_MIN)),
-    pivot: PIVOT_POINTS, pivotFast: Math.round(100 * PIVOT_SLOW_BELOW.singles), used: CONDITION_USED_POINTS, sabotage: SABOTAGE_POINTS,
+    trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * FAST_MEMBER_MIN),
+    pivot: PIVOT_POINTS, pivotFast: Math.round(100 * PIVOT_SLOW_BELOW), used: CONDITION_USED_POINTS, sabotage: SABOTAGE_POINTS,
     synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackedMin: SYNERGY_MIN_ATTACKED, sharedMax: SYNERGY_MAX_SHARED, offCover: Math.round(100 * OFF_CORE_COVER),
     gorilla: gameName('ability', 'Gorilla Tactics', lang), sandForce: gameName('ability', 'Sand Force', lang), weatherBall: gameName('move', 'Weather Ball', lang), terrainPulse: gameName('move', 'Terrain Pulse', lang),
   };

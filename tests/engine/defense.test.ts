@@ -3,7 +3,6 @@ import { bestHit } from '../../src/engine/damage';
 import { DEPTH } from '../../src/engine/depth';
 import { dummyAttacker, dummyStats, typedHits, teamDefense } from '../../src/engine/defense';
 import { hazardRemover, sustainParts } from '../../src/engine/sustain';
-import { holdCredit } from '../../src/engine/metaHold';
 import type { TeamSet } from '../../src/engine/sets';
 import { softScore } from '../../src/engine/scale';
 import { fixtureData } from '../fixtures/data';
@@ -103,16 +102,6 @@ describe('memberDefense: quanti colpi di tipo regge (solo informazione)', () => 
     expect(m.hold).toBe(Math.round(100 * bands.reduce((a, b) => a + worth[b], 0) / 36));
     expect(credits).toHaveLength(36);
     expect(m.value).toBe(Math.round(100 * credits.reduce((a, b) => a + b, 0) / 36));
-    expect(m.metaHold).toBeNull();
-  });
-
-  it('Regge il meta: quota pesata per uso delle minacce che regge, non entra nel valore', () => {
-    const m = alone(blissey, fixtureData);
-    expect(m.metaHold!).toBeGreaterThanOrEqual(0);
-    expect(m.metaHold!).toBeLessThanOrEqual(100);
-    const plain = alone(blissey, { ...fixtureData, ignoreMeta: true });
-    expect(plain.metaHold).toBeNull();
-    expect(m.value).toBe(plain.value);
   });
 
   it('una specie sconosciuta non conta', () => {
@@ -248,10 +237,6 @@ describe('attaccante finto e colpi per tipo', () => {
     expect(withSetup.credits[idx('Fighting', true)]).toBe(noSetup.credits[idx('Fighting', true)]);
     expect(withSetup.held).toEqual(noSetup.held);
   });
-
-  it('credito del colpo solo (minacce del meta): pieno sotto un terzo, metà sotto la metà, niente da lì in su', () => {
-    expect([0, 0.33, 1 / 3, 0.49, 0.5, 1].map(holdCredit)).toEqual([1, 1, 0.5, 0.5, 0, 0]);
-  });
 });
 
 describe('Wonder Guard sui colpi di tipo', () => {
@@ -277,7 +262,6 @@ describe("Tera Shell nella Difesa e nell'Offesa", () => {
     expect(sum(typedHits(tera, fixtureData).held)).toBeLessThan(sum(typedHits(plain, fixtureData).held));
     const d = alone(tera, fixtureData);
     expect(d.hold).toBeLessThan(100);
-    expect(d.metaHold!).toBeLessThan(100);
   });
 
   it("come bersaglio dell'Offesa Tera Shell toglie un quarto del suo effetto (senza recupero)", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defensiveCore, offensiveCore, heldByOf, DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, type HeldBy } from '../../src/engine/cores';
-import { pivotChain, usedPivotChain } from '../../src/engine/pivotBonus';
+import { usedPivotChain } from '../../src/engine/pivotBonus';
 import {
   CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, PIVOT_CHAIN_POINTS,
   bonusMalusCatalog, defensiveCoreBonus, offensiveCoreBonus, pivotChainBonus, rateTeam,
@@ -197,35 +197,6 @@ describe('core offensivo: due membri, ognuno gestisce almeno il 40% dei tipi che
   });
 });
 
-describe('pivot a catena: due membri con una mossa pivot che si parano a vicenda', () => {
-  // Landorus-Therian debole a Ice, Water; Rotom-Wash debole a Grass
-  const lando = mk('Landorus-Therian', ['U-turn', 'Earthquake'], 'Intimidate');
-  const rotom = mk('Rotom-Wash', ['Volt Switch', 'Hydro Pump'], 'Levitate');
-  const by = { 'Landorus-Therian': ['Ground', 'Fighting'] as TypeName[], 'Rotom-Wash': ['Ice', 'Water', 'Fire'] as TypeName[] };
-
-  it('non c\'è catena se uno dei due non para niente all\'altro', () => {
-    // Landorus-Therian non resiste a Grass: a Rotom-Wash non para niente
-    expect(pivotChain([lando, rotom], held(by))).toBeNull();
-  });
-
-  it('c\'è quando ognuno regge un tipo che fa male all\'altro', () => {
-    // Corviknight (debole a Fire, Electric) e Rotom-Wash (debole a Grass)
-    const corv = mk('Corviknight', ['U-turn', 'Roost'], 'Pressure');
-    const chain = pivotChain([corv, rotom], held({ Corviknight: ['Grass'], 'Rotom-Wash': ['Fire'] }));
-    expect([...chain!.members].sort()).toEqual(['Corviknight', 'Rotom-Wash']);
-  });
-
-  it('senza la mossa pivot non conta', () => {
-    const corv = mk('Corviknight', ['Roost', 'Brave Bird'], 'Pressure');
-    expect(pivotChain([corv, rotom], held({ Corviknight: ['Grass'], 'Rotom-Wash': ['Fire'] }))).toBeNull();
-  });
-
-  it('chi para deve reggere davvero il tipo', () => {
-    const corv = mk('Corviknight', ['U-turn', 'Roost'], 'Pressure');
-    expect(pivotChain([corv, rotom], held({ Corviknight: [], 'Rotom-Wash': ['Fire'] }))).toBeNull();
-  });
-});
-
 describe('pivot a catena in singolo: due pivot sfruttati, almeno uno para l\'altro (2026-12-24)', () => {
   // Slowking-Galar (Veleno/Psico) resiste a Fighting e Poison; Tornadus-Therian è immune a Ground, che fa male a Slowking-Galar
   const slowking = mk('Slowking-Galar', ['Chilly Reception'], 'Regenerator');
@@ -234,7 +205,6 @@ describe('pivot a catena in singolo: due pivot sfruttati, almeno uno para l\'alt
   const by = held({ 'Tornadus-Therian': ['Ground'], 'Slowking-Galar': [] });
 
   it('basta che uno dei due pari un colpo all\'altro', () => {
-    expect(pivotChain([slowking, tornadus], by)).toBeNull();
     expect(usedPivotChain([slowking, tornadus], [link('Slowking-Galar'), link('Tornadus-Therian')], by)!.members.sort()).toEqual(['Slowking-Galar', 'Tornadus-Therian']);
   });
 
@@ -361,7 +331,8 @@ Bold Nature
     expect(singles).not.toContain('coreTrio');
     const doubles = bonusMalusCatalog('it', DOUBLES_RULES).map(e => e.key);
     expect(doubles).not.toContain('coreTrio');
-    expect(doubles).toEqual(expect.arrayContaining(['coreSynergy', 'coreControl', 'pivotChain', 'pivotLink']));
+    expect(doubles).toEqual(expect.arrayContaining(['coreSynergy', 'coreControl', 'pivotLink', 'fastMember', 'conditionUsed']));
+    expect(doubles).not.toContain('pivotChain');
     expect(doubles).not.toContain('coreDefense');
     expect(doubles).not.toContain('coreOffense');
     expect(singles).not.toContain('coreSynergy');

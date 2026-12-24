@@ -151,11 +151,12 @@ describe('doppio: la scheda e la guida dei Ruoli', () => {
 });
 
 describe('doppio: Bonus/Malus', () => {
-  it('il catalogo in doppio ha "Meteo contro" e non "Clima sfruttato"; in singolo il contrario', () => {
+  it('il catalogo ha "Meteo contro" solo in doppio e "Pivot a catena" solo in singolo; "Clima sfruttato" in tutti e due (2026-12-24)', () => {
     const malus = renderIt(<CatalogueList lang="it" kind="malus" rules={DOUBLES_RULES} />).container;
     expect(malus).toHaveTextContent('Meteo contro');
     const bonus = renderIt(<CatalogueList lang="it" kind="bonus" rules={DOUBLES_RULES} />).container;
-    expect(bonus).not.toHaveTextContent('Clima sfruttato');
+    expect(bonus).toHaveTextContent('Clima sfruttato');
+    expect(bonus).not.toHaveTextContent('Pivot a catena');
     expect(renderIt(<CatalogueList lang="it" kind="malus" rules={NATDEX_OU_RULES} />).container).not.toHaveTextContent('Meteo contro');
     expect(renderIt(<CatalogueList lang="it" kind="bonus" rules={NATDEX_OU_RULES} />).container).toHaveTextContent('Clima sfruttato');
     expect(renderIt(<CatalogueList lang="it" kind="malus" />).container).not.toHaveTextContent('Meteo contro');
