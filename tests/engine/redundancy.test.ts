@@ -87,9 +87,9 @@ describe('penalità e bonus del meteo', () => {
       .toContainEqual(expect.objectContaining({ text: 'Drizzle di Pelipper: nessuno ne approfitta', points: 2 }));
   });
 
-  it('meteo in conflitto: −3', () => {
+  it('meteo in conflitto: −2', () => {
     const team = [{ ...withMoves('Ninetales', ['Flamethrower']), ability: 'Drought' }, { ...withMoves('Pelipper', ['Hurricane']), ability: 'Drizzle' }];
-    expect(texts(team)).toContainEqual(expect.objectContaining({ text: 'Meteo in conflitto: Ninetales (Drought), Pelipper (Drizzle)', points: 3 }));
+    expect(texts(team)).toContainEqual(expect.objectContaining({ text: 'Meteo in conflitto: Ninetales (Drought), Pelipper (Drizzle)', points: 2 }));
   });
 
   // 2026-11-06: nessun malus (l'Offesa conta già il meteo del team), resta l'avviso del coach

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineData } from '../../src/engine/data';
 import { CONTROL_CORE_POINTS, controlPairs, doublesCores, SYNERGY_CORE_POINTS } from '../../src/engine/doublesCores';
-import { rateTeam } from '../../src/engine/rating';
+import { analyzeTeam } from '../../src/engine/analysis';
+import { rateTeam, redundancies } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { TYPES, type TypeName } from '../../src/engine/types';
 import { fixtureData } from '../fixtures/data';
@@ -118,5 +119,18 @@ describe('malus rivisti in doppio (2026-12-09)', () => {
     expect(shared([...two, incineroar], ouData).some(i => i.key === 'sharedWeak:Electric')).toBe(true);
     const three = [...two, water('Basculegion', ['Wave Crash', 'Last Respects', 'Protect'])];
     expect(shared(three, doublesData).find(i => i.key === 'sharedWeak:Electric')?.points).toBe(1);
+  });
+
+  it('debolezza condivisa in doppio: non conta se due membri reggono, e uno che resiste non salva quattro deboli (2026-12-24)', () => {
+    const row = (weak: number, resist: number) => [{ type: 'Rock' as const, multipliers: [], weak, resist, pressure: 0 }];
+    const needs = analyzeTeam(fastRoom, doublesData).needs;
+    const points = (weak: number, resist: number, standing: string[]) =>
+      redundancies([], { weakness: row(weak, resist), needs, standing: () => standing }).items.map(i => i.points);
+    expect(points(3, 0, ['Landorus'])).toEqual([1]);
+    expect(points(4, 0, [])).toEqual([2]);
+    expect(points(3, 0, ['Landorus', 'Incineroar'])).toEqual([]);
+    expect(points(3, 1, [])).toEqual([]);
+    expect(points(4, 1, ['Landorus'])).toEqual([1]);
+    expect(points(5, 2, ['Landorus'])).toEqual([]);
   });
 });

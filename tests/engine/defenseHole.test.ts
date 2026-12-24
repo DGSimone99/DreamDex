@@ -1,6 +1,8 @@
+import { coachTeam } from '../../src/engine/coach';
+import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { DEFENSE_HOLE_POINTS, UNANSWERED_META_POINTS, UNANSWERED_POINTS, rateTeam, redundancies, unanswered } from '../../src/engine/rating';
+import { DEFENSE_HOLE_POINTS, UNANSWERED_META_POINTS, rateTeam, redundancies } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { LOST_FOR_ZERO } from '../../src/engine/breakthrough';
 import type { EngineData } from '../../src/engine/data';
@@ -59,23 +61,13 @@ describe('Buco in Difesa con tanti deboli', () => {
 });
 
 describe('Senza risposta', () => {
-  it('in singolo i tipi non contano più: restano nel Buco in Difesa (2026-12-24)', () => {
-    const r = rateTeam(glass, fixtureData)!;
-    const open = unanswered(r.offense, r.defense);
-    expect(open.length).toBeGreaterThan(0);
-    expect(r.penalty.items.some(i => i.key?.startsWith('unanswered:type:'))).toBe(false);
-    for (const type of open) expect(r.penalty.items.some(i => i.key === `defenseHole:${type}`)).toBe(true);
-  });
-
-  it('in doppio −4 per ogni tipo né retto né battuto, al posto del Buco in Difesa su quel tipo', () => {
-    const r = rateTeam(glass, doublesData)!;
-    const open = unanswered(r.offense, r.defense);
-    expect(open.length).toBeGreaterThan(0);
-    for (const type of open) {
-      expect(r.defense.coverageTypes.weak).toContain(type);
-      expect(r.offense.types.holes).toContain(type);
-      expect(r.penalty.items.find(i => i.key === `unanswered:type:${type}`)!.points).toBe(UNANSWERED_POINTS);
-      expect(r.penalty.items.some(i => i.key === `defenseHole:${type}`)).toBe(false);
+  it('i tipi né retti né battuti contano solo come Buco in Difesa, e solo in singolo (2026-12-24)', () => {
+    for (const data of [fixtureData, doublesData]) {
+      const r = rateTeam(glass, data)!;
+      const open = r.defense.coverageTypes.weak.filter(type => r.offense.types.holes.includes(type));
+      expect(open.length).toBeGreaterThan(0);
+      expect(r.penalty.items.some(i => i.key?.startsWith('unanswered:type:'))).toBe(false);
+      for (const type of open) expect(r.penalty.items.some(i => i.key === `defenseHole:${type}`)).toBe(data === fixtureData);
     }
   });
 
@@ -89,5 +81,15 @@ describe('Senza risposta', () => {
     // Tutte le minacce valgono uguale nel Meta
     for (const row of r.breakthrough!.rows) expect(row.weight).toBeCloseTo(1 / r.breakthrough!.rows.length, 9);
     expect(UNANSWERED_META_POINTS).toBe(2);
+  });
+});
+
+describe('Coaching: un tipo che nessuno regge', () => {
+  it('è un problema grave in singolo e minore in doppio (2026-12-24)', () => {
+    for (const [data, severity] of [[fixtureData, 'serious'], [doublesData, 'minor']] as const) {
+      const found = coachTeam(glass, { ...DEFAULT_FORMAT, formatId: data.formatId ?? DEFAULT_FORMAT.formatId }, data).problems.filter(p => p.key.startsWith('defense:'));
+      expect(found.length).toBeGreaterThan(0);
+      expect(new Set(found.map(p => p.severity))).toEqual(new Set([severity]));
+    }
   });
 });

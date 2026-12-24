@@ -35,7 +35,7 @@ function build(key: CatalogKey, list: Parts[], lang: Lang): string | null {
       return t(lang, 'catalogue.short.defenseHole', { list: names('type').join(', ') });
     case 'sharedWeak':
       // "deboli" solo sul primo: gli altri numeri si capiscono
-      return t(lang, 'catalogue.short.sharedWeak', {
+      return t(lang, list.some(parts => parts.standing) ? 'catalogue.short.sharedWeakDoubles' : 'catalogue.short.sharedWeak', {
         list: list.map((parts, i) => t(lang, i === 0 ? 'catalogue.short.sharedWeakFirst' : 'catalogue.short.sharedWeakNext', parts)).join(', '),
       });
     case 'hazardDuplicate':

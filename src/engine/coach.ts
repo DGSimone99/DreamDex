@@ -111,6 +111,7 @@ export const unheldType = (rating: TeamRating, type: string): boolean => rating.
 export function findProblems(team: TeamSet[], format: Format, data: EngineData, analysis: TeamAnalysis, candidates: Suggestion[], lang: Lang, rating: TeamRating | null = rateTeam(team, data, lang)): CoachProblem[] {
   const serious: CoachProblem[] = [];
   const minor: CoachProblem[] = [];
+  const doubles = isOneType(analysis.needs.rules);
   // Chiave predefinita dal testo, senza numeri: un cambio che sposta solo un conteggio non "risolve" il problema
   const add = (category: ProblemCategory, isSerious: boolean, text: string, fixes: string[], key = `${category}:${text.replace(/\d+/g, '#')}`, size?: number, subjects?: string[], counts?: CoachProblem['counts']) =>
     (isSerious ? serious : minor).push({ severity: isSerious ? 'serious' : 'minor', category, text, fixes, key, ...(size === undefined ? {} : { size }), ...(subjects ? { subjects } : {}), ...(counts ? { counts } : {}) });
@@ -118,11 +119,12 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // Difesa: la Coverage tipi del voto (chi regge il colpo più forte di quel tipo, coi danni veri). Solo i tipi che nessuno
   // regge: "coperto poco" (pochi lo reggono) non è più un problema del Coaching (scelta di Simone, 2026-11-24: ne trovava
   // troppi; sui team da torneo 1,5 a team). Il voto non cambia
+  // In doppio è un problema minore (2026-12-24, utente): il Buco in Difesa lì non è un malus
   for (const row of rating?.defense.coverageTypes.rows ?? []) {
     if (!unheldType(rating!, row.type)) continue;
     const text = t(lang, 'coach.problem.notHeld', { type: typeName(row.type, lang) });
     const fixes = fixesFor(candidates, s => Number(defensiveMultiplier(row.type as TypeName, s.set) < 1));
-    add('defense', true, text, fixes, `defense:${row.type}`, 100 - row.level, [row.type], { held: row.heldBy.length });
+    add('defense', !doubles, text, fixes, `defense:${row.type}`, 100 - row.level, [row.type], { held: row.heldBy.length });
   }
 
   const repeated = duplicateSpecies(team, format.formatId);
@@ -174,7 +176,6 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   }
 
   // Lo stesso team del voto: le mosse che non si possono usare (Choice, Assault Vest) non contano (2026-11-08)
-  const doubles = isOneType(analysis.needs.rules);
   /** Le voci di un malus del voto: il Coaching ne riusa testo e punti. */
   const penalties = (key: CatalogKey) => rating?.penalty.items.filter(i => i.catalog === key) ?? [];
   const usable = voteTeam(team, data.allowMultipleMegas).map(withUsableMoves);
@@ -193,9 +194,8 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // I punti crescono col conteggio: meno doppioni, problema ridotto
   for (const item of roleAndTypeRedundancies(usable, lang)) add('redundancy', false, item.text, [], undefined, item.points);
   // Conflitti e mosse indebolite si riconoscono dalla condizione, non da chi la porta.
-  // Doppio: il meteo contro è un malus del voto (weatherSabotage), anche quando la mossa non è nel set ma il Pokémon di
-  // solito la usa: un problema per ogni membro che il voto conta, con lo stesso testo e gli stessi punti, al posto della
-  // nota delle mosse indebolite (che vede solo le mosse del set e farebbe un doppione).
+  // Doppio: il meteo contro è un malus del voto (weatherSabotage), solo col meteo di un'abilità: un problema per ogni
+  // membro che il voto conta, con lo stesso testo e gli stessi punti, al posto della nota delle mosse indebolite.
   // Senza voto (bloccato, es. EV oltre il massimo) resta la nota di sempre
   const sabotage = doubles && !!rating;
   for (const item of [...weatherClashes(usable, lang), ...(sabotage ? [] : weakenedMoveNotes(usable, lang))]) add('conditions', false, item.text, [], item.key && `conditions:${item.key}`);
@@ -204,12 +204,12 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // Trick Room in un team veloce: lo stesso testo del malus del voto. In singolo la Trick Room la giudica solo lui, non è mai
   // "inutilizzata" (2026-12-24)
   for (const item of penalties('trickRoomFast')) add('conditions', false, item.text, [], 'conditions:trickRoomFast', item.points);
-  for (const issue of wastedEnablers(usable, doubles)) {
+  for (const issue of wastedEnablers(usable)) {
     add('conditions', false, t(lang, 'coach.problem.unused', { via: viaName(issue.via, lang), member: issue.member }),
       fixesFor(candidates, s => Number(usesCondition(s.set, issue.condition))),
       `conditions:unused:${issue.member}:${issue.via}`);
   }
-  for (const issue of unmetBeneficiaries(usable, doubles)) {
+  for (const issue of unmetBeneficiaries(usable)) {
     add('conditions', false, t(lang, 'coach.problem.unmet', { member: issue.member, via: viaName(issue.via, lang), condition: conditionLabel(issue.condition, lang) }),
       fixesFor(candidates, s => Number(enables(s.set).some(e => suppliesMissing(e.condition, issue.condition)))),
       `conditions:unmet:${issue.member}:${issue.via}`);

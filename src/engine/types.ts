@@ -117,8 +117,19 @@ export function teamField(team: TeamSet[]): Field {
 }
 
 /**
+ * Le mosse col tipo di chi le usa: Ivy Cudgel e Raging Bull quello della forma (il secondo tipo di Ogerpon-Wellspring e
+ * di Tauros-Paldea-Blaze), Revelation Dance il primo, le mosse sonore con Liquid Voice Acqua.
+ */
+function ownMoveType(set: TeamSet, id: string, sound: boolean): TypeName | null {
+  const types = (battleSpecies(set)?.types ?? []) as readonly TypeName[];
+  if (id === 'ivycudgel' || id === 'ragingbull') return types.at(-1) ?? null;
+  if (id === 'revelationdance') return types[0] ?? null;
+  return sound && toID(battleAbility(set)) === 'liquidvoice' ? 'Water' : null;
+}
+
+/**
  * Mosse d'attacco col loro tipo in battaglia: Weather Ball e Terrain Pulse prendono il tipo del meteo o del campo
- * (quello che il Pokémon porta da sé vince su quello del team).
+ * (quello che il Pokémon porta da sé vince su quello del team); Ivy Cudgel e simili quello di chi le usa (ownMoveType).
  */
 export function attackingMoves(set: TeamSet, field: Field = ownField(set)): AttackMove[] {
   return attackingMovesOf(set, field);
@@ -135,7 +146,7 @@ const attackingMovesOf = memoBySet((set: TeamSet, field: Field): AttackMove[] =>
       const id = toID(move.name);
       const type = id === 'weatherball' && weather ? WEATHER_BALL[weather]
         : id === 'terrainpulse' && terrain ? TERRAIN_PULSE[terrain]
-        : move.type as TypeName;
+        : ownMoveType(set, id, !!move.flags.sound) ?? move.type as TypeName;
       return { name: move.name, type };
     });
 }, field => `${field.weather}|${field.terrain}`);

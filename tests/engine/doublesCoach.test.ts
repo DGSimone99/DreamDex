@@ -33,20 +33,14 @@ const conditions = (team: TeamSet[], data = doublesData, format = doubles) => pr
 const KEY = 'conditions:sabotage:Incineroar';
 
 describe('doppio: il meteo contro nel coach', () => {
-  it('la mossa non è nel set ma il Pokémon di solito la usa: il problema c\'è, col testo del malus', () => {
-    const found = conditions([pelipper, kingdra, dryIncineroar]).filter(p => p.key === KEY);
-    expect(found).toHaveLength(1);
-    const malus = rateTeam([pelipper, kingdra, dryIncineroar], doublesData, 'it')!.penalty.items.find(i => i.catalog === 'weatherSabotage')!;
-    expect(found[0].text).toBe(malus.text);
-    expect(found[0].text).toContain('di solito');
-    expect(found[0].size).toBe(malus.points);
+  it('la mossa non è nel set: niente problema, anche se il Pokémon di solito la usa (2026-12-24)', () => {
+    expect(conditions([pelipper, kingdra, dryIncineroar]).filter(p => p.text.includes('Incineroar'))).toEqual([]);
   });
 
   it('con la mossa nel set: un solo problema per il membro, senza la nota doppia delle mosse indebolite', () => {
     const all = conditions([pelipper, kingdra, incineroar]);
     const about = all.filter(p => p.text.includes('Incineroar'));
     expect(about.map(p => p.key)).toEqual([KEY]);
-    expect(about[0].text).not.toContain('di solito');
     expect(about[0].text).toBe(rateTeam([pelipper, kingdra, incineroar], doublesData, 'it')!.penalty.items.find(i => i.catalog === 'weatherSabotage')!.text);
   });
 
@@ -81,11 +75,11 @@ describe('doppio: il meteo contro nel coach', () => {
     expect(conditions(team).some(p => p.text.includes('Incineroar'))).toBe(true);
   });
 
-  it('cambiare solo la mossa non risolve se il Pokémon di solito la usa; sostituire lui o chi porta il meteo sì', () => {
+  it('si risolve cambiando la mossa, sostituendo lui o chi porta il meteo', () => {
     const team = [pelipper, kingdra, incineroar];
     const changes = problemChanges(doubles, doublesData, problems(team), 'it');
-    // Via Flare Blitz dal set: il malus resta (testo diverso, stesso problema)
-    expect(changes([pelipper, kingdra, dryIncineroar]).solves).not.toContain(KEY);
+    // Via Flare Blitz dal set (2026-12-24)
+    expect(changes([pelipper, kingdra, dryIncineroar]).solves).toContain(KEY);
     // Un altro al posto di Incineroar, o via la pioggia
     expect(changes([pelipper, kingdra, garchomp]).solves).toContain(KEY);
     expect(changes([garchomp, kingdra, incineroar]).solves).toContain(KEY);

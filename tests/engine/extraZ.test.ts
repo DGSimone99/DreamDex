@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coachTeam } from '../../src/engine/coach';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
+import { DOUBLES_RULES } from '../../src/engine/formatRules';
 import { bonusMalusCatalog, rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { shortCase } from '../../src/ui/bonusMalusShort';
@@ -20,8 +21,9 @@ describe('Cristallo Z in più', () => {
     expect(items([zapdos, garchomp, lele])).toMatchObject([{ points: 4 }]);
   });
 
-  it('solo in singolo, nel voto e nel catalogo', () => {
-    expect(items([zapdos, garchomp], { ...fixtureData, formatId: 'gen9doublesou' })).toEqual([]);
+  it('anche in doppio, nel voto e nel catalogo', () => {
+    expect(items([zapdos, garchomp], { ...fixtureData, formatId: 'natdexdoubles' })).toMatchObject([{ points: 2 }]);
+    expect(bonusMalusCatalog('it', DOUBLES_RULES).some(e => e.key === 'extraZ')).toBe(true);
     expect(bonusMalusCatalog('it').find(e => e.key === 'extraZ')?.points).toBe('−2 per ogni cristallo oltre il primo');
   });
 

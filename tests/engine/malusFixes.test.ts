@@ -41,9 +41,9 @@ describe('malus corretti', () => {
     expect(texts(team)).not.toMatch(/Meteo in conflitto/);
   });
 
-  it('meteo in conflitto con un compagno che dipende da uno dei due: −3', () => {
+  it('meteo in conflitto con un compagno che dipende da uno dei due: −2', () => {
     const team = [set('Ninetales', ['Flamethrower'], 'Drought'), set('Pelipper', ['U-turn'], 'Drizzle'), set('Kingdra', ['Hydro Pump'], 'Swift Swim')];
-    expect(penalties(team)).toContainEqual(expect.objectContaining({ text: 'Meteo in conflitto: Ninetales (Drought), Pelipper (Drizzle)', points: 3 }));
+    expect(penalties(team)).toContainEqual(expect.objectContaining({ text: 'Meteo in conflitto: Ninetales (Drought), Pelipper (Drizzle)', points: 2 }));
   });
 
   it('chi porta il meteo opposto non ha mosse indebolite dal meteo del compagno', () => {

@@ -95,7 +95,7 @@ describe('legami nel team', () => {
     expect(teamSynergies(team, noSlow)).toEqual(['Pelipper (Drizzle) → Tornadus-Therian (Hurricane)']);
   });
 
-  it('Weather Ball senza nessun meteo e Terrain Pulse senza nessun campo: contano in singolo, non in doppio (2026-12-24)', () => {
+  it('Weather Ball senza nessun meteo e Terrain Pulse senza nessun campo: contano, in singolo e in doppio (2026-12-24)', () => {
     const ball = set('Pelipper', 'Keen Eye', ['Weather Ball']);
     const pulse = set('Clawitzer', 'Mega Launcher', ['Terrain Pulse']);
     expect(unmetBeneficiaries([ball])).toEqual([{ member: 'Pelipper', condition: 'weather', via: 'Weather Ball' }]);
@@ -103,17 +103,15 @@ describe('legami nel team', () => {
     // Basta un meteo qualunque; un campo non serve a Weather Ball
     expect(unmetBeneficiaries([ball, ninetales])).toEqual([]);
     expect(unmetBeneficiaries([ball, set('Tapu Koko', 'Electric Surge')])).toHaveLength(1);
-    expect(unmetBeneficiaries([ball, pulse], true)).toEqual([]);
   });
 
   it('Weather Ball di chi aspetta già il sole: un malus solo', () => {
     expect(unmetBeneficiaries([set('Venusaur', 'Chlorophyll', ['Weather Ball'])])).toEqual([{ member: 'Venusaur', condition: 'sun', via: 'Chlorophyll' }]);
   });
 
-  it('una Mega con Sand Force non ha bisogno della sabbia in singolo, Mega Swampert della pioggia sì (2026-12-24)', () => {
+  it('una Mega con Sand Force non ha bisogno della sabbia, Mega Swampert della pioggia sì (2026-12-24)', () => {
     const garchomp = set('Garchomp', 'Rough Skin', ['Earthquake'], 'Garchompite');
     expect(unmetBeneficiaries([garchomp])).toEqual([]);
-    expect(unmetBeneficiaries([garchomp], true)).toEqual([{ member: 'Garchomp-Mega', condition: 'sand', via: 'Sand Force' }]);
     expect(unmetBeneficiaries([set('Excadrill', 'Sand Force', ['Earthquake'])])).toHaveLength(1);
     expect(unmetBeneficiaries([set('Swampert', 'Torrent', ['Waterfall'], 'Swampertite')])).toHaveLength(1);
   });

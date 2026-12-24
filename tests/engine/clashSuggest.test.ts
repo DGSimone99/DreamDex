@@ -31,6 +31,8 @@ describe('conflitti di meteo nei suggerimenti', () => {
   it('chi porta un meteo diverso è in conflitto con il setter del team', () => {
     expect(clashesWith(set('Pelipper', 'Drizzle', []), [ninetales])).toEqual(['Ninetales (Drought)']);
     expect(clashesWith(set('Torkoal', 'Drought', []), [ninetales])).toEqual([]);
+    // Solo da abilità (2026-12-24)
+    expect(clashesWith(set('Tornadus', 'Prankster', ['Rain Dance']), [ninetales])).toEqual([]);
   });
 
   it('meteo in conflitto: −5 e tag di avviso', () => {

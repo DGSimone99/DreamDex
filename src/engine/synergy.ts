@@ -1,7 +1,5 @@
 import { battleAbility, battleName, battleSpecies, dex, getMove, isDefined, toID } from './dex';
 import type { TeamSet } from './sets';
-import type { EngineData } from './data';
-import { statsEntry } from './stats';
 import type { SlowTest } from './trickRoom';
 import { t, type Lang } from '../i18n';
 import { anyGameName } from '../i18n/game';
@@ -254,14 +252,16 @@ function boostsItself(set: TeamSet, condition: Condition): boolean {
  * (needsCondition e gainsFromCondition), quindi i due non scattano mai insieme (2026-11-08: prima il
  * bonus contava anche Weather Ball e le abilità Paradox, e i due potevano scattare insieme sullo stesso meteo). Non contano
  * Weather Ball e Terrain Pulse (vanno con qualunque meteo o campo) né un Paradox con la Booster Energy (non gli serve).
+ * 2026-12-24 (utente): anche col sole e la pioggia conta chi attacca col tipo potenziato (Chi-Yu col Sunny Day di Tornadus):
+ * il malus diceva "nessuno ne approfitta" mentre il bonus lo contava.
  * 2026-11-13: nei campi conta anche chi attacca a terra col tipo che il campo potenzia (Psico nel Campo Psichico, ×1,3):
  * prima il Campo Psichico aveva solo Expanding Force e un team costruito sul campo non prendeva il bonus. Solo qui, non
  * in `benefits`: un attaccante Psico senza il campo non ne dipende (niente malus "condizione mancante").
  */
 export function usesCondition(set: TeamSet, condition: Condition): boolean {
   if (needsCondition(set, condition)) return true;
-  const boosted = condition.endsWith('terrain') ? BOOSTED_TYPE[condition] : undefined;
-  return !!boosted && grounded(set) && attackingMoves(set).some(m => m.type === boosted);
+  const boosted = BOOSTED_TYPE[condition];
+  return !!boosted && (!condition.endsWith('terrain') || grounded(set)) && attackingMoves(set).some(m => m.type === boosted);
 }
 
 /** Ha bisogno della condizione: un'abilità, una mossa o il Seme del campo (non Weather Ball e Terrain Pulse); per Trick Room vedi trickRoom.ts. */
@@ -300,15 +300,14 @@ export function unusedEnablers(team: TeamSet[]): TeamConditionIssue[] {
 }
 
 /**
- * Gli attivatori a vuoto da segnalare. In singolo (2026-12-24, utente) non quelli il cui meteo (o campo) è già in uno
- * Scontro di climi: il problema è uno solo e si paga una volta
- * (Pelipper con Barraskewda, e Sunny Day su un compagno).
+ * Gli attivatori a vuoto da segnalare, in singolo e in doppio (2026-12-24, utente): non le abilità il cui meteo è già in uno
+ * Scontro di climi, perché il problema è uno solo e si paga una volta (Pelipper con Barraskewda, e Torkoal).
  */
-export function wastedEnablers(team: TeamSet[], doubles: boolean): TeamConditionIssue[] {
+export function wastedEnablers(team: TeamSet[]): TeamConditionIssue[] {
   const unused = unusedEnablers(team);
-  if (doubles || !unused.length) return unused;
+  if (!unused.length) return unused;
   const clashes = new Set(conditionConflicts(team).map(c => c.kind));
-  return unused.filter(({ condition }) => !(isWeather(condition) && clashes.has('meteo')) && !(TERRAINS.includes(condition) && clashes.has('campi')));
+  return unused.filter(({ condition, via }) => !(isWeather(condition) && clashes.has('meteo') && dex.abilities.get(via).exists));
 }
 
 interface UnmetIssue {
@@ -323,18 +322,18 @@ export const suppliesMissing = (condition: Condition, missing: MissingCondition)
 
 /**
  * Membri che dipendono da una condizione che nessuno nel team porta.
- * 2026-12-24 (utente), solo in singolo:
+ * 2026-12-24 (utente), in singolo e in doppio:
  * - una Mega con Sand Force non dipende dalla sabbia (Garchomp, Steelix): l'abilità arriva con la Mega, non si sceglie, e
  *   alza solo il danno. In ladder Mega Garchomp senza sabbia vince quanto ci si aspetta. Mega Swampert (Swift Swim) resta;
  * - Weather Ball senza nessun meteo nel team, e Terrain Pulse senza nessun campo, sono mosse Normali da 50: contano, se il
  *   membro non ha già un'altra condizione mancante (Venusaur con Chlorophyll e Weather Ball: un malus solo).
  */
-export function unmetBeneficiaries(team: TeamSet[], doubles = false): UnmetIssue[] {
+export function unmetBeneficiaries(team: TeamSet[]): UnmetIssue[] {
   const available = new Set(team.flatMap(enables).map(e => e.condition));
   return team.flatMap(member => {
     const unmet = unmetNeeds(member, available)
-      .filter(b => doubles || !(toID(b.via) === 'sandforce' && battleSpecies(member)?.isMega));
-    const missing = unmet.length || doubles ? unmet : uselessGenericMoves(member, available);
+      .filter(b => !(toID(b.via) === 'sandforce' && battleSpecies(member)?.isMega));
+    const missing = unmet.length ? unmet : uselessGenericMoves(member, available);
     return missing.map(b => ({ member: battleName(member), ...b }));
   });
 }
@@ -413,6 +412,9 @@ export const WEATHERS: Condition[] = ['sun', 'rain', 'sand', 'snow'];
 export const isWeather = (c: Condition): boolean => WEATHERS.includes(c);
 const TERRAINS: Condition[] = ['electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain'];
 
+/** Il meteo o il campo parte da solo con l'abilità di chi lo porta: quello di una mossa si usa quando conviene. */
+const byAbility = (set: TeamSet, link: ConditionLink): boolean => toID(link.via) === toID(battleAbility(set));
+
 interface ConditionConflict {
   kind: 'meteo' | 'campi';
   /** Chi porta le condizioni in conflitto, es. "Ninetales (Drought)". */
@@ -423,6 +425,7 @@ interface ConditionConflict {
  * Meteo (o campi) diversi nello stesso team si sovrascrivono a vicenda. È un conflitto solo se qualcuno nel team
  * sfrutta una delle condizioni (Swift Swim, Hurricane, Solar Beam…): due meteo automatici che si annullano senza
  * nessuno che ne dipenda (Kyogre + Koraidon) sono una scelta normale, non un errore (2026-10-30).
+ * Contano solo quelli che partono da soli con un'abilità (2026-12-24, utente): un Rain Dance lo si usa quando conviene.
  */
 export function conditionConflicts(team: TeamSet[], lang: Lang = 'it'): ConditionConflict[] {
   const groups: [ConditionConflict['kind'], Condition[]][] = [['meteo', WEATHERS], ['campi', TERRAINS]];
@@ -430,7 +433,7 @@ export function conditionConflicts(team: TeamSet[], lang: Lang = 'it'): Conditio
   return groups.flatMap(([kind, group]) => {
     const setters = team.flatMap(member =>
       enables(member)
-        .filter(e => group.includes(e.condition) && !isIncidental(e))
+        .filter(e => group.includes(e.condition) && byAbility(member, e))
         .map(e => ({ condition: e.condition, primal: isPrimal(e), label: `${battleName(member)} (${viaName(e.via, lang)})` })));
     // Due meteo primordiali non si incontrano mai (ognuno sparisce quando esce chi lo porta)
     const clash = setters.some(a => setters.some(b => a.condition !== b.condition && !(a.primal && b.primal)));
@@ -449,8 +452,6 @@ interface WeakenedMove {
   type: TypeName;
   /** Vero se le mosse indebolite sono del tipo del membro (STAB). */
   stab: boolean;
-  /** Solo da `sabotagedMembers`: il set non ha la mossa, ma è fra le più usate di quel Pokémon. */
-  usual?: boolean;
 }
 
 /**
@@ -458,48 +459,33 @@ interface WeakenedMove {
  * Kyogre nel team) non conta: quando è in campo ha il suo.
  */
 export function weakenedMoves(team: TeamSet[]): WeakenedMove[] {
-  return weakenedBy(team, (member, type) => attackingMoves(member).some(m => m.type === type && toID(m.name) !== 'hydrosteam'));
+  return weakenedBy(team);
 }
-
-/** Quota d'uso da cui una mossa è "fra le più usate" di un Pokémon nel formato (scelta di taratura, 2026-11-21). */
-export const SABOTAGE_USAGE = 0.3;
 
 /**
- * Doppio: i membri sabotati dal meteo del team (malus del voto, rating.ts). Come `weakenedMoves`, più chi non ha la
- * mossa nel set ma ha, fra le mosse usate da almeno SABOTAGE_USAGE nelle statistiche del formato, un attacco del tipo
- * indebolito (non Hydro Steam): togliere la mossa dal set non deve togliere il malus. Un membro una volta sola.
- * Senza statistiche (o col meta spento) vale solo la mossa nel set.
+ * Doppio: i membri sabotati dal meteo del team (malus del voto, rating.ts). Come `weakenedMoves`, ma solo col meteo che
+ * parte da solo con un'abilità: quello di una mossa si usa quando conviene. Dal 2026-12-24 (utente) conta solo chi ha
+ * davvero la mossa nel set: prima bastava che fosse fra le più usate di quel Pokémon. Un membro una volta sola.
  */
-export function sabotagedMembers(team: TeamSet[], data: EngineData): WeakenedMove[] {
-  const stats = data.stats && !data.ignoreMeta ? data.stats : null;
-  const usual = (member: TeamSet, type: TypeName): boolean => {
-    const entry = statsEntry(stats, battleName(member)) ?? statsEntry(stats, member.species);
-    return Object.entries(entry?.moves ?? {}).some(([name, share]) => {
-      const move = getMove(name);
-      return share >= SABOTAGE_USAGE && !!move && move.category !== 'Status' && move.type === type && move.id !== 'hydrosteam';
-    });
-  };
-  const own = (member: TeamSet, type: TypeName) => attackingMoves(member).some(m => m.type === type && toID(m.name) !== 'hydrosteam');
+export function sabotagedMembers(team: TeamSet[]): WeakenedMove[] {
   const seen = new Set<string>();
-  const byName = new Map(team.map(member => [battleName(member), member]));
-  return weakenedBy(team, (member, type) => own(member, type) || usual(member, type))
-    .filter(w => (seen.has(w.member) ? false : (seen.add(w.member), true)))
-    .map(w => { const member = byName.get(w.member); return member && !own(member, w.type) ? { ...w, usual: true } : w; });
+  return weakenedBy(team, byAbility)
+    .filter(w => !seen.has(w.member) && !!seen.add(w.member));
 }
 
-/** I membri che il meteo del team indebolisce, secondo `hit` (il membro ha un attacco del tipo dimezzato). */
-function weakenedBy(team: TeamSet[], hit: (member: TeamSet, type: TypeName) => boolean): WeakenedMove[] {
+/** I membri con un attacco del tipo dimezzato dal meteo del team (non Hydro Steam); `counts`: quali meteo guardare. */
+function weakenedBy(team: TeamSet[], counts: (setter: TeamSet, link: ConditionLink) => boolean = () => true): WeakenedMove[] {
   const seen = new Set<Condition>();
   const result: WeakenedMove[] = [];
   for (const setter of team) {
     for (const e of enables(setter)) {
       const type = WEAKENED_TYPE[e.condition];
-      if (!type || seen.has(e.condition)) continue;
+      if (!type || seen.has(e.condition) || !counts(setter, e)) continue;
       seen.add(e.condition);
       for (const member of team) {
         if (isPrimal(e) && member !== setter) continue;
         if (enables(member).some(own => WEATHERS.includes(own.condition) && own.condition !== e.condition)) continue;
-        if (!hit(member, type)) continue;
+        if (!attackingMoves(member).some(m => m.type === type && toID(m.name) !== 'hydrosteam')) continue;
         const stab = ((battleSpecies(member)?.types ?? []) as readonly string[]).includes(type);
         result.push({ condition: e.condition, setter: battleName(setter), member: battleName(member), type, stab });
       }
@@ -552,16 +538,16 @@ export function opposesWeather(set: TeamSet, weather: Condition): boolean {
     || benefits(set).some(b => WEATHERS.includes(b.condition) && b.condition !== weather && toID(b.via) === ability && !PARADOX.has(ability));
 }
 
-/** Setter del team il cui meteo (o campo) è diverso da quello che porterebbe il candidato. */
+/** Setter del team il cui meteo (o campo) è diverso da quello che porterebbe il candidato; solo da abilità, come nello Scontro di climi. */
 export function clashesWith(candidate: TeamSet, team: TeamSet[], lang: Lang = 'it'): string[] {
   const groups = [WEATHERS, TERRAINS];
   const result: string[] = [];
-  for (const own of enables(candidate)) {
+  for (const own of enables(candidate).filter(e => byAbility(candidate, e))) {
     const group = groups.find(g => g.includes(own.condition));
     if (!group) continue;
     for (const member of team) {
       for (const other of enables(member)) {
-        if (group.includes(other.condition) && other.condition !== own.condition) {
+        if (group.includes(other.condition) && other.condition !== own.condition && byAbility(member, other)) {
           result.push(`${battleName(member)} (${viaName(other.via, lang)})`);
         }
       }

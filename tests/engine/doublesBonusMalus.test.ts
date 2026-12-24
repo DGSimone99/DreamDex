@@ -4,7 +4,6 @@ import { DOUBLES_RULES, NATDEX_OU_RULES } from '../../src/engine/formatRules';
 import { bonusMalusCatalog, rateTeam, SABOTAGE_POINTS, weakenedMoveNotes } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
-import { SABOTAGE_USAGE, sabotagedMembers } from '../../src/engine/synergy';
 import { fixtureData, fixtureStats } from '../fixtures/data';
 
 const mk = (species: string, ability: string, moves: string[], item = ''): TeamSet =>
@@ -17,7 +16,6 @@ const withStats = (extra: Record<string, SpeciesStats>, formatId: 'natdexdoubles
 
 const doublesData: EngineData = { ...fixtureData, formatId: 'natdexdoubles' };
 const ouData: EngineData = { ...fixtureData, formatId: 'ou' };
-const noStats: EngineData = { stats: null, sets: {}, formatId: 'natdexdoubles' };
 
 const torkoal = mk('Torkoal', 'Drought', ['Eruption', 'Earth Power', 'Protect']);
 const venusaur = mk('Venusaur', 'Chlorophyll', ['Sludge Bomb', 'Energy Ball', 'Protect']);
@@ -46,31 +44,18 @@ describe('doppio: il sabotaggio del meteo', () => {
     expect(r.overall).toBe(Math.min(100, Math.max(0, r.base - r.penalty.total + r.bonus.total)));
   });
 
-  it("vale anche senza la mossa nel set, se è fra le più usate di quel Pokémon", () => {
-    const data = withStats({ Basculegion: entry({ wavecrash: 0.8, lastrespects: 0.9 }) });
-    expect(sabotage([torkoal, dryBasculegion, garchomp], data).map(i => i.parts?.member)).toEqual(['Basculegion']);
-    // Il testo non dice che il set ha mosse Acqua (non le ha): dice che di solito le usa
-    expect(sabotage([torkoal, dryBasculegion, garchomp], data)[0].text).toBe('Basculegion di solito usa mosse Water, che il sole di Torkoal dimezza');
-    expect(rateTeam([torkoal, dryBasculegion, garchomp], { ...data }, 'en')!.penalty.items.find(i => i.catalog === 'weatherSabotage')!.text)
-      .toBe("Basculegion usually runs Water moves, which Torkoal's sun halves");
-    // Con la mossa nel set resta il testo di sempre, anche se è pure fra le più usate
-    expect(sabotage([torkoal, basculegion, garchomp], data)[0].text).toBe('Il sole di Torkoal dimezza le mosse Water di Basculegion');
-    expect(sabotagedMembers([torkoal, dryBasculegion, garchomp], data).map(w => w.member)).toEqual(['Basculegion']);
-    // Le statistiche coi nomi per esteso (data.pkmn.cc) valgono uguale
-    const named = withStats({ Basculegion: entry({ 'Wave Crash': 0.8 }) });
-    expect(sabotage([torkoal, dryBasculegion, garchomp], named)).toHaveLength(1);
+  it('senza la mossa nel set non vale, anche se quel Pokémon di solito la usa, né in doppio né in singolo (2026-12-24)', () => {
+    const often = { Basculegion: entry({ wavecrash: 0.9 }) };
+    expect(sabotage([torkoal, dryBasculegion, garchomp], withStats(often))).toEqual([]);
+    expect(sabotage([torkoal, dryBasculegion, garchomp], withStats(often, 'ou'))).toEqual([]);
+    expect(weakenedMoveNotes([torkoal, dryBasculegion, garchomp])).toEqual([]);
   });
 
-  it('sotto la soglia non vale; una mossa di stato Acqua non conta', () => {
-    expect(SABOTAGE_USAGE).toBe(0.3);
-    expect(sabotage([torkoal, dryBasculegion, garchomp], withStats({ Basculegion: entry({ wavecrash: 0.29 }) }))).toEqual([]);
-    expect(sabotage([torkoal, dryBasculegion, garchomp], withStats({ Basculegion: entry({ wavecrash: 0.3 }) }))).toHaveLength(1);
-    expect(sabotage([torkoal, dryBasculegion, garchomp], withStats({ Basculegion: entry({ raindance: 0.9, lifedew: 0.9 }) }))).toEqual([]);
-  });
-
-  it('un membro una volta sola, anche con la mossa nel set e fra le più usate', () => {
-    const data = withStats({ Basculegion: entry({ wavecrash: 0.8, aquajet: 0.6 }) });
-    expect(sabotage([torkoal, basculegion, garchomp], data)).toHaveLength(1);
+  it('il meteo messo con una mossa non vale, quello di un\'abilità sì, qualunque sia l\'ordine (2026-12-24)', () => {
+    const sunny = mk('Tornadus', 'Prankster', ['Bleakwind Storm', 'Sunny Day', 'Tailwind']);
+    expect(sabotage([sunny, basculegion, garchomp])).toEqual([]);
+    for (const team of [[sunny, torkoal, basculegion], [torkoal, sunny, basculegion]])
+      expect(sabotage(team).map(i => i.text)).toEqual(['Il sole di Torkoal dimezza le mosse Water di Basculegion']);
   });
 
   it('chi porta un altro meteo non è sabotato; Hydro Steam non conta', () => {
@@ -78,19 +63,10 @@ describe('doppio: il sabotaggio del meteo', () => {
     expect(sabotage([torkoal, pelipper, garchomp]).map(i => i.parts?.member)).toEqual([]);
     const wake = mk('Walking Wake', 'Protosynthesis', ['Hydro Steam', 'Draco Meteor', 'Protect']);
     expect(sabotage([torkoal, wake, garchomp])).toEqual([]);
-    expect(sabotage([torkoal, wake, garchomp], withStats({ 'Walking Wake': entry({ hydrosteam: 0.95 }) }))).toEqual([]);
     // La pioggia dimezza il Fuoco
     const rain = mk('Politoed', 'Drizzle', ['Scald', 'Ice Beam', 'Protect']);
     const incineroar = mk('Incineroar', 'Intimidate', ['Fake Out', 'Flare Blitz', 'Knock Off']);
     expect(sabotage([rain, incineroar, garchomp]).map(i => i.parts?.member)).toEqual(['Incineroar']);
-  });
-
-  it('senza statistiche vale solo la mossa nel set, senza errori', () => {
-    expect(sabotage([torkoal, dryBasculegion, garchomp], noStats)).toEqual([]);
-    expect(sabotage([torkoal, basculegion, garchomp], noStats)).toHaveLength(1);
-    // Col meta spento le statistiche non contano
-    const off = { ...withStats({ Basculegion: entry({ wavecrash: 0.8 }) }), ignoreMeta: true };
-    expect(sabotage([torkoal, dryBasculegion, garchomp], off)).toEqual([]);
   });
 
   it("in singolo il sabotaggio non è un malus (resta l'avviso del coach, anche in doppio)", () => {

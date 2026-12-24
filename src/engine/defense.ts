@@ -13,7 +13,7 @@ import { softScore } from './scale';
 import type { TeamSet } from './sets';
 import { healOf, passiveTick, regenOf, wishOf } from './sustain';
 import { SCREEN_CUT, screenPlans, screenTurns, turnFields, type FieldPlan, type ScreenPlan } from './teamField';
-import { TYPES } from './types';
+import { TYPES, type TypeName } from './types';
 
 /** Mosse di potenziamento difensivo e gli aumenti che i dati non descrivono (Stockpile, Curse). */
 const DEFENSIVE_SETUP = new Set(['irondefense', 'acidarmor', 'barrier', 'cottonguard', 'cosmicpower', 'stockpile', 'defendorder', 'bulkup', 'coil', 'curse',
@@ -242,3 +242,7 @@ export function teamDefense(team: TeamSet[], data: EngineData): TeamDefense {
     typed: known.map(m => cellsOf(m.species, m.hits)),
   };
 }
+
+/** Chi resta in piedi dopo due colpi del tipo, sul lato peggiore. */
+export const standingOn = (defense: TeamDefense, type: TypeName): string[] =>
+  defense.typed.filter(m => stands(m.cells[TYPES.indexOf(type)].band)).map(m => m.species);
