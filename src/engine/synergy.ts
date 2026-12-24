@@ -248,7 +248,8 @@ function boostsItself(set: TeamSet, condition: Condition): boolean {
 }
 
 /**
- * Chi sfrutta davvero una condizione: lo stesso criterio per il malus "non usata" e il bonus "usata" (2026-11-08: prima il
+ * Chi sfrutta davvero una condizione, per il malus "non usata". Il bonus "usata" dal 2026-12-24 è più stretto
+ * (needsCondition e gainsFromCondition), quindi i due non scattano mai insieme (2026-11-08: prima il
  * bonus contava anche Weather Ball e le abilità Paradox, e i due potevano scattare insieme sullo stesso meteo). Non contano
  * Weather Ball e Terrain Pulse (vanno con qualunque meteo o campo) né un Paradox con la Booster Energy (non gli serve).
  * 2026-11-13: nei campi conta anche chi attacca a terra col tipo che il campo potenzia (Psico nel Campo Psichico, ×1,3):
@@ -256,11 +257,24 @@ function boostsItself(set: TeamSet, condition: Condition): boolean {
  * in `benefits`: un attaccante Psico senza il campo non ne dipende (niente malus "condizione mancante").
  */
 export function usesCondition(set: TeamSet, condition: Condition): boolean {
-  // Con la Booster l'abilità Paradox non conta, le mosse sì (Walking Wake con Hydro Steam sfrutta il sole)
-  const booster = toID(set.item) === 'boosterenergy' && PARADOX.has(toID(battleAbility(set)));
-  if (benefits(booster ? { ...set, ability: '' } : set).some(b => b.condition === condition && !GENERIC_MOVES.has(toID(b.via)))) return true;
+  if (needsCondition(set, condition)) return true;
   const boosted = condition.endsWith('terrain') ? BOOSTED_TYPE[condition] : undefined;
   return !!boosted && grounded(set) && attackingMoves(set).some(m => m.type === boosted);
+}
+
+/** Ha bisogno della condizione: un'abilità, una mossa, il Seme del campo o la Velocità bassa in Trick Room (non Weather Ball e Terrain Pulse). */
+export function needsCondition(set: TeamSet, condition: Condition): boolean {
+  // Con la Booster l'abilità Paradox non conta, le mosse sì (Walking Wake con Hydro Steam sfrutta il sole)
+  const booster = toID(set.item) === 'boosterenergy' && PARADOX.has(toID(battleAbility(set)));
+  return benefits(booster ? { ...set, ability: '' } : set).some(b => b.condition === condition && !GENERIC_MOVES.has(toID(b.via)));
+}
+
+/** Ci guadagna: ne ha bisogno, o attacca con una mossa del suo tipo che la condizione potenzia (a terra, nei campi). */
+export function gainsFromCondition(set: TeamSet, condition: Condition): boolean {
+  if (needsCondition(set, condition)) return true;
+  const boosted = BOOSTED_TYPE[condition];
+  if (!boosted || !((battleSpecies(set)?.types ?? []) as readonly string[]).includes(boosted)) return false;
+  return (!condition.endsWith('terrain') || grounded(set)) && attackingMoves(set).some(m => m.type === boosted);
 }
 
 /** A terra per i campi: niente tipo Volante, Levitate o Air Balloon. */

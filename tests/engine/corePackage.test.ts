@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defensiveCore, offensiveCore, heldByOf, DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, type HeldBy } from '../../src/engine/cores';
-import { pivotChain } from '../../src/engine/pivotBonus';
+import { pivotChain, usedPivotChain } from '../../src/engine/pivotBonus';
 import {
   CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, PIVOT_CHAIN_POINTS,
   bonusMalusCatalog, defensiveCoreBonus, offensiveCoreBonus, pivotChainBonus, rateTeam,
@@ -45,6 +45,12 @@ describe('core difensivo: un trio che regge 12 tipi, con metà delle debolezze p
     // Con Zapdos che regge Ground e Fighting: 5 su 7, e a Zapdos non para niente nessuno
     const half = { ...noRing, Zapdos: ['Bug', 'Dark', 'Ground', 'Fighting'] as TypeName[] };
     expect(defensiveCore(trio, held(half))).toMatchObject({ kind: 'trio' });
+  });
+
+  it('ognuno dei tre deve parare qualcosa a un compagno (2026-12-24)', () => {
+    // Ferrothorn regge tipi che non servono ai compagni: 6 debolezze su 7 parate dagli altri due, ma lui non para niente
+    const idle = { ...full, Ferrothorn: ['Grass', 'Electric', 'Psychic'] as TypeName[] };
+    expect(defensiveCore(trio, held(idle))?.kind).not.toBe('trio');
   });
 
   it('undici tipi retti insieme non bastano per il trio', () => {
@@ -121,7 +127,7 @@ describe('core difensivo: senza trio, una coppia', () => {
 const offenseOf = (rows: [string, TypeName[]][]): TeamOffense =>
   ({ members: rows.map(([species, breaks]) => ({ species, hits: TYPES.map(label => ({ label, ko: { base: breaks.includes(label) ? 'two' : null } })) })) }) as unknown as TeamOffense;
 
-describe('core offensivo: due membri, ognuno gestisce metà dei tipi che fermano l\'altro', () => {
+describe('core offensivo: due membri, ognuno gestisce almeno il 40% dei tipi che fermano l\'altro', () => {
   // Garchomp è debole a Ice, Dragon, Fairy; Scizor a Fire
   const garchomp = mk('Garchomp');
   const scizor = mk('Scizor');
@@ -129,41 +135,54 @@ describe('core offensivo: due membri, ognuno gestisce metà dei tipi che fermano
 
   it('gestire un tipo = mandarlo KO in due colpi senza essergli debole', () => {
     // Garchomp sfonda tutto: lo fermano solo Ice, Dragon, Fairy (gli è debole). Scizor sfonda tutto: lo ferma solo Fire.
-    const core = offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', all]]));
+    const core = offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', all]]), [true, true]);
     // Scizor gestisce Ice, Dragon, Fairy (3 su 3); Garchomp gestisce Fire (1 su 1)
     expect(core).toMatchObject({ cover: 1 });
     expect([...core!.members].sort()).toEqual(['Garchomp', 'Scizor']);
   });
 
-  it('sotto la metà da una delle due parti non è un core', () => {
+  it('sotto il 40% da una delle due parti non è un core', () => {
     // Scizor non sfonda Ice e Dragon: dei tre tipi che fermano Garchomp ne gestisce uno solo
     const scizorBreaks = all.filter(t => t !== 'Ice' && t !== 'Dragon');
-    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', scizorBreaks]]))).toBeNull();
+    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', scizorBreaks]]), [true, true])).toBeNull();
   });
 
-  it('la metà esatta basta', () => {
+  it('il 40% esatto basta (2026-12-24)', () => {
+    // Fermano Scizor: Fire, Ice, Dragon, Fairy, Water → Garchomp (debole a Ice, Dragon, Fairy) gestisce Fire e Water, 2 su 5
+    const sciz = all.filter(t => !['Ice', 'Dragon', 'Water', 'Fairy'].includes(t));
+    // Garchomp fermato anche da Steel e Rock, che Scizor gestisce: 2 su 5 anche da questa parte
+    const chomp = all.filter(t => t !== 'Steel' && t !== 'Rock');
+    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', chomp], ['Scizor', sciz]]), [true, true])).toMatchObject({ cover: 0.4 });
+  });
+
+  it('due membri senza ruolo d\'attacco non sono un core offensivo (2026-12-24)', () => {
+    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', all]]), [false, false])).toBeNull();
+    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', all]]), [true, false])).not.toBeNull();
+  });
+
+  it('la metà basta', () => {
     // Fermano Scizor: Fire e Ice (non lo sfonda) → Garchomp gestisce solo Fire, 1 su 2
     const sciz = all.filter(t => t !== 'Ice');
-    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', sciz]]))).toMatchObject({ cover: 0.5 });
+    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', sciz]]), [true, true])).toMatchObject({ cover: 0.5 });
   });
 
-  it('vale per tutti, anche per chi non ha il ruolo d\'attacco', () => {
+  it('basta un attaccante: l\'altro può essere un muro che colpisce forte', () => {
     // Toxapex (un muro) che manda KO in due colpi i tipi che servono conta come gli altri
     const toxapex = mk('Toxapex', ['Scald', 'Recover', 'Haze', 'Toxic'], 'Regenerator');
-    const core = offensiveCore([garchomp, toxapex], offenseOf([['Garchomp', all], ['Toxapex', all]]));
+    const core = offensiveCore([garchomp, toxapex], offenseOf([['Garchomp', all], ['Toxapex', all]]), [true, false]);
     expect(core).not.toBeNull();
   });
 
   it('fra più coppie sceglie quella che si copre di più', () => {
     const valiant = mk('Iron Valiant');
     const sciz = all.filter(t => t !== 'Ice');
-    const core = offensiveCore([garchomp, scizor, valiant], offenseOf([['Garchomp', all], ['Scizor', sciz], ['Iron Valiant', all]]));
+    const core = offensiveCore([garchomp, scizor, valiant], offenseOf([['Garchomp', all], ['Scizor', sciz], ['Iron Valiant', all]]), [true, true, true]);
     expect(core!.cover).toBe(1);
   });
 
   it("per ogni verso i tipi che fermano il compagno e quelli che l'altro attacca", () => {
     const sciz = all.filter(t => t !== 'Ice');
-    const core = offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', sciz]]))!;
+    const core = offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all], ['Scizor', sciz]]), [true, true])!;
     expect(core.ways.map(w => [w.from, w.to])).toEqual([['Garchomp', 'Scizor'], ['Scizor', 'Garchomp']]);
     // Fermano Scizor: Fire (gli è debole) e Ice (non lo sfonda); Garchomp attacca solo Fire
     expect([...core.ways[0].stops].sort()).toEqual(['Fire', 'Ice']);
@@ -174,7 +193,7 @@ describe('core offensivo: due membri, ognuno gestisce metà dei tipi che fermano
   });
 
   it('se le liste dei membri non combaciano niente core', () => {
-    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all]]))).toBeNull();
+    expect(offensiveCore([garchomp, scizor], offenseOf([['Garchomp', all]]), [true, true])).toBeNull();
   });
 });
 
@@ -204,6 +223,24 @@ describe('pivot a catena: due membri con una mossa pivot che si parano a vicenda
   it('chi para deve reggere davvero il tipo', () => {
     const corv = mk('Corviknight', ['U-turn', 'Roost'], 'Pressure');
     expect(pivotChain([corv, rotom], held({ Corviknight: [], 'Rotom-Wash': ['Fire'] }))).toBeNull();
+  });
+});
+
+describe('pivot a catena in singolo: due pivot sfruttati, almeno uno para l\'altro (2026-12-24)', () => {
+  // Slowking-Galar (Veleno/Psico) resiste a Fighting e Poison; Tornadus-Therian è immune a Ground, che fa male a Slowking-Galar
+  const slowking = mk('Slowking-Galar', ['Chilly Reception'], 'Regenerator');
+  const tornadus = mk('Tornadus-Therian', ['U-turn'], 'Regenerator');
+  const link = (pivot: string) => ({ kind: 'slow' as const, pivot, move: 'U-turn', partners: [] });
+  const by = held({ 'Tornadus-Therian': ['Ground'], 'Slowking-Galar': [] });
+
+  it('basta che uno dei due pari un colpo all\'altro', () => {
+    expect(pivotChain([slowking, tornadus], by)).toBeNull();
+    expect(usedPivotChain([slowking, tornadus], [link('Slowking-Galar'), link('Tornadus-Therian')], by)!.members.sort()).toEqual(['Slowking-Galar', 'Tornadus-Therian']);
+  });
+
+  it('niente se uno dei due non è sfruttato, o se nessuno para niente', () => {
+    expect(usedPivotChain([slowking, tornadus], [link('Slowking-Galar')], by)).toBeNull();
+    expect(usedPivotChain([slowking, tornadus], [link('Slowking-Galar'), link('Tornadus-Therian')], held({}))).toBeNull();
   });
 });
 
@@ -297,7 +334,7 @@ Bold Nature
     expect(count('coreOffense')).toBeLessThanOrEqual(1);
     expect(count('pivotChain')).toBeLessThanOrEqual(1);
     expect(count('coreDefense')).toBe(defensiveCore(team, heldByOf(r.defense.coverageTypes.rows)) ? 1 : 0);
-    expect(count('coreOffense')).toBe(offensiveCore(team, teamOffense(team, { ...fixtureData, formatId: 'ou' })) ? 1 : 0);
+    expect(count('coreOffense')).toBe(offensiveCore(team, teamOffense(team, { ...fixtureData, formatId: 'ou' }), r.needs.primary.map(f => f === 'attack')) ? 1 : 0);
     const weighted = r.areas.reduce((acc, a) => acc + (r.weights[a.key] ?? 0) * (a.value ?? 0), 0);
     // Le aree mostrate sono arrotondate: un punto di margine
     expect(Math.abs(r.base - weighted)).toBeLessThanOrEqual(1);
@@ -309,7 +346,7 @@ Bold Nature
     const r = rateTeam(team, data)!;
     const def = defensiveCore(team, heldByOf(r.defense.coverageTypes.rows));
     expect(r.coreDefense?.members ?? null).toEqual(def?.members ?? null);
-    expect(r.coreOffense?.members ?? null).toEqual(offensiveCore(team, teamOffense(team, data))?.members ?? null);
+    expect(r.coreOffense?.members ?? null).toEqual(offensiveCore(team, teamOffense(team, data), r.needs.primary.map(f => f === 'attack'))?.members ?? null);
     const doubles = { ...fixtureData, formatId: 'natdexdoubles' as const };
     const d = rateTeam(team, doubles)!;
     expect(d.coreDefense).toBeNull();

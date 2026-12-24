@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react';
 import { type Lang, signed } from '../i18n';
 import { typeName } from '../i18n/game';
-import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, type DefensiveCore, type OffensiveCore } from '../engine/cores';
+import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, OFF_CORE_COVER, type DefensiveCore, type OffensiveCore } from '../engine/cores';
 import { TYPES } from '../engine/types';
 import type { FormatRules } from '../engine/formatRules';
 import { bonusMalusCatalog, CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, type CatalogEntry, type CatalogKey, type Redundancy, type TeamRating } from '../engine/rating';
@@ -271,7 +271,7 @@ function SlotBody({ slot, open, lang, t }: { slot: Slot; open: boolean; lang: La
       ? t('catalogue.cores.noDefHow', { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD })
       : slot.kind === 'synergy' ? t('catalogue.cores.noSynHow', { n: SYNERGY_MIN_ATTACKED })
       : slot.kind === 'control' ? t('catalogue.cores.noCtlHow')
-      : t('catalogue.cores.noOffHow')}</p>;
+      : t('catalogue.cores.noOffHow', { offCover: Math.round(100 * OFF_CORE_COVER) })}</p>;
   } else if (slot.kind === 'synergy') {
     const core = slot.core as SynergyCore;
     body = (

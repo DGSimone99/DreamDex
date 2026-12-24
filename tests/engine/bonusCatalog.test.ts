@@ -32,8 +32,8 @@ describe('catalogo bonus e malus', () => {
     expect(keys(teams.inutilizzato)).toContain('unusedEnabler');
     expect(keys([withMoves('Great Tusk', []), withMoves('Landorus-Therian', []), withMoves('Hippowdon', [])])).toContain('sharedWeak');
     expect(keys([{ ...withMoves('Leafeon', ['Leaf Blade']), ability: 'Chlorophyll' }, withMoves('Garchomp', ['Earthquake'])])).toContain('unmetCondition');
-    // "Scudo del clima" non c'è più (2026-11-28): il team col solo meteo che protegge non ha bonus
-    expect(rateTeam(teams.bonus, fixtureData)!.bonus.items.map(i => i.catalog)).toEqual([]);
+    // Ninetales porta il sole e attacca col Fuoco, Great Tusk ne ha bisogno (Protosynthesis): sfruttato (2026-12-24)
+    expect(rateTeam(teams.bonus, fixtureData)!.bonus.items.map(i => i.catalog)).toEqual(['conditionUsed']);
   });
 
   it('catalogo IT: 18 voci, 12 malus prima, niente Tera né "Vicino a un altro tipo"', () => {

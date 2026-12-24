@@ -13,16 +13,16 @@ import { isPassive } from './roles';
 import { isOneType, metaIsSeparate, rulesOf, type FormatRules } from './formatRules';
 import { teamNeeds, type TeamNeeds } from './needs';
 import { FAMILIES, hasDoublesRole, type SubRoleValues } from './subRoles';
-import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, pivotChain, pivotLinks, type PivotChain, type PivotParts } from './pivotBonus';
+import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, PIVOT_SLOW_BELOW, pivotChain, pivotLinks, usedPivotChain, type PivotChain, type PivotParts } from './pivotBonus';
 import { ESSENTIAL_POINTS, IMPORTANT_POINTS, teamRolesArea, type TeamRoles } from './rolesArea';
 import { teamSpeedArea, type MemberSpeed, type TeamSpeed } from './speedArea';
 import type { TeamSet } from './sets';
 import { lockedStatusMoves, withUsableMoves } from './lockedMoves';
 import { t, type Lang } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
-import { conditionConflicts, conditionLabel, enables, teamEnabler, usesCondition, viaName, unmetBeneficiaries, unusedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
+import { conditionConflicts, conditionLabel, enables, gainsFromCondition, needsCondition, teamEnabler, viaName, unmetBeneficiaries, unusedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
 import { CONTROL_CORE_POINTS, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MAX_SHARED, SYNERGY_MIN_ATTACKED, type ControlCore, type SynergyCore } from './doublesCores';
-import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, offensiveCore, type DefensiveCore, type OffensiveCore } from './cores';
+import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, OFF_CORE_COVER, offensiveCore, type DefensiveCore, type OffensiveCore } from './cores';
 import { weaknessTable } from './types';
 
 export { PIVOT_CHAIN_POINTS };
@@ -448,7 +448,7 @@ export const CORE_TRIO_POINTS = 3;
  * I core del singolo (2026-11-30, utente): un core difensivo e uno offensivo sono la base di un team, uno per tipo e non
  * di più (il secondo trio difensivo premiava come capitavano divisi i tre membri rimasti). Lo stesso Pokémon può stare
  * in tutti e due. Difensivo: trio +3, altrimenti coppia +2 (cores.ts). Offensivo: una coppia, +2.
- * Fra i team da torneo di National Dex OU: trio 94%, solo coppia 1%, core offensivo 9 su 10, nessuno dei due mai.
+ * Fra i team da torneo di National Dex OU (2026-12-24): difensivo 98%, offensivo 95%, nessuno dei due mai.
  */
 export const CORE_PAIR_POINTS = 2;
 export const OFFENSIVE_CORE_POINTS = 2;
@@ -480,62 +480,73 @@ function controlCoreBonus(core: ControlCore | null, lang: Lang = 'it'): Redundan
   return [{ text: t(lang, key, parts), points: CONTROL_CORE_POINTS, catalog: 'coreControl', parts }];
 }
 
-/** +1 se due membri con una mossa pivot si parano a vicenda (pivotBonus.ts), in più a "Pivot sfruttato". */
-export function pivotChainBonus(chain: PivotChain | null, lang: Lang = 'it'): Redundancy[] {
+/** +1 se due pivot lavorano insieme (pivotBonus.ts), in più a "Pivot sfruttato": in singolo tutti e due sfruttati, in doppio si parano a vicenda. */
+export function pivotChainBonus(chain: PivotChain | null, lang: Lang = 'it', doubles = false): Redundancy[] {
   if (!chain) return [];
   const parts = { list: chain.members.join(', ') };
-  return [{ text: t(lang, 'rating.bonus.pivotChain', parts), points: PIVOT_CHAIN_POINTS, catalog: 'pivotChain', parts }];
+  return [{ text: t(lang, doubles ? 'rating.bonus.pivotChainDoubles' : 'rating.bonus.pivotChain', parts), points: PIVOT_CHAIN_POINTS, catalog: 'pivotChain', parts }];
 }
 
 /**
- * +1 (una volta sola, anche con più pivot) se una mossa pivot è sfruttata dal team (pivotBonus.ts): un pivot lento e
- * difensivo che fa entrare un attaccante fragile, o un pivot non lento con chi para ogni sua debolezza.
+ * +1 (una volta sola, anche con più pivot) se una mossa pivot è sfruttata dal team (pivotBonus.ts): un pivot lento che
+ * regge il colpo e fa entrare un attaccante forte, o un pivot non lento con chi para ogni sua debolezza.
  */
-export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it'): Redundancy[] {
-  const link = pivotLinks(team, parts)[0];
+export function pivotBonus(team: TeamSet[], parts: PivotParts, lang: Lang = 'it', doubles = false): Redundancy[] {
+  const link = pivotLinks(team, parts, doubles)[0];
   if (!link) return [];
   const values = { pivot: link.pivot, move: link.move, list: link.partners.join(', ') };
   const text = link.kind === 'slow' ? 'rating.bonus.pivotSlow' : link.partners.length === 1 ? 'rating.bonus.pivotCoverOne' : 'rating.bonus.pivotCover';
   return [{ text: t(lang, text, values), points: PIVOT_POINTS, catalog: 'pivotLink', key: 'pivotLink', parts: { ...values, kind: link.kind, count: String(link.partners.length) } }];
 }
 
-/** Quota dei rivali che il membro più veloce deve superare, coi suoi potenziamenti, perché valga il bonus. */
-const FAST_MEMBER_MIN = 0.9;
+/** Quota dei rivali che il membro più veloce deve superare perché valga il bonus. */
+/** 2026-12-24 (utente): 85% in singolo; col 90 restavano fuori per poco Tapu Koko, Weavile, Tornadus e Cinderace. In doppio resta 90. */
+export const FAST_MEMBER_MIN = 0.85;
+export const FAST_MEMBER_MIN_DOUBLES = 0.9;
 export const FAST_MEMBER_POINTS = 1;
 
+/** I membri che contano per Scheggia in singolo: gli attaccanti, con la Velocità che hanno senza spendere un turno. */
+export const fastFinishers = (members: Pick<MemberSpeed, 'species' | 'ready'>[], primary: TeamNeeds['primary']) =>
+  members.filter((_, i) => primary[i] === 'attack').map(m => ({ species: m.species, own: m.ready }));
+
 /**
- * +1 se un membro, coi suoi potenziamenti (setup, meteo, Scarf: `own` della Velocità), supera almeno il 90% dei rivali
+ * +1 se un membro, coi suoi potenziamenti (setup, meteo, Scarf: `own` della Velocità), supera quasi tutti i rivali (`min`)
  * (2026-11-28, utente): chi finisce un avversario indebolito. È la forma dei team da torneo, uno velocissimo e il resto
  * robusto (85% dei team da torneo, 63% degli stessi set mescolati a caso); un secondo velocissimo non dà altro (lo hanno
  * più i team mescolati). Una volta sola, col più veloce.
+ * 2026-12-24 (utente), solo in singolo: deve essere un attaccante e arrivarci senza spendere un turno (fastFinishers):
+ * chi ha bisogno di Rapid Spin o Trailblaze non è pronto a finire nessuno, e un muro veloce nemmeno.
  */
-export function fastMemberBonus(members: Pick<MemberSpeed, 'species' | 'own'>[], lang: Lang = 'it'): Redundancy[] {
+export function fastMemberBonus(members: Pick<MemberSpeed, 'species' | 'own'>[], lang: Lang = 'it', min = FAST_MEMBER_MIN): Redundancy[] {
   const best = members.reduce<Pick<MemberSpeed, 'species' | 'own'> | null>((a, m) => (!a || m.own > a.own ? m : a), null);
-  if (!best || best.own < FAST_MEMBER_MIN) return [];
+  if (!best || best.own < min) return [];
   const parts = { member: best.species, pct: String(Math.round(100 * best.own)) };
   return [{ text: t(lang, 'rating.bonus.fastMember', parts), points: FAST_MEMBER_POINTS, catalog: 'fastMember', parts }];
 }
 
-/** Compagni (non il portatore) che devono sfruttare un meteo, un campo o Trick Room perché valga il bonus. */
-const CONDITION_USERS_MIN = 2;
 export const CONDITION_USED_POINTS = 1;
 
 /**
- * +1 per ogni condizione portata da un membro e sfruttata da almeno due compagni: lo specchio di "attivatore inutilizzato".
+ * +1 per ogni condizione (meteo, campo, Trick Room) che il team sfrutta davvero: lo specchio di "attivatore inutilizzato".
+ * 2026-12-24 (utente): un compagno che ne ha bisogno (needsCondition) e un secondo membro che ci guadagna
+ * (gainsFromCondition), anche chi la porta. Prima servivano due compagni con qualunque mossa potenziata: valeva Thunder
+ * Punch nel Campo Elettrico e non il Fuoco col sole. Fra i team da torneo con una condizione lo prende il 30% (era il 20),
+ * fra gli altri il 5-21%. Non scatta mai insieme al malus: chi ne ha bisogno è già uno che la usa (usesCondition).
  * In doppio non si dà (rateTeamAs): sulle partite è l'unica voce che va al contrario (i giocatori forti ce l'hanno meno).
  */
 export function conditionUsedBonus(team: TeamSet[], lang: Lang = 'it'): Redundancy[] {
   const items: Redundancy[] = [];
   const seen = new Set<Condition>();
-  for (const [i, set] of team.entries()) {
+  for (const set of team) {
     for (const link of enables(set).filter(teamEnabler)) {
       if (seen.has(link.condition)) continue;
-      // Gli stessi utenti del malus "non usata" (synergy.ts usesCondition): i due non scattano mai insieme
-      const users = team.filter((other, j) => j !== i && usesCondition(other, link.condition));
-      if (users.length < CONDITION_USERS_MIN) continue;
+      const mates = team.filter(other => other !== set);
+      if (!mates.some(other => needsCondition(other, link.condition))) continue;
+      const users = mates.filter(other => gainsFromCondition(other, link.condition));
+      if (users.length < 2 && !gainsFromCondition(set, link.condition)) continue;
       seen.add(link.condition);
       const parts = { condition: capitalize(conditionLabel(link.condition, lang)), setter: battleName(set), list: users.map(battleName).join(', ') };
-      items.push({ text: t(lang, 'rating.bonus.conditionUsed', parts), points: CONDITION_USED_POINTS, catalog: 'conditionUsed', parts });
+      items.push({ text: t(lang, users.length === 1 ? 'rating.bonus.conditionUsedOne' : 'rating.bonus.conditionUsed', parts), points: CONDITION_USED_POINTS, catalog: 'conditionUsed', parts });
     }
   }
   return items;
@@ -678,16 +689,17 @@ function rateTeamAs(input: TeamSet[], data: EngineData, lang: Lang, opts: RateOp
   // Un core difensivo e uno offensivo (dal 2026-12-05 anche in doppio), tenuti anche nel risultato per disegnarli (carta dei Core, Riassunto)
   // In doppio (2026-12-08) al loro posto il Core di sinergia e il Core di controllo (doublesCores.ts)
   const coreDefense = oneType ? null : defensiveCore(team, held);
-  const coreOffense = oneType ? null : offensiveCore(team, offense);
+  const coreOffense = oneType ? null : offensiveCore(team, offense, needs.primary.map(family => family === 'attack'));
   const doubled = oneType ? doublesCores(team, held, offense) : { synergy: null, control: null };
   const coreItems = [...defensiveCoreBonus(coreDefense, lang), ...offensiveCoreBonus(coreOffense, lang), ...synergyCoreBonus(doubled.synergy, lang), ...controlCoreBonus(doubled.control, lang)];
   const bonusItems = [
     ...coreItems, ...(oneType ? [] : conditionUsedBonus(team, lang)),
     // 2026-11-28 (utente): tolto "Scudo del clima" (+1 se il meteo del team toglieva una debolezza a un compagno): quasi
     // sempre un doppione di "Clima sfruttato", e l'effetto è già nella Difesa sui tipi e nel Meta
-    ...pivotBonus(team, { offense, defense, speed, roles }, lang),
-    ...pivotChainBonus(pivotChain(team, held), lang),
-    ...fastMemberBonus(speed.members, lang),
+    ...pivotBonus(team, { offense, defense, speed, roles }, lang, oneType),
+    ...(oneType ? pivotChainBonus(pivotChain(team, held), lang, true)
+      : pivotChainBonus(usedPivotChain(team, pivotLinks(team, { offense, defense, speed, roles }), held), lang)),
+    ...fastMemberBonus(oneType ? speed.members : fastFinishers(speed.members, needs.primary.filter((_, i) => battleSpecies(team[i]))), lang, oneType ? FAST_MEMBER_MIN_DOUBLES : FAST_MEMBER_MIN),
   ];
   const bonus = { total: sum(bonusItems.map(i => i.points)), items: bonusItems };
   // 2026-11-13: via il punto fisso per membro (+6 a un team completo, non mostrato). Lo sostituiscono le quote di Offesa e
@@ -723,6 +735,13 @@ const DOUBLES_ONLY = new Set<CatalogKey>(['weatherSabotage', 'coreSynergy', 'cor
 // I ruoli mancanti: in doppio non sono giudicati (judgesRoles, 2026-12-23)
 const SINGLES_ONLY = new Set<CatalogKey>(['essentialRole', 'importantRole', 'conditionUsed', 'coreDefense', 'coreOffense', 'trickRoomFast']);
 
+/** Voci che in doppio hanno una regola loro, quindi un testo loro (`whenDoubles`). */
+const DOUBLES_WHEN = ['sharedWeak', 'fastMember', 'pivotLink', 'pivotChain'] as const;
+const whenKey = (key: CatalogKey, doubles: boolean) => {
+  const own = doubles ? DOUBLES_WHEN.find(k => k === key) : undefined;
+  return own ? `catalog.${own}.whenDoubles` as const : `catalog.${key}.when` as const;
+};
+
 /**
  * Tutti i bonus e malus possibili nel formato (`rules`; senza, quelli del singolo), con il testo per il modale; i punti
  * nei testi vengono dalle costanti.
@@ -733,15 +752,14 @@ export function bonusMalusCatalog(lang: Lang, rules?: FormatRules): CatalogEntry
     shared: SHARED_WEAK_POINTS, sharedFrom: SHARED_WEAK_FROM_DOUBLES, hole: DEFENSE_HOLE_POINTS, unanswered: UNANSWERED_POINTS, unansweredMeta: UNANSWERED_META_POINTS, unmet: UNMET_POINTS, hazard: HAZARD_DUPLICATE, member: WEAK_MEMBER_POINTS, memberMax: WEAK_MEMBER_MAX, locked: LOCKED_STATUS_POINTS,
     essential: ESSENTIAL_POINTS, important: IMPORTANT_POINTS, room: TRICK_ROOM_MAX, roomEach: TRICK_ROOM_FAST_POINTS, clash: WEATHER_CLASH_POINTS, unused: UNUSED_ENABLER_POINTS,
     trio: CORE_TRIO_POINTS, pair: CORE_PAIR_POINTS, offCore: OFFENSIVE_CORE_POINTS, chain: PIVOT_CHAIN_POINTS,
-    trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * FAST_MEMBER_MIN),
-    pivot: PIVOT_POINTS, used: CONDITION_USED_POINTS, users: CONDITION_USERS_MIN, sabotage: SABOTAGE_POINTS,
-    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackedMin: SYNERGY_MIN_ATTACKED, sharedMax: SYNERGY_MAX_SHARED,
+    trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * (doubles ? FAST_MEMBER_MIN_DOUBLES : FAST_MEMBER_MIN)),
+    pivot: PIVOT_POINTS, pivotFast: Math.round(100 * PIVOT_SLOW_BELOW.singles), used: CONDITION_USED_POINTS, sabotage: SABOTAGE_POINTS,
+    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackedMin: SYNERGY_MIN_ATTACKED, sharedMax: SYNERGY_MAX_SHARED, offCover: Math.round(100 * OFF_CORE_COVER),
   };
   return CATALOG_ORDER.filter(({ key }) => !(doubles ? SINGLES_ONLY : DOUBLES_ONLY).has(key)).map(({ key, kind }) => ({
     key, kind,
     name: t(lang, `catalog.${key}.name`, values),
-    // In doppio la debolezza condivisa ha la sua regola (da 3 membri)
-    when: t(lang, doubles && key === 'sharedWeak' ? 'catalog.sharedWeak.whenDoubles' : `catalog.${key}.when`, values),
+    when: t(lang, whenKey(key, doubles), values),
     points: t(lang, doubles && key === 'sharedWeak' ? 'catalog.sharedWeak.pointsDoubles' : `catalog.${key}.points`, values),
   }));
 }

@@ -12,7 +12,7 @@ describe('chi sfrutta una condizione: lo stesso per bonus e malus', () => {
       set('Castform', 'Leftovers', 'Forecast', ['Weather Ball', 'Thunderbolt']),
       set('Politoed', 'Leftovers', 'Damp', ['Weather Ball', 'Scald']),
     ];
-    // Solar Beam di Ninetales sfrutta il sole da sé: il malus non scatta. Il bonus vuole due compagni veri: nessuno
+    // Solar Beam di Ninetales sfrutta il sole da sé: il malus non scatta. Il bonus vuole un compagno che ne ha bisogno: nessuno
     expect(conditionUsedBonus(team)).toEqual([]);
     const noSelf = [{ ...team[0], moves: ['Nasty Plot', 'Will-O-Wisp', 'Encore', 'Psyshock'] }, team[1], team[2]];
     expect(unusedEnablers(noSelf).map(e => e.condition)).toContain('sun');

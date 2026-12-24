@@ -481,7 +481,7 @@ describe('Ruoli e Bonus in singolo: la carta coi core che il voto conta', () => 
     expect(first).toHaveTextContent('Toxapex, Landorus-Therian');
     expect(first.querySelector('.bm-core-pts')).toHaveTextContent('+2');
     expect(second).toHaveTextContent('Nessun core offensivo');
-    expect(second).toHaveTextContent("Due membri in cui ognuno attacca almeno metà dei tipi che fermano l'altro.");
+    expect(second).toHaveTextContent("Due membri, almeno uno attaccante, in cui ognuno attacca almeno il 40% dei tipi che fermano l'altro.");
   });
 
   it('chi para più compagni ha una riga sola (i tipi insieme, i compagni in fila)', () => {

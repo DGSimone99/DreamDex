@@ -82,6 +82,8 @@ export interface MemberSpeed {
   gains: SpeedGain[];
   /** La media dei tre turni col meglio del membro da solo. */
   own: number;
+  /** Come `own`, ma senza spendere un turno: strumento, abilità, meteo e campi dei compagni; niente mosse che alzano la Velocità. */
+  ready: number;
   /** Con anche il controllo del team (Web, Trick Room, Tailwind): il voto del membro. */
   total: number;
   /** L'effetto di ogni mossa di controllo da sola sopra il meglio del membro. */
@@ -220,7 +222,7 @@ function measure(set: TeamSet, team: TeamSet[], data: EngineData): MemberSpeed |
     if (found) found.gain = Math.max(found.gain, gain);
     else controlOptions.push({ condition: c.sc.condition, source: c.sc.source ?? '', gain, ...(c.sc.by ? { by: c.sc.by } : {}) });
   }
-  return { species: species.name, speed, raw, gains, own: bestOwn.value, total: bestTotal.value, controlOptions, cells };
+  return { species: species.name, speed, raw, gains, own: bestOwn.value, ready: owns[0].value, total: bestTotal.value, controlOptions, cells };
 }
 
 /** La condizione di controllo che dà una mossa. */

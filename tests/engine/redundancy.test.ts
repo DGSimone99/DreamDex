@@ -114,9 +114,10 @@ describe('penalità e bonus del meteo', () => {
   });
 
   it('il meteo che smorza una debolezza di un compagno non dà più punti (tolto "Scudo del clima", 2026-11-28)', () => {
-    // Great Tusk usa il sole (Protosynthesis) e col sole non è più debole all'Acqua: prima +1, ora niente
+    // Great Tusk usa il sole (Protosynthesis) e col sole non è più debole all'Acqua: conta solo il primo, una volta
     const rating = rateTeam([ninetales, withMoves('Great Tusk', ['Headlong Rush'])], fixtureData)!;
-    expect(rating.bonus).toEqual({ total: 0, items: [] });
+    expect(rating.bonus.items.map(i => i.catalog)).toEqual(['conditionUsed']);
+    expect(rating.bonus.total).toBe(1);
     expect(rating.overall).toBe(Math.min(100, Math.max(0, rating.base - rating.penalty.total + rating.bonus.total)));
   });
 

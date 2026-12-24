@@ -129,7 +129,7 @@ export function speedDance(set: TeamSet): { stages: 1 | 2; source: string } | nu
 }
 
 /**
- * I modi in cui il membro arriva nei tre turni. `own`: da solo (sempre almeno uno: quello senza scelte); `control`: col
+ * I modi in cui il membro arriva nei tre turni. `own`: da solo (sempre almeno uno, il primo: quello senza scelte); `control`: col
  * controllo del team (Tailwind, Trick Room, Sticky Web) sopra ognuno dei suoi. Il voto prende il migliore.
  */
 export function speedScenarios(set: TeamSet, team: TeamSet[], data: EngineData): { own: SpeedScenario[]; control: SpeedScenario[] } {

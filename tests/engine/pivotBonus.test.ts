@@ -35,30 +35,40 @@ const build = (specs: Spec[]): { team: TeamSet[]; parts: PivotParts } => ({
     roles: { members: specs.map(m => ({ primary: m.primary ?? null })) },
   } as unknown as PivotParts,
 });
-const links = (specs: Spec[]) => {
+const links = (specs: Spec[], doubles = false) => {
   const { team, parts } = build(specs);
-  return pivotLinks(team, parts);
+  return pivotLinks(team, parts, doubles);
 };
 
-const alomomola: Spec = { species: 'Alomomola', moves: ['Flip Turn', 'Wish'], speed: 0.2, metaHold: 50, primary: 'wall' };
+const alomomola: Spec = { species: 'Alomomola', moves: ['Flip Turn', 'Wish'], speed: 0.2, metaHold: 50, hold: 70, primary: 'wall' };
 const weavile: Spec = { species: 'Weavile', moves: ['Knock Off'], speed: 0.9, metaHold: 10, attack: 70, primary: 'attack' };
 // Tornadus-Therian (Volante) è debole a Elettro, Ghiaccio e Roccia
 const tornadus: Spec = { species: 'Tornadus-Therian', moves: ['U-turn', 'Bleakwind Storm'], speed: 0.9, metaHold: 25, attack: 60, primary: 'attack' };
 
 describe('Pivot sfruttato: la regola', () => {
-  it('lento e robusto con un attaccante fragile: lo fa entrare', () => {
+  it('lento, regge il colpo, con un attaccante forte: lo fa entrare', () => {
     expect(links([alomomola, weavile])).toEqual([{ kind: 'slow', pivot: 'Alomomola', move: 'Flip Turn', partners: ['Weavile'] }]);
   });
 
-  it('lento ma non robusto, o senza un attaccante fragile: niente', () => {
-    expect(links([{ ...alomomola, metaHold: 20 }, weavile])).toEqual([]);
-    // Weavile che regge (non è fragile), che attacca poco, o che non è un attaccante
-    expect(links([alomomola, { ...weavile, metaHold: 30 }])).toEqual([]);
+  it('regge il colpo da un terzo dei colpi sui 18 tipi, il meta non conta (2026-12-24)', () => {
+    expect(links([{ ...alomomola, hold: 33 }, weavile])).toEqual([]);
+    expect(links([{ ...alomomola, hold: 34, metaHold: 10 }, weavile])).toHaveLength(1);
+  });
+
+  it('in doppio la regola di prima: robusto sul meta e un attaccante fragile', () => {
+    expect(links([alomomola, weavile], true)).toHaveLength(1);
+    expect(links([{ ...alomomola, metaHold: 20 }, weavile], true)).toEqual([]);
+    expect(links([alomomola, { ...weavile, metaHold: 30 }], true)).toEqual([]);
+  });
+
+  it('senza un attaccante forte niente; non serve che sia fragile', () => {
+    expect(links([alomomola, { ...weavile, metaHold: 30, hold: 60 }])).toHaveLength(1);
+    // Weavile che attacca poco, o che non è un attaccante
     expect(links([alomomola, { ...weavile, attack: 30 }])).toEqual([]);
     expect(links([alomomola, { ...weavile, primary: 'wall' }])).toEqual([]);
   });
 
-  it('il fragile da far entrare non è il pivot stesso', () => {
+  it('l\'attaccante da far entrare non è il pivot stesso', () => {
     expect(links([{ ...weavile, moves: ['U-turn'], speed: 0.2, metaHold: 40 }])).toEqual([]);
   });
 
@@ -67,7 +77,7 @@ describe('Pivot sfruttato: la regola', () => {
   });
 
   it('Teleport è sempre lento, anche su un membro veloce', () => {
-    const result = links([{ species: 'Blissey', moves: ['Teleport'], speed: 0.9, metaHold: 45, primary: 'wall' }, weavile]);
+    const result = links([{ species: 'Blissey', moves: ['Teleport'], speed: 0.9, metaHold: 45, hold: 50, primary: 'wall' }, weavile]);
     expect(result).toEqual([{ kind: 'slow', pivot: 'Blissey', move: 'Teleport', partners: ['Weavile'] }]);
   });
 
@@ -80,35 +90,46 @@ describe('Pivot sfruttato: la regola', () => {
   });
 
   it('ingresso sicuro: nel testo solo i compagni che bastano', () => {
-    const all: Spec = { species: 'Ting-Lu', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
+    const all: Spec = { species: 'Magnezone', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
     const one: Spec = { species: 'Heatran', blocks: ['Ice'], metaHold: 50 };
-    expect(links([tornadus, one, all])[0].partners).toEqual(['Ting-Lu']);
+    expect(links([tornadus, one, all])[0].partners).toEqual(['Magnezone']);
   });
 
-  it('né lento né veloce: vale l\'ingresso sicuro, non "regge il colpo"', () => {
-    const cover: Spec = { species: 'Ting-Lu', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
-    const middle = { ...tornadus, speed: 0.4 };
-    expect(links([middle, cover, weavile])).toEqual([{ kind: 'cover', pivot: 'Tornadus-Therian', move: 'U-turn', partners: ['Ting-Lu'] }]);
-    // Robusto e con un fragile accanto, ma senza chi para le sue debolezze: niente (non è lento)
-    expect(links([{ ...middle, metaHold: 50 }, weavile])).toEqual([]);
+  it('ingresso sicuro in singolo: chi entra deve anche resistere o essere immune (2026-12-24)', () => {
+    // Ting-Lu regge il Ghiaccio ma ne è debole: in singolo non è un ingresso sicuro, in doppio sì
+    const neutral: Spec = { species: 'Ting-Lu', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
+    expect(links([tornadus, neutral])).toEqual([]);
+    expect(links([tornadus, neutral], true).map(l => l.kind)).toEqual(['cover']);
   });
 
-  it('un pivot lento non prende l\'ingresso sicuro: gli serve reggere il colpo e un fragile da far entrare', () => {
+  it('il confine fra lento e veloce: metà dei rivali in singolo, 35% in doppio (2026-12-24)', () => {
+    const cover: Spec = { species: 'Magnezone', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
+    const middle = { ...tornadus, speed: 0.4, hold: 50 };
+    // Sotto metà prende il colpo lui: gli serve un attaccante forte da far entrare, non chi para le sue debolezze
+    expect(links([middle, cover])).toEqual([]);
+    expect(links([middle, weavile]).map(l => l.kind)).toEqual(['slow']);
+    expect(links([{ ...middle, speed: 0.5 }, cover]).map(l => l.kind)).toEqual(['cover']);
+    // In doppio a 0,4 vale l'ingresso sicuro, e robusto con un fragile accanto non basta
+    expect(links([middle, cover, weavile], true)).toEqual([{ kind: 'cover', pivot: 'Tornadus-Therian', move: 'U-turn', partners: ['Magnezone'] }]);
+    expect(links([{ ...middle, metaHold: 50 }, weavile], true)).toEqual([]);
+  });
+
+  it('un pivot lento non prende l\'ingresso sicuro: gli serve reggere il colpo e un attaccante da far entrare', () => {
     // Alomomola (Acqua) è debole a Erba ed Elettro, tutte e due parate: ma è lento
     const cover: Spec = { species: 'Ferrothorn', blocks: ['Grass', 'Electric'], metaHold: 60 };
     expect(links([alomomola, cover])).toEqual([]);
     expect(links([alomomola, cover, weavile]).map(l => l.kind)).toEqual(['slow']);
   });
 
-  it('senza meta conta quanto regge i colpi di tipo', () => {
+  it('in doppio senza meta conta quanto regge i colpi di tipo', () => {
     const noMeta = (m: Spec, hold: number): Spec => ({ ...m, metaHold: null, hold });
-    expect(links([noMeta(alomomola, 50), noMeta(weavile, 15)])).toHaveLength(1);
-    expect(links([noMeta(alomomola, 30), noMeta(weavile, 15)])).toEqual([]);
-    expect(links([noMeta(alomomola, 50), noMeta(weavile, 25)])).toEqual([]);
+    expect(links([noMeta(alomomola, 50), noMeta(weavile, 15)], true)).toHaveLength(1);
+    expect(links([noMeta(alomomola, 30), noMeta(weavile, 15)], true)).toEqual([]);
+    expect(links([noMeta(alomomola, 50), noMeta(weavile, 25)], true)).toEqual([]);
   });
 
   it('prima i lenti e difensivi, poi gli ingressi sicuri', () => {
-    const cover: Spec = { species: 'Ting-Lu', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
+    const cover: Spec = { species: 'Magnezone', blocks: ['Electric', 'Rock', 'Ice'], metaHold: 60 };
     expect(links([tornadus, cover, alomomola, weavile]).map(l => l.kind)).toEqual(['slow', 'cover']);
   });
 });
