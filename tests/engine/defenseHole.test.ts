@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFENSE_HOLE_POINTS, UNANSWERED_META_POINTS, UNANSWERED_POINTS, rateTeam, unanswered } from '../../src/engine/rating';
+import { analyzeTeam } from '../../src/engine/analysis';
+import { DEFENSE_HOLE_POINTS, UNANSWERED_META_POINTS, UNANSWERED_POINTS, rateTeam, redundancies, unanswered } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { LOST_FOR_ZERO } from '../../src/engine/breakthrough';
+import type { EngineData } from '../../src/engine/data';
 import { fixtureData } from '../fixtures/data';
+
+const doublesData: EngineData = { ...fixtureData, formatId: 'gen9doublesou' };
 
 const set = (species: string, item: string, ability: string, moves: string[], nature = 'Jolly'): TeamSet =>
   ({ ...emptySet(species), item, ability, moves, nature, evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 4, spe: 252 } });
@@ -14,13 +18,16 @@ const glass = [
 ];
 
 describe('Buco in Difesa', () => {
-  it('−2 per ogni tipo che nessuno regge ma qualcuno batte, un malus per tipo', () => {
+  it('un malus per ogni tipo che nessuno regge: 2 punti, o quelli della debolezza condivisa se sono di più (2026-12-24)', () => {
     const r = rateTeam(glass, fixtureData)!;
     const holes = r.penalty.items.filter(i => i.catalog === 'defenseHole');
-    const open = unanswered(r.offense, r.defense);
     expect(r.defense.coverageTypes.weak.length).toBeGreaterThan(0);
-    expect(holes).toHaveLength(r.defense.coverageTypes.weak.length - open.length);
-    expect(holes.every(i => i.points === DEFENSE_HOLE_POINTS)).toBe(true);
+    expect(holes).toHaveLength(r.defense.coverageTypes.weak.length);
+    const shared = redundancies(glass, analyzeTeam(glass, fixtureData)).items;
+    for (const hole of holes) {
+      const same = shared.find(i => i.key === `sharedWeak:${hole.key!.split(':')[1]}`);
+      expect(hole.points).toBe(Math.max(DEFENSE_HOLE_POINTS, same?.points ?? 0));
+    }
     expect(new Set(holes.map(i => i.key)).size).toBe(holes.length);
   });
 
@@ -39,9 +46,29 @@ describe('Buco in Difesa', () => {
   });
 });
 
+describe('Buco in Difesa con tanti deboli', () => {
+  it('quattro deboli e nessuno che regge costano 3 come la debolezza condivisa, non 2', () => {
+    // Sei Drago fragili: al Ghiaccio e al Folletto sono deboli in tanti e nessuno resiste
+    const dragons = ['Dragapult', 'Roaring Moon', 'Garchomp', 'Salamence', 'Haxorus', 'Weavile'].map(n => set(n, 'Life Orb', '', ['Outrage']));
+    const r = rateTeam(dragons, fixtureData)!;
+    const fairy = r.penalty.items.find(i => i.key === 'defenseHole:Fairy');
+    expect(fairy).toBeDefined();
+    expect(fairy!.points).toBe(5);
+    expect(r.penalty.items.some(i => i.key === 'sharedWeak:Fairy')).toBe(false);
+  });
+});
+
 describe('Senza risposta', () => {
-  it('−4 per ogni tipo né retto né battuto, al posto del Buco in Difesa su quel tipo', () => {
+  it('in singolo i tipi non contano più: restano nel Buco in Difesa (2026-12-24)', () => {
     const r = rateTeam(glass, fixtureData)!;
+    const open = unanswered(r.offense, r.defense);
+    expect(open.length).toBeGreaterThan(0);
+    expect(r.penalty.items.some(i => i.key?.startsWith('unanswered:type:'))).toBe(false);
+    for (const type of open) expect(r.penalty.items.some(i => i.key === `defenseHole:${type}`)).toBe(true);
+  });
+
+  it('in doppio −4 per ogni tipo né retto né battuto, al posto del Buco in Difesa su quel tipo', () => {
+    const r = rateTeam(glass, doublesData)!;
     const open = unanswered(r.offense, r.defense);
     expect(open.length).toBeGreaterThan(0);
     for (const type of open) {

@@ -130,7 +130,9 @@ const ROWS: [LevelKey, Level, Level, Level, Level, Level][] = [
   // Difensori
   ['physicalWall', M, I, E, E, E],
   ['specialWall', M, I, E, E, E],
-  ['recovery', M, I, E, E, E],
+  // Bulky Offense: non più chiesto dal 2026-12-24 (utente): vince scambiando colpi, e senza la voce il voto distingue i team
+  // veri un po' meglio (mancava al 3,3% dei Bulky Offense da torneo, al 5–6% dei medi e scarsi, all'1,9% dei mescolati)
+  ['recovery', M, M, E, E, E],
   // Support
   ['support', X, X, X, M, E],
   // Hyper Offense: tolto il 2026-12-23 (utente): gioca veloce e può farne a meno, e senza la voce il voto distingue i team veri quasi uguale (81,5% → 81,3%)
@@ -208,7 +210,7 @@ export function levelOf(archetype: Archetype, key: LevelKey): Level {
   // L'interruttore riguarda le colonne del singolo: quella del doppio resta com'è
   if (ROLES_COUNT_MEASURED || archetype === 'doubles') return level;
   // Il ruolo Recupero: le cure contano già nei turni di Difesa e Meta, quindi resta solo dove la tabella lo chiede come
-  // essenziale (Balance, semi-stall, stall) o importante (Bulky Offense, 2026-11-29)
+  // essenziale (Balance, semi-stall, stall)
   if (key === 'recovery') return level === 'minor' ? 'ignored' : level;
   if (SWITCHED.has(key) && level === 'minor') return 'ignored';
   return level;

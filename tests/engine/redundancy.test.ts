@@ -26,6 +26,15 @@ describe('ridondanze', () => {
     expect(items(water)).toContainEqual(expect.objectContaining({ text: '3 deboli a Water, 0 resistono', points: 2 }));
   });
 
+  it('in singolo due deboli a Spettro o Drago non costano, tre costano 2; sugli altri tipi bastano due (2026-12-24)', () => {
+    const of = (names: string[], type: string) => items(names.map(n => withMoves(n, []))).find(i => i.key === `sharedWeak:${type}`)?.points;
+    expect(of(['Gholdengo', 'Slowbro'], 'Ghost')).toBeUndefined();
+    expect(of(['Gholdengo', 'Slowbro', 'Dragapult'], 'Ghost')).toBe(2);
+    expect(of(['Garchomp', 'Dragapult'], 'Dragon')).toBeUndefined();
+    expect(of(['Garchomp', 'Dragapult', 'Latios'], 'Dragon')).toBe(2);
+    expect(of(['Garchomp', 'Dragapult'], 'Ice')).toBe(1);
+  });
+
   it('stesso hazard da più membri', () => {
     const team = [withMoves('Great Tusk', ['Stealth Rock']), withMoves('Garchomp', ['Stealth Rock']), withMoves('Kingambit', ['Stone Axe'])];
     expect(items(team)).toContainEqual(expect.objectContaining({ text: '3 setter di Stealth Rock', points: 2 }));

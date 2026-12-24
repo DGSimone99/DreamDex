@@ -47,7 +47,7 @@ export function contradictorySet(set: TeamSet): boolean {
 }
 
 const SCREENS = new Set(['reflect', 'lightscreen', 'auroraveil']);
-export const isScreen = (move: string): boolean => SCREENS.has(toID(move));
+const isScreen = (move: string): boolean => SCREENS.has(toID(move));
 const hasScreens = (set: TeamSet) => set.moves.some(isScreen);
 /** Compagni con una danza da cui, in singolo, conviene mettere gli schermi (2026-12-22: i team da torneo che li usano ne hanno 4 in media, gli altri 1). */
 const SCREEN_SETUP_MATES = 3;

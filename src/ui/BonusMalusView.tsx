@@ -30,7 +30,7 @@ const FAMILY: Record<CatalogKey, Family> = {
   essentialRole: 'roles', importantRole: 'roles', pivotLink: 'roles', pivotChain: 'roles',
   hazardDuplicate: 'hazards',
   weatherClash: 'conditions', weatherSabotage: 'conditions', unmetCondition: 'conditions', unusedEnabler: 'conditions', conditionUsed: 'conditions', trickRoomFast: 'conditions',
-  weakMember: 'members', lockedStatus: 'members', fastMember: 'members',
+  weakMember: 'members', lockedStatus: 'members', extraZ: 'members', fastMember: 'members',
   coreDefense: 'core', coreOffense: 'core', coreSynergy: 'core', coreControl: 'core',
 };
 

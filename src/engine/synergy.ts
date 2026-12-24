@@ -12,8 +12,11 @@ export type Condition =
   | 'electricterrain' | 'psychicterrain' | 'grassyterrain' | 'mistyterrain'
   | 'trickroom';
 
+/** Quello che manca a un membro: una condizione precisa, o un meteo o un campo qualunque (Weather Ball, Terrain Pulse). */
+type MissingCondition = Condition | 'weather' | 'terrain';
+
 /** Come la condizione compare nelle frasi: "il team non porta il sole". */
-export const conditionLabel = (condition: Condition, lang: Lang = 'it'): string => t(lang, `condition.${condition}`);
+export const conditionLabel = (condition: MissingCondition, lang: Lang = 'it'): string => t(lang, `condition.${condition}`);
 
 /** Nome della condizione nei menu: "Sole", "Campo Erboso". */
 export const conditionName = (condition: Condition, lang: Lang = 'it'): string => t(lang, `conditionName.${condition}`);
@@ -297,20 +300,64 @@ export function unusedEnablers(team: TeamSet[]): TeamConditionIssue[] {
   });
 }
 
-/** Membri che dipendono da una condizione che nessuno nel team porta. */
-export function unmetBeneficiaries(team: TeamSet[]): TeamConditionIssue[] {
-  const available = new Set(team.flatMap(enables).map(e => e.condition));
-  return team.flatMap(member =>
-    benefits(member)
-      .filter(b => !available.has(b.condition))
-      .filter(b => !GENERIC_MOVES.has(toID(b.via)))
-      .filter(b => !PARADOX.has(toID(b.via)) && !OPTIONAL_MOVES.has(toID(b.via)) && !PASSIVE_ABILITIES.has(toID(b.via)))
-      .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && toID(member.item) === 'powerherb'))
-      // Col cristallo Z del suo tipo la mossa a due turni parte subito (Heatran con Grassium Z e Solar Beam: Bloom Doom)
-      .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && !!getMove(b.via) && dex.items.get(member.item).zMoveType === getMove(b.via)!.type))
-      .filter(b => b.via !== SLOW)
-      .map(b => ({ member: battleName(member), ...b })));
+/**
+ * Gli attivatori a vuoto da segnalare. In singolo (2026-12-24, utente) non la Trick Room, che giudica "Troppo veloci per la
+ * Room", né quelli il cui meteo (o campo) è già in uno Scontro di climi: il problema è uno solo e si paga una volta
+ * (Pelipper con Barraskewda, e Sunny Day su un compagno).
+ */
+export function wastedEnablers(team: TeamSet[], doubles: boolean): TeamConditionIssue[] {
+  const unused = unusedEnablers(team);
+  if (doubles || !unused.length) return unused;
+  const clashes = new Set(conditionConflicts(team).map(c => c.kind));
+  return unused.filter(({ condition }) => condition !== 'trickroom' && !(isWeather(condition) && clashes.has('meteo')) && !(TERRAINS.includes(condition) && clashes.has('campi')));
 }
+
+interface UnmetIssue {
+  member: string;
+  condition: MissingCondition;
+  via: string;
+}
+
+/** La condizione portata è quella che manca, o una qualunque del genere che manca. */
+export const suppliesMissing = (condition: Condition, missing: MissingCondition): boolean =>
+  missing === 'weather' ? WEATHERS.includes(condition) : missing === 'terrain' ? TERRAINS.includes(condition) : condition === missing;
+
+/**
+ * Membri che dipendono da una condizione che nessuno nel team porta.
+ * 2026-12-24 (utente), solo in singolo:
+ * - una Mega con Sand Force non dipende dalla sabbia (Garchomp, Steelix): l'abilità arriva con la Mega, non si sceglie, e
+ *   alza solo il danno. In ladder Mega Garchomp senza sabbia vince quanto ci si aspetta. Mega Swampert (Swift Swim) resta;
+ * - Weather Ball senza nessun meteo nel team, e Terrain Pulse senza nessun campo, sono mosse Normali da 50: contano, se il
+ *   membro non ha già un'altra condizione mancante (Venusaur con Chlorophyll e Weather Ball: un malus solo).
+ */
+export function unmetBeneficiaries(team: TeamSet[], doubles = false): UnmetIssue[] {
+  const available = new Set(team.flatMap(enables).map(e => e.condition));
+  return team.flatMap(member => {
+    const unmet = unmetNeeds(member, available)
+      .filter(b => doubles || !(toID(b.via) === 'sandforce' && battleSpecies(member)?.isMega));
+    const missing = unmet.length || doubles ? unmet : uselessGenericMoves(member, available);
+    return missing.map(b => ({ member: battleName(member), ...b }));
+  });
+}
+
+/** Weather Ball senza nessun meteo nel team, Terrain Pulse senza nessun campo. */
+function uselessGenericMoves(member: TeamSet, available: Set<Condition>): { condition: MissingCondition; via: string }[] {
+  const ids = member.moves.map(toID);
+  return ([['weatherball', 'weather'], ['terrainpulse', 'terrain']] as const)
+    .filter(([id, missing]) => ids.includes(id) && ![...available].some(c => suppliesMissing(c, missing)))
+    .map(([id, missing]) => ({ condition: missing, via: nameOf(id) }));
+}
+
+/** Le condizioni precise di cui il membro ha bisogno e che mancano. */
+const unmetNeeds = (member: TeamSet, available: Set<Condition>): ConditionLink[] =>
+  benefits(member)
+    .filter(b => !available.has(b.condition))
+    .filter(b => !GENERIC_MOVES.has(toID(b.via)))
+    .filter(b => !PARADOX.has(toID(b.via)) && !OPTIONAL_MOVES.has(toID(b.via)) && !PASSIVE_ABILITIES.has(toID(b.via)))
+    .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && toID(member.item) === 'powerherb'))
+    // Col cristallo Z del suo tipo la mossa a due turni parte subito (Heatran con Grassium Z e Solar Beam: Bloom Doom)
+    .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && !!getMove(b.via) && dex.items.get(member.item).zMoveType === getMove(b.via)!.type))
+    .filter(b => b.via !== SLOW);
 
 /** Sinergie già attive nel team, una riga per abilitatore: "Ninetales (Drought) → Leafeon (Chlorophyll)". */
 export function teamSynergies(team: TeamSet[], lang: Lang = 'it'): string[] {

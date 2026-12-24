@@ -22,7 +22,7 @@ import { TypeStatTable, type TypeStatCol } from '../offense/TargetsTip';
  */
 
 /** Un tipo con la fascia del colpo che il membro prende. */
-export interface HoldTarget { label: string; band: HoldBand }
+interface HoldTarget { label: string; band: HoldBand }
 
 /** Le fasce dalla migliore: i pezzi della barra da sinistra (4HKO+, 3HKO, 2HKO, OHKO), come la legenda. */
 const ORDER = [...HOLD_ORDER].reverse();

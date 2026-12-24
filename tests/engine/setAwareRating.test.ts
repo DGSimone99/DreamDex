@@ -17,9 +17,11 @@ describe('copertura pesata da chi colpisce', () => {
   });
 });
 
-describe('membri deboli senza utilità (indipendente dal meta)', () => {
+// Col meta il singolo giudica quello che il membro fa nel team (deadWeight.test.ts)
+describe('membri deboli senza utilità (senza dati del meta)', () => {
   const raticate = withMoves('Raticate', ['Body Slam', 'Crunch']);
   const tusk = withMoves('Great Tusk', ['Headlong Rush']);
+  const noMeta = { ...fixtureData, ignoreMeta: true };
 
   it('debole e senza utilità: −4, anche senza statistiche Smogon', () => {
     expect(penalties([raticate, tusk], { stats: null, sets: null }))
@@ -29,19 +31,19 @@ describe('membri deboli senza utilità (indipendente dal meta)', () => {
   it("debole ma con un'utilità chiave (meteo, hazard): nessuna penalità", () => {
     const pelipper: TeamSet = { ...withMoves('Pelipper', ['Hurricane', 'U-turn']), ability: 'Drizzle' };
     const delibird = withMoves('Delibird', ['Spikes', 'Ice Shard']);
-    expect(penalties([pelipper, delibird, tusk]).map(i => i.text).join(' | ')).not.toMatch(/debole/);
+    expect(penalties([pelipper, delibird, tusk], noMeta).map(i => i.text).join(' | ')).not.toMatch(/debole/);
   });
 
   it('un muro passivo si giudica dalla robustezza: Mega Sableye non è debole, Shuckle senza hazard sì', () => {
     const sableye: TeamSet = { ...withMoves('Sableye', ['Knock Off', 'Recover', 'Will-O-Wisp', 'Calm Mind']), item: 'Sablenite' };
-    const shuckle = withMoves('Shuckle', ['Toxic', 'Protect', 'Rest', 'Encore']);
-    const texts = penalties([sableye, shuckle, tusk]).map(i => i.text);
+    const shuckle = withMoves('Shuckle', ['Protect', 'Rest']);
+    const texts = penalties([sableye, shuckle, tusk], noMeta).map(i => i.text);
     expect(texts.join(' | ')).not.toMatch(/Sableye.*debole/);
     expect(texts).toContain('Shuckle è troppo debole per il formato');
   });
 
   it('il coaching lo segnala', () => {
-    const problems = coachTeam([raticate, tusk], DEFAULT_FORMAT, fixtureData).problems;
+    const problems = coachTeam([raticate, tusk], DEFAULT_FORMAT, noMeta).problems;
     expect(problems).toContainEqual(expect.objectContaining({ severity: 'minor', category: 'roles', text: 'Raticate è troppo debole per il formato' }));
   });
 });

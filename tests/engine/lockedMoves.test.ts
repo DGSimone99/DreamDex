@@ -26,6 +26,24 @@ describe('mosse di stato con Choice e Assault Vest', () => {
     expect(lockedStatusMoves({ ...vestClef, item: 'Leftovers' })).toEqual([]);
   });
 
+  it('Gorilla Tactics blocca senza Choice, e Trick non la toglie; Klutz annulla lo strumento (2026-12-24)', () => {
+    const darm = (item: string, moves: string[]) => set('Darmanitan-Galar', item, 'Gorilla Tactics', moves, 'Jolly', { atk: 252, spe: 252 });
+    expect(lockedStatusMoves(darm('Life Orb', ['Icicle Crash', 'Bulk Up', 'Protect']))).toEqual(['Bulk Up', 'Protect']);
+    expect(lockedStatusMoves(darm('Choice Scarf', ['Icicle Crash', 'Bulk Up', 'Trick']))).toEqual(['Bulk Up']);
+    const text = rateTeam([darm('Life Orb', ['Icicle Crash', 'Bulk Up'])], fixtureData, 'en')!.penalty.items.find(i => i.catalog === 'lockedStatus')!.text;
+    expect(text).toBe('Darmanitan-Galar with Gorilla Tactics: moves that do nothing (Bulk Up)');
+    const golurk = (item: string) => set('Golurk', item, 'Klutz', ['Earthquake', 'Protect', 'Iron Defense'], 'Adamant', { atk: 252 });
+    expect(lockedStatusMoves(golurk('Choice Band'))).toEqual([]);
+    expect(lockedStatusMoves(golurk('Assault Vest'))).toEqual([]);
+    expect(lockedStatusMoves({ ...golurk('Choice Band'), ability: 'Iron Fist' })).toEqual(['Protect', 'Iron Defense']);
+  });
+
+  it('con la Choice non servono nemmeno Substitute e i potenziamenti senza aumenti scritti nei dati; Tidy Up sì', () => {
+    const useless = ['Substitute', 'Focus Energy', 'Laser Focus', 'Howl', 'Take Heart', 'Acupressure'];
+    for (const move of useless) expect(lockedStatusMoves({ ...bandNite, moves: ['Earthquake', move] })).toEqual([move]);
+    expect(lockedStatusMoves({ ...bandNite, moves: ['Earthquake', 'Tidy Up'] })).toEqual([]);
+  });
+
   it('il set senza quelle mosse è sempre lo stesso oggetto; senza mosse bloccate è il set stesso', () => {
     expect(withUsableMoves(vestClef)).toBe(withUsableMoves(vestClef));
     expect(withUsableMoves(vestClef).moves).toEqual(['Moonblast', 'Flamethrower']);

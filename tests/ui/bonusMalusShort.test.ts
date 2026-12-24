@@ -43,8 +43,8 @@ describe('caso corto delle medaglie Bonus/Malus', () => {
   });
 
   it('Peso morto, Mosse bloccate, Troppo veloci per la Room', () => {
-    expect(short('weakMember', [item('', { member: 'Raticate' })])).toBe('Troppo debole: Raticate');
-    expect(short('weakMember', [item('', { member: 'Raticate' }), item('', { member: 'Delibird' })])).toBe('Troppo deboli: Raticate e Delibird');
+    expect(short('weakMember', [item('', { member: 'Raticate' })])).toBe('Porta poco: Raticate');
+    expect(short('weakMember', [item('', { member: 'Raticate' }), item('', { member: 'Delibird' })])).toBe('Portano poco: Raticate e Delibird');
     expect(short('lockedStatus', [item('', { member: 'Hippowdon', item: 'Lentiscelta', moves: 'Levitoroccia, Mulinello' })])).toBe('Hippowdon: Lentiscelta con mosse di stato');
     expect(short('lockedStatus', [item('', { member: 'Hippowdon', item: 'Choice Specs', moves: 'Stealth Rock' })], 'en')).toBe('Hippowdon: Choice Specs with status moves');
     expect(short('lockedStatus', [item('', { member: 'Hippowdon', item: 'Lentiscelta', moves: 'Levitoroccia' }), item('', { member: 'Barraskewda', item: 'Bendascelta', moves: 'Danzaspada' })])).toBe('Hippowdon e Barraskewda con mosse di stato');

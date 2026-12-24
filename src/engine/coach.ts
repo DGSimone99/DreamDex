@@ -2,7 +2,7 @@ import { analyzeTeam, type TeamAnalysis } from './analysis';
 import { teamArchetype, type TeamArchetype } from './archetype';
 import type { EngineData } from './data';
 import { isOneType } from './formatRules';
-import { battleName, battleSpecies, getSpecies, isMega, isSelectable, toID, withinGen } from './dex';
+import { battleName, battleSpecies, getSpecies, isMega, isSelectable, withinGen } from './dex';
 import { bannedParts, formatLabel, illegalReason, isLegalIn, pokedexOf } from './formats';
 import type { Format } from './format';
 import type { Contribution, Diff } from './replace';
@@ -14,8 +14,8 @@ import { roleLabel } from './roles';
 import { keyRoles, needLabel } from './needs';
 import { LEVEL_KEYS } from './roleLevels';
 import { bannedInPool, scoreCandidates, type Suggestion } from './scoring';
-import { memberIssues, rateTeam, roleAndTypeRedundancies, weakenedMoveNotes, weatherClashes, type TeamRating } from './rating';
-import { conditionLabel, viaName, enables, teamSynergies, unmetBeneficiaries, unusedEnablers, usesCondition } from './synergy';
+import { rateTeam, roleAndTypeRedundancies, weakenedMoveNotes, weatherClashes, type CatalogKey, type TeamRating } from './rating';
+import { conditionLabel, viaName, enables, suppliesMissing, teamSynergies, unmetBeneficiaries, usesCondition, wastedEnablers } from './synergy';
 import type { TeamSet } from './sets';
 import { coachFixes, type CoachFix } from './coachFixes';
 import { moveFixes, type MoveFix } from './moveFixes';
@@ -173,14 +173,18 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   }
 
   // Lo stesso team del voto: le mosse che non si possono usare (Choice, Assault Vest) non contano (2026-11-08)
+  const doubles = isOneType(analysis.needs.rules);
+  /** Le voci di un malus del voto: il Coaching ne riusa testo e punti. */
+  const penalties = (key: CatalogKey) => rating?.penalty.items.filter(i => i.catalog === key) ?? [];
   const usable = voteTeam(team, data.allowMultipleMegas).map(withUsableMoves);
-  for (const item of memberIssues(usable, lang, analysis.needs)) add('roles', false, item.text, [], `roles:member:${item.text}`);
-  // Choice o Assault Vest con mosse di stato: lo stesso testo e gli stessi punti del malus del voto
-  for (const item of rating?.penalty.items.filter(i => i.catalog === 'lockedStatus') ?? []) add('redundancy', false, item.text, [], undefined, item.points);
+  for (const item of penalties('weakMember')) add('roles', false, item.text, [], `roles:member:${item.text}`);
+  // Choice o Assault Vest con mosse di stato, Cristalli Z in più: lo stesso testo e gli stessi punti del malus del voto
+  for (const item of penalties('lockedStatus')) add('redundancy', false, item.text, [], undefined, item.points);
+  for (const item of penalties('extraZ')) add('redundancy', false, item.text, [], `redundancy:${item.key}`, item.points);
   // Debolezza comune (più membri deboli a un tipo che nessuno resiste, dalla tabella dei tipi): lo stesso testo e gli
   // stessi punti del malus del voto, anche quando coi danni veri qualcuno regge il tipo (2026-11-09, controllo 2 punto 3.9).
   // Rimedi: i candidati che resistono al tipo
-  for (const item of rating?.penalty.items.filter(i => i.catalog === 'sharedWeak') ?? []) {
+  for (const item of penalties('sharedWeak')) {
     const type = item.key!.slice('sharedWeak:'.length) as TypeName;
     add('redundancy', false, item.text, fixesFor(candidates, s => Number(defensiveMultiplier(type, s.set) < 1)), `redundancy:${item.key}`, item.points);
   }
@@ -192,23 +196,21 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   // solito la usa: un problema per ogni membro che il voto conta, con lo stesso testo e gli stessi punti, al posto della
   // nota delle mosse indebolite (che vede solo le mosse del set e farebbe un doppione).
   // Senza voto (bloccato, es. EV oltre il massimo) resta la nota di sempre
-  const sabotage = isOneType(analysis.needs.rules) && !!rating;
+  const sabotage = doubles && !!rating;
   for (const item of [...weatherClashes(usable, lang), ...(sabotage ? [] : weakenedMoveNotes(usable, lang))]) add('conditions', false, item.text, [], item.key && `conditions:${item.key}`);
-  if (sabotage) for (const item of rating?.penalty.items.filter(i => i.catalog === 'weatherSabotage') ?? []) add('conditions', false, item.text, [], `conditions:${item.key}`, item.points);
+  if (sabotage) for (const item of penalties('weatherSabotage')) add('conditions', false, item.text, [], `conditions:${item.key}`, item.points);
 
-  // Trick Room in un team veloce: lo stesso testo del malus del voto, e la stessa Trick Room non è anche "inutilizzata"
-  const room = rating?.penalty.items.find(item => item.catalog === 'trickRoomFast');
-  const roomSetter = room && usable.find(set => set.moves.some(move => toID(move) === 'trickroom'));
-  if (room) add('conditions', false, room.text, [], 'conditions:trickRoomFast', room.points);
-  for (const issue of unusedEnablers(usable)) {
-    if (roomSetter && issue.condition === 'trickroom' && issue.member === battleName(roomSetter)) continue;
+  // Trick Room in un team veloce: lo stesso testo del malus del voto. In singolo la Trick Room la giudica solo lui, non è mai
+  // "inutilizzata" (2026-12-24)
+  for (const item of penalties('trickRoomFast')) add('conditions', false, item.text, [], 'conditions:trickRoomFast', item.points);
+  for (const issue of wastedEnablers(usable, doubles)) {
     add('conditions', false, t(lang, 'coach.problem.unused', { via: viaName(issue.via, lang), member: issue.member }),
       fixesFor(candidates, s => Number(usesCondition(s.set, issue.condition))),
       `conditions:unused:${issue.member}:${issue.via}`);
   }
-  for (const issue of unmetBeneficiaries(usable)) {
+  for (const issue of unmetBeneficiaries(usable, doubles)) {
     add('conditions', false, t(lang, 'coach.problem.unmet', { member: issue.member, via: viaName(issue.via, lang), condition: conditionLabel(issue.condition, lang) }),
-      fixesFor(candidates, s => Number(enables(s.set).some(e => e.condition === issue.condition))),
+      fixesFor(candidates, s => Number(enables(s.set).some(e => suppliesMissing(e.condition, issue.condition)))),
       `conditions:unmet:${issue.member}:${issue.via}`);
   }
 

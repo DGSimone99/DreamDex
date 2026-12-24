@@ -100,6 +100,8 @@ export interface BreakStep {
   entry: 'hit' | 'free' | 'field' | 'front';
   /** Un membro qualsiasi che cade senza fare niente (l'alternativa 'any' delle strade): non ha un nome né un diario. */
   anon?: true;
+  /** Solo singolo, per chi cade in uno scontro: la vita tolta alla minaccia (0–1), per il Peso morto (rating.ts). */
+  dealt?: number;
 }
 /** "Senza risposta": per fermarla si perdono LOST_FOR_ZERO membri o più. Una regola sola per malus, Coaching e schermate. */
 export const noAnswer = (row: { lost: number }): boolean => row.lost >= LOST_FOR_ZERO;

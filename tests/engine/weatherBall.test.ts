@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
-import { attackingMoves, coverageTable, superEffectiveMoves, teamField } from '../../src/engine/types';
+import { attackingMoves, coverageTable, superEffectiveMove, teamField } from '../../src/engine/types';
 
 const set = (species: string, ability: string, moves: string[]): TeamSet => ({ ...emptySet(species), ability, moves });
 const ninetales = set('Ninetales', 'Drought', ['Weather Ball', 'Will-O-Wisp', 'Encore', 'Healing Wish']);
@@ -9,7 +9,7 @@ const leafeon = set('Leafeon', 'Chlorophyll', ['Swords Dance', 'Knock Off', 'Sol
 describe('Weather Ball e Terrain Pulse', () => {
   it('Weather Ball prende il tipo del meteo che il Pokémon porta da sé', () => {
     expect(attackingMoves(ninetales).find(m => m.name === 'Weather Ball')!.type).toBe('Fire');
-    expect(superEffectiveMoves(ninetales, 'Grass')).toContain('Weather Ball');
+    expect(superEffectiveMove(ninetales, 'Grass')).toBe('Weather Ball');
   });
 
   it('nel team prende il meteo del compagno (Leafeon col sole di Ninetales); da solo resta Normale', () => {

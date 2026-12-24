@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { analyzeTeam } from '../../src/engine/analysis';
 import { coachTeam, voteDiff, describeDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
 import { teamOffense } from '../../src/engine/offense';
-import { superEffectiveMoves, type TypeName } from '../../src/engine/types';
+import { superEffectiveMove, type TypeName } from '../../src/engine/types';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import type { TeamGain } from '../../src/engine/teamGain';
 import { emptySet, importShowdown, mostCommonSet, type TeamSet } from '../../src/engine/sets';
@@ -245,7 +245,7 @@ describe('chiavi dei problemi e minacce del meta', () => {
     const withStats = found.flatMap(p => p.fixes.filter(species => mostCommonSet(fixtureStats, species)).map(species => ({ p, species })));
     expect(withStats.length).toBeGreaterThan(0);
     for (const { p, species } of withStats) {
-      expect(superEffectiveMoves(mostCommonSet(fixtureStats, species)!, p.subjects![0] as TypeName).length).toBeGreaterThan(0);
+      expect(superEffectiveMove(mostCommonSet(fixtureStats, species)!, p.subjects![0] as TypeName)).not.toBeNull();
     }
   });
 

@@ -297,9 +297,9 @@ function computeSetSubRoles(set: TeamSet, rules: FormatRules): SubRoleValues {
  * Soglie del rilevatore misurato (Offesa, Wallbreaking e quota di Velocità del membro). Breaker 52 (era 55): conta anche chi rompe col setup; sweeper 40 di Offesa (era 50): basta la velocità o il setup a renderlo tale;
  * veloce = supera metà del gruppo (0.5, era 0.6). Un muro senza investimento in attacco non è un attaccante (uninvestedWall).
  */
-export const SWEEPER_OFFENSE = 40;
-export const SWEEPER_SPEED = 0.5;
-export const BREAKER_WALLBREAKING = 52;
+const SWEEPER_OFFENSE = 40;
+const SWEEPER_SPEED = 0.5;
+const BREAKER_WALLBREAKING = 52;
 
 /** Un rivale del gruppo con cui si misurano gli stati: tipi, abilità e strumento del suo set più comune. */
 export interface StatusRival { species: string; types: string[]; ability: string; item: string; weight: number }

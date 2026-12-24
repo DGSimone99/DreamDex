@@ -435,7 +435,7 @@ describe('Bonus/Malus', () => {
     // Due punteggi possibili: uno per riga
     expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')!.querySelector('.bm-cat-pts')!.textContent).toBe('+3 con tre membri\n+2 con due membri');
     await user.click(within(dialog).getByRole('tab', { name: 'Tutti i malus' }));
-    expect(within(within(dialog).getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(12);
+    expect(within(within(dialog).getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(13);
     expect(dialog).not.toHaveTextContent('Tera');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();

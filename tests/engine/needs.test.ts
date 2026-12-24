@@ -188,8 +188,7 @@ describe('tabella dei livelli per archetipo', () => {
     expect(levelOf('stall', 'recovery')).toBe('essential');
     expect(levelOf('semiStall', 'recovery')).toBe('essential');
     expect(levelOf('balance', 'recovery')).toBe('essential');
-    expect(levelOf('bulkyOffense', 'recovery')).toBe('important');
-    expect(levelOf('hyperOffense', 'recovery')).toBe('ignored');
+    expect(levelOf('bulkyOffense', 'recovery')).toBe('ignored');
     expect(levelOf('hyperOffense', 'recovery')).toBe('ignored');
     // Le altre famiglie restano com'erano
     expect(levelOf('hyperOffense', 'pivot')).toBe('minor');
@@ -379,7 +378,7 @@ describe('interruttore del doppio conteggio', () => {
     expect(levelOf('hyperOffense', 'physicalWall')).toBe('ignored');
     expect(levelOf('stall', 'recovery')).toBe('essential');
     expect(levelOf('balance', 'recovery')).toBe('essential');
-    expect(levelOf('bulkyOffense', 'recovery')).toBe('important');
+    expect(levelOf('bulkyOffense', 'recovery')).toBe('ignored');
     expect(levelOf('hyperOffense', 'recovery')).toBe('ignored');
   });
 });

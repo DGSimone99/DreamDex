@@ -56,6 +56,8 @@ function build(key: CatalogKey, list: Parts[], lang: Lang): string | null {
     case 'lockedStatus':
       // Con più membri solo i nomi (gli strumenti stanno nel lungo): "Hippowdon e Barraskewda con mosse di stato"
       return list.length === 1 ? t(lang, 'catalogue.short.lockedStatus', list[0]) : t(lang, 'catalogue.short.lockedStatusMany', { list: spoken(names('member'), lang) });
+    case 'extraZ':
+      return t(lang, 'catalogue.short.extraZ', list[0]);
     case 'trickRoomFast':
       return list.map(parts => t(lang, 'catalogue.short.trickRoomFast', parts)).join(' · ');
     case 'conditionUsed':

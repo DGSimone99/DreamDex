@@ -149,11 +149,6 @@ export function superEffectiveMove(set: TeamSet, defType: TypeName, field?: Fiel
   return attackingMoves(set, field).find(move => moveEffectiveness(move, defType) > 1)?.name ?? null;
 }
 
-/** Tutte le mosse super efficaci del set contro un tipo (`field`: meteo e campo del team). */
-export function superEffectiveMoves(set: TeamSet, defType: TypeName, field?: Field): string[] {
-  return attackingMoves(set, field).filter(move => moveEffectiveness(move, defType) > 1).map(move => move.name);
-}
-
 export interface CoverageRow {
   type: TypeName;
   hitters: { member: string; move: string }[];
@@ -199,17 +194,6 @@ function attackMultiplier(attacker: TeamSet, move: AttackMove, defTypes: readonl
   const modifier = ABILITY_MODIFIERS[targetAbility]?.[type];
   if (modifier !== undefined) mult *= modifier;
   return mult;
-}
-
-/**
- * Il moltiplicatore di tipo migliore fra le mosse d'attacco di `attacker` contro un bersaglio coi tipi e l'abilità dati
- * (Freeze-Dry sull'Acqua, Pixilate & co., Scrappy sullo Spettro, le immunità di abilità come Levitate e Flash Fire).
- * Null se il set non ha mosse d'attacco. Serve all'etichetta ×2 / ×4 delle caselle dell'Offesa in Analisi.
- */
-export function bestAttackMultiplier(attacker: TeamSet, defTypes: readonly string[], defAbility = '', field?: Field): number | null {
-  const moves = attackingMoves(attacker, field);
-  if (!moves.length) return null;
-  return Math.max(0, ...moves.map(move => attackMultiplier(attacker, move, defTypes, defAbility)));
 }
 
 /**

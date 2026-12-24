@@ -5,7 +5,7 @@ import type { Format } from '../../engine/format';
 import { bannedParts, formatLabel, pokedexOf } from '../../engine/formats';
 import { illegalParts } from '../../engine/learnsets';
 import { missingFormeItem } from '../../engine/legalTeam';
-import { lockedStatusMoves } from '../../engine/lockedMoves';
+import { lockedStatusMoves, lockName } from '../../engine/lockedMoves';
 import type { TeamSet } from '../../engine/sets';
 import { t, type Lang } from '../../i18n';
 import { gameName } from '../../i18n/game';
@@ -82,7 +82,7 @@ export function slotAlerts({ set, species, format, common, megaWarning, repeated
     megaWarning,
     // Forma senza il suo strumento (Zacian-Crowned senza Rusted Sword): il voto la conta come la forma base
     missing ? tr('team.formeItem', { item: gameName('item', missing.item, lang), base: missing.base.name }) : null,
-    locked.length ? tr('team.lockedStatus', { item: gameName('item', set.item, lang), moves: locked.map(m => gameName('move', m, lang)).join(', ') }) : null,
+    locked.length ? tr('team.lockedStatus', { item: lockName(set, lang), moves: locked.map(m => gameName('move', m, lang)).join(', ') }) : null,
   ].filter((w): w is string => !!w);
   // Problemi di legalità in rosso, avvisi in giallo: due triangoli distinti in alto sulla carta, il dettaglio nei tooltip.
   // Mosse o abilità che la specie non impara sono rosse come nell'editor (senza Custom Skillset non sono legali); come

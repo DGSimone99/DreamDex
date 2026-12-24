@@ -74,9 +74,10 @@ export function mostCommonSet(stats: StatsData | null, speciesName: string, move
   if (!entry) return null;
   const { nature, evs } = parseSpread(sortedKeys(entry.spreads)[0]);
   const abilityId = sortedKeys(entry.abilities)[0];
+  const ability = abilityId ? dex.abilities.get(abilityId).name : getSpecies(speciesName)?.abilities[0] ?? '';
   const tera = sortedKeys(entry.teraTypes)[0];
   const topMoves = sortedKeys(entry.moves).map(id => getMove(id)?.name ?? id).slice(0, 4);
-  const fits = (id: string) => !lockedStatusMoves({ species: speciesName, item: dex.items.get(id).name, ability: '', moves: topMoves, nature: '', evs: {} }).length;
+  const fits = (id: string) => !lockedStatusMoves({ species: speciesName, item: dex.items.get(id).name, ability, moves: topMoves, nature: '', evs: {} }).length;
   const itemIds = sortedKeys(entry.items);
   const itemId = (movesFirst ? itemIds.find(fits) : undefined) ?? itemIds[0];
   const item = itemId ? dex.items.get(itemId).name : '';
@@ -85,7 +86,7 @@ export function mostCommonSet(stats: StatsData | null, speciesName: string, move
   let pool = sortedKeys(entry.moves).map(id => getMove(id)?.name ?? id);
   let moves = pool.slice(0, 4);
   for (;;) {
-    const locked = lockedStatusMoves({ species: speciesName, item, ability: '', moves, nature: '', evs: {} });
+    const locked = lockedStatusMoves({ species: speciesName, item, ability, moves, nature: '', evs: {} });
     if (!locked.length) break;
     pool = pool.filter(m => !locked.includes(m));
     moves = pool.slice(0, 4);
@@ -93,7 +94,7 @@ export function mostCommonSet(stats: StatsData | null, speciesName: string, move
   return {
     species: speciesName,
     item,
-    ability: abilityId ? dex.abilities.get(abilityId).name : getSpecies(speciesName)?.abilities[0] ?? '',
+    ability,
     moves,
     nature,
     evs,

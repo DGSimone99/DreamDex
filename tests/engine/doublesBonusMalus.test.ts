@@ -132,9 +132,9 @@ describe('doppio: condizione usata e membro debole', () => {
     expect(weak([hitmontop, amoonguss, garchomp], doublesData)).toEqual([]);
   });
 
-  it('in singolo Clefairy con Follow Me resta un membro debole', () => {
-    expect(weak([clefairy, garchomp], ouData)).toEqual([['Clefairy', 4]]);
-    expect(weak([{ ...raticate, moves: ['Fake Out', 'Tackle'] }, garchomp], ouData)).toEqual([['Raticate', 4]]);
+  it('in singolo senza dati del meta Clefairy con Follow Me resta un membro debole', () => {
+    expect(weak([clefairy, garchomp], { ...ouData, ignoreMeta: true })).toEqual([['Clefairy', 4]]);
+    expect(weak([{ ...raticate, moves: ['Fake Out', 'Tackle'] }, garchomp], { ...ouData, ignoreMeta: true })).toEqual([['Raticate', 4]]);
   });
 });
 

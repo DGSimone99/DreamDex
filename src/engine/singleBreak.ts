@@ -90,8 +90,12 @@ function carrierLog(info: CarrierInfo): DuelLog {
 const REPLAY = Symbol('replay');
 type WithReplay = BreakStep & { [REPLAY]?: Replay };
 const carriersInfo = new WeakMap<BreakStep, CarrierInfo>();
-/** Un passo con uno scontro giocato: il passo e da dove rigiocarlo. */
-const played = (step: BreakStep, o: Outcome): BreakStep => { (step as WithReplay)[REPLAY] = o.replay; return step; };
+/** Un passo con uno scontro giocato: il passo, da dove rigiocarlo e, se cade, la vita tolta alla minaccia (coi danni a fine turno). */
+const played = (step: BreakStep, o: Outcome): BreakStep => {
+  (step as WithReplay)[REPLAY] = o.replay;
+  if (step.result === 'ko') step.dealt = Math.max(o.dealt, (o.replay.start.foe?.hp ?? 1) - (o.state.foe?.hp ?? 1));
+  return step;
+};
 
 /**
  * Da dove viene un passo (lo scontro da rigiocare, o chi porta il campo). Copiando un passo fra due motori si perde: si

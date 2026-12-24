@@ -106,6 +106,22 @@ describe('malus: Trick Room in un team veloce', () => {
     expect(two.penalty.items.find(i => i.text.startsWith('Distortozona'))!.points).toBe(2);
   });
 
+  it('conta solo se almeno metà del team è veloce; la Trick Room non è mai un "Setter a vuoto" (2026-12-24)', () => {
+    const slow = (species: string) => set(species, 'Leftovers', '', ['Body Slam'], 'Brave');
+    const keys = (team: TeamSet[]) => rateTeam(team, fixtureData)!.penalty.items.map(i => i.catalog);
+    const slows = [slow('Ursaluna'), slow('Torkoal')];
+    expect(keys([hatt, ...slows, fast('Regieleki'), fast('Dragapult')])).not.toContain('trickRoomFast');
+    expect(keys([hatt, ...slows, fast('Regieleki'), fast('Dragapult'), fast('Iron Bundle')])).toContain('trickRoomFast');
+    expect(keys([hatt, toxapex, fast('Regieleki')])).not.toContain('unusedEnabler');
+  });
+
+  it('vale la Velocità vera del set, non quella base: Garchomp lento coi suoi EV e la natura non è veloce', () => {
+    const chomp = (nature: string, spe: number): TeamSet => ({ ...set('Garchomp', 'Leftovers', 'Rough Skin', ['Earthquake'], nature), evs: { hp: 252 - spe, atk: 0, def: 0, spa: 0, spd: 0, spe }, ivs: spe ? undefined : { spe: 0 } } as TeamSet);
+    const has = (g: TeamSet) => rateTeam([hatt, g], fixtureData)!.penalty.items.some(i => i.catalog === 'trickRoomFast');
+    expect(has(chomp('Jolly', 252))).toBe(true);
+    expect(has(chomp('Brave', 0))).toBe(false);
+  });
+
   it('un vero team Trick Room (tutti lenti) non perde niente; senza Trick Room nemmeno', () => {
     const slow = (species: string) => set(species, 'Leftovers', '', ['Body Slam'], 'Brave');
     const team = [hatt, { ...toxapex, nature: 'Relaxed', evs: {} }, slow('Ursaluna'), slow('Torkoal')].map(s => ({ ...s, evs: {} }));
@@ -138,7 +154,7 @@ describe('controllo e malus: casi limite', () => {
 
   it('un solo membro veloce: il testo è al singolare', () => {
     const hatt = set('Hatterene', 'Focus Sash', 'Magic Bounce', ['Trick Room', 'Psychic'], 'Quiet');
-    const rating = rateTeam([hatt, fast('Regieleki'), toxapex], fixtureData)!;
+    const rating = rateTeam([hatt, fast('Regieleki')], fixtureData)!;
     const item = rating.penalty.items.find(i => i.text.startsWith('Distortozona'))!;
     expect(item.text).toBe('Distortozona di Hatterene rallenta 1 membro veloce (Regieleki)');
     expect(item.points).toBe(1);
@@ -147,8 +163,8 @@ describe('controllo e malus: casi limite', () => {
   it('il malus resta dentro il tetto delle penalità', () => {
     const hatt = set('Hatterene', 'Focus Sash', 'Magic Bounce', ['Trick Room', 'Psychic'], 'Quiet');
     const team = [hatt, fast('Regieleki'), fast('Dragapult'), fast('Iron Bundle'), fast('Electrode-Hisui'), fast('Meowscarada')];
-    // Senza i buchi in Difesa e i Senza risposta (un team di soli attaccanti veloci ne ha), che non dipendono dalla Trick Room
-    const items = rateTeam(team, fixtureData)!.penalty.items.filter(i => i.catalog !== 'defenseHole' && i.catalog !== 'unanswered');
+    // Senza i buchi in Difesa, i Senza risposta e i Pesi morti (un team di soli attaccanti veloci ne ha), che non dipendono dalla Trick Room
+    const items = rateTeam(team, fixtureData)!.penalty.items.filter(i => !['defenseHole', 'unanswered', 'weakMember'].includes(i.catalog ?? ''));
     expect(items.reduce((acc, i) => acc + i.points, 0)).toBeLessThanOrEqual(15);
   });
 });

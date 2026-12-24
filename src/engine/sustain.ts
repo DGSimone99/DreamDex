@@ -85,7 +85,7 @@ const ITEM_LOSSES: Record<string, number> = { lifeorb: 0.1, flameorb: 0.0625, to
 const SUSTAIN_FULL = 0.5;
 
 /** Le cure e le perdite di un membro, per turno in quota dei PS. */
-export interface SustainParts {
+interface SustainParts {
   recovery: number;
   rocks: number;
   /** Quanto tolgono lo strumento (Life Orb, Flame Orb, Toxic Orb…), la sabbia e il contraccolpo. */

@@ -59,7 +59,7 @@ function percentile(sorted: number[], value: number): number {
   return Math.round((100 * (below + equal / 2)) / sorted.length);
 }
 
-export interface MemberPower {
+interface MemberPower {
   species: string;
   offense: number;
   bulk: number;
