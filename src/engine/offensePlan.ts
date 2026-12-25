@@ -79,9 +79,12 @@ export function selfStatChange(set: TeamSet, name: string): { atk: number; spa: 
   return change.atk || change.spa ? change : null;
 }
 
-function addBoosts(a: Boosts, b: { atk?: number; spa?: number } | null | undefined): Boosts {
+/** Somma gli aumenti di ogni statistica: anche le difese contano, per Body Press e Stored Power. */
+function addBoosts(a: Boosts, b: Boosts | null): Boosts {
   if (!b) return a;
-  return { ...a, atk: clampStage((a?.atk ?? 0) + (b.atk ?? 0)), spa: clampStage((a?.spa ?? 0) + (b.spa ?? 0)) };
+  const out = { ...a };
+  for (const stat of Object.keys(b) as (keyof typeof b)[]) out[stat] = clampStage((out[stat] ?? 0) + (b[stat] ?? 0));
+  return out;
 }
 
 /** Danno a fine turno: quanto toglie la `n`-esima volta; due dello stesso `kind` non si sommano. */
@@ -220,7 +223,7 @@ export function planPlays(input: PlanInput): Plays[] {
       };
       // Turni obbligati: fuori dal campo, ricarica, la danza o la mossa Z del primo turno (la mossa Z non manca mai)
       if (turn < first || st.gone || st.rest) return end(0, { rest: false });
-      if (mode === 'dance' && turn === first) return end(0, { boosts: addBoosts(st.boosts, setup ?? {}) });
+      if (mode === 'dance' && turn === first) return end(0, { boosts: addBoosts(st.boosts, setup) });
       if (mode === 'z' && turn === first) return end(z ? z(i, now) : 0);
 
       // La mossa che apre la giocata che va KO prima; a pari merito quella che fa più danno
@@ -252,7 +255,7 @@ export function planPlays(input: PlanInput): Plays[] {
         if (move.selfdestruct && d < 1) return null;
         const landed = end(d, {
           ...after,
-          boosts: addBoosts(charged, changes.get(m)),
+          boosts: addBoosts(charged, changes.get(m) ?? null),
           rest: d > 0 && !!move.flags.recharge,
           gone: d > 0 && leavesField(move),
           itemGone: st.itemGone || (move.id === 'knockoff' && d > 0),

@@ -51,6 +51,9 @@ export function defensiveMultiplier(attack: TypeName, set: TeamSet): number {
   return modifier === undefined ? base : base * modifier;
 }
 
+/** I tipi a cui il membro è debole, nell'ordine di TYPES. */
+export const weakTypes = (set: TeamSet): TypeName[] => TYPES.filter(type => defensiveMultiplier(type, set) > 1);
+
 export interface WeaknessRow {
   type: TypeName;
   multipliers: number[];

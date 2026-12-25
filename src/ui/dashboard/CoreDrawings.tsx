@@ -1,7 +1,10 @@
 import { useId, type ReactNode } from 'react';
 import type { DefensiveCore, OffensiveCore } from '../../engine/cores';
-import type { ControlCore, SynergyCore } from '../../engine/doublesCores';
-import type { TypeName } from '../../engine/types';
+import { controlParts, type ControlCore, type SynergyCore } from '../../engine/doublesCores';
+import { TYPES, type TypeName } from '../../engine/types';
+import type { Lang } from '../../i18n';
+import { typeName } from '../../i18n/game';
+import type { useT } from '../../i18n/react';
 import { Sprite } from '../Sprite';
 
 /**
@@ -13,7 +16,7 @@ import { Sprite } from '../Sprite';
  *   (il contrario), col numero "tipi attaccati / tipi che fermano il compagno".
  */
 
-/** Il triangolo nel riquadro 150×128, come CoreTriangle: in alto, in basso a sinistra, in basso a destra. */
+/** Il triangolo nel riquadro 150×128: in alto, in basso a sinistra, in basso a destra. */
 const W = 150;
 const H = 128;
 const TRIO = [[75, 26], [24, 98], [126, 98]] as const;
@@ -33,7 +36,7 @@ function segment(a: readonly number[], b: readonly number[]) {
 /** Un id per i marker dentro url(#…): senza i due punti di useId. */
 const useMarker = (name: string) => `${useId().replace(/[^\w-]/g, '')}-${name}`;
 
-export function DefenseCoreArt({ core, sprite = 40 }: { core: DefensiveCore; sprite?: number }) {
+export function DefenseCoreArt({ core, sprite = 40 }: { core: Pick<DefensiveCore, 'kind' | 'members' | 'sides'>; sprite?: number }) {
   const marker = useMarker('def');
   const spots = core.kind === 'trio' ? TRIO : PAIR;
   const parries = (from: string, to: string) => core.sides.some(side => side.from === from && side.to === to);
@@ -115,17 +118,22 @@ function ArrowPair({ members, ways, marker: name, sprite, className = '', childr
   );
 }
 
-/** Il posto di un core che manca: tratteggiato, triangolo per il difensivo e coppia con due archi per l'offensivo. */
-export function GhostCore({ kind }: { kind: 'defense' | 'offense' }) {
-  if (kind === 'defense') {
-    return (
-      <svg className="core-ghost defense" viewBox="0 0 150 128" aria-hidden="true" focusable="false">
-        <path d="M75 30 30 96h90z" />
-        {TRIO.map(([x, y]) => <g key={`${x}-${y}`}><ellipse cx={x} cy={y + 12} rx="17" ry="5" /><circle cx={x} cy={y - 4} r="12" /></g>)}
-      </svg>
-    );
-  }
-  return <GhostDuo kind="offense" lines={WAYS} />;
+/** Le linee fra i due posti di una coppia tratteggiata, coi colori dei core del singolo. */
+const GHOST_DUO = {
+  offense: { side: 'offense', lines: WAYS },
+  synergy: { side: 'defense', lines: ['M60 62h50'] },
+  control: { side: 'offense', lines: WAYS.slice(0, 1) },
+} as const;
+
+/** Il posto di un core che manca: tratteggiato, triangolo per il difensivo, coppia per gli altri (una freccia sola per il controllo). */
+export function GhostCore({ kind }: { kind: CountedCore['kind'] }) {
+  if (kind !== 'defense') return <GhostDuo kind={GHOST_DUO[kind].side} lines={GHOST_DUO[kind].lines} />;
+  return (
+    <svg className="core-ghost defense" viewBox="0 0 150 128" aria-hidden="true" focusable="false">
+      <path d="M75 30 30 96h90z" />
+      {TRIO.map(([x, y]) => <g key={`${x}-${y}`}><ellipse cx={x} cy={y + 12} rx="17" ry="5" /><circle cx={x} cy={y - 4} r="12" /></g>)}
+    </svg>
+  );
 }
 
 /** La coppia tratteggiata: i due posti e le linee fra loro (`kind` dà il colore, come i core). */
@@ -140,42 +148,76 @@ function GhostDuo({ kind, lines }: { kind: 'defense' | 'offense'; lines: readonl
 
 /**
  * Chi para cosa, una riga per chi para (2026-11-30: con una riga per verso un trio arrivava a sei righe, troppe per la
- * carta): i tipi che para a tutti i compagni insieme, nell'ordine in cui compaiono, e i compagni che protegge.
+ * carta): i tipi che para a tutti i compagni insieme, nell'ordine in cui compaiono.
  */
-export function parryLines(core: DefensiveCore): { from: string; types: TypeName[]; to: string[] }[] {
-  const lines: { from: string; types: TypeName[]; to: string[] }[] = [];
+export function parryLines(core: Pick<DefensiveCore, 'sides'>): { from: string; types: TypeName[] }[] {
+  const lines: { from: string; types: TypeName[] }[] = [];
   for (const side of core.sides) {
     let line = lines.find(l => l.from === side.from);
-    if (!line) lines.push(line = { from: side.from, types: [], to: [] });
+    if (!line) lines.push(line = { from: side.from, types: [] });
     for (const type of side.types) if (!line.types.includes(type)) line.types.push(type);
-    line.to.push(side.to);
   }
   return lines;
 }
 
 /** Quanti dei 18 tipi d'attacco il core offensivo gestisce insieme: tutti tranne quelli che non gestisce nessuno dei due. */
-export const attackedTogether = (core: OffensiveCore, total: number): number => total - (core.ways[0].stops.length - core.ways[0].attacks.length);
+const attackedTogether = (core: OffensiveCore): number => TYPES.length - (core.ways[0].stops.length - core.ways[0].attacks.length);
 
 /**
- * I core del doppio (2026-12-08) con gli stessi disegni del singolo:
+ * Il disegno di un core contato dal voto. I core del doppio (2026-12-08) usano gli stessi del singolo:
  * - Core di sinergia (verde): la coppia del difensivo, una freccia per chi batte ciò che minaccia l'altro.
  * - Core di controllo (azzurro): due Pokémon affiancati e una freccia sola, da chi apre (meteo, Fake Out, Follow Me) a chi
  *   ne approfitta.
  */
-export const synergyAsDefense = (core: SynergyCore): DefensiveCore => ({
-  kind: 'pair', members: [...core.members], held: 0, parried: 1, weak: 0, covered: 0,
-  sides: core.sides.filter(side => side.types.length).map(side => ({ from: side.from, to: side.to, types: side.types })),
-});
-
-export function SynergyCoreArt({ core, sprite = 40 }: { core: SynergyCore; sprite?: number }) {
-  return <DefenseCoreArt core={synergyAsDefense(core)} sprite={sprite} />;
+export function CountedArt({ counted, sprite = 40 }: { counted: CountedCore; sprite?: number }) {
+  switch (counted.kind) {
+    case 'defense': return <DefenseCoreArt core={counted.core} sprite={sprite} />;
+    case 'offense': return <OffenseCoreArt core={counted.core} sprite={sprite} />;
+    case 'synergy': return <DefenseCoreArt core={{ kind: 'pair', members: counted.core.members, sides: beatingSides(counted.core) }} sprite={sprite} />;
+    default: return <ArrowPair members={counted.core.members} ways={WAYS.slice(0, 1)} marker="ctl" sprite={sprite} className="ctl" />;
+  }
 }
 
-export function ControlCoreArt({ core, sprite = 40 }: { core: ControlCore; sprite?: number }) {
-  return <ArrowPair members={core.members} ways={WAYS.slice(0, 1)} marker="ctl" sprite={sprite} className="ctl" />;
+/** I versi di un Core di sinergia in cui si batte almeno un tipo. */
+const beatingSides = (core: SynergyCore) => core.sides.filter(side => side.types.length);
+
+/** Un core che il voto conta. */
+export type CountedCore = { kind: 'defense'; core: DefensiveCore } | { kind: 'offense'; core: OffensiveCore }
+  | { kind: 'synergy'; core: SynergyCore } | { kind: 'control'; core: ControlCore };
+
+/** I core del voto (o del Riassunto): in singolo il difensivo e l'offensivo, in doppio quelli di sinergia e di controllo. */
+export function countedCores({ coreDefense, coreOffense, coreSynergy, coreControl }: {
+  coreDefense: DefensiveCore | null; coreOffense: OffensiveCore | null; coreSynergy: SynergyCore | null; coreControl: ControlCore | null;
+}): CountedCore[] {
+  return [
+    ...(coreDefense ? [{ kind: 'defense' as const, core: coreDefense }] : []),
+    ...(coreOffense ? [{ kind: 'offense' as const, core: coreOffense }] : []),
+    ...(coreSynergy ? [{ kind: 'synergy' as const, core: coreSynergy }] : []),
+    ...(coreControl ? [{ kind: 'control' as const, core: coreControl }] : []),
+  ];
 }
 
-/** Il posto vuoto di un core del doppio: la coppia tratteggiata, con la freccia sola per il controllo. */
-export function GhostPair({ kind }: { kind: 'synergy' | 'control' }) {
-  return kind === 'synergy' ? <GhostDuo kind="defense" lines={['M60 62h50']} /> : <GhostDuo kind="offense" lines={WAYS.slice(0, 1)} />;
+type T = ReturnType<typeof useT>;
+
+/** La riga corta di un core: i suoi numeri, o per il controllo chi prepara e chi ne approfitta. */
+export function coreFacts(counted: CountedCore, t: T, lang: Lang): string {
+  const total = TYPES.length;
+  switch (counted.kind) {
+    case 'defense': return t('catalogue.cores.defFacts', { held: counted.core.held, total, covered: counted.core.covered, weak: counted.core.weak });
+    case 'offense': return t('catalogue.cores.offFacts', { n: attackedTogether(counted.core), total });
+    case 'synergy': return t('catalogue.cores.synFacts', { n: counted.core.attacked, total });
+    default: return t(`catalogue.cores.ctl.${counted.core.kind}`, controlParts(counted.core, lang));
+  }
+}
+
+/** Chi para o attacca cosa in un core, una frase per membro (il controllo non ne ha: dice tutto la riga corta). */
+export function coreLines(counted: CountedCore, t: T, lang: Lang): { from: string; type: TypeName; text: string }[] {
+  const lines = (key: 'catalogue.cores.defLine' | 'catalogue.cores.offLine' | 'catalogue.cores.synLine', rows: { from: string; types: TypeName[] }[]) =>
+    rows.map(({ from, types }) => ({ from, type: types[0], text: t(key, { name: from, types: types.map(type => typeName(type, lang)).join(', ') }) }));
+  switch (counted.kind) {
+    case 'defense': return lines('catalogue.cores.defLine', parryLines(counted.core));
+    case 'offense': return lines('catalogue.cores.offLine', counted.core.ways.filter(way => way.attacks.length).map(way => ({ from: way.from, types: way.attacks })));
+    case 'synergy': return lines('catalogue.cores.synLine', parryLines({ sides: beatingSides(counted.core) }));
+    default: return [];
+  }
 }

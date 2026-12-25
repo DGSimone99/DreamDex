@@ -47,9 +47,9 @@ describe('doppio: un tipo di team solo', () => {
   it('in doppio le tre aree pesano un terzo e non c\'è "vicino a"', () => {
     const r = rateTeam(stallTeam, doublesData)!;
     expect(r.teamType).toBe('doubles');
-    // Col Meta a sé (2026-12-05): 35 al Meta, il resto in parti uguali; senza meta un terzo l'una
-    expect(r.weights.meta).toBeCloseTo(0.35, 6);
-    for (const key of ['strength', 'defense', 'speed'] as const) expect(r.weights[key]).toBeCloseTo(0.65 / 3, 6);
+    // Col Meta a sé (2026-12-25): 40 al Meta, il resto in parti uguali; senza meta un terzo l'una
+    expect(r.weights.meta).toBeCloseTo(0.4, 6);
+    for (const key of ['strength', 'defense', 'speed'] as const) expect(r.weights[key]).toBeCloseTo(0.2, 6);
     expect(rateTeam(stallTeam, noMeta)!.weights).toEqual({ strength: 1 / 3, defense: 1 / 3, speed: 1 / 3 });
     // Anche incompleto: "doubles", non "balance"
     expect(rateTeam(stallTeam.slice(0, 2), doublesData)!.teamType).toBe('doubles');

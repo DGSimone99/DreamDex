@@ -342,12 +342,6 @@ aside.detail.compact .detail-hero.mcard-head { grid-template-columns: 64px minma
 .stip-item.tie { color: var(--warn); }
 .stip-empty { margin: 0; color: var(--muted); }
 
-/* ===== Core (CoreTip, CoreSideRows): testata verde come i core, una riga per lato (TipRow): chi para con la sprite da 40,
-   sotto "para", la tessera e il nome del tipo in Text (TipType) e per chi; a destra la fascia dei colpi (quanto lo regge,
-   colori della Difesa) */
-.core-tip-type { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); }
-.core-tip-for { color: var(--muted); }
-
 /* ===== Ruoli (RoleTip): la testata unica, poi una riga per chi lo copre (niente percentuali); se manca, una frase rossa
    (grigia se non toglie punti) */
 .role-tip-none { margin: 0; font: 600 var(--tip-title)/1.2 var(--display); color: var(--bad); }

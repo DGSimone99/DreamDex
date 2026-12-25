@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { signed } from '../i18n';
 import { useEditing } from './editing';
-import { GRADES, type CatalogKey, type TeamRating } from '../engine/rating';
+import { GRADES, type TeamRating } from '../engine/rating';
 import { slowRated } from '../engine/trickRoom';
 import { teamArchetype, type Archetype } from '../engine/archetype';
 import type { TeamSet } from '../engine/sets';
@@ -17,11 +17,9 @@ import { ANALYSIS_VIEWS } from './AnalysisTabs';
 import type { TabView } from './analysisView';
 import { EeveeMoment } from './EeveeMoment';
 import { bonusMalusTotals } from './BonusMalusView';
+import { countedCores } from './dashboard/CoreDrawings';
 import { useClickAway } from './useClickAway';
 import { menuStep } from './tabStep';
-
-/** Le voci di Bonus/Malus che sono un core (per il "· 2 core" della tendina del voto). */
-const CORE_KEYS = new Set<CatalogKey>(['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl']);
 
 const isDetailArea = (key: string): key is DetailArea => key === 'strength' || key === 'defense' || key === 'speed' || key === 'meta' || key === 'roles' || key === 'bonusMalus';
 
@@ -193,8 +191,7 @@ export function TabsGrade({ rating, team = [], broken = false, incomplete = fals
   const t = useT();
   // "Balance · 2 core · Pioggia": il tipo solo col team completo (prima sarebbe provvisorio), i core che il voto conta, gli stili
   const found = team.length ? teamArchetype(team, rating.needs.rules, slowRated(team, rating)) : null;
-  // I core che danno punti: in singolo il difensivo e l'offensivo (uno ciascuno), in doppio i trii a giro
-  const cores = rating.bonus.items.filter(item => item.catalog && CORE_KEYS.has(item.catalog)).length;
+  const cores = countedCores(rating).length;
   // Il tipo di team come nella carta del voto del computer: "Incompleto · 5/6" finché mancano membri, poi il tipo (o "Misto")
   const identity = [
     ...(team.length >= 6 ? [found ? t(`archetype.${found.archetype}`) : t('sum.archMixed')] : team.length ? [t('sum.archBuilding', { n: team.length })] : []),

@@ -15,7 +15,7 @@ import { roleLabel } from './roles';
 import { keyRoles, needLabel } from './needs';
 import { LEVEL_KEYS } from './roleLevels';
 import { bannedInPool, scoreCandidates, type Suggestion } from './scoring';
-import { rateTeam, roleAndTypeRedundancies, weakenedMoveNotes, weatherClashes, type CatalogKey, type TeamRating } from './rating';
+import { rateTeam, hazardDuplicates, weakenedMoveNotes, weatherClashes, type CatalogKey, type TeamRating } from './rating';
 import { conditionLabel, viaName, enables, suppliesMissing, teamSynergies, unmetBeneficiaries, usesCondition, wastedEnablers } from './synergy';
 import type { TeamSet } from './sets';
 import { coachFixes, type CoachFix } from './coachFixes';
@@ -192,7 +192,7 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   }
   // Squilibrio degli attaccanti: nel voto lo dicono le voci Attaccante fisico / speciale dei Ruoli, solo a team finito
   // I punti crescono col conteggio: meno doppioni, problema ridotto
-  for (const item of roleAndTypeRedundancies(usable, lang)) add('redundancy', false, item.text, [], undefined, item.points);
+  for (const item of hazardDuplicates(usable, lang)) add('redundancy', false, item.text, [], undefined, item.points);
   // Conflitti e mosse indebolite si riconoscono dalla condizione, non da chi la porta.
   // Doppio: il meteo contro è un malus del voto (weatherSabotage), solo col meteo di un'abilità: un problema per ogni
   // membro che il voto conta, con lo stesso testo e gli stessi punti, al posto della nota delle mosse indebolite.

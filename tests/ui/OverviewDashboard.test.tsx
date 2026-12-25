@@ -4,7 +4,6 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardData } from '../../src/engine/overviewDashboard';
-import type { Core } from '../../src/engine/cores';
 import type { TeamLink } from '../../src/engine/teamLinks';
 import type { TeamSummary } from '../../src/engine/teamSummary';
 import { TYPES } from '../../src/engine/types';
@@ -60,36 +59,16 @@ function sample(overrides: Partial<DashboardData> = {}): DashboardData {
 function summaryOf(overrides: Partial<TeamSummary> = {}): TeamSummary {
   return {
     archetype: 'hyperOffense', typeRule: 'recoverySpeed', styles: [], coreDefense: null, coreOffense: null, coreSynergy: null, coreControl: null,
-    typedTaken: { Toxapex: { Fire: 24, Ground: 100 }, Corviknight: { Grass: 20 }, Garchomp: { Electric: 0 } },
     attackers: ['Garchomp', 'Zapdos'], walls: ['Toxapex'],
     offenseOf: { Garchomp: 92, Zapdos: 86 },
     defenseOf: { Toxapex: 88 },
     conditions: [],
     hazards: [{ member: 'Garchomp', moves: ['Stealth Rock'] }],
-    cores: [],
     links: [],
     ...overrides,
   };
 }
 
-/** Il core del team di prova: Garchomp para il Fuoco a Scizor, Scizor l'Acciaio a Iron Valiant, Iron Valiant il Drago a Garchomp. */
-const trio: Core = {
-  members: ['Garchomp', 'Scizor', 'Iron Valiant'],
-  sides: [
-    { from: 'Garchomp', to: 'Scizor', type: 'Fire', types: ['Fire'] },
-    { from: 'Scizor', to: 'Iron Valiant', type: 'Steel', types: ['Steel'] },
-    { from: 'Iron Valiant', to: 'Garchomp', type: 'Dragon', types: ['Dragon'] },
-  ],
-  names: [['Dragon'], ['Steel'], ['Fairy']],
-  strength: 4,
-};
-/** Una coppia: Pelipper e Ferrothorn si parano a vicenda. */
-const pair: Core = {
-  members: ['Pelipper', 'Ferrothorn'],
-  sides: [{ from: 'Pelipper', to: 'Ferrothorn', type: 'Fire', types: ['Fire', 'Fighting'] }, { from: 'Ferrothorn', to: 'Pelipper', type: 'Electric', types: ['Electric', 'Rock'] }],
-  names: [['Water', 'Flying'], ['Grass', 'Steel']],
-  strength: 3,
-};
 const pivotLink: TeamLink = { kind: 'pivot', from: ['Scizor', 'Landorus-Therian'], to: ['Iron Valiant'], move: 'U-turn' };
 const wishLink: TeamLink = { kind: 'wish', from: ['Clefable'], to: [], move: 'Wish' };
 /** Nomi italiani dei tipi, delle mosse e delle abilità usati nel Riassunto. */
@@ -542,7 +521,7 @@ describe('Riassunto', () => {
     italianNames();
     const coreDefense = { kind: 'trio' as const, members: ['Heatran', 'Ferrothorn', 'Zapdos'], held: 15, parried: 6 / 7, weak: 7, covered: 6,
       sides: [{ from: 'Heatran', to: 'Ferrothorn', types: ['Fire' as const] }, { from: 'Zapdos', to: 'Heatran', types: ['Ground' as const, 'Fighting' as const] }] };
-    mount({ density: 'roomy', summary: summaryOf({ archetype: 'doubles', typeRule: 'oneType', cores: [trio], coreDefense }) });
+    mount({ density: 'roomy', summary: summaryOf({ archetype: 'doubles', typeRule: 'oneType', coreDefense }) });
     const rows = within(section('Sinergie')).getAllByRole('button');
     expect(rows.map(row => row.querySelector('.sum-syn-tag')!.textContent)).toEqual(['Core difensivo']);
     expect(rows[0].querySelector('.sum-tri-badge')).toBeNull();
@@ -556,7 +535,7 @@ describe('Riassunto', () => {
       { from: 'Keldeo', to: 'Metagross-Mega', stops: ['Fire' as const, 'Ghost' as const], attacks: ['Fire' as const] },
       { from: 'Metagross-Mega', to: 'Keldeo', stops: ['Fairy' as const, 'Grass' as const], attacks: ['Fairy' as const] },
     ] as [never, never] };
-    mount({ density: 'roomy', summary: summaryOf({ cores: [trio], coreDefense, coreOffense }) });
+    mount({ density: 'roomy', summary: summaryOf({ coreDefense, coreOffense }) });
     const rows = within(section('Sinergie')).getAllByRole('button');
     expect(rows.map(row => row.querySelector('.sum-syn-tag')!.textContent)).toEqual(['Core difensivo', 'Core offensivo']);
     expect(rows[0].querySelector('.sum-syn-title')).toHaveTextContent('Heatran / Ferrothorn / Zapdos');
@@ -590,124 +569,10 @@ describe('Riassunto', () => {
     expect(off.querySelector('.core-off')).not.toBeNull();
   });
 
-  it.skip('Sinergie: il core da 3 è un triangolo (tre sprite, tre icone di tipo sui lati) col giro letto in parole', () => {
-    italianNames();
-    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [trio] }) });
-    const row = within(section('Sinergie')).getByRole('button');
-    const tri = row.querySelector<HTMLElement>('.sum-tri')!;
-    expect(tri.querySelectorAll('.sprite')).toHaveLength(3);
-    expect(tri.querySelectorAll('.sum-tri-badge img')).toHaveLength(3);
-    expect(row.querySelector('.sum-syn-title')).toHaveTextContent('Drago / Acciaio / Folletto');
-    expect(row.querySelector('.sum-syn-tag')).toHaveTextContent('Core');
-    expect([...row.querySelectorAll('.sum-cover > span')].map(l => l.textContent)).toEqual(['Garchomp para Fuoco', 'Scizor para Acciaio', 'Iron Valiant para Drago']);
-    expect(row).toHaveAccessibleName('Core Drago / Acciaio / Folletto');
-    expect(row).toHaveAccessibleDescription('Garchomp para Fuoco a Scizor, Scizor para Acciaio a Iron Valiant, Iron Valiant para Drago a Garchomp Clic: vai a Ruoli e Bonus');
-  });
-
-  it.skip('Sinergie: cruscotto basso su uno schermo basso, il core da 3 è una riga come quella da 2 (tre sprite e la catena); due core a tre non si affiancano', () => {
-    italianNames();
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-height: 759px'), media: query, addEventListener() {}, removeEventListener() {} }));
-    try {
-      const second: Core = { ...trio, members: ['Pelipper', 'Ferrothorn', 'Heatran'] };
-      mount({ density: 'tight', summary: summaryOf({ typeRule: 'oneType', cores: [trio, second] }) });
-      const rows = within(section('Sinergie')).getAllByRole('button');
-      expect(rows).toHaveLength(2);
-      const [row] = rows;
-      expect(section('Sinergie').querySelector('.sum-tri, .sum-duo')).toBeNull();
-      expect(row).toHaveClass('trio-row');
-      expect(row).not.toHaveClass('trio');
-      expect(row.querySelectorAll('.sum-pair .sprite')).toHaveLength(3);
-      expect(row.querySelectorAll('.sum-pair .sum-link')).toHaveLength(2);
-      expect(row.querySelector('.sum-syn-tag')).toHaveTextContent('Core');
-      expect(row.querySelector('.sum-syn-title')).toHaveTextContent('Drago / Acciaio / Folletto');
-      // Chi para cosa: non a vista (è nel tooltip del core), ma letto ai lettori di schermo come col triangolo
-      expect(row.querySelector('.sum-syn-text')).toBeNull();
-      expect(row).toHaveAccessibleName('Core Drago / Acciaio / Folletto');
-      expect(row).toHaveAccessibleDescription('Garchomp para Fuoco a Scizor, Scizor para Acciaio a Iron Valiant, Iron Valiant para Drago a Garchomp Clic: vai a Ruoli e Bonus');
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it.skip('Sinergie: due core a tre affiancati (solo triangolo e titolo); nel Riassunto ricco ognuno intero con chi para cosa', () => {
-    italianNames();
-    const second: Core = { ...trio, members: ['Pelipper', 'Ferrothorn', 'Heatran'] };
-    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [trio, second] }) });
-    expect(section('Sinergie').querySelector('.sum-duo')).not.toBeNull();
-    cleanup();
-    mount({ density: 'roomy', summary: summaryOf({ typeRule: 'oneType', cores: [trio, second] }) });
-    expect(section('Sinergie').querySelector('.sum-duo')).toBeNull();
-    expect(section('Sinergie').querySelectorAll('.sum-tri-row.roomy .sum-cover')).toHaveLength(2);
-  });
-
-  it.skip('Sinergie: cruscotto basso su uno schermo alto, il triangolo resta', () => {
-    italianNames();
-    mount({ density: 'tight', summary: summaryOf({ typeRule: 'oneType', cores: [trio] }) });
-    expect(within(section('Sinergie')).getByRole('button').querySelector('.sum-tri')).not.toBeNull();
-  });
-
-  it.skip('Sinergie: il core da 2 (senza core da 3) è una riga a due sprite con etichetta, titolo e frase; i pivot non compaiono', () => {
-    italianNames();
-    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [pair], links: [pivotLink] }) });
-    const rows = within(section('Sinergie')).getAllByRole('button');
-    expect(rows).toHaveLength(1);
-    const [core] = rows;
-    expect(core.querySelector('.sum-syn-tag')).toHaveTextContent('Core');
-    expect(core.querySelector('.sum-syn-title')).toHaveTextContent('Acqua-Volante / Erba-Acciaio');
-    expect(core.querySelectorAll('.sum-pair .sprite')).toHaveLength(2);
-    expect(core.querySelector('.sum-syn-text')).toHaveTextContent('Pelipper para Fuoco e Lotta, Ferrothorn para Elettro e Roccia');
-    expect(section('Sinergie')).not.toHaveTextContent('Giro di U-turn');
-  });
-
-  it.skip('Sinergie: il core da 2 ha il tooltip del core come quello da 3 (chi para cosa), al passaggio e col fuoco da tastiera', async () => {
-    italianNames();
-    const user = userEvent.setup();
-    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [pair] }) });
-    const core = within(section('Sinergie')).getByRole('button');
-    // Niente tooltip del browser sulle sprite: il tooltip del core dice già chi è
-    expect(core.querySelector('.sum-pair-mon')).not.toHaveAttribute('title');
-    expect(core.querySelector('.sum-pair-mon')).not.toHaveAttribute('data-hint');
-    expect(core).toHaveAccessibleDescription(/Pelipper para Fuoco e Lotta, Ferrothorn para Elettro e Roccia/);
-    await user.hover(core);
-    const tip = await screen.findByText('Acqua-Volante / Erba-Acciaio', { selector: '.tip-head .tip-title' });
-    // Lo stesso tooltip del core a tre (CoreTip): larghezza L, una riga per lato (chi para, col suo nome)
-    expect(tip.closest('.ftip')).toHaveClass('tip-w-l');
-    expect([...new Set([...tip.closest('.ftip')!.querySelectorAll('.core-tip-rows .tip-row-title')].map(b => b.textContent))]).toEqual(['Pelipper', 'Ferrothorn']);
-    expect(tip.closest('.ftip')!.querySelector('.ftip-go')).toHaveTextContent('Clic: vai a Ruoli e Bonus');
-    await user.unhover(core);
-    await user.tab();
-    await act(async () => { core.focus(); });
-    expect(await screen.findByText('Acqua-Volante / Erba-Acciaio', { selector: '.tip-head .tip-title' })).toBeInTheDocument();
-  });
-
-  it.skip('Sinergie: tutti i core, prima il triangolo e poi la coppia (riga piccola); poi i legami nel loro ordine, senza pivot; clic: core a Bonus/Malus, legami a Ruoli', async () => {
-    italianNames();
-    const user = userEvent.setup();
-    const { onView } = mount({ summary: summaryOf({ typeRule: 'oneType', cores: [pair, trio], links: [pivotLink, wishLink] }) });
-    const rows = within(section('Sinergie')).getAllByRole('button');
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveClass('trio');
-    expect(rows[1]).not.toHaveClass('trio');
-    expect(rows[1].querySelector('.sum-syn-tag')).toHaveTextContent('Core');
-    expect(rows[1].querySelectorAll('.sum-pair-mon')).toHaveLength(2);
-    expect(rows[2].querySelector('.sum-syn-tag')).toHaveTextContent('Desiderio');
-    for (const row of rows) await user.click(row);
-    expect(onView.mock.calls.map(c => c[0])).toEqual(['bonusMalus', 'bonusMalus', 'roles']);
-  });
-
   it('Sinergie vuote: una frase attenuata', () => {
     mount();
     expect(section('Sinergie')).toHaveTextContent(/^SinergieNessuna sinergia: ognuno lavora da solo$/);
     expect(within(section('Sinergie')).queryByRole('button')).toBeNull();
-  });
-
-  it.skip('Sinergie in inglese: nomi dei tipi e frasi', () => {
-    render(<LangProvider lang="en"><OverviewDashboard data={sample()} summary={summaryOf({ typeRule: 'oneType', cores: [trio], links: [pivotLink] })} members={6} onView={vi.fn()} density="normal" /></LangProvider>);
-    const syn = within(screen.getByRole('region', { name: 'Summary' })).getByRole('heading', { name: 'Synergies' }).closest<HTMLElement>('.sum-sec')!;
-    const [core, ...rest] = within(syn).getAllByRole('button');
-    expect(rest).toHaveLength(0);
-    expect(core.querySelector('.sum-syn-title')).toHaveTextContent('Dragon / Steel / Fairy');
-    expect(core).toHaveAccessibleDescription('Garchomp blocks Fire for Scizor, Scizor blocks Steel for Iron Valiant, Iron Valiant blocks Dragon for Garchomp Click: go to Roles & Bonus');
   });
 
   it('ricco (team ridotto): sprite più grandi nelle righe', () => {
@@ -958,33 +823,33 @@ describe('Cruscotto: misure', () => {
     expect(weather.querySelector('.sum-more .visually-hidden')).toHaveTextContent(/^Un altro che prepara il campo$/);
   });
 
-  it.skip('Riassunto: le sinergie che non stanno vanno nel "+N" verde, col tooltip DreamDex che le mostra', async () => {
+  it('Riassunto: le sinergie che non stanno vanno nel "+N" verde, col tooltip DreamDex che le mostra', async () => {
     const user = userEvent.setup();
     italianNames();
-    stubSumFit(() => 2);
+    stubSumFit(() => 1);
     const links: TeamLink[] = [
       pivotLink, wishLink,
       { kind: 'batonpass', from: ['Hatterene'], to: ['Iron Valiant'], move: 'Baton Pass' },
       { kind: 'phazer', from: ['Landorus-Therian'], to: ['Skarmory'], move: 'Whirlwind' },
     ];
-    mount({ summary: summaryOf({ typeRule: 'oneType', cores: [trio, pair], links }) });
+    mount({ summary: summaryOf({ links }) });
     const syn = within(screen.getByRole('region', { name: 'Riassunto' })).getByRole('heading', { name: 'Sinergie' }).closest<HTMLElement>('.sum-sec')!;
-    expect(within(syn).getAllByRole('button')).toHaveLength(2);
+    expect(within(syn).getAllByRole('button')).toHaveLength(1);
     const more = syn.querySelector('.sum-more')!;
-    // Il core da 3 e la coppia in riga (niente pivot), Desiderio, Baton Pass e le trappole nel "+N"
-    expect(more).toHaveTextContent('+3');
-    expect(more.querySelector('.visually-hidden')!.textContent).toMatch(/^Altre 3 sinergie: .*Baton Pass Passaggio con Baton Pass: Hatterene fa entrare Iron Valiant senza perdere i vantaggi; /);
+    // Desiderio in riga (niente pivot), Baton Pass e le trappole nel "+N"
+    expect(more).toHaveTextContent('+2');
+    expect(more.querySelector('.visually-hidden')!.textContent).toMatch(/^Altre 2 sinergie: .*Baton Pass Passaggio con Baton Pass: Hatterene fa entrare Iron Valiant senza perdere i vantaggi; /);
     // Dopo la lista nell'ordine di lettura; niente tooltip del browser, quello DreamDex al passaggio
     expect(syn.querySelector('.sum-lines')!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(more).not.toHaveAttribute('title');
     expect(syn.querySelector('.sum-sec-more')).toHaveClass('tipped');
     await user.hover(syn.querySelector('.sum-sec-more')!);
     const tip = await vi.waitFor(() => { const el = document.querySelector<HTMLElement>('body > .ftip.syn-more'); if (!el) throw new Error('no tip'); return el; });
-    expect(tip).toHaveTextContent('Altre 3 sinergie');
+    expect(tip).toHaveTextContent('Altre 2 sinergie');
     // Una sezione per sinergia, etichettata col genere e il titolo; righe con la sprite da 40, mai la catena di sprite
     // piccole, la frase sotto il primo membro (non un paragrafo)
-    expect(tip.querySelectorAll('.tip-sec')).toHaveLength(3);
-    expect(tip.querySelectorAll('.tip-sec-label')[1]).toHaveTextContent(/^Baton Pass · /);
+    expect(tip.querySelectorAll('.tip-sec')).toHaveLength(2);
+    expect(tip.querySelectorAll('.tip-sec-label')[0]).toHaveTextContent(/^Baton Pass · /);
     expect(tip.querySelectorAll('.tip-row .sprite').length).toBeGreaterThanOrEqual(3);
     tip.querySelectorAll('.tip-row .sprite').forEach(s => expect(s).toHaveAttribute('width', '40'));
     expect(tip.querySelector('.sum-link, p')).toBeNull();

@@ -1,10 +1,11 @@
 import { battleName, battleSpecies, toID } from './dex';
 import { handledTypes } from './cores';
-import { enables, teamEnabler, needsCondition, type Condition } from './synergy';
+import { conditionLabel, enables, teamEnabler, needsCondition, type Condition } from './synergy';
 import type { TeamSet } from './sets';
 import type { TypeKos } from './offense';
 import { REDIRECT_MOVES } from './clashRules';
-import { defensiveMultiplier, TYPES, type TypeName } from './types';
+import { weakTypes, type TypeName } from './types';
+import type { Lang } from '../i18n';
 
 /**
  * I due core del doppio (2026-12-08, utente), al posto del core difensivo e di quello offensivo del singolo.
@@ -62,6 +63,10 @@ export interface ControlCore {
   uses: string;
 }
 
+/** I pezzi dei testi di un Core di controllo (voto, carta dei core, Riassunto). */
+export const controlParts = ({ members: [opener, user], via, uses, condition }: ControlCore, lang: Lang) =>
+  ({ opener, user, via, uses, condition: condition ? conditionLabel(condition, lang) : '' });
+
 const SPEED = new Set(['tailwind', 'trickroom']);
 const FAKE_OUT = new Set(['fakeout']);
 const moveOf = (set: TeamSet, ids: ReadonlySet<string>) => set.moves.find(m => ids.has(toID(m)));
@@ -76,7 +81,7 @@ function synergyPairs(team: TeamSet[], offense: SynergyOffense, defense: Synergy
   const present = team.filter(set => battleSpecies(set) !== null);
   if (offense.members.length !== present.length || defense.typed.length !== present.length) return [];
   const names = present.map(battleName);
-  const weak = present.map(set => TYPES.filter(t => defensiveMultiplier(t, set) > 1));
+  const weak = present.map(weakTypes);
   const handles = handledTypes(present, offense);
   const beats = present.map((_, i) => new Set(offense.members[i].hits.filter((_, t) => handles[i][t]).map(hit => hit.label)));
   const attack = offense.members.map(m => m.hits.map(hit => hit.credit));
@@ -109,23 +114,27 @@ export function controlPairs(team: TeamSet[], members: ControlMember[], slow: Re
   const present = team.filter(set => battleSpecies(set) !== null);
   if (members.length !== present.length) return [];
   const names = present.map(battleName);
-  const out: ControlCore[] = [];
+  // Una coppia per meteo/campo e per verso: niente doppioni dello stesso legame
+  const out = new Map<string, ControlCore>();
+  const add = (core: ControlCore) => {
+    const key = `${core.kind}|${core.condition ?? ''}|${core.members.join('/')}`;
+    if (!out.has(key)) out.set(key, core);
+  };
   present.forEach((a, i) => present.forEach((b, k) => {
     if (i === k) return;
-    for (const link of enables(a).filter(teamEnabler)) {
-      const uses = link.condition === 'trickroom' ? slow.has(b) : needsCondition(b, link.condition);
-      if (uses) out.push({ kind: 'condition', members: [names[i], names[k]], condition: link.condition, via: link.via, uses: '' });
+    const pair: ControlCore['members'] = [names[i], names[k]];
+    for (const { condition, via } of enables(a).filter(teamEnabler)) {
+      const uses = condition === 'trickroom' ? slow.has(b) : needsCondition(b, condition);
+      if (uses) add({ kind: 'condition', members: pair, condition, via, uses: '' });
     }
     const speed = moveOf(b, SPEED);
     const fake = moveOf(a, FAKE_OUT);
-    if (fake && speed) out.push({ kind: 'fakeOut', members: [names[i], names[k]], via: fake, uses: speed });
+    if (fake && speed) add({ kind: 'fakeOut', members: pair, via: fake, uses: speed });
     const redirect = moveOf(a, REDIRECT_MOVES);
-    if (redirect && speed) out.push({ kind: 'redirect', members: [names[i], names[k]], via: redirect, uses: speed });
-    else if (redirect && members[k].attacker && members[k].setup) out.push({ kind: 'redirect', members: [names[i], names[k]], via: redirect, uses: members[k].setup });
+    const helped = speed ?? (members[k].attacker ? members[k].setup : null);
+    if (redirect && helped) add({ kind: 'redirect', members: pair, via: redirect, uses: helped });
   }));
-  // Una coppia per meteo/campo e per verso: niente doppioni dello stesso legame
-  const seen = new Set<string>();
-  return out.filter(c => { const k = `${c.kind}|${c.condition ?? ''}|${c.members.join('/')}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  return [...out.values()];
 }
 
 /**

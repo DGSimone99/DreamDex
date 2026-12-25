@@ -243,23 +243,8 @@ const catalogRating = () => ({
   bonus: { total: 2, items: [{ text: 'Sole aiuta', points: 2, catalog: 'conditionUsed' }] },
 }) as unknown as TeamRating;
 
-/** Un core a tre finto: tre membri col giro dei tipi parati. */
-const fakeCore = (members: [string, string, string], types: [string, string, string]) => ({
-  members, names: [[], [], []], strength: 3,
-  sides: members.map((from, i) => ({ from, to: members[(i + 1) % 3], type: types[i], types: [types[i]] })),
-});
 /** (Nei test i tipi restano in inglese: niente dati italiani.) Righe della Coverage tipi: per ogni tipo chi lo regge (qui basta il conto). */
 const holdRows = (held: Record<string, number>) => Object.entries(held).flatMap(([name, n]) => Array.from({ length: n }, (_, i) => ({ type: `${name}${i}`, heldBy: [name] })));
-/** Valutazione con due core: il secondo (Heatran, Landorus, Toxapex) regge più tipi del primo. */
-const coreRating = (cores = [fakeCore(['Pelipper', 'Ferrothorn', 'Great Tusk'], ['Fire', 'Water', 'Electric']), fakeCore(['Heatran', 'Landorus-Therian', 'Toxapex'], ['Fire', 'Ground', 'Poison'])]) => ({
-  ...fakeRating([], []),
-  bonus: { total: 3 * cores.length, items: cores.map(c => ({ text: `Core a tre: ${c.members.join(', ')} si parano le debolezze a giro`, points: 3, catalog: 'coreTrio' })) },
-  cores,
-  // Doppio: la carta dei trii a giro (in singolo la carta mostra il core difensivo e quello offensivo del voto)
-  needs: { archetype: 'balance', rules: { typeRule: 'oneType' } },
-  defense: { coverageTypes: { rows: [...holdRows({ Pelipper: 4, Heatran: 9 }), ...holdRows({ nobody: 5 })] } },
-}) as unknown as TeamRating;
-
 /** Singolo: i core contati dal voto (difensivo e offensivo), finti, coi bonus che valgono. */
 const defCore = {
   kind: 'trio', members: ['Heatran', 'Ferrothorn', 'Zapdos'], held: 15, parried: 6 / 7, weak: 7, covered: 6,
@@ -277,7 +262,7 @@ const singlesCores = (def: typeof defCore | typeof defPair | null, off: typeof o
     ...(off ? [{ text: 'Core offensivo', points: 2, catalog: 'coreOffense' }] : []),
   ];
   return {
-    ...fakeRating([], []), cores: [], coreDefense: def, coreOffense: off,
+    ...fakeRating([], []), coreDefense: def, coreOffense: off,
     bonus: { total: items.reduce((n, i) => n + i.points, 0), items },
     defense: { coverageTypes: { rows: [...holdRows({ Heatran: 9 }), ...holdRows({ nobody: 9 })] } },
   } as unknown as TeamRating;
@@ -410,8 +395,8 @@ describe('Bonus/Malus', () => {
   });
 
   it('netto verde se positivo; senza voci il netto è 0 grigio con "Né bonus né malus per ora" e nessuna griglia', () => {
-    const { unmount } = render(<LangProvider lang="it"><AreaView rating={coreRating()} area="bonusMalus" team={[]} analysis={analyzeTeam([], fixtureData)} problems={[]} /></LangProvider>);
-    expect(onGrade().querySelector('.bm-net')).toHaveTextContent('+6');
+    const { unmount } = render(<LangProvider lang="it"><AreaView rating={singlesCores(defCore, offCore)} area="bonusMalus" team={[]} analysis={analyzeTeam([], fixtureData)} problems={[]} /></LangProvider>);
+    expect(onGrade().querySelector('.bm-net')).toHaveTextContent('+5');
     expect(onGrade().querySelector('.bm-net')).toHaveClass('good');
     unmount();
     renderBm(fakeRating([], []));

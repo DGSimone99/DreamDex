@@ -1,16 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react';
 import { type Lang, signed } from '../i18n';
 import { typeName } from '../i18n/game';
-import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, OFF_CORE_COVER, type DefensiveCore, type OffensiveCore } from '../engine/cores';
-import { TYPES } from '../engine/types';
-import type { FormatRules } from '../engine/formatRules';
+import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, OFF_CORE_COVER } from '../engine/cores';
+import { isOneType, type FormatRules } from '../engine/formatRules';
 import { bonusMalusCatalog, CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, type CatalogEntry, type CatalogKey, type Redundancy, type TeamRating } from '../engine/rating';
 import { useLang, useT } from '../i18n/react';
 import { PIVOT_SLOW_BELOW } from '../engine/pivotBonus';
-import { attackedTogether, ControlCoreArt, DefenseCoreArt, GhostCore, GhostPair, OffenseCoreArt, parryLines, SynergyCoreArt, synergyAsDefense } from './dashboard/CoreDrawings';
-import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE, type ControlCore, type SynergyCore } from '../engine/doublesCores';
-import { isOneType } from '../engine/formatRules';
-import { conditionLabel } from '../engine/synergy';
+import { coreFacts, coreLines, CountedArt, countedCores, GhostCore, type CountedCore } from './dashboard/CoreDrawings';
+import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE } from '../engine/doublesCores';
 import { DashCard } from './dashboard/DashCard';
 import { FloatTip, useFloatAnchor } from './FloatTip';
 import { shortCase } from './bonusMalusShort';
@@ -22,7 +19,7 @@ import { EDITOR_TABS_QUERY, useMediaQuery } from './useMediaQuery';
 import { watchSize } from './watchSize';
 
 type T = ReturnType<typeof useT>;
-// Lo zero senza segno, come sulla scheda e nella scheda del voto
+const sumPoints = (items: Redundancy[]) => items.reduce((n, i) => n + i.points, 0);
 
 /** Famiglia di una voce: decide l'icona dentro la medaglia (una forma sola, l'icona cambia). */
 type Family = 'types' | 'roles' | 'hazards' | 'conditions' | 'members' | 'core';
@@ -101,9 +98,8 @@ const notRole = (item: Redundancy) => !item.catalog || !ROLE_KEYS.has(item.catal
  * valore della sua sottoscheda grande ("Bonus/Malus +N").
  */
 export function bonusMalusTotals(rating: Pick<TeamRating, 'bonus' | 'penalty'>): { bonus: number; malus: number; net: number } {
-  const sum = (items: Redundancy[]) => items.filter(notRole).reduce((n, i) => n + i.points, 0);
-  const bonus = sum(rating.bonus.items);
-  const malus = sum(rating.penalty.items);
+  const bonus = sumPoints(rating.bonus.items.filter(notRole));
+  const malus = sumPoints(rating.penalty.items.filter(notRole));
   return { bonus, malus, net: bonus - malus };
 }
 
@@ -123,7 +119,7 @@ function activeRows(catalog: CatalogEntry[], kind: CatalogEntry['kind'], items: 
     const own = items.filter(i => i.catalog === entry.key && i.points > 0);
     if (!own.length) return [];
     const details = own.map(i => detailOf(i, entry.name));
-    return [{ key: entry.key, entry, points: own.reduce((n, i) => n + i.points, 0), details, short: shortCase(entry.key, own, lang, details.join(' · ')), items: own }];
+    return [{ key: entry.key, entry, points: sumPoints(own), details, short: shortCase(entry.key, own, lang, details.join(' · ')), items: own }];
   });
 }
 
@@ -132,6 +128,9 @@ function orderedRows(catalog: CatalogEntry[], rating: TeamRating, lang: Lang): A
   const byPoints = (rows: ActiveRow[]) => rows.map((row, i) => ({ row, i })).sort((a, b) => b.row.points - a.row.points || a.i - b.i).map(x => x.row);
   return [...byPoints(activeRows(catalog, 'malus', rating.penalty.items, lang)), ...byPoints(activeRows(catalog, 'bonus', rating.bonus.items, lang))];
 }
+
+/** I punti di una voce col segno: i malus in negativo. */
+const signedPoints = (row: ActiveRow) => (row.entry.kind === 'malus' ? -row.points : row.points);
 
 /** Una voce della riga Bonus/Malus del Riassunto della Panoramica: nome e punti col segno (i core a tre in una voce sola). */
 export interface BonusMalusPiece { key: string; name: string; points: number; kind: CatalogEntry['kind'] }
@@ -143,10 +142,8 @@ export interface BonusMalusPiece { key: string; name: string; points: number; ki
  */
 export function bonusMalusLine(rating: TeamRating, lang: Lang): { net: number; pieces: BonusMalusPiece[] } {
   const catalog = bonusMalusCatalog(lang, rating.needs.rules);
-  const rows = orderedRows(catalog, rating, lang);
-  const pieces: BonusMalusPiece[] = [
-    ...rows.map(row => ({ key: row.key, name: row.entry.name, points: row.entry.kind === 'malus' ? -row.points : row.points, kind: row.entry.kind })),
-  ];
+  const pieces: BonusMalusPiece[] = orderedRows(catalog, rating, lang)
+    .map(row => ({ key: row.key, name: row.entry.name, points: signedPoints(row), kind: row.entry.kind }));
   // sort è stabile: a parità di peso resta l'ordine della scheda (prima i malus, ognuno dal più pesante)
   const ordered = [...pieces].sort((a, b) => Math.abs(b.points) - Math.abs(a.points) || Number(a.kind === 'bonus') - Number(b.kind === 'bonus'));
   return { net: bonusMalusTotals(rating).net, pieces: ordered };
@@ -221,134 +218,75 @@ function usePairFits(row: RefObject<HTMLUListElement | null>, on: boolean, key: 
   return pair;
 }
 
-/** Un posto della carta dei core in singolo: un core contato dal voto, o il posto vuoto di quello che manca. */
-type Slot =
-  | { kind: 'defense'; core: DefensiveCore; points: number }
-  | { kind: 'offense'; core: OffensiveCore; points: number }
-  | { kind: 'synergy'; core: SynergyCore; points: number }
-  | { kind: 'control'; core: ControlCore; points: number }
-  | { kind: SlotKind; core: null; points: number };
-type SlotKind = 'defense' | 'offense' | 'synergy' | 'control';
-/** Le chiavi dei testi di un posto: nome corto, e cosa dire se manca. */
-const SLOT_TEXT = {
-  defense: { name: 'catalogue.cores.def', none: 'catalogue.cores.noDef' }, offense: { name: 'catalogue.cores.off', none: 'catalogue.cores.noOff' },
-  synergy: { name: 'catalogue.cores.syn', none: 'catalogue.cores.noSyn' }, control: { name: 'catalogue.cores.ctl', none: 'catalogue.cores.noCtl' },
-} as const satisfies Record<SlotKind, { name: string; none: string }>;
-/** Verde il core che regge (difensivo, sinergia), l'altro col suo colore. */
-const slotSide = (kind: SlotKind) => (kind === 'defense' || kind === 'synergy' ? 'def' : kind === 'control' ? 'ctl' : 'off');
+type SlotKind = CountedCore['kind'];
+/** Un posto della carta dei core: un core contato dal voto, o il posto vuoto di quello che manca. */
+type Slot = (CountedCore | { kind: SlotKind; core: null }) & { points: number };
 
-/** I tipi nella lingua scelta, separati da virgole ("Terra, Lotta"). */
-const typeList = (types: string[], lang: Lang) => types.map(type => typeName(type, lang)).join(', ');
+const percent = (share: number) => Math.round(100 * share);
+/**
+ * I testi di un posto e la voce del catalogo coi suoi punti: nome corto, e se il core manca cosa dire, cosa serve per
+ * averlo e quanto varrebbe. `side`: verde il core che regge (difensivo, sinergia), gli altri col loro colore.
+ */
+const SLOTS = {
+  defense: { catalog: 'coreDefense', side: 'def', name: 'catalogue.cores.def', none: 'catalogue.cores.noDef', how: 'catalogue.cores.noDefHow',
+    values: { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD }, worth: `+${CORE_TRIO_POINTS} / +${CORE_PAIR_POINTS}` },
+  offense: { catalog: 'coreOffense', side: 'off', name: 'catalogue.cores.off', none: 'catalogue.cores.noOff', how: 'catalogue.cores.noOffHow',
+    values: { offCover: percent(OFF_CORE_COVER) }, worth: `+${OFFENSIVE_CORE_POINTS}` },
+  synergy: { catalog: 'coreSynergy', side: 'def', name: 'catalogue.cores.syn', none: 'catalogue.cores.noSyn', how: 'catalogue.cores.noSynHow',
+    values: { attackMin: percent(SYNERGY_MIN_ATTACK), defenseMin: percent(SYNERGY_MIN_DEFENSE) }, worth: `+${SYNERGY_CORE_POINTS}` },
+  control: { catalog: 'coreControl', side: 'ctl', name: 'catalogue.cores.ctl', none: 'catalogue.cores.noCtl', how: 'catalogue.cores.noCtlHow',
+    values: { slow: percent(PIVOT_SLOW_BELOW) }, worth: `+${CONTROL_CORE_POINTS}` },
+} as const satisfies Record<SlotKind, { catalog: CatalogKey; side: string; name: string; none: string; how: string; values: Record<string, number>; worth: string }>;
 
 /** Il nome del posto, per il pulsante a fisarmonica: "Difensivo: Heatran, Ferrothorn, Zapdos" o "Nessun core offensivo". */
 const slotName = (slot: Slot, t: T) => (slot.core
-  ? t('catalogue.cores.slot', { kind: t(SLOT_TEXT[slot.kind].name), members: slot.core.members.join(', ') })
-  : t(SLOT_TEXT[slot.kind].none));
-
-/** Il disegno di un posto: il core (verde il difensivo, arancio l'offensivo) o il suo posto tratteggiato. */
-function SlotArt({ slot }: { slot: Slot }) {
-  if (!slot.core) return slot.kind === 'defense' || slot.kind === 'offense' ? <GhostCore kind={slot.kind} /> : <GhostPair kind={slot.kind} />;
-  if (slot.kind === 'synergy') return <SynergyCoreArt core={slot.core as SynergyCore} sprite={48} />;
-  if (slot.kind === 'control') return <ControlCoreArt core={slot.core as ControlCore} sprite={48} />;
-  return slot.kind === 'defense' ? <DefenseCoreArt core={slot.core as DefensiveCore} sprite={48} /> : <OffenseCoreArt core={slot.core as OffensiveCore} sprite={48} />;
-}
+  ? t('catalogue.cores.slot', { kind: t(SLOTS[slot.kind].name), members: slot.core.members.join(', ') })
+  : t(SLOTS[slot.kind].none));
 
 /** Testo di un posto: chi è, cosa fa (o, se manca, cosa serve per averlo) e quanto vale. */
 function SlotBody({ slot, open, lang, t }: { slot: Slot; open: boolean; lang: Lang; t: T }) {
-  const pts = slot.core ? `+${slot.points}`
-    : slot.kind === 'defense' ? `+${CORE_TRIO_POINTS} / +${CORE_PAIR_POINTS}` : slot.kind === 'synergy' ? `+${SYNERGY_CORE_POINTS}` : slot.kind === 'control' ? `+${CONTROL_CORE_POINTS}` : `+${OFFENSIVE_CORE_POINTS}`;
-  const head = (
-    <h5>
-      {slot.core && <span className="bm-core-kind">{t(SLOT_TEXT[slot.kind].name)}</span>}
-      <span className="bm-core-who">{slot.core ? slot.core.members.join(', ') : t(SLOT_TEXT[slot.kind].none)}</span>
-      <span className="bm-core-pts">{pts}</span>
-    </h5>
-  );
-  // Il nome di chi para o attacca in grassetto, il resto della riga com'è (come le righe dei trii a giro)
+  const texts = SLOTS[slot.kind];
+  // Il nome di chi para o attacca in grassetto, il resto della riga com'è
   const line = (text: string, name: string) => (text.startsWith(name) ? <><b>{name}</b>{text.slice(name.length)}</> : text);
-  let body: ReactElement;
-  if (!slot.core) {
-    body = <p className="bm-core-how">{slot.kind === 'defense'
-      ? t('catalogue.cores.noDefHow', { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD })
-      : slot.kind === 'synergy' ? t('catalogue.cores.noSynHow', { attackMin: Math.round(100 * SYNERGY_MIN_ATTACK), defenseMin: Math.round(100 * SYNERGY_MIN_DEFENSE) })
-      : slot.kind === 'control' ? t('catalogue.cores.noCtlHow', { slow: Math.round(100 * PIVOT_SLOW_BELOW) })
-      : t('catalogue.cores.noOffHow', { offCover: Math.round(100 * OFF_CORE_COVER) })}</p>;
-  } else if (slot.kind === 'synergy') {
-    const core = slot.core as SynergyCore;
-    body = (
-      <>
-        <p className="bm-core-facts">{t('catalogue.cores.synFacts', { n: core.attacked, total: TYPES.length })}</p>
+  const lines = slot.core ? coreLines(slot, t, lang) : [];
+  return (
+    <div className="bm-core-body" inert={!open}>
+      <h5>
+        {slot.core && <span className="bm-core-kind">{t(texts.name)}</span>}
+        <span className="bm-core-who">{slot.core ? slot.core.members.join(', ') : t(texts.none)}</span>
+        <span className="bm-core-pts">{slot.core ? `+${slot.points}` : texts.worth}</span>
+      </h5>
+      {slot.core
+        ? <p className="bm-core-facts">{line(coreFacts(slot, t, lang), slot.core.members[0])}</p>
+        : <p className="bm-core-how">{t(texts.how, texts.values)}</p>}
+      {lines.length > 0 && (
         <ul className="bm-core-lines">
-          {parryLines(synergyAsDefense(core)).map(row => (
-            <li key={row.from}>
-              <TypeTile type={row.types[0]} />
-              <span>{line(t('catalogue.cores.synLine', { name: row.from, types: typeList(row.types, lang) }), row.from)}</span>
-            </li>
-          ))}
+          {lines.map(row => <li key={row.from}><TypeTile type={row.type} /><span>{line(row.text, row.from)}</span></li>)}
         </ul>
-      </>
-    );
-  } else if (slot.kind === 'control') {
-    const core = slot.core as ControlCore;
-    const [opener, user] = core.members;
-    body = <p className="bm-core-facts">{line(t(`catalogue.cores.ctl.${core.kind}`, { opener, user, via: core.via, uses: core.uses, condition: core.condition ? conditionLabel(core.condition, lang) : '' }), opener)}</p>;
-  } else if (slot.kind === 'defense') {
-    const core = slot.core as DefensiveCore;
-    body = (
-      <>
-        <p className="bm-core-facts">{t('catalogue.cores.defFacts', { held: core.held, total: TYPES.length, covered: core.covered, weak: core.weak })}</p>
-        <ul className="bm-core-lines">
-          {parryLines(core).map(row => (
-            <li key={row.from}>
-              <TypeTile type={row.types[0]} />
-              <span>{line(t('catalogue.cores.defLine', { name: row.from, types: typeList(row.types, lang) }), row.from)}</span>
-            </li>
-          ))}
-        </ul>
-      </>
-    );
-  } else {
-    const core = slot.core as OffensiveCore;
-    body = (
-      <>
-        <p className="bm-core-facts">{t('catalogue.cores.offFacts', { n: attackedTogether(core, TYPES.length), total: TYPES.length })}</p>
-        <ul className="bm-core-lines">
-          {core.ways.filter(way => way.attacks.length).map(way => (
-            <li key={way.from}>
-              <TypeTile type={way.attacks[0]} />
-              <span>{line(t('catalogue.cores.offLine', { name: way.from, types: typeList(way.attacks, lang) }), way.from)}</span>
-            </li>
-          ))}
-        </ul>
-      </>
-    );
-  }
-  return <div className="bm-core-body" inert={!open}>{head}{body}</div>;
+      )}
+    </div>
+  );
 }
 
 /**
- * La carta dei core in singolo (2026-11-30, bozza approvata): due posti fissi, il core difensivo e quello offensivo che il
- * voto conta. Se c'è solo l'offensivo va nel primo posto e il secondo è il difensivo che manca; un posto vuoto ha il suo
+ * La carta dei core (2026-11-30, bozza approvata): due posti fissi, in singolo il core difensivo e quello offensivo che il
+ * voto conta, in doppio quelli di sinergia e di controllo. Se c'è solo il secondo va nel primo posto, seguito da quello che manca; un posto vuoto ha il suo
  * disegno tratteggiato e cosa serve per averlo. Nel titolo quanti core e i punti veri. Affiancati se la carta è larga
- * abbastanza (usePairFits), altrimenti a fisarmonica come i trii a giro: uno aperto, l'altro un pulsante che lo apre.
+ * abbastanza (usePairFits), altrimenti a fisarmonica: uno aperto, l'altro un pulsante che lo apre.
  */
 function CoreSlots({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }) {
-  const pointsOf = (key: CatalogKey) => rating.bonus.items.filter(item => item.catalog === key).reduce((n, item) => n + item.points, 0);
-  // In doppio i due posti sono il Core di sinergia e il Core di controllo
-  const doubles = isOneType(rating.needs.rules);
-  const def: Slot = doubles
-    ? (rating.coreSynergy ? { kind: 'synergy', core: rating.coreSynergy, points: pointsOf('coreSynergy') } : { kind: 'synergy', core: null, points: 0 })
-    : rating.coreDefense ? { kind: 'defense', core: rating.coreDefense, points: pointsOf('coreDefense') } : { kind: 'defense', core: null, points: 0 };
-  const off: Slot = doubles
-    ? (rating.coreControl ? { kind: 'control', core: rating.coreControl, points: pointsOf('coreControl') } : { kind: 'control', core: null, points: 0 })
-    : rating.coreOffense ? { kind: 'offense', core: rating.coreOffense, points: pointsOf('coreOffense') } : { kind: 'offense', core: null, points: 0 };
-  const slots = !def.core && off.core ? [off, def] : [def, off];
+  const found = countedCores(rating);
+  const slotOf = (kind: SlotKind): Slot => {
+    const counted = found.find(c => c.kind === kind);
+    return counted ? { ...counted, points: sumPoints(rating.bonus.items.filter(item => item.catalog === SLOTS[kind].catalog)) } : { kind, core: null, points: 0 };
+  };
+  const [first, second] = isOneType(rating.needs.rules) ? [slotOf('synergy'), slotOf('control')] : [slotOf('defense'), slotOf('offense')];
+  const slots = !first.core && second.core ? [second, first] : [first, second];
   const count = slots.filter(slot => slot.core).length;
   const total = slots.reduce((n, slot) => n + slot.points, 0);
   const keyOf = (slot: Slot) => `${slot.kind}:${slot.core?.members.join('/') ?? ''}`;
   const [picked, setPicked] = useState<string | null>(null);
-  const found = slots.findIndex(slot => keyOf(slot) === picked);
-  const openIndex = found >= 0 ? found : 0;
+  const openIndex = Math.max(0, slots.findIndex(slot => keyOf(slot) === picked));
   const row = useRef<HTMLUListElement>(null);
   // Tablet e telefono (sotto i 1100 px la pagina scorre): i due posti uno sotto l'altro, aperti tutti e due
   const stacked = useMediaQuery(EDITOR_TABS_QUERY);
@@ -363,10 +301,10 @@ function CoreSlots({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }
         {slots.map((slot, i) => {
           const open = stacked || pair || i === openIndex;
           const mini = slot.core ? `+${slot.points}` : '';
-          // Il nome del posto per il posto chiuso (sul telefono è l'unica scritta che si vede, come nei trii a giro)
-          const art = <><SlotArt slot={slot} /><span className="bm-core-peek" aria-hidden="true">{slotName(slot, t)}</span><span className="bm-core-mini" aria-hidden="true">{mini}</span></>;
+          // Il nome del posto per il posto chiuso (sul telefono è l'unica scritta che si vede)
+          const art = <>{slot.core ? <CountedArt counted={slot} sprite={48} /> : <GhostCore kind={slot.kind} />}<span className="bm-core-peek" aria-hidden="true">{slotName(slot, t)}</span><span className="bm-core-mini" aria-hidden="true">{mini}</span></>;
           return (
-            <li key={keyOf(slot)} className={`bm-core ${slotSide(slot.kind)}${slot.core ? '' : ' bm-core-ghost'}${open ? ' open' : ' shut'}`}>
+            <li key={keyOf(slot)} className={`bm-core ${SLOTS[slot.kind].side}${slot.core ? '' : ' bm-core-ghost'}${open ? ' open' : ' shut'}`}>
               {!pair && !stacked ? (
                 <button type="button" className="bm-core-art" aria-expanded={open} aria-label={slotName(slot, t)}
                   tabIndex={open ? -1 : 0} onClick={() => setPicked(keyOf(slot))}>{art}</button>
@@ -379,9 +317,6 @@ function CoreSlots({ rating, lang, t }: { rating: TeamRating; lang: Lang; t: T }
     </DashCard>
   );
 }
-
-/** I punti di una voce col segno: i malus in negativo. */
-const pointsOf = (row: ActiveRow) => signed(row.entry.kind === 'malus' ? -row.points : row.points);
 
 /**
  * Il caso lungo verrebbe tagliato? Si disegna il lungo e, prima del disegno, se sborda (`ref`: la riga del caso, larga
@@ -447,11 +382,11 @@ function Entry({ row, index }: { row: ActiveRow; index: number }) {
         </span>
         {short && <span className="visually-hidden">{long}</span>}
       </span>
-      <span className="bm-row-pts">{pointsOf(row)}</span>
+      <span className="bm-row-pts">{signed(signedPoints(row))}</span>
       {tip.anchor && (
         <FloatTip rect={tip.anchor.rect} tone={entry.kind === 'malus' ? 'var(--bad)' : 'var(--good)'} className="tip-w-m bm-row-tip">
           <TipHead lead={<Medal entry={entry} className="tip-medal" />} title={entry.name}
-            num={<span className={entry.kind === 'malus' ? 'bad' : 'good'}>{pointsOf(row)}</span>} />
+            num={<span className={entry.kind === 'malus' ? 'bad' : 'good'}>{signed(signedPoints(row))}</span>} />
           {holes.length > 0 && holes.length === row.items.length
             ? <TipSec className="bad" label={t('tip.bm.noneHolds')}><TypeList types={holes} lang={lang} /></TipSec>
             : <TipSec>{details.map((detail, i) => <p key={i}><Typed text={detail} tip /></p>)}</TipSec>}
@@ -467,7 +402,7 @@ function Entry({ row, index }: { row: ActiveRow; index: number }) {
  */
 function MoreEntries({ hidden, t }: { hidden: ActiveRow[]; t: T }) {
   const tip = useFloatAnchor<true>();
-  const line = (row: ActiveRow) => `${row.entry.name} ${pointsOf(row)}: ${row.details.join(' · ')}`;
+  const line = (row: ActiveRow) => `${row.entry.name} ${signed(signedPoints(row))}: ${row.details.join(' · ')}`;
   return (
     <li className="bm-more-cell" tabIndex={0} {...tip.bind(true)}>
       <span aria-hidden="true">{t('catalogue.more', { n: hidden.length })}</span>
@@ -479,7 +414,7 @@ function MoreEntries({ hidden, t }: { hidden: ActiveRow[]; t: T }) {
             <TipRows>
               {hidden.map(row => (
                 <TipRow key={row.key} className="bm-more-line" lead={<Medal entry={row.entry} className="tip-medal" />} title={row.entry.name}
-                  sub={<Typed text={row.details.join(' · ')} tip />} value={pointsOf(row)} tone={row.entry.kind === 'malus' ? 'bad' : 'good'} />
+                  sub={<Typed text={row.details.join(' · ')} tip />} value={signed(signedPoints(row))} tone={row.entry.kind === 'malus' ? 'bad' : 'good'} />
               ))}
             </TipRows>
           </TipSec>
@@ -498,15 +433,15 @@ function MoreEntries({ hidden, t }: { hidden: ActiveRow[]; t: T }) {
  * nella sottoscheda Ruoli.
  */
 export function BonusMalusView({ rating, lang, t, onCatalogue }: { rating: TeamRating; lang: Lang; t: T; onCatalogue?: () => void }) {
-  // I core del singolo stanno nella carta in alto: non si ripetono fra le medaglie (contano nel netto e in "Bonus +N")
-  const rows = orderedRows(bonusMalusCatalog(lang, rating.needs.rules), rating, lang).filter(row => !['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl'].includes(row.key));
+  // I core stanno nella carta in alto: non si ripetono fra le medaglie (contano nel netto e in "Bonus +N")
+  const rows = orderedRows(bonusMalusCatalog(lang, rating.needs.rules), rating, lang).filter(row => FAMILY[row.entry.key] !== 'core');
   const totals = bonusMalusTotals(rating);
-  const net = totals.net;
+  const { net } = totals;
   const nothing = totals.bonus === 0 && totals.malus === 0;
   const head = useId();
   const othersHead = useId();
   const list = useRef<HTMLUListElement>(null);
-  const key = `${lang}|${rows.map(r => `${r.key}:${r.points}:${r.details.join('|')}`).join(',')}|${rating.coreDefense?.members.join('/') ?? ''}|${rating.coreOffense?.members.join('/') ?? ''}|${rating.coreSynergy?.members.join('/') ?? ''}|${rating.coreControl?.members.join('/') ?? ''}`;
+  const key = `${lang}|${rows.map(r => `${r.key}:${r.points}:${r.details.join('|')}`).join(',')}|${countedCores(rating).map(c => `${c.kind}:${c.core.members.join('/')}`).join('|')}`;
   // Quante medaglie stanno: se non tutte, una casella va a "+N altre" (la conta useFitCount, togliendone una alla volta)
   const fit = useFitCount(list, rows.length, key);
   const shown = fit < rows.length ? rows.slice(0, Math.max(0, fit)) : rows;
@@ -526,7 +461,6 @@ export function BonusMalusView({ rating, lang, t, onCatalogue }: { rating: TeamR
         )}
         {onCatalogue && <button type="button" className="bm-more" onClick={onCatalogue}>{t('catalogue.all')} <span aria-hidden="true">›</span></button>}
       </section>
-      {/* Singolo: il core difensivo e quello offensivo del voto; doppio: i trii a giro */}
       <CoreSlots rating={rating} lang={lang} t={t} />
       {rows.length > 0 && (
         <section className="bm-others" aria-labelledby={othersHead}>

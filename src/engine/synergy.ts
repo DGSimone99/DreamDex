@@ -84,6 +84,10 @@ const RULES: Record<Condition, Rule> = {
 };
 
 export const CONDITIONS = Object.keys(RULES) as Condition[];
+const WEATHERS: Condition[] = ['sun', 'rain', 'sand', 'snow'];
+const TERRAINS: Condition[] = ['electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain'];
+export const isWeather = (c: Condition): boolean => WEATHERS.includes(c);
+const isTerrain = (c: Condition): boolean => TERRAINS.includes(c);
 
 /** Come si sfrutta Trick Room: chi è lento lo dice trickRoom.ts. */
 const SLOW = 'Velocità bassa';
@@ -111,12 +115,13 @@ export const PRIMAL = new Set(['desolateland', 'primordialsea']);
 const INCIDENTAL = new Set(['chillyreception']);
 const isPrimal = (link: ConditionLink) => PRIMAL.has(toID(link.via));
 const isIncidental = (link: ConditionLink) => INCIDENTAL.has(toID(link.via));
+const isGeneric = (link: ConditionLink) => GENERIC_MOVES.has(toID(link.via));
 /**
  * Campo portato da un'abilità (Misty Surge di Tapu Fini): non è una scelta e aiuta comunque tutto il team
  * (niente stati, niente priorità, cure, niente sonno), anche senza compagni che lo sfruttino.
  */
 const isTerrainAbility = (link: ConditionLink) =>
-  link.condition.endsWith('terrain') && dex.abilities.get(link.via).exists;
+  isTerrain(link.condition) && dex.abilities.get(link.via).exists;
 
 interface ConditionLink {
   condition: Condition;
@@ -124,6 +129,10 @@ interface ConditionLink {
 }
 
 const nameOf = (id: string) => getMove(id)?.name ?? id;
+const hasType = (set: TeamSet, type?: string): boolean => !!type && ((battleSpecies(set)?.types ?? []) as readonly string[]).includes(type);
+const attacksWith = (set: TeamSet, type?: TypeName): boolean => !!type && attackingMoves(set).some(m => m.type === type);
+/** Chi porta (o sfrutta) la condizione e come: "Ninetales (Drought)". */
+const withVia = (set: TeamSet, link: ConditionLink, lang: Lang): string => `${battleName(set)} (${viaName(link.via, lang)})`;
 
 /** Abilità e mosse (id) che portano o sfruttano la condizione. */
 export function conditionTools(condition: Condition): Rule {
@@ -192,35 +201,24 @@ interface MechanicalLink {
 
 /** Legami meccanici tra un candidato e i membri: chi lo abilita e chi abilita lui. */
 export function mechanicalLinks(candidate: TeamSet, team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): MechanicalLink[] {
-  const links: MechanicalLink[] = [];
   // Weather Ball e Terrain Pulse funzionano con qualunque meteo/campo: non bastano per un legame
-  const specific = (set: TeamSet) => benefitsOf(set, slow).filter(b => !GENERIC_MOVES.has(toID(b.via)));
-  const candidateBenefits = specific(candidate);
-  for (const member of team) {
-    const enabler = enables(member).find(e => candidateBenefits.some(b => b.condition === e.condition));
-    if (enabler) {
-      const benefit = candidateBenefits.find(b => b.condition === enabler.condition)!;
-      links.push({
-        text: t(lang, 'synergy.enabledBy', { member: battleName(member), via: viaName(enabler.via, lang), benefit: viaName(benefit.via, lang) }),
-        short: t(lang, 'synergy.enabledBy.short', { member: battleName(member) }),
-        symbol: { kind: 'link', species: battleName(member) },
-      });
-    }
-  }
-  const candidateEnables = enables(candidate);
-  for (const member of team) {
-    const memberBenefits = specific(member);
-    const enabler = candidateEnables.find(e => memberBenefits.some(b => b.condition === e.condition));
-    if (enabler) {
-      const benefit = memberBenefits.find(b => b.condition === enabler.condition)!;
-      links.push({
-        text: t(lang, 'synergy.enables', { member: battleName(member), via: viaName(enabler.via, lang), benefit: viaName(benefit.via, lang) }),
-        short: t(lang, 'synergy.enables.short', { member: battleName(member) }),
-        symbol: { kind: 'link', species: battleName(member) },
-      });
-    }
-  }
-  return links;
+  const specific = (set: TeamSet) => benefitsOf(set, slow).filter(b => !isGeneric(b));
+  const linkWith = (member: TeamSet, enablers: ConditionLink[], uses: ConditionLink[], text: 'synergy.enabledBy' | 'synergy.enables'): MechanicalLink[] => {
+    const enabler = enablers.find(e => uses.some(b => b.condition === e.condition));
+    if (!enabler) return [];
+    const benefit = uses.find(b => b.condition === enabler.condition)!;
+    const name = battleName(member);
+    return [{
+      text: t(lang, text, { member: name, via: viaName(enabler.via, lang), benefit: viaName(benefit.via, lang) }),
+      short: t(lang, `${text}.short`, { member: name }),
+      symbol: { kind: 'link', species: name },
+    }];
+  };
+  const own = { enables: enables(candidate), uses: specific(candidate) };
+  return [
+    ...team.flatMap(member => linkWith(member, enables(member), own.uses, 'synergy.enabledBy')),
+    ...team.flatMap(member => linkWith(member, own.enables, specific(member), 'synergy.enables')),
+  ];
 }
 
 interface TeamConditionIssue {
@@ -241,11 +239,12 @@ const DEFENDED_TYPE: Partial<Record<Condition, string>> = { sand: 'Rock', snow: 
 function boostsItself(set: TeamSet, condition: Condition): boolean {
   if (benefits(set).some(b => b.condition === condition)) return true;
   if (SELF_BOOST_ENABLERS.has(toID(battleAbility(set)))) return true;
-  const defended = DEFENDED_TYPE[condition];
-  if (defended && ((battleSpecies(set)?.types ?? []) as readonly string[]).includes(defended)) return true;
-  const boosted = BOOSTED_TYPE[condition];
-  return !!boosted && attackingMoves(set).some(m => m.type === boosted);
+  return hasType(set, DEFENDED_TYPE[condition]) || attacksWith(set, BOOSTED_TYPE[condition]);
 }
+
+/** Attacca col tipo che la condizione potenzia (nei campi, solo a terra). */
+const hitsBoosted = (set: TeamSet, condition: Condition): boolean =>
+  (!isTerrain(condition) || grounded(set)) && attacksWith(set, BOOSTED_TYPE[condition]);
 
 /**
  * Chi sfrutta davvero una condizione, per il malus "non usata". Il bonus "usata" dal 2026-12-24 è più stretto
@@ -258,32 +257,22 @@ function boostsItself(set: TeamSet, condition: Condition): boolean {
  * prima il Campo Psichico aveva solo Expanding Force e un team costruito sul campo non prendeva il bonus. Solo qui, non
  * in `benefits`: un attaccante Psico senza il campo non ne dipende (niente malus "condizione mancante").
  */
-export function usesCondition(set: TeamSet, condition: Condition): boolean {
-  if (needsCondition(set, condition)) return true;
-  const boosted = BOOSTED_TYPE[condition];
-  return !!boosted && (!condition.endsWith('terrain') || grounded(set)) && attackingMoves(set).some(m => m.type === boosted);
-}
+export const usesCondition = (set: TeamSet, condition: Condition): boolean => needsCondition(set, condition) || hitsBoosted(set, condition);
 
 /** Ha bisogno della condizione: un'abilità, una mossa o il Seme del campo (non Weather Ball e Terrain Pulse); per Trick Room vedi trickRoom.ts. */
 export function needsCondition(set: TeamSet, condition: Condition): boolean {
   // Con la Booster l'abilità Paradox non conta, le mosse sì (Walking Wake con Hydro Steam sfrutta il sole)
   const booster = toID(set.item) === 'boosterenergy' && PARADOX.has(toID(battleAbility(set)));
-  return benefits(booster ? { ...set, ability: '' } : set).some(b => b.condition === condition && !GENERIC_MOVES.has(toID(b.via)));
+  return benefits(booster ? { ...set, ability: '' } : set).some(b => b.condition === condition && !isGeneric(b));
 }
 
 /** Ci guadagna: ne ha bisogno, o attacca con una mossa del suo tipo che la condizione potenzia (a terra, nei campi). */
-export function gainsFromCondition(set: TeamSet, condition: Condition): boolean {
-  if (needsCondition(set, condition)) return true;
-  const boosted = BOOSTED_TYPE[condition];
-  if (!boosted || !((battleSpecies(set)?.types ?? []) as readonly string[]).includes(boosted)) return false;
-  return (!condition.endsWith('terrain') || grounded(set)) && attackingMoves(set).some(m => m.type === boosted);
-}
+export const gainsFromCondition = (set: TeamSet, condition: Condition): boolean =>
+  needsCondition(set, condition) || (hasType(set, BOOSTED_TYPE[condition]) && hitsBoosted(set, condition));
 
 /** A terra per i campi: niente tipo Volante, Levitate o Air Balloon. */
-export function grounded(set: TeamSet): boolean {
-  const types = (battleSpecies(set)?.types ?? []) as readonly string[];
-  return !types.includes('Flying') && toID(battleAbility(set)) !== 'levitate' && toID(set.item) !== 'airballoon';
-}
+export const grounded = (set: TeamSet): boolean =>
+  !hasType(set, 'Flying') && toID(battleAbility(set)) !== 'levitate' && toID(set.item) !== 'airballoon';
 
 /** Il membro porta la condizione per il team (non Chilly Reception, che serve a cambiare, né un meteo primordiale). */
 export const teamEnabler = (link: ConditionLink): boolean => !isPrimal(link) && !isIncidental(link);
@@ -318,7 +307,7 @@ interface UnmetIssue {
 
 /** La condizione portata è quella che manca, o una qualunque del genere che manca. */
 export const suppliesMissing = (condition: Condition, missing: MissingCondition): boolean =>
-  missing === 'weather' ? WEATHERS.includes(condition) : missing === 'terrain' ? TERRAINS.includes(condition) : condition === missing;
+  missing === 'weather' ? isWeather(condition) : missing === 'terrain' ? isTerrain(condition) : condition === missing;
 
 /**
  * Membri che dipendono da una condizione che nessuno nel team porta.
@@ -331,8 +320,7 @@ export const suppliesMissing = (condition: Condition, missing: MissingCondition)
 export function unmetBeneficiaries(team: TeamSet[]): UnmetIssue[] {
   const available = new Set(team.flatMap(enables).map(e => e.condition));
   return team.flatMap(member => {
-    const unmet = unmetNeeds(member, available)
-      .filter(b => !(toID(b.via) === 'sandforce' && battleSpecies(member)?.isMega));
+    const unmet = unmetNeeds(member, available);
     const missing = unmet.length ? unmet : uselessGenericMoves(member, available);
     return missing.map(b => ({ member: battleName(member), ...b }));
   });
@@ -347,32 +335,23 @@ function uselessGenericMoves(member: TeamSet, available: Set<Condition>): { cond
 }
 
 /** Le condizioni precise di cui il membro ha bisogno e che mancano. */
-const unmetNeeds = (member: TeamSet, available: Set<Condition>): ConditionLink[] =>
-  benefits(member)
-    .filter(b => !available.has(b.condition))
-    .filter(b => !GENERIC_MOVES.has(toID(b.via)))
-    .filter(b => !PARADOX.has(toID(b.via)) && !OPTIONAL_MOVES.has(toID(b.via)) && !PASSIVE_ABILITIES.has(toID(b.via)))
-    .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && toID(member.item) === 'powerherb'))
-    // Col cristallo Z del suo tipo la mossa a due turni parte subito (Heatran con Grassium Z e Solar Beam: Bloom Doom)
-    .filter(b => !(POWER_HERB_MOVES.has(toID(b.via)) && !!getMove(b.via) && dex.items.get(member.item).zMoveType === getMove(b.via)!.type));
+const unmetNeeds = (member: TeamSet, available: Set<Condition>): ConditionLink[] => benefits(member).filter(b => {
+  const id = toID(b.via);
+  if (available.has(b.condition) || isGeneric(b) || PARADOX.has(id) || OPTIONAL_MOVES.has(id) || PASSIVE_ABILITIES.has(id)) return false;
+  if (id === 'sandforce') return !battleSpecies(member)?.isMega;
+  // Con la Power Herb, o col cristallo Z del suo tipo, la mossa a due turni parte subito (Heatran con Grassium Z e Solar Beam: Bloom Doom)
+  return !POWER_HERB_MOVES.has(id) || (toID(member.item) !== 'powerherb' && dex.items.get(member.item).zMoveType !== getMove(id)?.type);
+});
 
 /** Sinergie già attive nel team, una riga per abilitatore: "Ninetales (Drought) → Leafeon (Chlorophyll)". */
 export function teamSynergies(team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): string[] {
-  const lines: string[] = [];
-  for (const member of team) {
-    for (const enabler of enables(member)) {
-      const beneficiaries = team
-        .filter(other => other !== member)
-        .map(other => ({
-          other,
-          benefit: benefitsOf(other, slow).find(b => b.condition === enabler.condition && !GENERIC_MOVES.has(toID(b.via))),
-        }))
-        .filter(x => x.benefit)
-        .map(x => `${battleName(x.other)} (${viaName(x.benefit!.via, lang)})`);
-      if (beneficiaries.length) lines.push(`${battleName(member)} (${viaName(enabler.via, lang)}) → ${beneficiaries.join(', ')}`);
-    }
-  }
-  return lines;
+  return team.flatMap(member => enables(member).flatMap(enabler => {
+    const users = team.filter(other => other !== member).flatMap(other => {
+      const benefit = benefitsOf(other, slow).find(b => b.condition === enabler.condition && !isGeneric(b));
+      return benefit ? [withVia(other, benefit, lang)] : [];
+    });
+    return users.length ? [`${withVia(member, enabler, lang)} → ${users.join(', ')}`] : [];
+  }));
 }
 
 /** Condizioni che dimezzano i danni di un tipo: il sole Water, la pioggia Fire, i campi su chi tocca terra. */
@@ -408,10 +387,6 @@ export function weatherMitigations(team: TeamSet[]): WeatherMitigation[] {
   })).filter(isDefined);
 }
 
-export const WEATHERS: Condition[] = ['sun', 'rain', 'sand', 'snow'];
-export const isWeather = (c: Condition): boolean => WEATHERS.includes(c);
-const TERRAINS: Condition[] = ['electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain'];
-
 /** Il meteo o il campo parte da solo con l'abilità di chi lo porta: quello di una mossa si usa quando conviene. */
 const byAbility = (set: TeamSet, link: ConditionLink): boolean => toID(link.via) === toID(battleAbility(set));
 
@@ -429,12 +404,12 @@ interface ConditionConflict {
  */
 export function conditionConflicts(team: TeamSet[], lang: Lang = 'it'): ConditionConflict[] {
   const groups: [ConditionConflict['kind'], Condition[]][] = [['meteo', WEATHERS], ['campi', TERRAINS]];
-  const used = new Set(team.flatMap(benefits).filter(b => !GENERIC_MOVES.has(toID(b.via))).map(b => b.condition));
+  const used = new Set(team.flatMap(benefits).filter(b => !isGeneric(b)).map(b => b.condition));
   return groups.flatMap(([kind, group]) => {
     const setters = team.flatMap(member =>
       enables(member)
         .filter(e => group.includes(e.condition) && byAbility(member, e))
-        .map(e => ({ condition: e.condition, primal: isPrimal(e), label: `${battleName(member)} (${viaName(e.via, lang)})` })));
+        .map(e => ({ condition: e.condition, primal: isPrimal(e), label: withVia(member, e, lang) })));
     // Due meteo primordiali non si incontrano mai (ognuno sparisce quando esce chi lo porta)
     const clash = setters.some(a => setters.some(b => a.condition !== b.condition && !(a.primal && b.primal)));
     const dependent = setters.some(s => used.has(s.condition));
@@ -455,26 +430,10 @@ interface WeakenedMove {
 }
 
 /**
- * Membri le cui mosse sono indebolite dal meteo portato dal team stesso. Chi porta un altro meteo (Groudon con
- * Kyogre nel team) non conta: quando è in campo ha il suo.
+ * Membri le cui mosse sono indebolite dal meteo portato dal team stesso (non Hydro Steam). Chi porta un altro meteo (Groudon
+ * con Kyogre nel team) non conta: quando è in campo ha il suo. `counts`: quali meteo guardare.
  */
-export function weakenedMoves(team: TeamSet[]): WeakenedMove[] {
-  return weakenedBy(team);
-}
-
-/**
- * Doppio: i membri sabotati dal meteo del team (malus del voto, rating.ts). Come `weakenedMoves`, ma solo col meteo che
- * parte da solo con un'abilità: quello di una mossa si usa quando conviene. Dal 2026-12-24 (utente) conta solo chi ha
- * davvero la mossa nel set: prima bastava che fosse fra le più usate di quel Pokémon. Un membro una volta sola.
- */
-export function sabotagedMembers(team: TeamSet[]): WeakenedMove[] {
-  const seen = new Set<string>();
-  return weakenedBy(team, byAbility)
-    .filter(w => !seen.has(w.member) && !!seen.add(w.member));
-}
-
-/** I membri con un attacco del tipo dimezzato dal meteo del team (non Hydro Steam); `counts`: quali meteo guardare. */
-function weakenedBy(team: TeamSet[], counts: (setter: TeamSet, link: ConditionLink) => boolean = () => true): WeakenedMove[] {
+export function weakenedMoves(team: TeamSet[], counts: (setter: TeamSet, link: ConditionLink) => boolean = () => true): WeakenedMove[] {
   const seen = new Set<Condition>();
   const result: WeakenedMove[] = [];
   for (const setter of team) {
@@ -484,14 +443,24 @@ function weakenedBy(team: TeamSet[], counts: (setter: TeamSet, link: ConditionLi
       seen.add(e.condition);
       for (const member of team) {
         if (isPrimal(e) && member !== setter) continue;
-        if (enables(member).some(own => WEATHERS.includes(own.condition) && own.condition !== e.condition)) continue;
+        if (enables(member).some(own => isWeather(own.condition) && own.condition !== e.condition)) continue;
         if (!attackingMoves(member).some(m => m.type === type && toID(m.name) !== 'hydrosteam')) continue;
-        const stab = ((battleSpecies(member)?.types ?? []) as readonly string[]).includes(type);
-        result.push({ condition: e.condition, setter: battleName(setter), member: battleName(member), type, stab });
+        result.push({ condition: e.condition, setter: battleName(setter), member: battleName(member), type, stab: hasType(member, type) });
       }
     }
   }
   return result;
+}
+
+/**
+ * Doppio: i membri sabotati dal meteo del team (malus del voto, rating.ts). Come `weakenedMoves`, ma solo col meteo che
+ * parte da solo con un'abilità: quello di una mossa si usa quando conviene. Dal 2026-12-24 (utente) conta solo chi ha
+ * davvero la mossa nel set: prima bastava che fosse fra le più usate di quel Pokémon. Un membro una volta sola.
+ */
+export function sabotagedMembers(team: TeamSet[]): WeakenedMove[] {
+  const seen = new Set<string>();
+  return weakenedMoves(team, byAbility)
+    .filter(w => !seen.has(w.member) && !!seen.add(w.member));
 }
 
 interface NeededCondition {
@@ -514,7 +483,7 @@ export function neededConditions(team: TeamSet[], index: number, slow: SlowTest)
       condition: e.condition,
       beneficiaries: others.flatMap(member => {
         const benefit = benefitsOf(member, slow).find(b =>
-          b.condition === e.condition && !GENERIC_MOVES.has(toID(b.via)) && !PARADOX.has(toID(b.via)));
+          b.condition === e.condition && !isGeneric(b) && !PARADOX.has(toID(b.via)));
         return benefit ? [{ species: battleName(member), via: benefit.via }] : [];
       }),
     }))
@@ -532,26 +501,16 @@ export function providesAll(set: TeamSet, needed: NeededCondition[]): boolean {
  * (Swift Swim in un team neve). Protosynthesis e Quark Drive no: funzionano con la Booster Energy.
  */
 export function opposesWeather(set: TeamSet, weather: Condition): boolean {
-  if (!WEATHERS.includes(weather)) return false;
+  if (!isWeather(weather)) return false;
   const ability = toID(battleAbility(set));
-  return enables(set).some(e => WEATHERS.includes(e.condition) && e.condition !== weather)
-    || benefits(set).some(b => WEATHERS.includes(b.condition) && b.condition !== weather && toID(b.via) === ability && !PARADOX.has(ability));
+  return enables(set).some(e => isWeather(e.condition) && e.condition !== weather)
+    || benefits(set).some(b => isWeather(b.condition) && b.condition !== weather && toID(b.via) === ability && !PARADOX.has(ability));
 }
 
 /** Setter del team il cui meteo (o campo) è diverso da quello che porterebbe il candidato; solo da abilità, come nello Scontro di climi. */
 export function clashesWith(candidate: TeamSet, team: TeamSet[], lang: Lang = 'it'): string[] {
-  const groups = [WEATHERS, TERRAINS];
-  const result: string[] = [];
-  for (const own of enables(candidate).filter(e => byAbility(candidate, e))) {
-    const group = groups.find(g => g.includes(own.condition));
-    if (!group) continue;
-    for (const member of team) {
-      for (const other of enables(member)) {
-        if (group.includes(other.condition) && other.condition !== own.condition && byAbility(member, other)) {
-          result.push(`${battleName(member)} (${viaName(other.via, lang)})`);
-        }
-      }
-    }
-  }
-  return [...new Set(result)];
+  const clash = (a: Condition, b: Condition) => a !== b && ((isWeather(a) && isWeather(b)) || (isTerrain(a) && isTerrain(b)));
+  const automatic = (set: TeamSet) => enables(set).filter(e => byAbility(set, e));
+  return [...new Set(automatic(candidate).flatMap(own => team.flatMap(member =>
+    automatic(member).filter(e => clash(own.condition, e.condition)).map(e => withVia(member, e, lang)))))];
 }

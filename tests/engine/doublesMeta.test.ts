@@ -26,13 +26,13 @@ describe('il Meta è un\'area a sé anche in doppio', () => {
     expect(metaIsSeparate(noStats)).toBe(false);
   });
 
-  it('il voto ha la prova di sfondamento e quattro aree: Meta 35, le altre tre uguali', () => {
+  it('il voto ha la prova di sfondamento e quattro aree: Meta 40, le altre tre uguali', () => {
     const rating = rateTeam(team, doublesData)!;
     expect(rating.breakthrough).not.toBeNull();
     expect(rating.areas.map(a => a.key)).toContain('meta');
-    expect(DOUBLES_META_WEIGHTS.meta).toBe(35);
-    expect(rating.weights.meta).toBeCloseTo(0.35, 6);
-    for (const key of ['defense', 'strength', 'speed'] as const) expect(rating.weights[key]).toBeCloseTo(0.65 / 3, 6);
+    expect(DOUBLES_META_WEIGHTS.meta).toBe(40);
+    expect(rating.weights.meta).toBeCloseTo(0.4, 6);
+    for (const key of ['defense', 'strength', 'speed'] as const) expect(rating.weights[key]).toBeCloseTo(0.2, 6);
   });
 
   it('senza statistiche: niente Meta, tre aree a un terzo', () => {

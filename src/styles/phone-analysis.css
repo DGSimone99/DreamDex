@@ -128,7 +128,7 @@
   .bm-core.open .bm-core-body { flex: 1 1 200px; min-width: 0; }
   .bm-core.shut { min-height: 56px; padding: var(--sp-3) var(--sp-7); flex-direction: row; }
   .bm-core + .bm-core { border-left: 0; border-top: 1px solid var(--line-soft); }
-  .bm-core.shut .sum-tri { --tri-w: 64px; --tri-badge: 14px; }
+  .bm-core.shut .sum-tri { --tri-w: 64px; }
   .bm-core.shut .core-off { --tri-w: 64px; }
   .bm-core.shut .core-ghost { width: 64px; }
   .bm-core.shut .bm-core-art { flex: 1; flex-direction: row; align-items: center; gap: var(--sp-6); filter: none; }

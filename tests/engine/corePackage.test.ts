@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defensiveCore, offensiveCore, heldByOf, DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, type HeldBy } from '../../src/engine/cores';
-import { usedPivotChain } from '../../src/engine/pivotBonus';
-import {
-  CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, PIVOT_CHAIN_POINTS,
-  bonusMalusCatalog, defensiveCoreBonus, offensiveCoreBonus, pivotChainBonus, rateTeam,
-} from '../../src/engine/rating';
+import { PIVOT_CHAIN_POINTS, usedPivotChain } from '../../src/engine/pivotBonus';
+import { CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, bonusMalusCatalog, defensiveCoreBonus, offensiveCoreBonus, pivotChainBonus, rateTeam,  } from '../../src/engine/rating';
 import { teamOffense, type TeamOffense } from '../../src/engine/offense';
 import { DOUBLES_RULES } from '../../src/engine/formatRules';
 import { emptySet, importShowdown, type TeamSet } from '../../src/engine/sets';

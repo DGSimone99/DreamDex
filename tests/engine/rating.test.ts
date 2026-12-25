@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamNeeds } from '../../src/engine/needs';
-import { ARCHETYPE_WEIGHTS, gradeFor, memberIssues, rateTeam, typeSafety, withMetaWeight } from '../../src/engine/rating';
+import { ARCHETYPE_WEIGHTS, gradeFor, memberIssues, rateTeam, withMetaWeight } from '../../src/engine/rating';
+import { typeSafety } from '../../src/engine/typeSafety';
 import { teamOffense } from '../../src/engine/offense';
 import { teamDefense } from '../../src/engine/defense';
 import type { EngineData } from '../../src/engine/data';

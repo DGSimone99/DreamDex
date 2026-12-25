@@ -1,7 +1,7 @@
 import { cardRoles, type Archetype, type TeamStyle } from './archetype';
 import type { ControlCore, SynergyCore } from './doublesCores';
 import type { Coaching } from './coach';
-import { heldByOf, teamCores, type Core, type DefensiveCore, type OffensiveCore } from './cores';
+import type { DefensiveCore, OffensiveCore } from './cores';
 import type { EngineData } from './data';
 import { battleName, getMove, toID } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
@@ -43,15 +43,12 @@ export interface TeamSummary {
   defenseOf: Record<string, number>;
   conditions: ConditionRow[];
   hazards: HazardRow[];
-  cores: Core[];
   /** In singolo i core che il voto conta (dal voto); null in doppio o se mancano. */
   coreDefense: DefensiveCore | null;
   coreOffense: OffensiveCore | null;
   /** In doppio i core che il voto conta (Core di sinergia e Core di controllo); null in singolo o se mancano. */
   coreSynergy: SynergyCore | null;
   coreControl: ControlCore | null;
-  /** Per membro e tipo, il danno subito (0–100, il colpo peggiore fra fisico e speciale) come nella Coverage tipi della Difesa: il tooltip del core dice quanto regge chi para. */
-  typedTaken: Record<string, Record<string, number>>;
   links: TeamLink[];
 }
 
@@ -98,14 +95,10 @@ export function teamSummary(team: TeamSet[], rating: TeamRating, coaching: Coach
     defenseOf: Object.fromEntries(rating.defense.members.map(m => [m.species, m.value])),
     conditions,
     hazards,
-    // Gli stessi trii del bonus del voto: chi para deve reggere davvero il colpo
-    cores: teamCores(team, 2, heldByOf(rating.defense.coverageTypes.rows)),
     coreDefense: rating.coreDefense,
     coreOffense: rating.coreOffense,
     coreSynergy: rating.coreSynergy,
     coreControl: rating.coreControl,
-    typedTaken: Object.fromEntries(rating.defense.typed.map(m => [m.species,
-      Object.fromEntries(rating.defense.coverageTypes.rows.map((row, i) => [row.type, m.cells[i]?.pct ?? 0]))])),
     // Doppio: solo il legame dei pivot (Wish, Baton Pass e hazard + phazer sono cose da singolo)
     links: teamLinks(team, attackers, isOneType(rules)),
   };

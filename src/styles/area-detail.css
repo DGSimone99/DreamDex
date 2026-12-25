@@ -203,7 +203,7 @@
    230px, per due): due core vanno a fisarmonica, un core solo prende tutta la carta */
 .bm-core-row.pair .bm-core { flex: 1 1 0; transition: none; gap: var(--sp-6); padding-right: var(--sp-6); }
 .bm-core-row.pair .bm-core-body { flex: 1 1 auto; min-width: 0; }
-.bm-core-row.pair .sum-tri { --tri-w: 100px; --tri-badge: calc(var(--ti-chip) + 3px); }
+.bm-core-row.pair .sum-tri { --tri-w: 100px; }
 /* Affiancati il nome del core, "Reggono N/18" e i punti stanno su una riga anche coi tipi dai nomi lunghi */
 .bm-core-row.pair .bm-core-body h5 { gap: var(--sp-4); }
 .bm-core-row:not(.two) .bm-core { max-width: none; }
@@ -251,7 +251,7 @@
 /* Schermi bassi: tutto più compatto (core, netto, medaglie) perché ne stiano di più */
 @media (max-height: 799px) {
   .bm { row-gap: var(--sp-6); }
-  .bm .sum-tri { --tri-w: 112px; --tri-badge: calc(var(--ti-chip) + 3px); }
+  .bm .sum-tri { --tri-w: 112px; }
   .bm-core { padding: var(--sp-3) var(--sp-7) var(--sp-3) var(--sp-8); }
   .bm .bm-core-body h5 { margin-bottom: var(--sp-2); font-size: var(--fs-title-s); }
   .bm-core-pts { font-size: var(--fs-plate); }
@@ -272,14 +272,14 @@
 @media (max-height: 679px) {
   .area-panel.ad-panel:has(> .bm) { padding-top: var(--sp-5); padding-bottom: var(--sp-5); }
   .bm { row-gap: var(--sp-5); }
-  .bm .sum-tri { --tri-w: 84px; --tri-badge: calc(var(--ti-inline) + 3px); }
+  .bm .sum-tri { --tri-w: 84px; }
   .bm .bm-core-body h5 { margin-bottom: var(--sp-1); font-size: var(--fs-body); }
   .bm-core-pts { font-size: var(--fs-title); }
   .bm-core-lines { gap: 0; font-size: var(--fs-caption); line-height: 1.25; }
   .bm-core { padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-7); gap: var(--sp-5); }
   .bm-core.shut .bm-core-body { top: 5px; }
   .bm-core-row { --pair-min: 685px; }
-  .bm-core-row.pair .sum-tri { --tri-w: 84px; --tri-badge: calc(var(--ti-inline) + 3px); }
+  .bm-core-row.pair .sum-tri { --tri-w: 84px; }
   .bm-core-ghost { gap: var(--sp-5); padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-7); }
   .bm-core-ghost p { font-size: var(--fs-caption); line-height: 1.3; }
   .bm-core-ghost b { font-size: var(--fs-section); }

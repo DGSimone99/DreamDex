@@ -6,7 +6,7 @@ import type { TeamRoles } from './rolesArea';
 import { PIVOT_MOVES } from './roles';
 import type { TeamSet } from './sets';
 import type { TeamSpeed } from './speedArea';
-import { defensiveMultiplier, TYPES } from './types';
+import { defensiveMultiplier, TYPES, weakTypes } from './types';
 
 /**
  * Bonus "pivot rispettato" (2026-11-21, utente): una mossa pivot da sola non vale niente, vale se il team la sfrutta.
@@ -32,7 +32,7 @@ const PIVOT_HOLDS = 100 / 3;
 /** Attaccante forte: l'Offesa del membro da cui un ingresso senza danni vale la pena. */
 const STRONG_OFFENSE = 61;
 
-interface PivotLink {
+export interface PivotLink {
   /** 'slow': lento, regge il colpo e fa entrare un attaccante; 'cover': non lento, i compagni parano ogni sua debolezza (ingresso sicuro). */
   kind: 'slow' | 'cover';
   /** Chi ha la mossa pivot e la mossa. */
@@ -94,9 +94,8 @@ export function pivotLinks(team: TeamSet[], { offense, defense, speed, roles }: 
     }
     // Veloce o di mezzo, ingresso sicuro: ogni debolezza di tipo ha un compagno che la para (resta in piedi dopo
     // tre colpi sul lato peggiore) e resiste a quel tipo o ne è immune
-    const weak = TYPES.map((type, i) => ({ type, i })).filter(({ type }) => defensiveMultiplier(type, m.set) > 1);
-    const blockers = weak.map(({ type, i }) => others.filter(x => defense.typed[x.k].cells[i]?.band === 'four' && defensiveMultiplier(type, x.set) < 1));
-    if (weak.length && blockers.every(list => list.length)) cover.push({ kind: 'cover', pivot: m.name, move: m.move, partners: fewest(blockers) });
+    const blockers = weakTypes(m.set).map(type => others.filter(x => defense.typed[x.k].cells[TYPES.indexOf(type)]?.band === 'four' && defensiveMultiplier(type, x.set) < 1));
+    if (blockers.length && blockers.every(list => list.length)) cover.push({ kind: 'cover', pivot: m.name, move: m.move, partners: fewest(blockers) });
   }
   return [...slow, ...cover];
 }
@@ -104,7 +103,7 @@ export function pivotLinks(team: TeamSet[], { offense, defense, speed, roles }: 
 /** +1 in più a "Pivot sfruttato", solo in singolo (usedPivotChain). */
 export const PIVOT_CHAIN_POINTS = 1;
 
-export interface PivotChain { members: string[] }
+export interface PivotChain { members: [string, string] }
 
 /**
  * Pivot a catena in singolo (2026-12-24, utente): due pivot tutti e due sfruttati (`links`, da pivotLinks) e almeno uno
@@ -114,9 +113,9 @@ export interface PivotChain { members: string[] }
  * In doppio non si dà (2026-12-24, utente): i team da torneo l'hanno meno di quelli mescolati (8% contro 12%).
  */
 export function usedPivotChain(team: TeamSet[], links: PivotLink[], held: HeldBy): PivotChain | null {
-  const pivots = links.flatMap(link => team.filter(set => !!battleSpecies(set) && battleName(set) === link.pivot).slice(0, 1));
+  const pivots = links.flatMap(link => team.find(set => !!battleSpecies(set) && battleName(set) === link.pivot) ?? []);
   const side = (from: TeamSet, to: TeamSet) => parries(from, to).filter(t => held.get(t)?.has(battleName(from))).length;
-  let best: { members: string[]; parried: number } | null = null;
+  let best: PivotChain & { parried: number } | null = null;
   for (let a = 0; a < pivots.length; a++) {
     for (let b = a + 1; b < pivots.length; b++) {
       const parried = side(pivots[a], pivots[b]) + side(pivots[b], pivots[a]);

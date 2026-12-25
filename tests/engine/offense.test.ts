@@ -31,6 +31,22 @@ describe('stepValue (misura dei Ruoli)', () => {
   });
 });
 
+describe('la danza giocata turno per turno', () => {
+  // Steel Wing e Double Slap possono mancare: basta per giocare turno per turno. Una mossa in più non può togliere danno
+  const hits = (moves: string[], species = 'Corviknight') => {
+    const m = set(species, 'Leftovers', '', moves, 'Impish', { hp: 252, def: 252 });
+    return memberOffense(m, [m], noStats)!.hits;
+  };
+  it('tiene la Difesa di Iron Defense per Body Press', () => {
+    const before = hits(['Iron Defense', 'Body Press']), after = hits(['Iron Defense', 'Body Press', 'Steel Wing']);
+    after.forEach((h, i) => expect(h.credit, `bersaglio ${i}`).toBeGreaterThanOrEqual(before[i].credit - 1e-9));
+  });
+  it('tiene Difesa e Difesa Speciale di Cosmic Power per Stored Power', () => {
+    const before = hits(['Cosmic Power', 'Stored Power'], 'Clefable'), after = hits(['Cosmic Power', 'Stored Power', 'Double Slap'], 'Clefable');
+    after.forEach((h, i) => expect(h.credit, `bersaglio ${i}`).toBeGreaterThanOrEqual(before[i].credit - 1e-9));
+  });
+});
+
 describe('il credito', () => {
   it('il danno medio a turno, senza soglie; 1 col KO al primo colpo', () => {
     for (const d of [0, 0.1, 0.3, 0.49, 0.5, 0.51, 0.8, 0.99]) expect(planCredit(d, d, d)).toBeCloseTo(d);
