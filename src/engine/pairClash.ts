@@ -1,5 +1,5 @@
 import { ownConditions } from './coverage';
-import { bestHit, type FieldCondition } from './damage';
+import { bestHit, type ClashCondition } from './damage';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
 import {
@@ -73,7 +73,7 @@ function makeTable() {
   /** Lo schermo vale metà in singolo, un terzo in meno in doppio. */
   let screenCut = 1;
   /** Il meteo e il terreno di adesso: chi entra porta il suo al posto di quello dello stesso genere (dal singolo). */
-  let field: FieldCondition[] = [];
+  let field: ClashCondition[] = [];
   /** I quattro in campo, per posto (0 e 1 mine, 2 la minaccia, 3 il suo compagno): chi entra dalla panchina prende il posto di chi è caduto. */
   const F: (Fighter | null)[] = [null, null, null, null];
   let left: Fighter[] = [];
@@ -122,7 +122,8 @@ function makeTable() {
   const say = (e: DuelEvent) => {
     if (!PL) { L?.events.push(e); return; }
     if (!cur) return;
-    if (!cur.move && 'move' in e && e.move) cur.move = e.move;
+    // Reflect o Light Screen: quale dei due si sa solo quando si mette
+    if ('move' in e && e.move && (!cur.move || e.kind === 'field')) cur.move = e.move;
     if (e.kind === 'fail') cur.fail = true;
   };
   const nameOf = (id: string) => getMove(id)?.name ?? id;
@@ -472,6 +473,25 @@ function makeTable() {
     }
     return best;
   };
+  /**
+   * Chi non ha un attacco che serve (doppio, 2026-12-26, utente): in questo turno usa un'altra sua mossa di supporto, a ogni
+   * turno e con la stessa regola per i due lati. Trick Room solo se il compagno è più lento di un avversario e non è più
+   * veloce dell'altro, Tailwind e schermi solo se non ci sono già; K_NONE: niente da usare.
+   */
+  const idleMove = (at: number, turn: number): number => {
+    const f = F[at]!, m = at ^ 1;
+    if (!duo || f.choice || f.bond || locked[at] || forced[at]) return K_NONE;
+    if (!(f.trickRoom || f.tailwind || f.screen || f.fieldMove || f.redirect || f.statuses.length || f.helping || f.coach || f.mend || f.afterYou)) return K_NONE;
+    if (attackOf(at) || (f.heal > 0 && hp[at] <= 0.5)) return K_NONE;
+    const room = roomOn && turn <= roomUntil, mateUp = alive(m), foes = FOES[f.side].filter(alive);
+    if (f.trickRoom && !room && mateUp && foes.length && foes.every(q => speedOf(q) >= speedOf(m)) && foes.some(q => speedOf(q) > speedOf(m))) return K_ROOM;
+    if (f.tailwind && !room && mateUp && turn > tailwindUntil[f.side]) return K_TAILWIND;
+    if (f.screen && ((f.screen.physical && turn > physUntil[f.side]) || (f.screen.special && turn > specUntil[f.side]))) return K_SCREEN;
+    if (f.statuses.length && wearStatus(at) >= 0) return K_STATUS;
+    if (f.fieldMove) return K_FIELD;
+    if (f.redirect && mateUp) return K_REDIRECT;
+    return mateUp ? supportNow(at, turn) : K_NONE;
+  };
   /** La velocità di `at` adesso: Tailwind, potenziamenti, paralisi, cali. */
   const speedOf = (at: number): number => {
     const f = F[at]!;
@@ -541,17 +561,17 @@ function makeTable() {
    * Meteo e terreno (2026-12-09): quando finiscono (alla fine di quel turno; Infinity per i Primal). `clock` è il turno da
    * cui parte la durata di quello che si accende adesso: il turno prima durante un turno, il turno appena finito a fine turno.
    */
-  const fieldEnd = { weather: 0, terrain: 0 };
+  const fieldEnd = { weather: 0, terrain: 0, gravity: 0 };
   let clock = 0;
-  const kindOf = (c: FieldCondition) => (c.endsWith('terrain') ? 'terrain' : 'weather');
+  const kindOf = (c: ClashCondition) => (c === 'gravity' ? 'gravity' : c.endsWith('terrain') ? 'terrain' : 'weather');
   /** Le tabelle del nuovo campo, e i quattro in campo rifatti con quelle. */
-  const refresh = (next: FieldCondition[]) => {
+  const refresh = (next: ClashCondition[]) => {
     field = next;
     arena = base.variant(next);
     for (let q = 0; q < 4; q++) if (F[q]) F[q] = arena.seat(F[q]!.id, q);
   };
   /** Accende il meteo o il terreno `c` messo da `by` al posto di quello dello stesso genere; se c'è già, non cambia niente (nemmeno la durata). */
-  const light = (c: FieldCondition, by: TeamSet) => {
+  const light = (c: ClashCondition, by: TeamSet) => {
     if (field.includes(c)) return;
     fieldEnd[kindOf(c)] = clock + fieldTurns(by, c);
     refresh([...field.filter(x => kindOf(x) !== kindOf(c)), c]);
@@ -727,10 +747,10 @@ function makeTable() {
   /** Rimette il tavolo a zero per lo scontro `s`, coi due piani. */
   /** Fino a che turno durano il meteo e il terreno di partenza (di chi è in campo all'inizio). */
   const openingEnds = () => {
-    const ends = { weather: 0, terrain: 0 };
+    const ends = { weather: 0, terrain: 0, gravity: 0 };
     const first = lastIn(setup);
     for (const c of field) {
-      const by = F.filter((f): f is Fighter => !!f && ownConditions(f.set).includes(c)).sort((a, b) => (a.at === first ? -1 : b.at === first ? 1 : a.speed - b.speed))[0];
+      const by = F.filter((f): f is Fighter => !!f && (ownConditions(f.set) as ClashCondition[]).includes(c)).sort((a, b) => (a.at === first ? -1 : b.at === first ? 1 : a.speed - b.speed))[0];
       ends[kindOf(c)] = by ? fieldTurns(by.set, c) : Infinity;
     }
     return ends;
@@ -756,7 +776,7 @@ function makeTable() {
     dealtFoe = 0; nowTurn = 1; roomNow = false; movedNow = 0; helpedNow = 0; clock = 0;
     if (away.size) away.clear();
     entered[0] = entered[1] = null;
-    fieldEnd.weather = 0; fieldEnd.terrain = 0;
+    fieldEnd.weather = 0; fieldEnd.terrain = 0; fieldEnd.gravity = 0;
     for (let id = 0; id < all.length; id++) { benchHp[id] = 1; used[id] = false; cud[id] = 0; }
     for (let p = 0; p < 2; p++) { tailwindUntil[p] = 0; physUntil[p] = 0; specUntil[p] = 0; drawing[p] = -1; }
     for (let p = 0; p < 4; p++) {
@@ -951,6 +971,11 @@ function makeTable() {
           noAlly[at] = mateUp && (plan.allyHit === 'avoid' || (plan.allyHit === 'use' && !odd));
           forced[at] = turn === 1 && plan.debuff === f.slot ? f.debuff : turn === 1 && plan.knock === f.slot ? f.attacks.find(a => a.knock) ?? null : null;
         }
+      }
+      if (duo) for (let at = 0; at < 4; at++) {
+        if (kind[at] !== K_ATTACK || turn <= tauntUntil[at]) continue;
+        const other = idleMove(at, turn);
+        if (other !== K_NONE) kind[at] = other;
       }
       // Chi ha già mosso, chi è protetto, chi tentenna: un bit per posto
       let done = 0, guarded = 0, flinched = 0, asleepNow = 0;
@@ -1249,7 +1274,7 @@ function makeTable() {
       if (down < 0 && foesDown() && fell(turn, null)) return result(true, turn, null);
       if (beaten()) return lose(turn);
       // Fine turno: il meteo e il terreno arrivati alla fine si spengono
-      if (field.length && (fieldEnd.weather <= turn || fieldEnd.terrain <= turn) && field.some(c => fieldEnd[kindOf(c)] <= turn)) refresh(field.filter(c => fieldEnd[kindOf(c)] > turn));
+      if (field.length && (fieldEnd.weather <= turn || fieldEnd.terrain <= turn || fieldEnd.gravity <= turn) && field.some(c => fieldEnd[kindOf(c)] <= turn)) refresh(field.filter(c => fieldEnd[kindOf(c)] > turn));
       clock = turn;
       // Fine turno: chi è caduto viene sostituito dalla panchina; il nuovo arrivato ha i suoi turni
       // (non se lo scontro finisce adesso: entrerebbe a cose fatte, e i membri persi sono gli stessi)

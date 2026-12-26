@@ -1,5 +1,5 @@
 import { ownConditions } from './coverage';
-import { FIRST_HIT_SHARE, FIRST_HIT_SHARE_RECOVERY, orbStatus, type FieldCondition } from './damage';
+import { FIRST_HIT_SHARE, FIRST_HIT_SHARE_RECOVERY, orbStatus, type ClashCondition, type FieldCondition } from './damage';
 import { battleAbility, battleSpecies, getMove, isDefined, toID } from './dex';
 import { REMOVAL_MOVES } from './roles';
 import { softScore } from './scale';
@@ -16,7 +16,7 @@ const RECOVERY_MOVES: Record<string, number> = {
 /** Moonlight, Synthesis, Morning Sun: due terzi col sole del team, un quarto con pioggia, sabbia o neve (2026-11-10). */
 const SUN_HEAL = new Set(['moonlight', 'synthesis', 'morningsun']);
 /** Recupero di Moonlight & co. e di Shore Up col meteo del team; senza meteo (o con sole e un altro meteo insieme) metà. */
-export function weatherRecovery(id: string, conditions: FieldCondition[]): number | null {
+export function weatherRecovery(id: string, conditions: ClashCondition[]): number | null {
   if (SUN_HEAL.has(id)) {
     const sun = conditions.includes('sun');
     const other = conditions.some(c => c === 'rain' || c === 'sand' || c === 'snow');
@@ -57,7 +57,7 @@ export function attackSelfLoss(moveName: string, ability: string): number {
   return (ability === 'magicguard' ? 0 : moveCost(move, ability)) - (move.drain ? DRAIN_RECOVERY : 0);
 }
 /** Quanto cura una mossa in un turno, col meteo acceso; 0 se non cura. */
-function moveHeal(name: string, conditions: FieldCondition[]): number {
+function moveHeal(name: string, conditions: ClashCondition[]): number {
   const move = getMove(name), id = toID(name);
   return weatherRecovery(id, conditions) ?? RECOVERY_MOVES[id] ?? (move && move.category !== 'Status' && move.drain ? DRAIN_RECOVERY : 0);
 }
@@ -108,7 +108,7 @@ export function hazardRemover(team: TeamSet[]): string | null {
 /**
  * Quanto cura e quanto perde il membro, voce per voce; `conditions` il meteo che il team porta (per Rain Dish, Dry Skin, Ice Body, Moonlight & co., Shore Up).
  */
-export function sustainParts(set: TeamSet, remover: string | null = null, conditions: FieldCondition[] = []): SustainParts {
+export function sustainParts(set: TeamSet, remover: string | null = null, conditions: ClashCondition[] = []): SustainParts {
   const ability = toID(battleAbility(set));
   const item = toID(set.item);
   const best = set.moves.reduce<string | null>((acc, m) => (moveHeal(m, conditions) > (acc ? moveHeal(acc, conditions) : 0) ? m : acc), null);

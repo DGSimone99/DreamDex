@@ -177,12 +177,15 @@ export function teamPairBreakthrough(team: TeamSet[], data: EngineData, only?: r
   return { value: rows.length ? rows.reduce((acc, row) => acc + row.score, 0) / rows.length : 0, rows };
 }
 
+/** Lo scontro rigiocato per la finestra dei turni; `foes`: i set della minaccia e del compagno, per il riquadro del set. */
+export interface PairReplay { log: PairLog; result: ClashResult; foes: [TeamSet, TeamSet | null] }
+
 /**
  * Il diario a quattro di una carta della scheda (2026-12-14, solo da mostrare, mai nel voto): rigioca lo scontro della
  * coppia `a`+`b` del team contro la minaccia `species` e il compagno `partner` (null: da sola), coi piani scelti dal
  * Meta. Null se la minaccia o il compagno non ci sono più nel meta. `result`: com'è finita (uguale al Meta).
  */
-export function pairPlayLog(team: TeamSet[], data: EngineData, species: string, partner: string | null, a: number, b: number): { log: PairLog; result: ClashResult } | null {
+export function pairPlayLog(team: TeamSet[], data: EngineData, species: string, partner: string | null, a: number, b: number): PairReplay | null {
   const known = team.filter(set => !!battleSpecies(set));
   const threats = metaThreats(data);
   const i = threats.findIndex(x => x.set.species === species);
@@ -194,5 +197,5 @@ export function pairPlayLog(team: TeamSet[], data: EngineData, species: string, 
   if (!plans) return null;
   const log: PairLog = { events: [], start: [] };
   const result = playClash(setup, plans[0], plans[1], { pairLog: log });
-  return { log, result };
+  return { log, result, foes: [threats[i].set, mate] };
 }

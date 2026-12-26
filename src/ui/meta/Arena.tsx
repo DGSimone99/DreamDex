@@ -27,7 +27,7 @@ export function Arena({ field }: { field: readonly string[] }) {
  */
 export function FieldTags({ field }: { field: readonly string[] }) {
   const t = useT();
-  const on = [...WEATHERS, ...TERRAINS].filter(c => field.includes(c));
+  const on = [...WEATHERS, ...TERRAINS, 'gravity' as const].filter(c => field.includes(c));
   if (!on.length) return null;
   return (
     <span className="fld-tags">

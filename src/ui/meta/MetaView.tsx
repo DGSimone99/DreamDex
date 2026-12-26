@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { duelLog, LOST_FREE, memberRoles, openingOf, type BreakRoute, type BreakRow, type BreakStep, type ThreatRoles } from '../../engine/breakthrough';
 import type { EngineData } from '../../engine/data';
 import { DUO_LOST_FOR_ZERO } from '../../engine/clashRules';
+import { metaPairs } from '../../engine/metaPairs';
 import { pairPlayLog } from '../../engine/pairBreak';
 import { battleAbility, battleSpecies, getMove, toID } from '../../engine/dex';
 import type { TeamRating } from '../../engine/rating';
@@ -63,7 +64,7 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
   // simili"): accanto alla colonna del team lista e dettaglio affiancati erano troppo stretti, il verdetto andava a pezzi
   const narrow = useMediaQuery(FLIP_TABLES_QUERY);
   // La carta del set della minaccia passando sulla sua riga (2026-12-02, utente): di lato, così non copre la lista
-  const setTip = useMemberTip(500, undefined, true);
+  const setTip = useMemberTip(500, '.ma-item', true);
   const [sheet, setSheet] = useState<string | null>(null);
   // Una minaccia aperta da un link con `open`: sullo schermo stretto si apre anche il suo foglio
   useEffect(() => {
@@ -102,7 +103,7 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
   const label = (row: BreakRow) => {
     const malus = malusOf(rating, row.species);
     const level = threatLevel(row, t, lang);
-    return [t('meta.threatName', { name: row.species, score: Math.round(row.score) }), level.text,
+    return [t('meta.threatName', { name: rowName(row), score: Math.round(row.score) }), level.text,
       malus !== null ? t('meta.malus', { name: t('catalog.unanswered.name'), points: signed(-malus) }) : ''].filter(Boolean).join(', ');
   };
   // Il contenuto di una riga: sprite, nome, malus, punteggio
@@ -110,10 +111,22 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
     const malus = malusOf(rating, row.species);
     // Accanto al numero la fascia della Generale (2026-12-03): "Facile", "Difficile" o "Senza risposta"; le gestibili senza parola
     const level = threatLevel(row, t, lang);
+    // Doppio (2026-12-26, utente): la coppia, coi nomi uno sotto l'altro; passando su uno dei due si apre il suo set
+    const mate = mateOf(row, ctx.data);
+    const tipOn = (set?: TeamSet | null) => (set && !narrow ? { onMouseEnter: setTip.bind(set).onMouseEnter } : {});
+    const own = tipOn(row.set), his = tipOn(mate?.set);
     return (
       <>
-        <Sprite species={row.set.species} item={row.set.item} size={40} />
-        <span className="ma-item-name">{row.species}</span>
+        {mate ? <>
+          <span className="ma-duo">
+            <span {...own}><Sprite species={row.set.species} item={row.set.item} size={40} /></span>
+            <span {...his}><Sprite species={mate.set?.species ?? mate.species} item={mate.set?.item} size={40} /></span>
+          </span>
+          <span className="ma-duo-names"><span className="ma-item-name" {...own}>{row.species}</span><span className="ma-item-name" {...his}>{mate.species}</span></span>
+        </> : <>
+          <Sprite species={row.set.species} item={row.set.item} size={40} />
+          <span className="ma-item-name">{row.species}</span>
+        </>}
         {malus !== null && <span className="ma-malus" aria-hidden="true">{signed(-malus)}</span>}
         <span className={`ma-score tone-${scoreTone(malus !== null, level.tone)}`} aria-hidden="true">{Math.round(row.score)}</span>
       </>
@@ -151,9 +164,9 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
           ))}
         </ul>
         {open && (
-          <AnalysisSheet title={open.row.species} onClose={close} className="ma-sheet" back={t('meta.backThreats')} nav={nav}>
+          <AnalysisSheet title={rowName(open.row)} onClose={close} className="ma-sheet" back={t('meta.backThreats')} nav={nav}>
             <ThreatBody key={`${open.row.species}|${teamKeyOf(ctx.team)}`} row={open.row} roles={roles?.[open.index] ?? null} team={ctx.team} data={ctx.data} heading="h4" stacked sheet onStop={ctx.stopThreat} back={backOf(open.row)}
-              lead={<div className="ma-top"><ThreatMon row={open.row} size={64} /></div>} score={<ThreatLine rating={rating} row={open.row} noCost />} />
+              lead={<div className="ma-top"><BannerMons row={open.row} data={ctx.data} /></div>} score={<ThreatLine rating={rating} row={open.row} noCost />} />
           </AnalysisSheet>
         )}
       </div>
@@ -161,7 +174,7 @@ export function MetaView({ rating, ctx }: { rating: TeamRating; ctx: AreaContext
   }
 
   return (
-    <div className="ma-frame">
+    <div className={`ma-frame${sorted.some(x => x.row.pair?.partner) ? ' pairs' : ''}`}>
       {/* Sopra la lista cosa vuol dire il numero (2026-12-03, critique: un 52 rosso senza spiegazione) */}
       <div className="ma-side">
       <div className="ma-list-head" aria-hidden="true"><span>{t('meta.listHeadN', { n: sorted.length })}</span><span>{t('meta.listScore')}</span></div>
@@ -224,12 +237,35 @@ function ThreatLine({ rating, row, noCost = false, anon = false, line }: { ratin
   );
 }
 
+/** Il compagno con cui gioca la minaccia (doppio) e il suo set; null nel singolo o se gioca da sola. */
+interface Mate { species: string; set: TeamSet | null }
+function mateOf(row: BreakRow, data?: EngineData): Mate | null {
+  const species = row.pair?.partner;
+  if (!species) return null;
+  return { species, set: (data && metaPairs(data).find(p => p.threat.species === row.set.species)?.partner) ?? null };
+}
+/** Il nome della riga: la minaccia, in doppio la coppia. */
+const rowName = (row: BreakRow) => (row.pair?.partner ? `${row.species} + ${row.pair.partner}` : row.species);
+
+/** Gli sprite del banner: la minaccia e, in doppio, il compagno sopra in basso a destra (2026-12-26, utente). */
+function BannerMons({ row, data, hover }: { row: BreakRow; data?: EngineData; hover?: boolean }) {
+  const mate = mateOf(row, data);
+  const first = <ThreatMon species={row.species} set={row.set} size={64} hover={hover} />;
+  if (!mate) return first;
+  return (
+    <span className="ma-duo">
+      {first}
+      {mate.set ? <ThreatMon species={mate.species} set={mate.set} size={64} hover={hover} /> : <Sprite species={mate.species} size={64} />}
+    </span>
+  );
+}
+
 /**
  * Lo sprite della minaccia che, toccato o cliccato, apre di lato la carta del suo set (2026-12-04, utente: la riga del set
  * nella pagina schiacciava tutto). Col mouse la carta si apre anche passando sopra (`hover`). Si chiude toccando fuori,
  * con Esc o toccando di nuovo lo sprite.
  */
-function ThreatMon({ row, size, hover = false }: { row: BreakRow; size: number; hover?: boolean }) {
+function ThreatMon({ species, set, size, hover = false }: { species: string; set: TeamSet; size: number; hover?: boolean }) {
   const t = useT();
   const tip = useMemberTip(hover ? 300 : 0, undefined, true);
   const btn = useRef<HTMLButtonElement>(null);
@@ -242,13 +278,13 @@ function ThreatMon({ row, size, hover = false }: { row: BreakRow; size: number; 
     document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); };
   }, [open, tip]);
-  const bound = tip.bind(row.set);
+  const bound = tip.bind(set);
   return (
     <>
-      <button ref={btn} type="button" className="ma-top-mon" aria-expanded={open} aria-label={t('meta.setOf', { name: row.species })}
+      <button ref={btn} type="button" className="ma-top-mon" aria-expanded={open} aria-label={t('meta.setOf', { name: species })}
         {...(hover ? { onMouseEnter: bound.onMouseEnter, onMouseLeave: bound.onMouseLeave } : {})}
         onClick={e => (open ? tip.close() : bound.onMouseEnter(e))}>
-        <Sprite species={row.set.species} item={row.set.item} size={size} />
+        <Sprite species={set.species} item={set.item} size={size} />
       </button>
       {tip.tip}
     </>
@@ -285,7 +321,7 @@ function ThreatDetail({ rating, row, roles, team, data, onStop, back, roomy = fa
       {/* La chiave: cambiando minaccia o team il membro scelto si azzera (è un posto nel team). Il set della minaccia sta
           nel fumetto del suo nome (2026-12-01, mockup piano E) */}
       <ThreatBody key={`${row.species}|${teamKeyOf(team)}`} row={row} roles={roles} team={team} data={data} heading="h6" stacked={stacked} onStop={onStop} back={back} roomy={roomy} onCollapseTeam={onCollapseTeam}
-        lead={<div className="ma-top"><ThreatMon row={row} size={64} hover={!touch} /><span className="ma-top-name visually-hidden">{name}</span><span className="visually-hidden ma-top-set">{setText(row, lang)}</span></div>}
+        lead={<div className="ma-top"><BannerMons row={row} data={data} hover={!touch} /><span className="ma-top-name visually-hidden">{name}</span><span className="visually-hidden ma-top-set">{setText(row, lang)}</span></div>}
         score={<ThreatLine rating={rating} row={row} noCost />} />
     </section>
   );

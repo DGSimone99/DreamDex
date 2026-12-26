@@ -1,4 +1,4 @@
-import { IF_ATTACKED, type FieldCondition, type Target } from './damage';
+import { GRAVITY_ACCURACY, IF_ATTACKED, type ClashCondition, type Target } from './damage';
 import type { EngineData } from './data';
 import { statsEntry } from './stats';
 import { effectiveness, fieldExtender, MOLD_BREAKERS } from './types';
@@ -107,7 +107,7 @@ const NO_TAUNT = new Set(['oblivious', 'aromaveil', 'goodasgold', 'magicbounce']
 export const tauntImmune = (set: TeamSet, ally?: TeamSet | null): boolean =>
   NO_TAUNT.has(toID(battleAbility(set))) || toID(set.item) === 'mentalherb' || (!!ally && toID(battleAbility(ally)) === 'aromaveil');
 /** Una mossa di stato con Prankster fallisce sui tipi Buio e, sul Campo Psichico, su chi tocca terra. */
-export const pranksterBlocked = (target: { types: string[]; grounded: boolean }, field: readonly FieldCondition[]): boolean =>
+export const pranksterBlocked = (target: { types: string[]; grounded: boolean }, field: readonly ClashCondition[]): boolean =>
   target.types.includes('Dark') || (target.grounded && field.includes('psychicterrain'));
 
 /** Le mosse di stato delle prove del Meta, in singolo e in doppio (spostate qui da breakthrough il 2026-12-09). */
@@ -126,11 +126,12 @@ export const NO_STATUS = new Set(['goodasgold', 'magicbounce', 'purifyingsalt', 
 /** Chi riceve uno stato: tipi, abilità, strumento, e se è immune agli stati in blocco. */
 interface StatusTarget { types: string[]; ability: string; item: string; noStatus: boolean; earth: boolean }
 /** Con che forza attecchisce lo stato sul bersaglio (0 = immune; sotto 1 la precisione della mossa). */
-export function statusLands(target: StatusTarget, moveId: string, kind: StatusKind, userTypes: string[], field: FieldCondition[] = []): number {
+export function statusLands(target: StatusTarget, moveId: string, kind: StatusKind, userTypes: string[], field: ClashCondition[] = []): number {
   const types = target.types;
+  const hitRate = Math.min(1, STATUS_MOVES[moveId].accuracy * (field.includes('gravity') ? GRAVITY_ACCURACY : 1));
   // I terreni proteggono chi tocca terra: Misty da ogni stato, Electric dal sonno
   if (target.earth && kind !== 'seed' && (field.includes('mistyterrain') || (kind === 'slp' && field.includes('electricterrain')))) return 0;
-  if (kind === 'seed') return types.includes('Grass') || target.ability === 'magicbounce' || target.ability === 'goodasgold' ? 0 : STATUS_MOVES[moveId].accuracy;
+  if (kind === 'seed') return types.includes('Grass') || target.ability === 'magicbounce' || target.ability === 'goodasgold' ? 0 : hitRate;
   if (target.noStatus) return 0;
   if (kind === 'brn' && (types.includes('Fire') || ['waterveil', 'waterbubble', 'thermalexchange'].includes(target.ability))) return 0;
   if (kind === 'par' && (types.includes('Electric') || target.ability === 'limber')) return 0;
@@ -138,7 +139,7 @@ export function statusLands(target: StatusTarget, moveId: string, kind: StatusKi
   if (kind === 'tox' && (types.includes('Poison') || types.includes('Steel') || target.ability === 'immunity')) return 0;
   if (kind === 'slp' && ['insomnia', 'vitalspirit', 'sweetveil'].includes(target.ability)) return 0;
   if (['spore', 'sleeppowder', 'stunspore'].includes(moveId) && (types.includes('Grass') || target.ability === 'overcoat' || target.item === 'safetygoggles')) return 0;
-  return moveId === 'toxic' && userTypes.includes('Poison') ? 1 : STATUS_MOVES[moveId].accuracy;
+  return moveId === 'toxic' && userTypes.includes('Poison') ? 1 : hitRate;
 }
 
 // ── Effetti degli stati, a valore atteso (scottatura e paralisi quanto attecchiscono, 0–1) ──
@@ -156,7 +157,7 @@ export const parSpeed = (par: number): number => (par >= 0.85 ? 0.5 : 1);
  * ogni attacco (Life Orb) e quanto ridà lo strumento (perso con Knock Off). `conditions`: il meteo e il campo accesi.
  */
 interface Sustain { heal: number; healMove: string; passive: number; passiveSources: string[]; attackLoss: number; itemHeal: number }
-export function sustainOf(set: TeamSet, conditions: FieldCondition[]): Sustain {
+export function sustainOf(set: TeamSet, conditions: ClashCondition[]): Sustain {
   const parts = sustainParts(set, null, conditions);
   let heal = 0, passive = 0, attackLoss = 0, healMove = '';
   const passiveSources: string[] = [];
@@ -220,7 +221,7 @@ export function trueBoosts(move: string): { atk: number; spa: number; def: numbe
 }
 
 /** Quanti turni dura il meteo o il terreno messo da `set` (con l'abilità o con la mossa): 5, 8 con la roccia o Terrain Extender. */
-export function fieldTurns(set: TeamSet, condition: FieldCondition): number {
+export function fieldTurns(set: TeamSet, condition: ClashCondition): number {
   const item = toID(set.item), ability = toID(battleAbility(set));
   // Il meteo dei Primal (Desolate Land, Primordial Sea) resta finché lui è in campo
   if ((ability === 'desolateland' && condition === 'sun') || (ability === 'primordialsea' && condition === 'rain')) return Infinity;

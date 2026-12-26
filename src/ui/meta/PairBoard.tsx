@@ -1,13 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { BreakRow } from '../../engine/breakthrough';
-import { closerSeat, pairPick, pairScore, seatsOf, type PairPlay, type PairSeat } from '../../engine/pairBreak';
-import type { ClashResult, PairLog } from '../../engine/clashTypes';
+import { closerSeat, pairPick, pairScore, seatsOf, type PairPlay, type PairReplay, type PairSeat } from '../../engine/pairBreak';
 import type { TeamSet } from '../../engine/sets';
 import { useT } from '../../i18n/react';
 import { Icon } from '../icons';
 import { hint } from '../MoveTip';
 import { Sprite } from '../Sprite';
-import { PokemonIcon } from '../PokemonName';
 import { pct } from './BattleParts';
 import { PairTurnsModal } from './PairTurns';
 import { cap } from './roleText';
@@ -36,7 +34,7 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   was?: string;
   sheet?: boolean;
   /** Il diario di una coppia contro la minaccia e il compagno (per la finestra dei turni); senza, niente "Turni". */
-  turnsOf?: (partner: string | null, a: number, b: number) => { log: PairLog; result: ClashResult } | null;
+  turnsOf?: (partner: string | null, a: number, b: number) => PairReplay | null;
 }) {
   const t = useT();
   const mate = row.pair;
@@ -131,13 +129,6 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   return (
     <div className={`ma-part rc-board pb-board${sheet ? ' in-sheet' : ''}`}>
       <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sum} stop={stop} back={back} sheet={sheet} />
-      {mate?.partner && (
-        <div className="pb-mates">
-          <span className="pb-mates-t">{t('meta.pairs.with')}</span>
-          <span className="pb-ico"><PokemonIcon name={mate.partner} /></span>
-          <b className="pb-nm">{mate.partner}</b>
-        </div>
-      )}
       <div className="rc-wrap">
         {!pick.first ? <p className="ma-none">{t('meta.playNone')}</p> : (
           <ul className="rc-list pb-list" aria-label={t('meta.banner.list', { name: row.species })}>

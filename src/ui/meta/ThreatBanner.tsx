@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { BreakRow } from '../../engine/breakthrough';
-import { battleSpecies } from '../../engine/dex';
+import { battleSpecies, getSpecies } from '../../engine/dex';
 import { useT } from '../../i18n/react';
 import { Icon } from '../icons';
 import { TypeChip, typeColor } from '../Sprite';
@@ -23,7 +23,12 @@ export function ThreatBanner({ row, lead, score, level, levelTone, sum, stop, ba
 }) {
   const t = useT();
   const typeList = battleSpecies(row.set)?.types ?? [];
-  const plate = { '--t1': typeColor(typeList[0] ?? ''), '--t2': typeColor(typeList[1] ?? typeList[0] ?? '') } as CSSProperties;
+  // Doppio (2026-12-26, utente): la minaccia e il compagno, ognuno coi suoi tipi; la piastra ha un colore di ciascuno
+  const partner = row.pair?.partner;
+  const mateTypes = partner ? getSpecies(partner)?.types ?? [] : [];
+  const chips = (list: readonly string[]) => <span className="rc-types">{list.map(type => <TypeChip key={type} type={type} />)}</span>;
+  const duo = partner && <><span className="rc-mate"><span className="rc-name">{row.species}</span>{chips(typeList)}</span>{' '}<span className="rc-mate"><span className="rc-name">{partner}</span>{chips(mateTypes)}</span></>;
+  const plate = { '--t1': typeColor(typeList[0] ?? ''), '--t2': typeColor((partner ? mateTypes[0] : typeList[1]) ?? typeList[0] ?? '') } as CSSProperties;
   const stopBtn = stop && <button type="button" className="ma-stop" onClick={stop}>{t('meta.stop')}</button>;
   return (
     <>
@@ -32,8 +37,9 @@ export function ThreatBanner({ row, lead, score, level, levelTone, sum, stop, ba
         <div className="rc-plate" style={plate}>{lead}<span className="rc-vs" aria-hidden="true">VS</span></div>
         <div className="rc-id">
           {/* Nel foglio il nome è già il titolo (nascosto) del foglio: qui solo per gli occhi, niente titolo saltato */}
-          {sheet ? <p className="rc-name" aria-hidden="true">{row.species}</p> : <h5 className="rc-name">{row.species}</h5>}
-          <span className="rc-types">{typeList.map(type => <TypeChip key={type} type={type} />)}</span>
+          {partner ? (sheet ? <div className="rc-duo" aria-hidden="true">{duo}</div> : <h5 className="rc-duo">{duo}</h5>)
+            : sheet ? <p className="rc-name" aria-hidden="true">{row.species}</p> : <h5 className="rc-name">{row.species}</h5>}
+          {!partner && chips(typeList)}
         </div>
         {!sheet && sum('rc-sum')}
         <div className="rc-grade">{score}<span className={`rc-level tone-${levelTone}`}>{level}</span></div>

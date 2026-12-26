@@ -12,9 +12,13 @@ installFastClone();
 
 /** Meteo e campi che entrano nel calcolo (Trick Room non cambia il danno). */
 export type FieldCondition = Exclude<Condition, 'trickroom'>;
+/** Quello che può esserci in campo in uno scontro: anche Gravity, solo nel Meta del doppio (2026-12-26). */
+export type ClashCondition = FieldCondition | 'gravity';
+/** Con Gravity le mosse sono più precise di due terzi. */
+export const GRAVITY_ACCURACY = 5 / 3;
 
 export interface HitOptions {
-  conditions?: FieldCondition[];
+  conditions?: ClashCondition[];
   /** L'attaccante usa il Tera dichiarato nel set. */
   tera?: boolean;
   /** L'attaccante usa la mossa Z del suo cristallo (se è del tipo della mossa). */
@@ -51,7 +55,7 @@ export interface HitOptions {
 /** Bersagli di una mossa che in doppio colpisce i due avversari o tutti i vicini. */
 export const SPREAD_TARGETS = new Set(['allAdjacentFoes', 'allAdjacent']);
 /** In doppio la mossa colpisce più bersagli: sempre, o Expanding Force col Campo Psichico se chi la usa è a terra. */
-export const hitsMany = (attacker: TeamSet, move: { id: string; target: string }, conditions: readonly FieldCondition[] = []): boolean =>
+export const hitsMany = (attacker: TeamSet, move: { id: string; target: string }, conditions: readonly ClashCondition[] = []): boolean =>
   SPREAD_TARGETS.has(move.target) || (move.id === 'expandingforce' && conditions.includes('psychicterrain') && grounded(attacker));
 /**
  * In doppio una mossa a più bersagli fa il 75% del danno su ciascuno (2026-11-21, scelta dell'autore: il danno dev'essere
@@ -112,8 +116,8 @@ export function hitRange(hit: Hit | null | undefined): PctRange | null {
   return pctRange(hit);
 }
 
-const WEATHER: Partial<Record<FieldCondition, 'Sun' | 'Rain' | 'Sand' | 'Snow'>> = { sun: 'Sun', rain: 'Rain', sand: 'Sand', snow: 'Snow' };
-const TERRAIN: Partial<Record<FieldCondition, 'Electric' | 'Psychic' | 'Grassy' | 'Misty'>> = {
+const WEATHER: Partial<Record<ClashCondition, 'Sun' | 'Rain' | 'Sand' | 'Snow'>> = { sun: 'Sun', rain: 'Rain', sand: 'Sand', snow: 'Snow' };
+const TERRAIN: Partial<Record<ClashCondition, 'Electric' | 'Psychic' | 'Grassy' | 'Misty'>> = {
   electricterrain: 'Electric', psychicterrain: 'Psychic', grassyterrain: 'Grassy', mistyterrain: 'Misty',
 };
 
@@ -125,7 +129,7 @@ function superEffective(type: string, moveId: string, types: string[]): boolean 
 }
 
 /** La mossa a due turni parte subito: Solar Beam/Blade al sole, Electro Shot con la pioggia, o con la Power Herb. */
-export function instantCharge(id: string, conditions: FieldCondition[], item: string): boolean {
+export function instantCharge(id: string, conditions: ClashCondition[], item: string): boolean {
   if (toID(item) === 'powerherb') return true;
   if ((id === 'solarbeam' || id === 'solarblade') && conditions.includes('sun')) return true;
   return id === 'electroshot' && conditions.includes('rain');
@@ -329,11 +333,11 @@ function tryPokemon(name: string, set: Target, options: HitOptions): Pokemon | n
   }
 }
 
-function toField(conditions: FieldCondition[] = []): Field {
+function toField(conditions: ClashCondition[] = []): Field {
   return cached(fields, conditions.join(','), () => {
     const weather = conditions.map(c => WEATHER[c]).find(Boolean);
     const terrain = conditions.map(c => TERRAIN[c]).find(Boolean);
-    return new Field({ weather, terrain });
+    return new Field({ weather, terrain, isGravity: conditions.includes('gravity') });
   });
 }
 
@@ -373,7 +377,7 @@ const SUN_HALF = new Set(['thunder', 'hurricane']);
  * Thundurus e Landorus non mancano, col sole Thunder e Hurricane fanno 50%, con la neve Blizzard non manca.
  * Come in partita, per pioggia e sole conta il meteo del bersaglio: con l'Utility Umbrella resta la precisione normale.
  */
-function weatherAccuracy(moveId: string, base: number, conditions: FieldCondition[], defenderItem = ''): number {
+function weatherAccuracy(moveId: string, base: number, conditions: ClashCondition[], defenderItem = ''): number {
   if (conditions.includes('snow') && moveId === 'blizzard') return 1;
   const umbrella = toID(defenderItem) === 'utilityumbrella';
   if (conditions.includes('rain') && RAIN_SURE.has(moveId) && !umbrella) return 1;
@@ -451,6 +455,9 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
   for (const name of attacker.moves) {
     const data = getMove(name);
     if (!data || data.category === 'Status' || IF_TARGET_PRIORITY.has(data.id)) continue;
+    // Con Gravity non si usano le mosse che si staccano da terra (Fly, High Jump Kick…)
+    const gravity = !!options.conditions?.includes('gravity');
+    if (gravity && data.flags.gravity) continue;
     const grassyGlide = data.id === 'grassyglide' && (options.conditions ?? []).includes('grassyterrain');
     if (options.priorityOnly && !(movePriority(attacker, data) > 0 || grassyGlide)) continue;
     // Una mossa Z non manca mai (2026-11-08: prima teneva la precisione della mossa di base)
@@ -459,7 +466,7 @@ function bestHitOn(attacker: TeamSet, defender: Target, options: HitOptions): Hi
     const spread = options.doubles && !useZ && hitsMany(attacker, data, options.conditions) ? SPREAD_SHARE : 1;
     const accuracy = useZ || data.accuracy === true ? 1 : data.ohko
       ? (toID(battleAbility(attacker)) === 'noguard' ? 1 : data.accuracy / 100)
-      : modifiedAccuracy(weatherAccuracy(data.id, data.accuracy / 100, options.conditions ?? [], defender.item), attacker, defender, data.category);
+      : modifiedAccuracy(weatherAccuracy(data.id, data.accuracy / 100, options.conditions ?? [], defender.item) * (gravity ? GRAVITY_ACCURACY : 1), attacker, defender, data.category);
     // Mosse OHKO (Sheer Cold, Fissure): la libreria non le calcola; KO se colpiscono, salvo immunità
     if (data.ohko) {
       if (options.superEffectiveOnly && !superEffective(data.type, data.id, types)) continue;

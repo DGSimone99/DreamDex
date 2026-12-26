@@ -90,7 +90,7 @@
   box-shadow: inset 2px 0 0 var(--c); font: 700 var(--fs-caption)/1 var(--ui); color: var(--c); }
 .fld-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
 .fld-sun { --c: #ffcf8a; } .fld-rain { --c: #9cc4ff; } .fld-sand { --c: #e6c48c; } .fld-snow { --c: #d6ecff; }
-.fld-electricterrain { --c: #ffdb5c; } .fld-grassyterrain { --c: #86e08f; } .fld-psychicterrain { --c: #f59ad9; } .fld-mistyterrain { --c: #ffc6ec; }
+.fld-electricterrain { --c: #ffdb5c; } .fld-grassyterrain { --c: #86e08f; } .fld-psychicterrain { --c: #f59ad9; } .fld-mistyterrain { --c: #ffc6ec; } .fld-gravity { --c: #c9b6ff; }
 
 /* ===== I pezzi comuni dei turni (2026-12-15, utente: "unire le cose uguali, non creiamo componenti doppi"): BattleParts.tsx.
    Questo file si carica prima di meta-turns.css (singolo) e meta-pair-turns.css (doppio), che spostano e ridimensionano. ===== */

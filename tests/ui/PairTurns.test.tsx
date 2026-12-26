@@ -1,5 +1,6 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { emptySet } from '../../src/engine/sets';
 import type { ClashResult, PairLog } from '../../src/engine/clashTypes';
 import { beatsOf, PairTurns } from '../../src/ui/meta/PairTurns';
 import { renderIt } from '../helpers/italian';
@@ -76,5 +77,18 @@ describe('PairTurns: i turni del doppio', () => {
     renderIt(<PairTurns log={log} result={RESULT} setOf={() => undefined} />);
     const rows = within(screen.getByRole('list')).getAllByRole('button');
     expect(rows[0]).toHaveTextContent('Entra Flutter ManeAl posto di Raging Bolt · con un cambio');
+  });
+
+  it('il riquadro del set si apre anche sugli avversari, col loro set (2026-12-26)', () => {
+    const foe = { ...emptySet('Charizard-Mega-Y'), ability: 'Drought', moves: ['Heat Wave', 'Protect'] };
+    renderIt(<PairTurns log={LOG} result={RESULT} foes={[foe, null]} setOf={() => undefined} />);
+    const tips = document.querySelectorAll('.pt-s2 .bf-tip');
+    expect(tips).toHaveLength(1);
+    expect(document.querySelectorAll('.pt-s0 .bf-tip')).toHaveLength(0);
+    vi.useFakeTimers();
+    fireEvent.mouseEnter(tips[0]);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(document.querySelector('.mcard, .member')?.textContent).toContain('Heat Wave');
+    vi.useRealTimers();
   });
 });

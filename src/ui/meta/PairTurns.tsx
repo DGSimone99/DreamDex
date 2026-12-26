@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { PROTECT_MOVES } from '../../engine/clashRules';
 import { getMove, toID } from '../../engine/dex';
 import type { ClashResult, PairEvent, PairLog } from '../../engine/clashTypes';
+import type { PairReplay } from '../../engine/pairBreak';
 import type { TeamSet } from '../../engine/sets';
 import { useLang, useT } from '../../i18n/react';
 import { Icon } from '../icons';
@@ -59,9 +60,11 @@ export function beatsOf(log: PairLog): Beat[] {
   return out;
 }
 
-export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashResult; setOf: (species: string) => TeamSet | undefined }) {
+export function PairTurns({ log, result, foes, setOf: ownSet }: { log: PairLog; result: ClashResult; foes?: PairReplay['foes']; setOf: (species: string) => TeamSet | undefined }) {
   const t = useT();
   const lang = useLang();
+  /** Il set di chi sta al posto `q`: dei nostri dal team, del meta dallo scontro (lo stesso Pokémon può stare da tutte e due le parti). */
+  const setAt = (q: number) => (species: string) => (q < 2 ? ownSet(species) : foes?.[q - 2] ?? undefined);
   const beats = useMemo(() => beatsOf(log), [log]);
   // Chi è passato da ogni posto (2026-12-15, utente: i pallini del singolo, solo sul posto che cambia): i nomi in ordine, se
   // è uscito KO, e per ogni azione chi c'era in quel momento
@@ -182,7 +185,7 @@ export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashR
     const mv = inTurn.find(r => !r.x.pre && r.x.ev.kind === 'act' && r.x.ev.at === q)?.x.ev as { move?: string | null } | undefined;
     const prio = mv?.move ? getMove(mv.move)?.priority ?? 0 : 0;
     // Come nel singolo: anche Burla (mossa di stato) e Trick Room
-    const prankster = !!mv?.move && getMove(mv.move)?.category === 'Status' && toID(setOf(b.seats[q])?.ability ?? '') === 'prankster';
+    const prankster = !!mv?.move && getMove(mv.move)?.category === 'Status' && toID(setAt(q)(b.seats[q])?.ability ?? '') === 'prankster';
     const why = [prio > 0 ? t('pt.spd.prio', { move: mv!.move!, n: prio }) : prio < 0 ? t('pt.spd.last', { move: mv!.move! }) : '',
       prankster ? t('pt.spd.prankster', { move: mv!.move! }) : '', b.room ? t('pt.spd.room') : ''].filter(Boolean).join(' · ');
     return <SpeedBadge place={t(PLACES[rank])} tone={tone} value={value} tip={`${t(`pt.spd.${rank + 1}` as 'pt.spd.1', { n: value })}${why ? ` · ${why}` : ''}`} />;
@@ -194,7 +197,7 @@ export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashR
     return (
       <span key={q} className={`bf-mon${mine(q) ? '' : ' foe'} pt-s${q}${down ? ' down' : ''}${q === act ? ' act' : ''}`}>
         <span className="bf-img">
-          <FieldMon species={s} setOf={setOf} back={mine(q)} size={mine(q) ? 168 : 118} tip={setTip.bind} />
+          <FieldMon species={s} setOf={setAt(q)} back={mine(q)} size={mine(q) ? 168 : 118} tip={setTip.bind} />
           {q === act && moveTag}
           {speedBadge(q)}
           {pop(q)}
@@ -208,7 +211,7 @@ export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashR
     if (!sp) return <span key={q} />;
     const c = ch.find(x => x.q === q);
     const pop = c ? { text: amount(c), tone: amount(c) === 'KO' ? 'ko' : c.to > c.from ? 'good' : mine(q) ? 'bad' : 'good' } : blocked.includes(q) ? { text: t('pt.guarded'), tone: 'shield' } : null;
-    return <StripPlate key={q} side={mine(q) ? 'me' : 'foe'} mon={<FieldMon species={sp} setOf={setOf} size={40} tip={setTip.bind} />} name={sp}
+    return <StripPlate key={q} side={mine(q) ? 'me' : 'foe'} mon={<FieldMon species={sp} setOf={setAt(q)} size={40} tip={setTip.bind} />} name={sp}
       before={b.before[q]} now={b.after[q]} act={q === act} pop={pop} speed={speedBadge(q)} />;
   };
   const plate = (q: number) => {
@@ -240,7 +243,7 @@ export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashR
   const row = (x: Beat, i: number) => {
     const r = say(x);
     const species = r.side >= 0 ? x.seats[r.side] : null;
-    const who = species ? <FieldMon species={species} setOf={setOf} size={40} tip={setTip.bind} /> : x.ev.kind === 'start' ? <Icon name="play" /> : null;
+    const who = species ? <FieldMon species={species} setOf={setAt(r.side)} size={40} tip={setTip.bind} /> : x.ev.kind === 'start' ? <Icon name="play" /> : null;
     return (
       <BeatRow key={i} on={i === at} onClick={() => go(i)} who={who} side={r.side >= 0 ? (mine(r.side) ? 'me' : 'foe') : undefined} name={r.who} typeOf={species} move={r.pill}
         small={r.line} out={r.out} outTone={r.tone} extra={r.track} label={r.side >= 0 ? `${t(mine(r.side) ? 'pt.stripMe' : 'pt.stripFoe')}, ${r.label}` : r.label} />
@@ -289,7 +292,7 @@ export function PairTurns({ log, result, setOf }: { log: PairLog; result: ClashR
 
 /** La finestra dei turni del doppio (come quella del singolo). Il diario si calcola quando si apre. */
 export function PairTurnsModal({ title, play, setOf, nested = false, onClose }: {
-  title: string; play: () => { log: PairLog; result: ClashResult } | null;
+  title: string; play: () => PairReplay | null;
   setOf: (species: string) => TeamSet | undefined; nested?: boolean; onClose: () => void;
 }) {
   const t = useT();
@@ -301,8 +304,8 @@ export function PairTurnsModal({ title, play, setOf, nested = false, onClose }: 
 }
 
 /** Lo scontro rigiocato (una volta sola, quando la finestra è aperta). */
-function PairTurnsPlayed({ play, setOf }: { play: () => { log: PairLog; result: ClashResult } | null; setOf: (species: string) => TeamSet | undefined }) {
+function PairTurnsPlayed({ play, setOf }: { play: () => PairReplay | null; setOf: (species: string) => TeamSet | undefined }) {
   const t = useT();
   const got = useMemo(play, [play]);
-  return got ? <PairTurns log={got.log} result={got.result} setOf={setOf} /> : <p className="ma-none">{t('meta.playNone')}</p>;
+  return got ? <PairTurns log={got.log} result={got.result} foes={got.foes} setOf={setOf} /> : <p className="ma-none">{t('meta.playNone')}</p>;
 }

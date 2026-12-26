@@ -17,10 +17,9 @@ const ROW = row('Incineroar', [play(1, 3, 0.95, 1, [0.9, 0.15]), play(0, 2, 3, n
 const board = (r = ROW) => renderIt(<PairBoard row={r} names={names} setOf={s => set(s)} lead={null} score={<b>41</b>} level="Difficile" levelTone="bad" />);
 
 describe('PairBoard: la scheda Matchup del doppio', () => {
-  it('dice il compagno con cui gioca la minaccia', () => {
+  it('nel banner la coppia del meta: la minaccia e il compagno, coi loro nomi', () => {
     board();
-    expect(document.body).toHaveTextContent('In coppia con');
-    expect(document.body).toHaveTextContent('Incineroar');
+    expect([...document.querySelectorAll('.rc-banner .rc-name')].map(e => e.textContent)).toEqual(['Raging Bolt', 'Incineroar']);
   });
 
   it('senza seconda coppia: la migliore e il posto vuoto che dice perché', () => {

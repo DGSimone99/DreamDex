@@ -1,4 +1,4 @@
-import type { FieldCondition } from './damage';
+import type { ClashCondition } from './damage';
 import type { ClashSetup } from './clashTypes';
 import { type Fighter, type Arena, fourKey, wonderId, arenaFor } from './clashArena';
 
@@ -16,7 +16,7 @@ export interface EntryScene {
   /** Il numero dell'avversario contro cui si sceglie, la sua vita, i suoi potenziamenti e la sua velocità. */
   foe: number; hp: number; ups: number; speed: number;
   /** Il meteo e il terreno; Tailwind dalla nostra parte; Trick Room dal turno dopo. */
-  field: FieldCondition[]; wind: boolean; room: boolean;
+  field: ClashCondition[]; wind: boolean; room: boolean;
   /** Le sue difese, i suoi cali e i suoi stati, sui colpi fisici e speciali. */
   guardP: number; guardS: number; weakP: number; weakS: number; cutP: number; cutS: number;
   top: number;
@@ -52,9 +52,9 @@ interface SavedGames {
 }
 const GAME_HEAD = 4, SCENE_SIZE = 14;
 /** I campi (meteo e terreno) delle scene, ognuno col suo numero. */
-const skies: FieldCondition[][] = [];
+const skies: ClashCondition[][] = [];
 const skyIds = new Map<string, number>();
-function skyId(field: FieldCondition[]): number {
+function skyId(field: ClashCondition[]): number {
   const key = field.join(',');
   let id = skyIds.get(key);
   if (id === undefined) { id = skies.push(field) - 1; skyIds.set(key, id); }

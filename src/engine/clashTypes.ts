@@ -1,4 +1,4 @@
-import type { FieldCondition } from './damage';
+import type { ClashCondition } from './damage';
 import type { TeamSet } from './sets';
 import type { DuelLog } from './breakthrough';
 
@@ -102,7 +102,7 @@ export interface FoeState {
 }
 /** Il campo fra uno scontro e il prossimo: meteo e terreno coi turni che restano (Infinity: i Primal), Tailwind, Trick Room e schermi per lato (0 mine, 1 il meta). */
 export interface FieldState {
-  conditions: FieldCondition[]; weather: number; terrain: number;
+  conditions: ClashCondition[]; weather: number; terrain: number;
   tailwind: [number, number]; room: number; phys: [number, number]; spec: [number, number];
 }
 /** Da dove riparte uno scontro (singolo): lo stato della minaccia, la vita del nostro prima delle rocce, il campo. */
@@ -125,7 +125,7 @@ export interface ClashStart {
 export type PairEvent =
   /** `field`: il meteo e il terreno a inizio turno (2026-12-15, per lo sfondo dei turni), assente se non c'è niente. */
   /** `speeds`: la Velocità di ognuno dei quattro posti a inizio turno (0 se vuoto), per il badge sotto lo sprite (2026-12-15, utente). */
-  | { kind: 'turn'; n: number; field?: FieldCondition[]; speeds?: number[]; room?: boolean }
+  | { kind: 'turn'; n: number; field?: ClashCondition[]; speeds?: number[]; room?: boolean }
   /** Un'azione: la mossa (nome inglese), su chi (un posto, 'spread' se ad area), chi si è protetto, se è andata a vuoto (mossa vuota: nessun colpo utile). */
   | { kind: 'act'; at: number; move: string; to: number | 'spread' | null; blocked?: number[]; fail?: true; before: number[]; after: number[] }
   | { kind: 'skip'; at: number; why: 'sleep' | 'flinch' }

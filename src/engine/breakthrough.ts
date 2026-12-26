@@ -1,5 +1,5 @@
 import { metaThreats } from './attackers';
-import { setKey, type FieldCondition, type Hit } from './damage';
+import { setKey, type ClashCondition, type Hit } from './damage';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf } from './formatRules';
@@ -66,7 +66,7 @@ export function rangeFrom(raw: Hit | null, damage: number): HitRange {
   return { min: damage * raw.min / raw.expected, max: damage * raw.max / raw.expected, ...(raw.accuracy ? { acc: raw.accuracy } : {}) };
 }
 /** Il diario di uno scontro: gli eventi, il campo acceso, le velocità dei due sotto quel campo, Regenerator del membro. */
-export interface DuelLog { events: DuelEvent[]; conditions: FieldCondition[]; meSpeed: number; foeSpeed: number; regen: number }
+export interface DuelLog { events: DuelEvent[]; conditions: ClashCondition[]; meSpeed: number; foeSpeed: number; regen: number }
 /** Il diario dello scontro di un passo della giocata (solo per la scheda Meta, mai nel voto); null se il passo non ha uno scontro. */
 export function duelLog(step: BreakStep): DuelLog | null {
   if (step.result === 'out') return { events: [{ kind: 'out' }], conditions: [], meSpeed: 0, foeSpeed: 0, regen: 0 };

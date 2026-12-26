@@ -2,7 +2,7 @@ import { metaThreats } from './attackers';
 import { fieldTurns, REGENERATOR, STALL_COST, wonderOf } from './clashRules';
 import { PIVOT_MOVES as PIVOTS } from './roles';
 import { ownConditions } from './coverage';
-import { bestHit, setKey, type FieldCondition } from './damage';
+import { bestHit, setKey, type ClashCondition } from './damage';
 import type { EngineData } from './data';
 import { hazardRemover } from './sustain';
 import { battleSpecies, getMove, toID } from './dex';
@@ -143,7 +143,7 @@ export function singleRollRisk(step: BreakStep): RollRisk | null | undefined {
 
 const freshFoe = (): FoeState => ({ hp: 1, boosted: 0, lowered: [0, 0], guard: [0, 0], slowed: 0, brn: 0, par: 0, sleep: 0, toxN: 0, toxTurns: 0, seedN: 0, drowsy: 0, locked: null, knocked: false, taunt: 0, zUsed: false });
 const noField = (): FieldState => ({ conditions: [], weather: 0, terrain: 0, tailwind: [0, 0], room: 0, phys: [0, 0], spec: [0, 0] });
-const isTerrain = (c: FieldCondition) => c.endsWith('terrain');
+const isTerrain = (c: ClashCondition) => c.endsWith('terrain');
 /** La chiave di uno stato per le memorie (più leggera di JSON.stringify: si fa migliaia di volte a team). */
 const stateKeys = new WeakMap<State, string>();
 const stateKey = (s: State) => { let k = stateKeys.get(s); if (k === undefined) { k = stateText(s); stateKeys.set(s, k); } return k; };
@@ -398,7 +398,7 @@ function breakOf(ctx: Ctx, front = -1, opts: { stayOnly?: boolean; routes?: bool
           if (!field) field = threatField();
           const fresh = !fallsOnEntry || abilityField(q);
           if (fresh) {
-            const lightAt = (cond: FieldCondition, at: number) => {
+            const lightAt = (cond: ClashCondition, at: number) => {
               if (field!.conditions.includes(cond)) return;
               field!.conditions = [...field!.conditions.filter(x => isTerrain(x) !== isTerrain(cond)), cond];
               const end = at + fieldTurns(team[q], cond);

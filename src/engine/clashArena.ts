@@ -1,5 +1,5 @@
 import { ownConditions } from './coverage';
-import { bestHit, freshHit, SPREAD_SHARE, FIRST_HIT_ABILITIES, hasZMove, orbStatus, setKey, setNumbering, SPREAD_TARGETS, type FieldCondition } from './damage';
+import { bestHit, freshHit, SPREAD_SHARE, FIRST_HIT_ABILITIES, hasZMove, orbStatus, setKey, setNumbering, SPREAD_TARGETS, type ClashCondition } from './damage';
 import { ONE_USE_SHARE } from './offense';
 import { sustainParts } from './sustain';
 import { battleAbility, battleSpecies, getMove, toID } from './dex';
@@ -143,7 +143,7 @@ export interface Fighter {
   /** Ha un solo PS (Shedinja): scottatura, veleno, Leech Seed, sabbia, contraccolpo e Rocky Helmet lo mandano KO. */
   onePs: boolean;
   /** Il meteo o il terreno che mette solo con una mossa (Rain Dance, Sunny Day, Electric Terrain…): gli costa un turno. */
-  fieldMove: FieldCondition | null;
+  fieldMove: ClashCondition | null;
   /** Ditto con Imposter: entrando diventa la minaccia e copia i suoi aumenti. Ha l'effetto del primo colpo (Multiscale, Air Balloon…). */
   copies: boolean; firstHit: boolean;
   /** La mossa di stato con cui esce (Teleport, Parting Shot), o null; ha un modo di uscire con la sua mossa. */
@@ -180,7 +180,7 @@ type FighterCard = Omit<Fighter, 'id' | 'at' | 'side' | 'slot' | 'atk' | 'spa' |
  */
 export interface Arena {
   fighters: (Fighter | null)[];
-  conditions: FieldCondition[];
+  conditions: ClashCondition[];
   /** Fino a che turno durano il meteo e il terreno di partenza (pairClash.ts li calcola la prima volta). */
   opens?: { weather: number; terrain: number };
   psychic: boolean;
@@ -195,19 +195,20 @@ export interface Arena {
   /** Il tipo con cui l'attacco numero `idx` di `a` colpisce `d`, e se è super efficace (bacche di resistenza, Weakness Policy). */
   info(a: number, idx: number, d: number): { type: string; superEffective: boolean };
   /** La stessa Arena con un altro meteo e terreno (chi entra porta il suo, 2026-12-09): tenuta in memoria. */
-  variant(conditions: FieldCondition[]): Arena;
+  variant(conditions: ClashCondition[]): Arena;
   /** Il lottatore numero `id` seduto al posto `p` (0–3): la sua scheda con quel posto, fatta una volta e mai cambiata. */
   seat(id: number, p: number): Fighter;
 }
 
 /** Le mosse che mettono ogni meteo e terreno; un portatore finto per ognuno, per la velocità sotto quel campo (fieldSpeed). */
-const FIELD_MOVES: Record<FieldCondition, string> = {
+const FIELD_MOVES: Record<ClashCondition, string> = {
   sun: 'Sunny Day', rain: 'Rain Dance', sand: 'Sandstorm', snow: 'Snowscape',
   electricterrain: 'Electric Terrain', psychicterrain: 'Psychic Terrain', grassyterrain: 'Grassy Terrain', mistyterrain: 'Misty Terrain',
+  gravity: 'Gravity',
 };
 const FIELD_CARRIERS = Object.fromEntries(Object.entries(FIELD_MOVES).map(([c, move]) =>
-  [c, { species: 'Smeargle', item: '', ability: 'Own Tempo', moves: [move], nature: 'Serious', evs: {} } satisfies TeamSet])) as Record<FieldCondition, TeamSet>;
-export const FIELD_MOVE_IDS = new Set(['sunnyday', 'raindance', 'sandstorm', 'snowscape', 'hail', 'chillyreception', 'electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain']);
+  [c, { species: 'Smeargle', item: '', ability: 'Own Tempo', moves: [move], nature: 'Serious', evs: {} } satisfies TeamSet])) as Record<ClashCondition, TeamSet>;
+export const FIELD_MOVE_IDS = new Set(['sunnyday', 'raindance', 'sandstorm', 'snowscape', 'hail', 'chillyreception', 'electricterrain', 'psychicterrain', 'grassyterrain', 'mistyterrain', 'gravity']);
 const stripped = new WeakMap<TeamSet, TeamSet>();
 const unberried = new WeakMap<TeamSet, TeamSet>();
 /** Il set senza la bacca di resistenza (il calcolo la conterebbe su ogni colpo). */
@@ -233,18 +234,18 @@ function withoutFieldMoves(set: TeamSet): TeamSet {
 export const lastIn = (setup: ClashSetup): number => (setup.mine[1] || setup.foes[1] ? -1 : setup.entry || setup.free ? 0 : 2);
 
 /** Fuori da arenaOf: la scheda resta in memoria, e non deve tenere con sé tutta l'arena in cui è nata. */
-const takesOf = (target: Parameters<typeof statusLands>[0], conditions: FieldCondition[]): Fighter['takes'] =>
+const takesOf = (target: Parameters<typeof statusLands>[0], conditions: ClashCondition[]): Fighter['takes'] =>
   (id, kind, userTypes) => statusLands(target, id, kind, userTypes, conditions);
 
-function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
+function arenaOf(setup: ClashSetup, fixed?: ClashCondition[]): Arena {
   const sets = [setup.mine[0], setup.mine[1], setup.foes[0], setup.foes[1], ...(setup.bench ?? [])];
   const sideAt = (at: number): 0 | 1 => (at === 2 || at === 3 ? 1 : 0);
   const last = lastIn(setup);
   // Meteo e terreno: solo dei quattro in campo. Nel singolo vince chi è entrato per ultimo (2026-12-10, dal singolo vecchio);
   // in doppio, fra due dello stesso genere, resta quello del più lento (a pari, il nostro)
   const speedAt = (at: number) => (at === last ? -Infinity : fieldSpeed(sets[at]!, [sets[at]!]));
-  const keep = (terrain: boolean): FieldCondition[] => {
-    let best: FieldCondition | null = null, by = -1;
+  const keep = (terrain: boolean): ClashCondition[] => {
+    let best: ClashCondition | null = null, by = -1;
     for (let at = 0; at < 4; at++) {
       if (!sets[at]) continue;
       for (const condition of ownConditions(sets[at]!)) {
@@ -264,7 +265,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
     const moves = ids(set);
     const redirect = moves.find(m => REDIRECT_MOVES.has(m)) as Fighter['redirect'] | undefined;
     const ability = abilityOf(set), item = toID(set.item);
-    const onGround = grounded(set);
+    const onGround = grounded(set) || conditions.includes('gravity');
     const attacks: Attack[] = [];
     for (const move of set.moves) {
       const data = getMove(move);
@@ -308,7 +309,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
       setup: boost && gain + Math.max(0, spe) > 0 ? { atk: boost.boosts.atk ?? 0, spa: boost.boosts.spa ?? 0, def: boost.boosts.def ?? 0, spe } : null,
       guardUp: boost && gain + Math.max(0, spe) > 0 ? { def: truly!.def, spd: truly!.spd } : { def: 0, spd: 0 },
       onePs: battleSpecies(plain)?.baseStats.hp === 1,
-      fieldMove: enables(set).find(l => l.condition !== 'trickroom' && toID(l.via) !== ability && !conditions.includes(l.condition))?.condition as FieldCondition | undefined ?? null,
+      fieldMove: enables(set).find(l => l.condition !== 'trickroom' && toID(l.via) !== ability && !conditions.includes(l.condition))?.condition as ClashCondition | undefined ?? null,
       set, attacks,
       speed: fieldSpeed(withoutFieldMoves(set), carriers),
       protects: moves.some(m => PROTECT_MOVES.has(m)), fakeOut: moves.includes('fakeout'), redirect: redirect ?? null,
@@ -342,7 +343,9 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
       fighterParts.set(key, base);
     }
     const stays = !!setup.duo && side === 1 && base.attacks.some(a => a.spare);
-    return { ...base, ...(stays ? { attacks: base.attacks.map(a => (a.spare ? { ...a, spare: false } : a)) } : {}), id: at, at, side, slot: (at > 3 ? 0 : at % 2) as 0 | 1, atk: 0, spa: 0, noTaunt: tauntImmune(base.set, at < 4 ? sets[at ^ 1] : null) };
+    // Gravity (doppio, 2026-12-26): si mette con la mossa, come il meteo
+    const pulls = !!setup.duo && !base.fieldMove && !conditions.includes('gravity') && ids(base.set).includes('gravity');
+    return { ...base, ...(pulls ? { fieldMove: 'gravity' as const } : {}), ...(stays ? { attacks: base.attacks.map(a => (a.spare ? { ...a, spare: false } : a)) } : {}), id: at, at, side, slot: (at > 3 ? 0 : at % 2) as 0 | 1, atk: 0, spa: 0, noTaunt: tauntImmune(base.set, at < 4 ? sets[at ^ 1] : null) };
   });
   // Intimidate: all'inizio, sui due avversari. Nel singolo solo quello di chi entra per ultimo: l'altro era già in campo
   for (const f of fighters.slice(0, 4)) {
@@ -463,7 +466,7 @@ function arenaOf(setup: ClashSetup, fixed?: FieldCondition[]): Arena {
   const seats: (Fighter | undefined)[] = new Array(n * 4);
   const seat = (id: number, p: number): Fighter => (seats[id * 4 + p] ??= { ...fighters[id]!, at: p, slot: (p % 2) as 0 | 1, side: p >= 2 ? 1 : 0 });
   const self: Arena = { fighters, seat, conditions, psychic: conditions.includes('psychicterrain'), dmg, pick, hurtsAlly, zdmg, info,
-    variant: (next: FieldCondition[]) => {
+    variant: (next: ClashCondition[]) => {
       const key = [...next].sort().join(',');
       if (key === condKey) return self;
       let found = variants.get(key);
