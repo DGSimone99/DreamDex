@@ -199,11 +199,11 @@ describe('attaccante finto e colpi per tipo', () => {
   const gen9 = { stats: null, sets: null, formatId: 'gen9ou' as const };
   const idx = (type: string, special = false) => 2 * TYPES.indexOf(type as never) + (special ? 1 : 0);
 
-  it("l'attaccante finto ha l'Attacco medio del quarto più forte del suo tipo (in Gen 9 senza Mega)", () => {
-    // National Dex: Drago speciale forte (~151), Lotta speciale debole (~114), Lotta fisico forte (~144)
-    expect(Math.abs(dummyAttacker(natdex, 'spa', 'Dragon').baseStats!.spa! - 151)).toBeLessThanOrEqual(4);
-    expect(Math.abs(dummyAttacker(natdex, 'spa', 'Fighting').baseStats!.spa! - 114)).toBeLessThanOrEqual(4);
-    expect(Math.abs(dummyAttacker(natdex, 'atk', 'Fighting').baseStats!.atk! - 144)).toBeLessThanOrEqual(4);
+  it("l'attaccante finto ha l'Attacco medio del suo tipo (in Gen 9 senza Mega)", () => {
+    // National Dex: la media degli evoluti: Drago speciale ~113, Lotta speciale ~73, Lotta fisico ~120
+    expect(Math.abs(dummyAttacker(natdex, 'spa', 'Dragon').baseStats!.spa! - 113)).toBeLessThanOrEqual(4);
+    expect(Math.abs(dummyAttacker(natdex, 'spa', 'Fighting').baseStats!.spa! - 73)).toBeLessThanOrEqual(4);
+    expect(Math.abs(dummyAttacker(natdex, 'atk', 'Fighting').baseStats!.atk! - 120)).toBeLessThanOrEqual(4);
     expect(dummyAttacker(natdex, 'spa', 'Dragon').baseStats!.spa!).toBeGreaterThan(dummyAttacker(natdex, 'spa', 'Fighting').baseStats!.spa!);
     expect(dummyAttacker(gen9, 'spa', 'Dragon').baseStats!.spa!).toBeLessThanOrEqual(dummyAttacker(natdex, 'spa', 'Dragon').baseStats!.spa!);
     expect(dummyAttacker(natdex, 'atk', 'Fire').types).toEqual(['Fire']);

@@ -415,12 +415,10 @@ describe('Bonus/Malus', () => {
     expect(within(dialog).getByRole('tab', { name: 'Tutti i bonus' })).toHaveAttribute('aria-selected', 'true');
     const panel = within(dialog).getByRole('tabpanel');
     expect(within(panel).getAllByRole('listitem')).toHaveLength(6);
-    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')).toHaveTextContent('Tre membri che insieme reggono almeno 12 tipi');
-    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')).toHaveTextContent('+3 con tre membri +2 con due membri');
-    // Due punteggi possibili: uno per riga
-    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')!.querySelector('.bm-cat-pts')!.textContent).toBe('+3 con tre membri\n+2 con due membri');
+    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')).toHaveTextContent('Due o tre membri che insieme reggono almeno 8 o 12 tipi');
+    expect(within(panel).getByText('Core difensivo', { selector: 'b' }).closest('li')!.querySelector('.bm-cat-pts')!.textContent).toBe('+2 per il Duo\n+3 per il Trio');
     await user.click(within(dialog).getByRole('tab', { name: 'Tutti i malus' }));
-    expect(within(within(dialog).getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(13);
+    expect(within(within(dialog).getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(11);
     expect(dialog).not.toHaveTextContent('Tera');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -455,8 +453,8 @@ describe('Ruoli e Bonus in singolo: la carta coi core che il voto conta', () => 
     expect(first).toHaveTextContent('Offensivo');
     expect(second).toHaveClass('bm-core-ghost');
     expect(second).toHaveTextContent('Nessun core difensivo');
-    expect(second).toHaveTextContent('+3 / +2');
-    expect(second).toHaveTextContent('Tre membri che insieme reggono almeno 12 tipi');
+    expect(second).toHaveTextContent('+2 / +3');
+    expect(second).toHaveTextContent('Due o tre membri che insieme reggono almeno 8 o 12 tipi');
   });
 
   it("una coppia difensiva vale +2; manca l'offensivo", () => {

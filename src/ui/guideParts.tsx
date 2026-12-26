@@ -35,4 +35,4 @@ export function DepthBar({ label }: { label: string }) {
 }
 
 /** La frase sul meteo e il terreno di un compagno (turnFields): in doppio valgono in tutti i turni. */
-export const fieldRule = (formatId: FormatId) => (isOneType(formatRules(formatId)) ? 'guide.off.field.doubles' as const : 'guide.off.field.rule' as const);
+export const fieldRule = (formatId: FormatId) => (isOneType(formatRules(formatId)) ? 'guide.off.field.doublesRule' as const : 'guide.off.field.singlesRule' as const);

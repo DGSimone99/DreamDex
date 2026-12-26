@@ -23,18 +23,18 @@ describe('coachTeam', () => {
     expect(coaching.verdict).toBe('Team incompleto');
     // Gravi solo i tipi che nessuno regge sul lato peggiore (weak della Coverage tipi della Difesa)
     const { weak } = rateTeam([tusk, gholdengo], fixtureData, 'it')!.defense.coverageTypes;
-    expect(weak).toEqual(['Fire', 'Water', 'Ground', 'Ghost']);
+    expect(weak).toEqual(['Fire', 'Water', 'Ghost']);
     // Le minacce "Senza risposta" del Meta sono gravi anche loro (2026-12-04): qui contano solo i tipi
     expect(coaching.problems.filter(p => p.severity === 'serious' && p.category !== 'meta').map(p => p.key)).toEqual(weak.map(type => `defense:${type}`));
-    // 4 gravi in difesa e una riga di ruoli: "coperto poco" in difesa e in attacco non è più un problema del Coaching (2026-11-24);
+    // 3 gravi in difesa e una riga di ruoli: "coperto poco" in difesa e in attacco non è più un problema del Coaching (2026-11-24);
     // Pivot e Rimozione Strumenti sono voci minori: nessun problema "Ruoli importanti mancanti"
-    expect(coaching.problems.filter(p => p.category !== 'meta')).toHaveLength(5);
+    expect(coaching.problems.filter(p => p.category !== 'meta')).toHaveLength(4);
   });
 
   it('punti di forza', () => {
-    // Un tipo retto da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
+    // I tipi retti da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
     expect(coaching.strengths).toEqual([
-      'Regge bene Rock',
+      'Regge bene Bug, Rock',
       // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero, Controllo Hazard e Hazard); fisico e speciale sono importanti
       'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero, Controllo Hazard',
       'Copre 18/18 tipi in attacco',
@@ -45,8 +45,8 @@ describe('coachTeam', () => {
     const team = ['Great Tusk', 'Garchomp', 'Dragapult'].map(n => mostCommonSet(fixtureStats, n)!);
     const rows = rateTeam(team, fixtureData, 'it')!.defense.coverageTypes.rows;
     const solid = rows.filter(r => r.heldBy.length >= 2).map(r => r.type);
-    expect(solid).toEqual(['Electric', 'Poison', 'Rock']);
-    expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).strengths[0]).toBe('Regge bene Electric, Poison, Rock');
+    expect(solid).toEqual(['Fire', 'Electric', 'Poison', 'Bug', 'Rock']);
+    expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).strengths[0]).toBe('Regge bene Fire, Electric, Poison, Bug, Rock');
   });
 
   it("punti di forza: \"copre n/18\" conta i tipi che almeno uno manda KO in due colpi, da 15 in su", () => {

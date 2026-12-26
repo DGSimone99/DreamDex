@@ -24,7 +24,7 @@ describe('Cristallo Z in più', () => {
   it('anche in doppio, nel voto e nel catalogo', () => {
     expect(items([zapdos, garchomp], { ...fixtureData, formatId: 'natdexdoubles' })).toMatchObject([{ points: 2 }]);
     expect(bonusMalusCatalog('it', DOUBLES_RULES).some(e => e.key === 'extraZ')).toBe(true);
-    expect(bonusMalusCatalog('it').find(e => e.key === 'extraZ')?.points).toBe('−2 per ogni cristallo oltre il primo');
+    expect(bonusMalusCatalog('it').find(e => e.key === 'extraZ')?.points).toBe('−2 per cristallo in più');
   });
 
   it('il Coaching lo segnala con gli stessi punti, la medaglia ha il testo corto', () => {

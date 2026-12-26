@@ -5,9 +5,8 @@ import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, OFF_CORE_COVER } from '../engine/
 import { isOneType, type FormatRules } from '../engine/formatRules';
 import { bonusMalusCatalog, CORE_PAIR_POINTS, CORE_TRIO_POINTS, OFFENSIVE_CORE_POINTS, type CatalogEntry, type CatalogKey, type Redundancy, type TeamRating } from '../engine/rating';
 import { useLang, useT } from '../i18n/react';
-import { PIVOT_SLOW_BELOW } from '../engine/pivotBonus';
 import { coreFacts, coreLines, CountedArt, countedCores, GhostCore, type CountedCore } from './dashboard/CoreDrawings';
-import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE } from '../engine/doublesCores';
+import { CONTROL_CORE_POINTS, SYNERGY_CORE_POINTS } from '../engine/doublesCores';
 import { DashCard } from './dashboard/DashCard';
 import { FloatTip, useFloatAnchor } from './FloatTip';
 import { shortCase } from './bonusMalusShort';
@@ -87,8 +86,8 @@ function Medal({ entry, className = '', style }: { entry: Pick<CatalogEntry, 'ke
 interface ActiveRow { key: string; entry: CatalogEntry; points: number; details: string[]; short: string | null; items: Redundancy[] }
 
 /**
- * Le voci dei Ruoli nel catalogo: nella scheda Bonus/Malus non ci sono (hanno i loro punti nella sottoscheda Ruoli, qui
- * sembrerebbero contare due volte); il catalogo della guida le elenca ancora.
+ * Le voci dei Ruoli: nella scheda Bonus/Malus e nel catalogo della guida non ci sono (hanno i loro punti nella
+ * sottoscheda Ruoli, qui sembrerebbero contare due volte).
  */
 const ROLE_KEYS = new Set<CatalogKey>(['essentialRole', 'importantRole']);
 const notRole = (item: Redundancy) => !item.catalog || !ROLE_KEYS.has(item.catalog);
@@ -115,7 +114,7 @@ function detailOf(item: Redundancy, name: string): string {
 function activeRows(catalog: CatalogEntry[], kind: CatalogEntry['kind'], items: Redundancy[], lang: Lang): ActiveRow[] {
   // I core a tre stanno nella carta in alto col loro +3: non si ripetono fra le voci (contano nel netto e in "Bonus +N");
   // le voci dei ruoli non ci sono (stanno nella sottoscheda Ruoli)
-  return catalog.filter(e => e.kind === kind && !ROLE_KEYS.has(e.key)).flatMap(entry => {
+  return catalog.filter(e => e.kind === kind).flatMap(entry => {
     const own = items.filter(i => i.catalog === entry.key && i.points > 0);
     if (!own.length) return [];
     const details = own.map(i => detailOf(i, entry.name));
@@ -229,13 +228,13 @@ const percent = (share: number) => Math.round(100 * share);
  */
 const SLOTS = {
   defense: { catalog: 'coreDefense', side: 'def', name: 'catalogue.cores.def', none: 'catalogue.cores.noDef', how: 'catalogue.cores.noDefHow',
-    values: { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD }, worth: `+${CORE_TRIO_POINTS} / +${CORE_PAIR_POINTS}` },
+    values: { trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD }, worth: `+${CORE_PAIR_POINTS} / +${CORE_TRIO_POINTS}` },
   offense: { catalog: 'coreOffense', side: 'off', name: 'catalogue.cores.off', none: 'catalogue.cores.noOff', how: 'catalogue.cores.noOffHow',
     values: { offCover: percent(OFF_CORE_COVER) }, worth: `+${OFFENSIVE_CORE_POINTS}` },
   synergy: { catalog: 'coreSynergy', side: 'def', name: 'catalogue.cores.syn', none: 'catalogue.cores.noSyn', how: 'catalogue.cores.noSynHow',
-    values: { attackMin: percent(SYNERGY_MIN_ATTACK), defenseMin: percent(SYNERGY_MIN_DEFENSE) }, worth: `+${SYNERGY_CORE_POINTS}` },
+    values: {}, worth: `+${SYNERGY_CORE_POINTS}` },
   control: { catalog: 'coreControl', side: 'ctl', name: 'catalogue.cores.ctl', none: 'catalogue.cores.noCtl', how: 'catalogue.cores.noCtlHow',
-    values: { slow: percent(PIVOT_SLOW_BELOW) }, worth: `+${CONTROL_CORE_POINTS}` },
+    values: {}, worth: `+${CONTROL_CORE_POINTS}` },
 } as const satisfies Record<SlotKind, { catalog: CatalogKey; side: string; name: string; none: string; how: string; values: Record<string, number>; worth: string }>;
 
 /** Il nome del posto, per il pulsante a fisarmonica: "Difensivo: Heatran, Ferrothorn, Zapdos" o "Nessun core offensivo". */
@@ -333,7 +332,8 @@ function useShortIfCut(ref: RefObject<HTMLElement | null>, hasShort: boolean, ke
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !hasShort || short || cut.key !== key || !el.clientWidth) return;
-    if (el.scrollWidth > el.clientWidth + 1) setCut({ key, short: true, longWidth: el.scrollWidth });
+    // Tagliato: non sta nelle due righe (l'altezza; 3px di gioco per le tessere dei tipi) o una parola esce di lato
+    if (el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 1) setCut({ key, short: true, longWidth: Math.max(el.scrollWidth, el.clientWidth + 2) });
   });
 
   useEffect(() => {
@@ -356,7 +356,7 @@ function useShortIfCut(ref: RefObject<HTMLElement | null>, hasShort: boolean, ke
 }
 
 /**
- * Una medaglia: medaglia, nome, il caso concreto su una riga e i punti. Il caso è quello lungo quando sta; se verrebbe
+ * Una medaglia: medaglia, nome, il caso concreto su due righe al massimo e i punti. Il caso è quello lungo quando sta; se verrebbe
  * tagliato, quello corto senza ripetizioni (useShortIfCut); se non sta neanche il corto, i puntini. Col mouse e col fuoco
  * il tooltip DreamDex ha sempre il caso lungo, e anche i lettori di schermo leggono sempre il lungo.
  */

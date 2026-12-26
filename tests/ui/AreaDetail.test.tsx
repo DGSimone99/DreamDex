@@ -135,13 +135,13 @@ describe('dettaglio della Difesa a schede', () => {
     expect(totals[1]).toBeEmptyDOMElement();
   });
 
-  it('Coverage tipi: il "?" apre la pagina comune "Come funziona" (bersagli, colpo, quanto vale, quanti lo reggono)', async () => {
+  it('Coverage tipi: il "?" apre la pagina comune "Come funziona" (bersagli, colpo, quanti lo reggono)', async () => {
     const { user, dialog } = await openDefense('it');
     await user.click(within(dialog).getByRole('tab', { name: /^Coverage tipi/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Come funziona Coverage tipi' }));
     const guideDialog = screen.getAllByRole('dialog').at(-1)!;
     const guide = guideDialog;
-    for (const text of ['Un attaccante forte di ognuno dei 18 tipi', 'una volta per turno per tre turni', '1° membro', '70%', 'il secondo il 20%']) expect(guide).toHaveTextContent(text);
+    for (const text of ['Il Pokémon medio di ognuno dei 18 tipi, con EV al massimo e una mossa STAB da 100 di potenza', 'dopo ognuno dei tre turni', '1° membro', '70%', 'il secondo il 20%']) expect(guide).toHaveTextContent(text);
     expect(within(guide).getByRole('button', { name: "Gli attaccanti dei 18 tipi" })).toBeInTheDocument();
   });
 

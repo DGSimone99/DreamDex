@@ -121,7 +121,7 @@
   .bm-cores.dash-card { height: auto; }
   .bm-list { flex: none; grid-template-columns: minmax(0, 1fr); }
   .bm-row { height: auto; min-height: 54px; }
-  .bm-row-case { white-space: normal; }
+  .bm-row-case { display: block; overflow: visible; }
   .bm-more { align-self: flex-start; min-height: 44px; margin-top: var(--sp-2); }
   .bm-core-row { flex-direction: column; }
   .bm-core { flex: none; max-width: none; flex-wrap: wrap; }

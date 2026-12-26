@@ -10,8 +10,8 @@ import { isPassive } from './roles';
 import { isOneType, metaIsSeparate, rulesOf, type FormatRules } from './formatRules';
 import { teamNeeds, type TeamNeeds } from './needs';
 import { FAMILIES, hasDoublesRole, type SubRoleValues } from './subRoles';
-import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, PIVOT_SLOW_BELOW, pivotLinks, usedPivotChain, type PivotChain, type PivotLink } from './pivotBonus';
-import { ESSENTIAL_POINTS, IMPORTANT_POINTS, teamRolesArea, type TeamRoles } from './rolesArea';
+import { PIVOT_CHAIN_POINTS, PIVOT_POINTS, pivotLinks, usedPivotChain, type PivotChain, type PivotLink } from './pivotBonus';
+import { teamRolesArea, type TeamRoles } from './rolesArea';
 import { teamSpeedArea, type MemberSpeed, type TeamSpeed } from './speedArea';
 import type { TeamSet } from './sets';
 import { lockedStatusMoves, lockName, withUsableMoves } from './lockedMoves';
@@ -19,7 +19,7 @@ import { t, type Lang, type MessageKey } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
 import { slowAttackers } from './trickRoom';
 import { conditionConflicts, conditionLabel, enables, gainsFromCondition, needsCondition, teamEnabler, viaName, unmetBeneficiaries, wastedEnablers, sabotagedMembers, weakenedMoves, type Condition } from './synergy';
-import { CONTROL_CORE_POINTS, controlParts, doublesCores, SYNERGY_CORE_POINTS, SYNERGY_MIN_ATTACK, SYNERGY_MIN_DEFENSE, type ControlCore, type SynergyCore } from './doublesCores';
+import { CONTROL_CORE_POINTS, controlParts, doublesCores, SYNERGY_CORE_POINTS, type ControlCore, type SynergyCore } from './doublesCores';
 import { DEF_PAIR_MIN_HELD, DEF_TRIO_MIN_HELD, defensiveCore, heldByOf, OFF_CORE_COVER, offensiveCore, type DefensiveCore, type OffensiveCore } from './cores';
 import { weaknessTable, type TypeName } from './types';
 import { blockedReason, missingFormeItem, voteTeam } from './legalTeam';
@@ -776,21 +776,21 @@ export interface CatalogEntry {
   points: string;
 }
 
+/** I ruoli mancanti stanno nella scheda Ruoli e nella sua guida: il catalogo non li ripete (2026-12-26). */
+type ListedKey = Exclude<CatalogKey, 'essentialRole' | 'importantRole'>;
 /** Le voci nell'ordine del catalogo. */
-const CATALOG_KEYS: Record<CatalogEntry['kind'], CatalogKey[]> = {
-  malus: ['sharedWeak', 'hazardDuplicate', 'weatherClash', 'weatherSabotage', 'unmetCondition', 'unusedEnabler', 'weakMember', 'lockedStatus', 'extraZ', 'essentialRole', 'importantRole', 'trickRoomFast', 'defenseHole', 'unanswered'],
+const CATALOG_KEYS: Record<CatalogEntry['kind'], ListedKey[]> = {
+  malus: ['sharedWeak', 'hazardDuplicate', 'weatherClash', 'weatherSabotage', 'unmetCondition', 'unusedEnabler', 'weakMember', 'lockedStatus', 'extraZ', 'trickRoomFast', 'defenseHole', 'unanswered'],
   bonus: ['coreDefense', 'coreOffense', 'coreSynergy', 'coreControl', 'conditionUsed', 'pivotLink', 'pivotChain', 'fastMember'],
 };
 
 /** Voci che esistono solo in doppio, e voci del singolo che in doppio non ci sono. */
 const DOUBLES_ONLY = new Set<CatalogKey>(['weatherSabotage', 'coreSynergy', 'coreControl']);
-// I ruoli mancanti: in doppio non sono giudicati (judgesRoles, 2026-12-23)
-const SINGLES_ONLY = new Set<CatalogKey>(['defenseHole', 'essentialRole', 'importantRole', 'pivotChain', 'coreDefense', 'coreOffense', 'trickRoomFast']);
+const SINGLES_ONLY = new Set<CatalogKey>(['defenseHole', 'pivotChain', 'coreDefense', 'coreOffense', 'trickRoomFast']);
 
 /** Voci che in doppio hanno una regola o dei punti loro, quindi un testo loro (`whenDoubles`, `pointsDoubles`). */
 const DOUBLES_TEXT: Partial<Record<CatalogKey, { when?: MessageKey; points?: MessageKey }>> = {
   sharedWeak: { when: 'catalog.sharedWeak.whenDoubles', points: 'catalog.sharedWeak.pointsDoubles' },
-  weakMember: { when: 'catalog.weakMember.whenDoubles' },
   unanswered: { when: 'catalog.unanswered.whenDoubles', points: 'catalog.unanswered.pointsDoubles' },
 };
 
@@ -801,13 +801,13 @@ const DOUBLES_TEXT: Partial<Record<CatalogKey, { when?: MessageKey; points?: Mes
 export function bonusMalusCatalog(lang: Lang, rules?: FormatRules): CatalogEntry[] {
   const doubles = !!rules && isOneType(rules);
   const values = {
-    shared: SHARED_WEAK_POINTS, sharedFrom: doubles ? SHARED_WEAK_FROM_DOUBLES : SHARED_WEAK_FROM, sharedRare: SHARED_WEAK_FROM_RARE, hole: DEFENSE_HOLE_POINTS, unansweredMeta: UNANSWERED_META_POINTS, unmet: UNMET_POINTS, hazard: HAZARD_DUPLICATE, deadDealt: Math.round(100 * DEAD_WEIGHT_DEALT), deadHeld: DEAD_WEIGHT_HELD, member: WEAK_MEMBER_POINTS, memberMax: WEAK_MEMBER_MAX, locked: LOCKED_STATUS_POINTS, extraZ: EXTRA_Z_POINTS,
-    essential: ESSENTIAL_POINTS, important: IMPORTANT_POINTS, room: TRICK_ROOM_MAX, roomEach: TRICK_ROOM_FAST_POINTS, roomFast: Math.round(100 * TRICK_ROOM_FAST), clash: WEATHER_CLASH_POINTS, unused: UNUSED_ENABLER_POINTS,
+    shared: SHARED_WEAK_POINTS, sharedFrom: doubles ? SHARED_WEAK_FROM_DOUBLES : SHARED_WEAK_FROM, sharedRare: SHARED_WEAK_FROM_RARE, hole: DEFENSE_HOLE_POINTS, unansweredMeta: UNANSWERED_META_POINTS, unmet: UNMET_POINTS, hazard: HAZARD_DUPLICATE, member: WEAK_MEMBER_POINTS, memberMax: WEAK_MEMBER_MAX, locked: LOCKED_STATUS_POINTS, extraZ: EXTRA_Z_POINTS,
+    room: TRICK_ROOM_MAX, roomEach: TRICK_ROOM_FAST_POINTS, roomFast: Math.round(100 * TRICK_ROOM_FAST), clash: WEATHER_CLASH_POINTS, unused: UNUSED_ENABLER_POINTS,
     trio: CORE_TRIO_POINTS, pair: CORE_PAIR_POINTS, offCore: OFFENSIVE_CORE_POINTS, chain: PIVOT_CHAIN_POINTS,
     trioHeld: DEF_TRIO_MIN_HELD, pairHeld: DEF_PAIR_MIN_HELD, fast: FAST_MEMBER_POINTS, fastMin: Math.round(100 * FAST_MEMBER_MIN),
-    pivot: PIVOT_POINTS, pivotFast: Math.round(100 * PIVOT_SLOW_BELOW), used: CONDITION_USED_POINTS, sabotage: SABOTAGE_POINTS,
-    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, attackMin: Math.round(100 * SYNERGY_MIN_ATTACK), defenseMin: Math.round(100 * SYNERGY_MIN_DEFENSE), offCover: Math.round(100 * OFF_CORE_COVER),
-    gorilla: gameName('ability', 'Gorilla Tactics', lang), sandForce: gameName('ability', 'Sand Force', lang), weatherBall: gameName('move', 'Weather Ball', lang), terrainPulse: gameName('move', 'Terrain Pulse', lang),
+    pivot: PIVOT_POINTS, used: CONDITION_USED_POINTS, sabotage: SABOTAGE_POINTS,
+    synergy: SYNERGY_CORE_POINTS, control: CONTROL_CORE_POINTS, offCover: Math.round(100 * OFF_CORE_COVER),
+    gorilla: gameName('ability', 'Gorilla Tactics', lang), weatherBall: gameName('move', 'Weather Ball', lang), terrainPulse: gameName('move', 'Terrain Pulse', lang),
   };
   const missing = doubles ? SINGLES_ONLY : DOUBLES_ONLY;
   return (['malus', 'bonus'] as const).flatMap(kind => CATALOG_KEYS[kind].filter(key => !missing.has(key)).map(key => {

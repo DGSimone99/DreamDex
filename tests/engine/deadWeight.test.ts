@@ -58,10 +58,9 @@ describe('Peso morto in singolo', () => {
     expect(weak([luvdisc()], { ...fixtureData, stats: null }).map(i => i.points)).toEqual([4]);
   });
 
-  it('il catalogo spiega la regola del formato', () => {
+  it('il catalogo ha un testo solo, in singolo e in doppio', () => {
     const when = (rules?: typeof DOUBLES_RULES) => bonusMalusCatalog('it', rules).find(e => e.key === 'weakMember')!.when;
-    expect(when()).toContain('meno del 50%');
-    expect(when()).toContain('al massimo 3 tipi');
-    expect(when(DOUBLES_RULES)).toBe('Un membro troppo debole per il formato');
+    expect(when()).toBe('Un membro debole che non porta niente al team');
+    expect(when(DOUBLES_RULES)).toBe(when());
   });
 });

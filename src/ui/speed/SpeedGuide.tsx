@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { dex, getMove } from '../../engine/dex';
-import { PARADOX_SPEED, SETUP_PLUS_ONE, SETUP_PLUS_TWO, WEATHER_SPEED, type TeamSpeed } from '../../engine/speedArea';
+import { PARADOX_SPEED, SETUP_PLUS_ONE, SETUP_PLUS_TWO, WEATHER_SPEED } from '../../engine/speedArea';
+import { DEFAULT_FORMAT, type FormatId } from '../../engine/format';
 import { gameName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
-import { Rows } from '../guideParts';
+import { fieldRule, Rows } from '../guideParts';
 import { Ask } from '../offense/TargetsTip';
 import { TipGlyph, TipHead, TipRow, TipRows, TipSec } from '../TipHead';
 type Key = Parameters<ReturnType<typeof useT>>[0];
@@ -57,17 +58,14 @@ function GainTip({ title, rows, foot }: { title: string; rows: Row[]; foot?: str
 }
 
 /**
- * La guida della Velocità, come quelle di Offesa e Difesa: cosa misura, le tre fonti di velocità in più (ognuna con una
- * riga e il "?" col dettaglio nel tooltip: mosse, abilità, moltiplicatori dalle tabelle del motore), dal membro al team.
- * Schematica e senza quote né pesi: le fonti aggiungono un bonus.
+ * La guida della Velocità, come quelle di Offesa e Difesa: i rivali, il test (la velocità, le due fonti in più col "?" per il
+ * dettaglio, il campo). Schematica e generica (niente valori del team).
  */
-export function SpeedGuideSection({ speed, meta }: { speed: TeamSpeed; meta: boolean }) {
+export function SpeedGuideSection({ meta, formatId = DEFAULT_FORMAT.formatId }: { meta: boolean; formatId?: FormatId }) {
   const t = useT();
   const lang = useLang();
   const g = (key: string, params?: Record<string, string | number>) => t(`guide.speed.${key}` as Key, params);
   const times = (x: number) => `×${String(x).replace('.', lang === 'it' ? ',' : '.')}`;
-  const rivals = meta ? g('rivals.all') : g('rivals.tier');
-  void speed;
 
   const field = (need: { weather?: string; terrain?: string }) =>
     need.weather ? t(`conditionName.${need.weather}` as Key).toLowerCase() : t(`conditionName.${need.terrain}terrain` as Key);
@@ -107,22 +105,15 @@ export function SpeedGuideSection({ speed, meta }: { speed: TeamSpeed; meta: boo
 
   return (
     <>
-      <h4>{g('what')}</h4>
-      <ul className="guide-lines">
-        <li>{g('what.rule')}</li>
-        <li>{rivals}</li>
-        <li>{g('pct')}</li>
-      </ul>
+      <h4>{t('guide.off.test.targets')}</h4>
+      <Rows rows={[[g('rivals'), meta ? g('rivals.all') : g('rivals.tier')]]} />
 
-      <h4>{g('gains')}</h4>
-      <Rows rows={GAINS.map(gain)} />
-      <ul className="guide-lines"><li>{g('gains.foot')}</li><li>{g('room')}</li><li>{g('walls')}</li></ul>
-
-      <h4>{g('toteam')}</h4>
-      <ul className="guide-lines">
-        <li>{g('team.rule')}</li>
-        <li>{g('scale')}</li>
-      </ul>
+      <h4>{t('guide.off.test')}</h4>
+      <Rows rows={[
+        [g('what'), g('hit')],
+        ...GAINS.map(gain),
+        [t('guide.off.field'), t(fieldRule(formatId))],
+      ]} />
     </>
   );
 }

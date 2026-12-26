@@ -82,7 +82,7 @@ describe('doppio: il sabotaggio del meteo', () => {
     expect(keys(NATDEX_OU_RULES)).toContain('conditionUsed');
     expect(keys()).toEqual(keys(NATDEX_OU_RULES));
     const item = bonusMalusCatalog('it', DOUBLES_RULES).find(e => e.key === 'weatherSabotage')!;
-    expect([item.kind, item.points]).toEqual(['malus', '−2 per membro']);
+    expect([item.kind, item.points]).toEqual(['malus', '−2 ciascuno']);
     expect(bonusMalusCatalog('en', DOUBLES_RULES).find(e => e.key === 'weatherSabotage')!.name.length).toBeGreaterThan(0);
   });
 });

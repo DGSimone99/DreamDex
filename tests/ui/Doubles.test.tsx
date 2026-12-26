@@ -177,8 +177,8 @@ describe('doppio: Bonus/Malus', () => {
 
 describe('doppio: le guide di Velocità, Offesa e Difesa', () => {
   it('la guida della Velocità elenca Rete Vischiosa, Trick Room e Tailwind fra i controlli, senza paralisi', async () => {
-    const rating = rateTeam(full, doublesData, 'it')!;
-    const { container } = renderIt(<SpeedGuideSection speed={rating.speed} meta />);
+    const { container } = renderIt(<SpeedGuideSection meta formatId="natdexdoubles" />);
+    expect(container).toHaveTextContent(tr('guide.off.field.doublesRule'));
     fireEvent.mouseEnter(within(container).getByRole('button', { name: 'Controllo del team' }));
     await waitFor(() => expect(document.querySelector('.ftip.gat')).not.toBeNull());
     const text = document.querySelector('.ftip.gat')!.textContent ?? '';
@@ -187,10 +187,11 @@ describe('doppio: le guide di Velocità, Offesa e Difesa', () => {
     expect(text).not.toMatch(/Paralisi/);
   });
 
-  it("la guida dell'Offesa in doppio dice che una mossa a più bersagli fa meno danno; quella della Difesa che il meteo del compagno vale tre turni", () => {
-    const line = tr('guide.off.doubles.spread'), weather = tr('guide.off.field.doubles');
-    expect(line).not.toMatch(/\d/);
-    expect(renderIt(<OffenseGuide formatId="natdexdoubles" />).container).toHaveTextContent(line);
+  it("la guida dell'Offesa in doppio dice che una mossa a più bersagli fa il 75% del danno; quella della Difesa che il meteo del compagno vale tre turni", () => {
+    const line = 'Fanno il 75% del danno su ciascuno', weather = tr('guide.off.field.doublesRule');
+    const guide = renderIt(<OffenseGuide formatId="natdexdoubles" />).container;
+    expect(guide).toHaveTextContent(line);
+    expect(guide).toHaveTextContent(weather);
     expect(renderIt(<DefenseGuideSection formatId="natdexdoubles" />).container).toHaveTextContent(weather);
     expect(renderIt(<OffenseGuide formatId="ou" />).container).not.toHaveTextContent(line);
     expect(renderIt(<DefenseGuideSection formatId="ou" />).container).not.toHaveTextContent(weather);

@@ -261,15 +261,13 @@ describe('Velocità: una scheda a barre', () => {
     await user.click(screen.getByRole('button', { name: 'Come funziona Velocità' }));
     const dialog = screen.getByRole('dialog', { name: 'Guida: Velocità' });
     const panel = within(dialog).getByRole('tabpanel');
-    expect(panel).toHaveTextContent(/tutti i Pokémon del formato completamente evoluti/);
+    expect(panel).toHaveTextContent(/Tutti i Pokémon del formato completamente evoluti/);
     expect(panel).toHaveTextContent(/Stolascelta/);
-    // Niente quote né pesi: le fonti aggiungono un bonus, il team è la media
+    // Niente quote né pesi: le fonti aggiungono un bonus
     expect(panel).not.toHaveTextContent(/50%|25%|12,5%|17%/);
-    expect(panel).toHaveTextContent(/superarne il 74% vale 74/);
-    expect(panel).toHaveTextContent(/ognuno conta uguale/);
     expect(panel).not.toHaveTextContent(/La finestra di ogni membro|non cambiano il voto|Clicca/);
-    // Due fonti come righe (potenziamenti e controllo), ognuna col "?": il dettaglio sta nel tooltip, niente a vista sulla pagina
-    expect(panel.querySelectorAll('.guide-rows > div')).toHaveLength(2);
+    // Rivali, velocità, le due fonti (potenziamenti e controllo) ognuna col "?", campo: il dettaglio sta nel tooltip, niente a vista sulla pagina
+    expect(panel.querySelectorAll('.guide-rows > div')).toHaveLength(5);
     expect(panel.querySelectorAll('.guide-ask')).toHaveLength(2);
     expect(visibleText(panel)).not.toMatch(/×1,5|Shell Smash/);
     const boostAsk = within(panel).getByRole('button', { name: 'Potenziamenti' });

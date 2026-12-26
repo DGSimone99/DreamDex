@@ -573,10 +573,10 @@ function rollSums(result: unknown): { avg: number; low: number; high: number } |
 }
 
 /**
- * Potenza del colpo standard (2026-12-22, era 100): coi set veri dei 205 team da torneo una mossa STAB fa in media il 15% in
- * meno di un colpo da 100.
+ * Potenza del colpo standard. 100 dal 2026-12-26 (scelta dell'utente, prima 85), insieme all'attaccante medio di
+ * `dummyAttacker` (defense.ts): prima era il quarto più forte di ogni tipo. I voti dei team da torneo si muovono di 0,4 in media.
  */
-export const STANDARD_POWER = 85;
+export const STANDARD_POWER = 100;
 
 /**
  * Colpo standard per la Difesa: potenza STANDARD_POWER, senza tipo (niente debolezze, resistenze, immunità né STAB),

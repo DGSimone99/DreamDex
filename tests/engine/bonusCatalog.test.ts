@@ -36,13 +36,15 @@ describe('catalogo bonus e malus', () => {
     expect(rateTeam(teams.bonus, fixtureData)!.bonus.items.map(i => i.catalog)).toEqual(['conditionUsed']);
   });
 
-  it('catalogo IT: 19 voci, 13 malus prima, niente Tera né "Vicino a un altro tipo"', () => {
+  it('catalogo IT: 17 voci, 11 malus prima, niente ruoli, Tera né "Vicino a un altro tipo"', () => {
     const none = bonusMalusCatalog('it');
-    expect(none).toHaveLength(19);
-    expect(none.slice(0, 13).every(e => e.kind === 'malus')).toBe(true);
-    expect(none.slice(13).every(e => e.kind === 'bonus')).toBe(true);
+    expect(none).toHaveLength(17);
+    expect(none.slice(0, 11).every(e => e.kind === 'malus')).toBe(true);
+    expect(none.slice(11).every(e => e.kind === 'bonus')).toBe(true);
     expect(none.map(e => e.key as string)).not.toContain('typeBlend');
-    expect(none.map(e => e.key)).toEqual(expect.arrayContaining(['coreDefense', 'coreOffense', 'conditionUsed', 'importantRole', 'pivotLink', 'pivotChain', 'fastMember']));
+    expect(none.map(e => e.key)).toEqual(expect.arrayContaining(['coreDefense', 'coreOffense', 'conditionUsed', 'pivotLink', 'pivotChain', 'fastMember']));
+    // I ruoli mancanti stanno solo nella scheda Ruoli (2026-12-26)
+    for (const role of ['essentialRole', 'importantRole']) expect(none.map(e => e.key as string)).not.toContain(role);
     // 2026-11-28: tolti Tipi doppioni, Rete di sicurezza e Arcobaleno di tipi
     for (const gone of ['sameType', 'weakCovered', 'typeVariety', 'weatherHelp']) expect(none.map(e => e.key as string)).not.toContain(gone);
     // I ruoli minori non danno più punti: la voce "Ruolo extra" non c'è più; pivot sfruttato e membro veloce anche in doppio (2026-12-05)
@@ -65,8 +67,8 @@ describe('catalogo bonus e malus', () => {
     expect(c.find(e => e.key === 'unmetCondition')!.points).toContain('3');
     expect(c.find(e => e.key === 'weatherClash')!.points).toBe(`−${WEATHER_CLASH_POINTS}`);
     expect(c.find(e => e.key === 'unusedEnabler')!.points).toBe(`−${UNUSED_ENABLER_POINTS}`);
-    expect(c.find(e => e.key === 'trickRoomFast')!.points).toContain(`−${TRICK_ROOM_FAST_POINTS} per membro`);
-    expect(c.find(e => e.key === 'unanswered')!.points).toBe(`−${UNANSWERED_META_POINTS} per ogni Pokémon del meta`);
+    expect(c.find(e => e.key === 'trickRoomFast')!.points).toContain(`−${TRICK_ROOM_FAST_POINTS} ciascuno`);
+    expect(c.find(e => e.key === 'unanswered')!.points).toBe(`−${UNANSWERED_META_POINTS} ciascuno`);
   });
 
   it('catalogo EN: stesse chiavi, testi non vuoti', () => {
