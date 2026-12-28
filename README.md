@@ -22,7 +22,7 @@ Try it at **[dreamdex.dev](https://dreamdex.dev)**. It runs in the browser and n
 
 | Analysis | Tips |
 | --- | --- |
-| ![Analysis of a six-member team: summary, types covered, roles and speed](docs/img/analysis.png) | ![Tips: one problem of the team, the move changes and the Pokémon that solve it, each with how much the grade rises](docs/img/consigli.png) |
+| ![Analysis of a six-member team: summary, types covered, roles and speed](docs/img/analysis.png) | ![Tips: one problem of the team and the Pokémon that solve it, each with how much the grade rises](docs/img/consigli.png) |
 
 ## Formats
 

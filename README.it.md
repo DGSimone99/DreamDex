@@ -22,7 +22,7 @@ Si usa su **[dreamdex.dev](https://dreamdex.dev)**, direttamente nel browser e s
 
 | Analisi | Consigli |
 | --- | --- |
-| ![Analisi di un team da sei: riassunto, tipi coperti, ruoli e velocità](docs/img/analysis.png) | ![Consigli: un problema del team, i cambi di mossa e i Pokémon che lo risolvono, ognuno con quanto sale il voto](docs/img/consigli.png) |
+| ![Analisi di un team da sei: riassunto, tipi coperti, ruoli e velocità](docs/img/analysis.png) | ![Consigli: un problema del team e i Pokémon che lo risolvono, ognuno con quanto sale il voto](docs/img/consigli.png) |
 
 ## Formati
 
