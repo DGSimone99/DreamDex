@@ -163,7 +163,7 @@ describe('voto con ridondanze', () => {
   it('il coaching segnala i ruoli doppi e i tipi ripetuti', () => {
     const team = [withMoves('Great Tusk', ['Stealth Rock']), withMoves('Garchomp', ['Stealth Rock'])];
     expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).problems)
-      .toContainEqual({ severity: 'minor', category: 'redundancy', text: '2 setter di Stealth Rock', fixes: [], key: 'redundancy:# setter di Stealth Rock', size: expect.any(Number) });
+      .toContainEqual({ severity: 'minor', category: 'redundancy', text: '2 setter di Stealth Rock', fixes: [], key: 'redundancy:setters:stealthrock', members: ['Great Tusk', 'Garchomp'], size: expect.any(Number) });
   });
 });
 

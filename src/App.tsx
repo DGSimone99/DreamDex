@@ -1,13 +1,14 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeTeam } from './engine/analysis';
 import { coachTeam, type Coaching } from './engine/coach';
-import type { CoachFix } from './engine/coachFixes';
+import type { RankedCandidate } from './engine/candidateRanking';
+import { shownProblems } from './engine/problems';
 import { rateTeam } from './engine/rating';
 import type { EngineData } from './engine/data';
 import { DEFAULT_MEMORY, sanitizeChoice, withMultipleMegas } from './engine/formatChoice';
+import { battleName } from './engine/dex';
 import { exportShowdown, importShowdown } from './engine/sets';
 import { formatLabel, teraAllowed } from './engine/formats';
-import { battleName } from './engine/dex';
 import { DoneToast, UndoToast } from './ui/UndoToast';
 import { takeSharedTeam } from './share';
 import { AnalysisPanel } from './ui/AnalysisPanel';
@@ -40,7 +41,7 @@ import { formatRules } from './engine/formatRules';
 import { useDismissMenus } from './ui/useDismissMenus';
 import { TouchTips } from './ui/TouchTips';
 import { TipHost } from './ui/MoveTip';
-import { useAdvice } from './ui/useRanking';
+import { useTips } from './ui/useRanking';
 import { useMediaQuery } from './ui/useMediaQuery';
 import { usePairMeta } from './app/usePairMeta';
 import { EeveeMoment } from './ui/EeveeMoment';
@@ -53,9 +54,9 @@ import { railTabs } from './app/railTabs';
 import { TrainerPage } from './trainer/TrainerPage';
 import { closeTrainer, useTrainerRoute } from './trainer/route';
 
-/** Il Coaching mentre il voto si calcola: niente problemi, niente consigli (la riga Da sistemare resta vuota un attimo). */
-/** Quanto deve restare fermo il team prima che il Coaching si prepari da chiuso (solo sul computer). */
-const ADVICE_EARLY_MS = 3000;
+/** Quanto deve restare fermo il team prima che i Consigli si preparino da chiusi (solo sul computer). */
+const TIPS_EARLY_MS = 3000;
+/** Mentre il voto si calcola: niente problemi (la riga Da sistemare resta vuota un attimo). */
 const COACHING_WAIT: Coaching = { verdict: '', teamType: null, strengths: [], problems: [] };
 
 interface AppProps {
@@ -113,12 +114,12 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   // Senza meta (single player): voto, analisi, coach e suggerimenti ignorano l'uso nel formato
   // Il formato scelto entra nei dati: alcune regole del voto cambiano col formato (Ubers)
   // Il voto e l'analisi non dipendono dalle liste: cambiandole non si ricalcolano (solo i suggerimenti le usano)
-  const rated = useMemo(() => ({ ...loaded, formatId: format.formatId, ...(format.meta ? {} : { ignoreMeta: true }),
+  const rated = useMemo(() => ({ ...loaded, formatId: format.formatId, format, ...(format.meta ? {} : { ignoreMeta: true }),
     ...(format.allowMultipleMegas ? { allowMultipleMegas: true } : {}), ...(format.game ? { game: format.game } : {}) }),
-    [loaded, format.formatId, format.meta, format.allowMultipleMegas, format.game]);
+    [loaded, format]);
   const data = useMemo(() => ({ ...rated, userLists }), [rated, userLists]);
   const teamState = useTeamState(storage, choice, shared, session);
-  const { initialTeam, team, replaceIndex, setReplaceIndex, moveProposal, setMoveProposal, undo, setUndo, done, setDone } = teamState;
+  const { teamLoad, initialTeam, team, replaceIndex, setReplaceIndex, undo, setUndo, done, setDone } = teamState;
   // All'avvio: l'account (solo se qui qualcuno era entrato, o se si torna da un link dell'email, da Google o Discord)
   useEffect(() => {
     if (!storage) return;
@@ -151,10 +152,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const [closeSignal, setCloseSignal] = useState(0);
   // Completa team aperto: il magenta della pagina si spegne, resta solo quello del pannello (un'azione principale per volta)
   const [fillOpen, setFillOpen] = useState(false);
-  // Migliora i set aperto dal Coaching (ogni numero nuovo apre la finestra del team)
-  const [improveSignal, setImproveSignal] = useState(0);
   // La pagina non scorre: aprire una sezione basta a mostrarla (e chiude l'editor)
-  const openTab = (next: TabId) => { setTab(next); setCloseSignal(n => n + 1); };
+  // La scheda Pokémon aperta dall'Analisi su un problema: c'è il ritorno, finché non si va altrove
+  const [fromTips, setFromTips] = useState(false);
+  const openTab = (next: TabId) => { setTab(next); setCloseSignal(n => n + 1); setFromTips(false); };
   // Dalla barra delle sezioni (e dal voto): sul telefono la sezione si apre dall'inizio, col team ridotto
   // La scheda Trainer aperta (/trainer/<nome>): null = nessuna
   const trainer = useTrainerRoute();
@@ -179,19 +180,24 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     setReplaceIndex(index);
     if (index !== null) openTab('pokemon');
   };
-  // Candidato scelto nel Coaching: la scheda Pokémon va su di lui (sostituendo quel membro, o in Aggiungi)
+  // Un problema scelto nell'Analisi: la lista tiene chi lo risolve, sul candidato cliccato se c'è. Col team incompleto prima
+  // le aggiunte; se nessuna lo risolve, i cambi
   const [candidateFocus, setCandidateFocus] = useState<CandidateFocus | undefined>(undefined);
-  const openFix = (fix: CoachFix) => {
-    if (fix.kind === 'swap') {
-      // I consigli possono essere di un team appena cambiato: il membro si cerca per nome; se non c'è più, niente
-      const index = team.findIndex(set => battleName(set) === fix.member);
-      if (index < 0) return;
-      startReplace(index);
-    } else {
-      setReplaceIndex(null);
-      openTab('pokemon');
-    }
-    setCandidateFocus(current => ({ species: fix.species, mode: fix.kind === 'add' ? 'add' : 'member', nonce: (current?.nonce ?? 0) + 1 }));
+  // Tornando all'Analisi il fuoco va sulla riga da cui si era partiti
+  const tipsFrom = useRef<HTMLElement | null>(null);
+  const openProblem = (problem: string, candidate?: RankedCandidate) => {
+    const adds = team.length < 6 && (!tips || !!(tips.adds ? tips.adds[problem] : tips.solvers[problem]?.some(item => item.replaces === undefined)));
+    const mode = (candidate ? candidate.replaces === undefined : adds) ? 'add' : 'all';
+    tipsFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setReplaceIndex(null);
+    openTab('pokemon');
+    setCandidateFocus(current => ({ species: candidate ? battleName(candidate.set) : null, mode, problem, nonce: (current?.nonce ?? 0) + 1 }));
+    setFromTips(true);
+  };
+  const backToTips = () => {
+    setReplaceIndex(null);
+    openTab('analysis');
+    requestAnimationFrame(() => (tipsFrom.current?.isConnected ? tipsFrom.current : document.getElementById('tips-main'))?.focus({ preventScroll: true }));
   };
   // Il Meta del doppio e il primo voto in sottofondo: finché non arrivano, il voto aspetta (la pagina non si ferma)
   const pairMeta = usePairMeta(team, rated, lang, booted);
@@ -210,31 +216,28 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const coaching = useMemo(() => (booted && !coachWaits ? coachTeam(coachSource.team, coachSource.format, coachSource.data, coachSource.lang) : COACHING_WAIT), [booted, coachWaits, coachSource, pairMeta.tick]);
 
   // Contatori delle schede: i problemi del coach; sotto Meta l'uso medio del team (la scheda è solo informativa)
-  // Le debolezze in comune non sono nella lista del Coaching (le dice già la Difesa): non si contano
-  const problems = coaching.problems.filter(p => !p.key.startsWith('redundancy:sharedWeak:'));
+  const listProblems = useMemo(() => (coaching === COACHING_WAIT ? null : shownProblems(coaching.problems, coachSource.team.length)), [coaching, coachSource]);
   const ruleProblems = coaching.problems.filter(p => p.category === 'rules');
   const metaAverage = metaOn ? metaBoard(data.stats, team).average : null;
   if (shownTab === 'lists' && !listsOpened) setListsOpened(true);
   if (shownTab === 'analysis' && !analysisOpened) setAnalysisOpened(true);
   if (shownTab === 'meta' && !metaOpened) setMetaOpened(true);
-  // I consigli (candidati e prima mossa) sono lenti: solo col Coaching aperto, o con la Panoramica (la riga Da sistemare
-  // mostra solo ciò che il Coaching risolve), e dopo che la scheda si è disegnata
-  const coachingOpen = shownTab === 'analysis' && (analysisView === 'coaching' || (analysisView === 'overview' && team.length >= 2));
-  // Sul computer (mouse) il Coaching si prepara anche chiuso (2026-12-15, utente): col team fermo da ADVICE_EARLY_MS, coi
-  // voti in coda dietro la lista dei candidati; aprendolo i consigli sono già pronti. Sul telefono no (batteria)
+  // I Consigli sono lenti: solo con la loro sottoscheda aperta, dopo che si è disegnata
+  const [tipsShown, setTipsShown] = useState(false);
+  const tipsOpen = shownTab === 'analysis' && tipsShown;
+  // Sul computer (mouse) si preparano anche da chiusi (2026-12-15, utente): col team fermo da TIPS_EARLY_MS, coi voti in coda
+  // dietro la lista dei candidati (sono in gran parte gli stessi); aprendoli sono già pronti. Sul telefono no (batteria)
   const desktop = useMediaQuery('(hover: hover) and (pointer: fine)');
   const [stillSource, setStillSource] = useState<typeof coachSource | null>(null);
   useEffect(() => {
     if (!desktop || !booted) return;
-    const timer = setTimeout(() => setStillSource(coachSource), ADVICE_EARLY_MS);
+    const timer = setTimeout(() => setStillSource(coachSource), TIPS_EARLY_MS);
     return () => clearTimeout(timer);
   }, [desktop, booted, coachSource]);
-  const adviceEarly = desktop && stillSource === coachSource && coaching !== COACHING_WAIT && coachSource.team.length >= 2;
-  const adviceOn = booted && (coachingOpen || adviceEarly);
-  const adviceInput = useMemo(() => (adviceOn ? { source: coachSource, problems: coaching.problems } : null), [adviceOn, coachSource, coaching]);
-  // In sottofondo (useAdvice): aprire il Coaching non blocca più l'app
+  const tipsEarly = desktop && stillSource === coachSource && !!listProblems?.length;
+  const tipsOn = booted && !coachWaits && coachSource.team.length >= 2 && (tipsOpen || tipsEarly);
   // Consigli di un team precedente: non si mostrano, si dice che si stanno calcolando
-  const advice = useAdvice(adviceInput, !coachingOpen);
+  const tips = useTips(tipsOn ? coachSource : null, !tipsOpen);
 
   const edits = teamEdits(teamState, { format, data, lang, rating, choice, setChoice });
   const { changeTeam } = teamState;
@@ -264,7 +267,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   };
   // Le regole del formato per la carta del tooltip (la lista dei ruoli del set)
   const shownRules = useMemo(() => formatRules(data.formatId), [data.formatId]);
-  const tabs = railTabs({ lang, team, replaceIndex, problems, rating, grading, metaOn, metaAverage, userLists,
+  const tabs = railTabs({ lang, team, replaceIndex, problems: listProblems ?? [], rating, grading, metaOn, metaAverage, userLists,
     editing: editingIndex !== null ? team[editingIndex] : undefined, shownTab });
   return (
     <LangProvider lang={lang}>
@@ -298,8 +301,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
           saved={<SavedTeams team={team} choice={choice} onLoad={(saved, savedChoice, name) => edits.loadTeam(saved, { kind: 'loadSaved', from: name }, savedChoice)} />}
           plateName={<SavedPlateName team={team} />}
           onChange={changeTeam} onAdd={addSet} onReplace={startReplace} onRemove={edits.removeAt} onDropSet={(i, set) => (i === null ? addSet(set) : replaceAt(i, set))} onPaste={edits.pasteAt} onSetChange={edits.setChangeAt} onTipApply={edits.applyTip} onBulk={edits.bulk} onAddClick={startAdd}
-          onOpenChange={index => { setEditingIndex(index); setMoveProposal(p => (p && p.index === index ? p : null)); }}
-          proposal={moveProposal} onProposalDone={edits.finishProposal} closeSignal={closeSignal} improveSignal={improveSignal} collapsed={collapsed} onFillOpenChange={setFillOpen}
+          onOpenChange={setEditingIndex} closeSignal={closeSignal} collapsed={collapsed} onFillOpenChange={setFillOpen}
           onAllowMultipleMegas={() => setChoice(withMultipleMegas)} />
         <GradeBadge rating={rating} grading={grading} blocked={blocked} ruleIssues={ruleProblems.map(p => p.text)}
           illegalCount={new Set(ruleProblems.map(p => p.subjects?.[0] ?? p.key)).size}
@@ -324,16 +326,17 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
             onReplaceWith={replaceAt}
             onCancelReplace={() => setReplaceIndex(null)}
             focus={candidateFocus}
+            problems={listProblems}
+            onBackToTips={fromTips ? backToTips : undefined}
             onTarget={setReplaceIndex}
             focusSearch={searchRequest}
             teamCollapsed={sectionsCollapsed}
           />
         </TabPanel>
         <TabPanel id="analysis" active={shownTab}>
-          {analysisOpened && analysis && <AnalysisPanel team={team} analysis={analysis} data={data} rating={rating} coaching={coaching} advice={advice} view={analysisView} onView={setAnalysisView}
+          {analysisOpened && analysis && <AnalysisPanel team={team} analysis={analysis} data={data} rating={rating} coaching={coaching} tips={tips} onTips={setTipsShown} onList={openProblem} onMove={edits.applyMove} view={analysisView} onView={setAnalysisView}
             jump={analysisJump}
-            onFix={openFix} onMoveFix={edits.openMoveFix} onApplyFix={edits.applyFix} onApplyMove={edits.applyMoveFix} onApplyPlan={edits.applyPlan} onAdd={startAdd}
-            onExport={edits.exportTeam} onImproveSets={() => setImproveSignal(n => n + 1)}
+            teamLoad={teamLoad} ready={coachSource === coachInput && !coachWaits} waiting={ratingWaits} onAdd={startAdd}
             onCollapseTeam={collapseTeam} teamCollapsed={sectionsCollapsed} />}
         </TabPanel>
         <TabPanel id="meta" active={shownTab}>

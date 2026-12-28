@@ -103,7 +103,7 @@ export interface BreakStep {
   /** Solo singolo, per chi cade in uno scontro: la vita tolta alla minaccia (0–1), per il Peso morto (rating.ts). */
   dealt?: number;
 }
-/** "Senza risposta": per fermarla si perdono LOST_FOR_ZERO membri o più. Una regola sola per malus, Coaching e schermate. */
+/** "Senza risposta": per fermarla si perdono LOST_FOR_ZERO membri o più. Una regola sola per malus, Consigli e schermate. */
 export const noAnswer = (row: { lost: number }): boolean => row.lost >= LOST_FOR_ZERO;
 export interface BreakRow {
   species: string;
@@ -155,9 +155,11 @@ const TEAM_LIMIT = 300;
  * memoria cresceva a ogni modifica, fino a 300 MB per calcolo dopo sette liste.
  */
 const SINGLE_TEAM_LIMIT = 30;
-const teamCache = new Map<string, { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough }>();
+/** `light`: messo insieme da pezzi arrivati da altri calcoli (primeMeta): vale per il voto, ma senza le partite da rivedere. */
+interface TeamEntry { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough; light?: true }
+const teamCache = new Map<string, TeamEntry>();
 /** Mette (o rimette) in coda il team appena usato e lascia i più vecchi. */
-function keepTeam(key: string, entry: { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough }, data: EngineData): TeamBreakthrough {
+function keepTeam(key: string, entry: TeamEntry, data: EngineData): TeamBreakthrough {
   teamCache.delete(key);
   teamCache.set(key, entry);
   const limit = isOneType(rulesOf(data)) ? TEAM_LIMIT : SINGLE_TEAM_LIMIT;
@@ -172,7 +174,7 @@ export function teamBreakthrough(team: TeamSet[], data: EngineData): TeamBreakth
   const known = team.filter(set => !!battleSpecies(set));
   const threats = metaThreats(data);
   if (!threats.length || !known.length) return null;
-  // Lo stesso team si vota più volte di fila (tipi vicini, Coaching, schermate): il risultato si tiene
+  // Lo stesso team si vota più volte di fila (tipi vicini, Consigli, schermate): il risultato si tiene
   const key = teamKey(known, data);
   const cached = teamCache.get(key);
   if (cached && cached.threats === threats) return keepTeam(key, cached, data);
@@ -210,6 +212,32 @@ export function pairMetaRows(team: TeamSet[], data: EngineData, only: readonly n
   const known = team.filter(set => !!battleSpecies(set));
   return teamPairBreakthrough(known, data, only)?.rows ?? [];
 }
+/** Lo stesso per i due formati: le righe del Meta di alcune minacce, per dividere un voto fra i calcoli in sottofondo. */
+export function metaRows(team: TeamSet[], data: EngineData, only: readonly number[]): BreakRow[] {
+  if (isOneType(rulesOf(data))) return pairMetaRows(team, data, only);
+  const known = team.filter(set => !!battleSpecies(set));
+  const weight = 1 / metaThreats(data).length;
+  return (singleBreakthrough(known, data, only)?.rows ?? []).map(r => ({ ...r, weight }));
+}
+/** Mette in memoria il Meta messo insieme dai pezzi degli altri calcoli (metaPieces.ts): `rows` una per minaccia, senza le partite da rivedere. */
+export function primeLightMeta(team: TeamSet[], data: EngineData, rows: Omit<BreakRow, 'set'>[]): void {
+  const known = team.filter(set => !!battleSpecies(set));
+  const threats = metaThreats(data);
+  const whole = threats.map(({ set }, i) => rows[i] && { ...rows[i], set });
+  if (!known.length || !whole.length || whole.some(row => !row)) return;
+  // La media coi conti nello stesso ordine delle due prove (singleBreak.ts, pairBreak.ts): identica all'ultima cifra
+  const value = isOneType(rulesOf(data)) ? whole.reduce((acc, row) => acc + row.score, 0) / whole.length
+    : whole.reduce((acc, row) => acc + row.score / whole.length, 0);
+  const key = teamKey(known, data);
+  // Uno intero già in memoria vale di più
+  if (teamCache.get(key)?.threats !== threats) keepTeam(key, { threats, result: { value, rows: whole }, light: true }, data);
+}
+/** La pagina vuole anche le partite da rivedere: un Meta messo insieme dai pezzi si rifà. */
+export function dropLightMeta(team: TeamSet[], data: EngineData): void {
+  const key = teamKey(team.filter(set => !!battleSpecies(set)), data);
+  if (teamCache.get(key)?.light) teamCache.delete(key);
+}
+
 /** Mette in memoria la prova fatta in sottofondo: `rows` tutte le righe, nell'ordine delle minacce; `value` il suo voto (la media, se non c'è). */
 export function primePairMeta(team: TeamSet[], data: EngineData, rows: BreakRow[], value = rows.reduce((acc, row) => acc + row.score, 0) / rows.length): void {
   const known = team.filter(set => !!battleSpecies(set));

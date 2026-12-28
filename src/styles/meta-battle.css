@@ -13,7 +13,6 @@
 .ma-detail:has(.bt) { display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-6) var(--sp-9) var(--sp-5); }
 /* Alto quanto il contenuto (si stringe solo se manca spazio): "Da non mandare" subito sotto il piano */
 .ma-detail .ma-play { display: flex; flex-direction: column; gap: var(--sp-5); flex: 0 1 auto; min-height: 0; }
-.ad-panel .ma-play-head { display: flex; align-items: baseline; gap: var(--sp-5); margin: 0; min-width: 0; }
 .ma-play-head .ma-top { display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0; flex: none; }
 .ad-panel .ma-play-head .ma-top-name { white-space: nowrap; cursor: help; }
 .ad-panel .ma-play-head .ma-top-line { font-size: var(--fs-small); }
@@ -22,7 +21,7 @@
  * il punteggio, la frase del piano coi nomi colorati (chi perdi rosso, chi la chiude verde), poi in grigio la fascia e le
  * altre strade: un riquadro basso su due righe, accanto al nome sul computer.
  */
-.ad-panel .ma-play-head { flex-wrap: nowrap; align-items: center; gap: var(--sp-6); }
+.ad-panel .ma-play-head { display: flex; margin: 0; min-width: 0; flex-wrap: nowrap; align-items: center; gap: var(--sp-6); }
 .ma-verdict { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px var(--sp-6); padding: var(--sp-3) var(--sp-6);
   border-radius: var(--alt-r); background: linear-gradient(90deg, color-mix(in srgb, var(--good) 9%, var(--band)), var(--band)); box-shadow: inset 0 0 0 1px var(--line); }
 .ma-v-score { grid-column: 1; grid-row: 1 / 3; }
@@ -80,7 +79,7 @@
 .bt-step-btn .sprite, .bt-step-btn .bt-anon { grid-row: 1 / 3; grid-column: 2; margin: -4px 0; }
 .bt-step-n { grid-row: 1 / 3; font: 800 italic var(--fs-title-l)/1 var(--display); color: var(--faint); }
 .bt-step-top { grid-column: 3; display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-.bt-step-name { min-width: 0; font-size: var(--fs-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-step-name { min-width: 0; font-size: var(--fs-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
 .bt-step-top .ma-role { flex: none; margin: 0; }
 /* "Check possibile": chi cade nel piano ma da solo la batterebbe; più leggero del ruolo, il quando nel fumetto */
 /* Sul bordo in alto della carta, come il "+N" ma a sinistra: non ruba spazio a nome e frase */
@@ -118,7 +117,7 @@
 .bt-head-risk b { color: var(--warn); font-weight: 600; }
 /* La vita della minaccia che scende in questo passo: in rosso la parte persa */
 .bt-foe-hp { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-caption); white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); }
-.bt-foe-name { font-weight: 600; color: var(--accent-2-ink); }
+.bt-foe-name { font-weight: 600; color: var(--accent-2-ink); cursor: help; }
 .bt-bar { position: relative; display: block; width: 110px; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--accent-2) 14%, var(--field)); overflow: hidden; }
 .bt-bar i { position: absolute; inset: 0 auto 0 0; background: var(--warn); }
 .bt-bar s { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--bad) 60%, transparent); }
@@ -139,10 +138,8 @@
 .bt-row.foe .bt-who:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Chi muove prima: il chip della Velocità della Matchup dell'editor (.duel-speed), qui fuori dalla sua griglia */
 .bt-speed { flex: none; grid-column: auto; grid-row: auto; justify-self: auto; cursor: help; }
-.bt-foe-name { cursor: help; }
 /* Sprite e nome che aprono la carta del set: il contenitore non cambia la griglia o la riga della carta */
 .bt-mon { display: contents; }
-.bt-step-name { cursor: help; }
 .bt-row .mvp { min-width: 0; padding-right: var(--sp-3); }
 .bt-row .mvp-tail { display: none; }
 .bt-chip { display: inline-flex; align-items: center; height: var(--pill-h); padding: 0 var(--sp-3); border-radius: var(--alt-r-sm); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line);
@@ -240,8 +237,8 @@
 .an-sheet-nav { display: flex; gap: var(--sp-3); margin-left: auto; }
 .an-sheet-nav button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--alt-r-sm); background: var(--raised); color: var(--text); cursor: pointer; }
 .an-sheet-nav button .icon { width: 20px; height: 20px; }
-.an-sheet-nav button:disabled { opacity: 0.35; cursor: default; }
-@media (hover: hover) { .an-sheet-backbtn:hover { background: var(--raised); } .an-sheet-nav button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); } }
+.an-sheet-nav button:is(:disabled, [aria-disabled='true']) { opacity: 0.35; cursor: default; }
+@media (hover: hover) { .an-sheet-backbtn:hover { background: var(--raised); } .an-sheet-nav button:not(:disabled, [aria-disabled='true']):hover { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); } }
 .ma-sheet .an-sheet-head { padding: var(--sp-5) var(--sp-6); }
 .ma-sheet .an-sheet-body { overflow: visible; padding: var(--sp-6) var(--sp-6) calc(var(--sp-10) + env(safe-area-inset-bottom)); }
 @media (min-width: 760px) {
@@ -284,7 +281,7 @@
 .bt-plus.open { background: var(--accent); color: var(--ground); }
 .bt-menu { position: fixed; z-index: 40; inset: auto; margin: 0; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-1);
   padding: var(--sp-3); color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: var(--alt-r); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); animation: tip 0.14s var(--ease); }
-.bt-menu-h { padding: var(--sp-2) var(--sp-3) var(--sp-3); font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--col-head-ink); }
+.bt-menu-h { padding: var(--sp-2) var(--sp-3) var(--sp-3); font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--col-head-ink); display: flex; justify-content: space-between; gap: var(--sp-4); }
 .bt-opt { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); min-height: 40px; padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-3);
   border: 0; border-radius: var(--alt-r-sm); color: inherit; background: none; font: 400 var(--fs-body)/1.2 var(--ui); text-align: left; cursor: pointer; }
 .bt-opt.cur { background: var(--accent-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
@@ -301,7 +298,6 @@
 .bt-opt-cost { color: var(--warn); }
 .bt-opt-moved { color: var(--accent-ink); }
 .bt-opt-left { color: var(--muted); }
-.bt-menu-h { display: flex; justify-content: space-between; gap: var(--sp-4); }
 .bt-menu-best { color: var(--warn); text-transform: none; letter-spacing: 0; }
 .bt-menu[data-sheet] { max-height: none; border-radius: var(--alt-r) var(--alt-r) 0 0; padding-bottom: var(--sp-6); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); }
 .bt-menu[data-sheet] .bt-opt { min-height: 48px; }
@@ -333,7 +329,3 @@
 .bt-chev { width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateX(-1px) rotate(45deg); }
 .bt-chev.prev { transform: translateX(1px) rotate(-135deg); }
 
-/* Tornati dal Coaching dopo Applica (2026-12-04, mockup schermo 3): la riga verde sopra il verdetto, fino al prossimo cambio del team */
-.ma-back-line { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-5); border-radius: var(--alt-r-sm);
-  font: 700 var(--fs-body)/1.3 var(--ui); color: var(--text); background: color-mix(in srgb, var(--good) 14%, var(--band)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 45%, var(--line)); }
-.ma-back-line > .icon { flex: none; width: 14px; height: 14px; color: var(--good); }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { PROBLEM_CATEGORIES, type CoachAdvice, type CoachProblem } from '../engine/coach';
+import { PROBLEM_CATEGORIES, type CoachProblem } from '../engine/coach';
 import type { TeamAnalysis } from '../engine/analysis';
 import { gradeFor, type TeamRating } from '../engine/rating';
 import type { EngineData } from '../engine/data';
@@ -7,13 +7,14 @@ import { judgesRoles } from '../engine/formatRules';
 import type { FormatId } from '../engine/format';
 import type { TeamSet } from '../engine/sets';
 import { useLang, useT } from '../i18n/react';
-import { areaTabs, type AreaKey, type KoFocus, type ThreatReturn } from './AreaDetail';
+import { areaTabs, type AreaKey, type DetailTab, type KoFocus } from './AreaDetail';
 import { viewLabelKey } from './AnalysisTabs';
 import { AreaGuide } from './AreaGuide';
-import { solvable } from './dashboard/FixRow';
 import { EffSwitch, PanelSwitch } from './effTag';
 import { Icon } from './icons';
-import { CoachLink } from './CoachLink';
+import { TipsLink } from './problems/TipsLink';
+import { tipProblems, TipsView, type TipsInfo } from './problems/TipsView';
+import { TipsGuide } from './problems/TipsGuide';
 import { isThreat, MoreProblems, problemEntries, ProblemChip, type ProblemEntry } from './ProblemPill';
 import { useFitCount } from './useFit';
 import { tabStep } from './tabStep';
@@ -34,14 +35,16 @@ function writeRoomPick(on: boolean) {
  * la sua parola (Ruoli e Bonus non ha un voto solo: niente), poi i problemi dell'area come pillole in una riga (quelli che
  * non stanno nel "+N"), a destra il selettore delle sottoschede (solo i nomi; con una sottoscheda sola non c'è) e il "?".
  * Ogni pillola mostra il problema intero nel tooltip (mouse e fuoco) ed è un pulsante che porta a quello di cui parla
- * (vedi AreaProblems); in fondo alla riga "Sistemalo nel Coaching". Sotto, il dettaglio della sottoscheda scelta a tutta larghezza.
+ * (vedi AreaProblems). Offesa, Difesa e Meta con almeno un problema hanno in fondo la sottoscheda Consigli. Sotto, il dettaglio della sottoscheda scelta a tutta larghezza.
  */
-export function AreaView({ rating, area, problems, team, analysis, roomy = false, picked: remembered, onPick, formatId, data, onCoaching, advice = null, initialFocus = null, onArea, onStopThreat, returned = null, onCollapseTeam }: {
+export function AreaView({ rating, area, problems, team, analysis, roomy = false, early = false, picked: remembered, onPick, formatId, data, tips, initialFocus = null, onArea, onCollapseTeam }: {
   rating: TeamRating;
   area: AreaKey;
   problems: CoachProblem[];
   team: TeamSet[];
   analysis: TeamAnalysis;
+  /** Team appena iniziato: i problemi non si guardano ancora, la testata lo dice. */
+  early?: boolean;
   /** Squadra chiusa: più spazio per il contenuto. */
   roomy?: boolean;
   /** La sottoscheda scelta, tenuta da chi contiene la vista (così resta cambiando area); senza, la tiene la vista. */
@@ -51,18 +54,12 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
   formatId?: FormatId;
   /** I dati del motore: la scheda Meta ci calcola i ruoli dei membri. */
   data?: EngineData;
-  /** Apre il Coaching sul problema di una pillola della testata; senza, le pillole non sono pulsanti. */
-  onCoaching?: (problemKey?: string) => void;
-  /** I consigli del Coaching (null: si stanno calcolando): una pillola porta lì solo se una proposta la risolve. */
-  advice?: CoachAdvice | null;
+  /** I problemi del team, chi li risolve e dove portano i clic; senza, niente Consigli e le pillole portano solo al dettaglio. */
+  tips?: TipsInfo;
   /** Il dettaglio da accendere all'apertura (una minaccia scelta nella Panoramica); poi la vista lo tiene da sé. */
   initialFocus?: KoFocus | null;
   /** Apre un'altra area dell'Analisi col suo dettaglio acceso (una minaccia del meta → la scheda Meta); senza, quelle pillole non portano lì. */
   onArea?: (area: AreaKey, focus: KoFocus) => void;
-  /** "Chi la ferma?" del Matchup: apre il Coaching sui cambi che sistemano la minaccia. */
-  onStopThreat?: (species: string) => void;
-  /** Tornati dal Coaching dopo Applica su una minaccia (la riga verde del Matchup). */
-  returned?: ThreatReturn | null;
   /** Riduce il team (Meta: le strade che non ci stanno). */
   onCollapseTeam?: () => void;
 }) {
@@ -115,11 +112,18 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
   // Chi ha aperto la guida (il "?" o un link nel pannello): alla chiusura il focus torna lì
   const opener = useRef<HTMLElement | null>(null);
   const openGuide = (key: string) => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setGuide(key); };
-  // I soggetti (minacce, tipi) che sono problemi dell'area: i fogli dal basso di Coverage tipi e meta portano al Coaching
-  const subjectKeys = new Map(problems.filter(p => isThreat(p) || p.category === 'defense' || p.category === 'coverage')
-    .flatMap(p => (p.subjects ?? []).map(subject => [subject, p.key] as const)));
-  const coach = onCoaching ? { keyOf: (subject: string) => subjectKeys.get(subject), go: onCoaching } : undefined;
-  const tabs = areaTabs(rating, area, t, lang, { team, analysis, data, open, roomy, formatId, effOnly: !!effOnly[area], trickRoom, guide: openGuide, focus, openFocus, clearFocus: () => setFocus(null), coach, stopThreat: onStopThreat, returned, collapseTeam: onCollapseTeam });
+  // I Consigli dell'area (solo coi suoi problemi) e come aprirli su uno: dai fogli di Coverage tipi e da "Chi la ferma?"
+  const advised = tips && team.length > 1 ? tipProblems(tips.problems, area) : [];
+  const openTips = (id: string) => { tips!.onPick(area, id); focusKey.current = 'tips'; setPicked('tips'); };
+  const tipsOf = (subject: string) => {
+    const found = advised.find(p => p.subject === subject);
+    return found && (() => openTips(found.id));
+  };
+  const views: DetailTab[] = areaTabs(rating, area, t, lang, { team, analysis, data, open, roomy, formatId, effOnly: !!effOnly[area], trickRoom, guide: openGuide, focus, openFocus, clearFocus: () => setFocus(null), tipsOf, stopThreat: advised.length ? species => tipsOf(species)?.() : undefined, collapseTeam: onCollapseTeam });
+  // I Consigli restano anche risolto l'ultimo problema con Applica, finché non si cambia sottoscheda
+  const solvedHere = tips?.done?.area === area;
+  const tabs: DetailTab[] = (advised.length || solvedHere) && tips ? [...views, { key: 'tips', label: t('tips.tab'), value: advised.length, help: <TipsGuide />,
+    describe: t(advised.length === 1 ? 'area.problems.one' : 'area.problems.many', { n: advised.length }), panel: <TipsView area={area} team={team} info={tips} rating={rating} data={data} onMatchup={species => openFocus('meta', { kind: 'metaThreat', species, open: true })} /> }] : views;
   // Dove porta una pillola della testata: una minaccia del meta alla scheda Meta su di lei; un tipo a Coverage tipi; il resto (Ruoli e
   // Bonus) da nessuna parte (null)
   const jumpOf = (p: CoachProblem): Jump | null => {
@@ -155,7 +159,9 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
   // Meta: un problema è solo una minaccia Senza risposta (per fermarla si perdono due membri o più). Le difficili (sotto
   // 70) hanno una risposta: senza problemi la pillola non è verde ma lo dice, "10 minacce difficili, ognuna con una risposta"
   const hardThreats = area === 'meta' ? (rating.breakthrough?.rows ?? []).filter(row => threatBand(row) === 'hard').length : 0;
-  const metaText = hardThreats > 0 ? t(hardThreats === 1 ? 'area.problems.metaHardOne' : 'area.problems.metaHardMany', { n: hardThreats }) : null;
+  const noAnswers = area === 'meta' ? (rating.breakthrough?.rows ?? []).filter(row => threatBand(row) === 'none').length : 0;
+  const metaText = noAnswers > 0 ? [t('area.problems.metaNone', { n: noAnswers }), hardThreats > 0 ? t(hardThreats === 1 ? 'area.problems.metaHardShortOne' : 'area.problems.metaHardShort', { n: hardThreats }) : ''].filter(Boolean).join(' · ')
+    : hardThreats > 0 ? t(hardThreats === 1 ? 'area.problems.metaHardOne' : 'area.problems.metaHardMany', { n: hardThreats }) : null;
 
   // Telefono: la sottoscheda aperta si porta in vista nel selettore, che lì scorre col dito (sul desktop non scorre: niente)
   useLayoutEffect(() => {
@@ -208,8 +214,8 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
             <span className="area-grade-letter">{grade.grade}</span> <span className="area-grade-word">{grade.label}</span>
           </p>
         )}
-        <AreaProblems area={title} problems={problems} advice={advice} onCoaching={onCoaching} low={grade?.grade === 'C' || grade?.grade === 'D' || hardThreats > 0} lowKey={area === 'strength' ? 'offense' : area === 'defense' || area === 'speed' ? area : null}
-          lowText={metaText ?? lightText}
+        <AreaProblems area={title} problems={problems} onList={tips?.onList} link={!advised.length} low={early || grade?.grade === 'C' || grade?.grade === 'D' || hardThreats > 0 || noAnswers > 0} lowSerious={noAnswers > 0} lowKey={area === 'strength' ? 'offense' : area === 'defense' || area === 'speed' ? area : null}
+          lowText={early ? t('area.problems.early') : metaText ?? lightText}
           jumpOf={jumpOf} onJump={jump => (jump.area ? onArea?.(jump.area, jump.focus) : openFocus(jump.key, jump.focus))} />
         {!single && (
           <div className="area-subs" role="tablist" aria-orientation="horizontal" aria-label={t('area.subtabs', { area: title })}>
@@ -265,18 +271,20 @@ export function AreaView({ rating, area, problems, team, analysis, roomy = false
 type Jump = { key: string; place: string; focus: KoFocus; area?: AreaKey };
 
 /**
- * I problemi dell'area nella testata, come pillole in una riga sola: prima quelli che il Coaching sa risolvere, poi i
+ * I problemi dell'area nella testata, come pillole in una riga sola: prima i
  * gravi, poi l'ordine delle categorie; quelli che non stanno nel "+N". Senza problemi una pillola verde "Nessun problema".
  * Una pillola porta a quello di cui parla (`jumpOf`: la scheda Meta sulla minaccia, Coverage tipi sul tipo); dove non
- * porta da nessuna parte (Ruoli e Bonus) apre il Coaching sulla prima proposta che la risolve, se una proposta la
- * risolve; se no mostra solo il tooltip. Il "+N" apre la tendina delle pillole nascoste, ognuna con lo stesso salto.
- * Con almeno un problema, in fondo alla riga il link "Sistemalo nel Coaching" (sul problema più in alto che il Coaching
- * sa risolvere, se c'è).
+ * porta da nessuna parte (Ruoli e Bonus) apre la lista dei Pokémon che lo risolvono. Il "+N" apre la tendina delle pillole
+ * nascoste, ognuna con lo stesso salto. Nelle aree senza Consigli, in fondo alla riga il link "Trova chi lo risolve".
  */
-function AreaProblems({ area, problems, advice, onCoaching, low = false, lowKey = null, lowText = null, jumpOf, onJump }: {
-  area: string; problems: CoachProblem[]; advice: CoachAdvice | null; onCoaching?: (problemKey?: string) => void;
+function AreaProblems({ area, problems, onList, link, low = false, lowSerious = false, lowKey = null, lowText = null, jumpOf, onJump }: {
+  area: string; problems: CoachProblem[]; 
+  /** Apre la lista dei Pokémon che risolvono un problema; `link`: anche col link in fondo alla riga (le aree senza Consigli). */
+  onList?: (id: string) => void; link: boolean;
   /** Voto C o D: senza problemi la pillola non è verde (il voto è basso per la media, non per un buco). */
   low?: boolean;
+  /** La pillola parla di minacce senza risposta: rossa. */
+  lowSerious?: boolean;
   /** Le parole della pillola gialla per l'area (Offesa, Difesa, Velocità); le altre la frase comune. */
   lowKey?: 'offense' | 'defense' | 'speed' | null;
   /** Le parole della pillola gialla quando l'area pesa poco nel tipo del team (il perché, al posto di "in media"). */
@@ -286,41 +294,38 @@ function AreaProblems({ area, problems, advice, onCoaching, low = false, lowKey 
 }) {
   const t = useT();
   const lang = useLang();
-  const sorted = [...problems].sort((a, b) => Number(b.fixes.length > 0) - Number(a.fixes.length > 0)
-    || Number(b.severity === 'serious') - Number(a.severity === 'serious')
+  const sorted = [...problems].sort((a, b) => Number(b.severity === 'serious') - Number(a.severity === 'serious')
     || PROBLEM_CATEGORIES.indexOf(a.category) - PROBLEM_CATEGORIES.indexOf(b.category));
   const entries = problemEntries(sorted);
   const listRef = useRef<HTMLUListElement>(null);
   const fit = useFitCount(listRef, entries.length, `${lang}|${entries.map(e => `${e.problem.key}|${e.problem.text}|${e.role ?? ''}`).join('#')}`);
   const hidden = entries.slice(fit);
-  // Quali problemi il Coaching sa risolvere: almeno una sua proposta li risolve
-  const fixable = new Set(onCoaching && advice ? solvable(problems, advice).map(p => p.key) : []);
-  // Il salto di ogni pillola, o il Coaching se lì c'è una proposta per lei
-  const actionOf = (entry: ProblemEntry): { run: () => void; place: string; jump: boolean } | null => {
+  // Il salto di ogni pillola; chi non parla di una scheda (Ruoli e Bonus) apre la lista di chi lo risolve
+  const listOf = ({ problem, role }: ProblemEntry) => onList!(role ? `role:${role}` : problem.key);
+  const actionOf = (entry: ProblemEntry): { run: () => void; place: string } | null => {
     const jump = jumpOf(entry.problem);
-    if (jump) return { run: () => onJump(jump), place: jump.place, jump: true };
-    return fixable.has(entry.problem.key) ? { run: () => onCoaching!(entry.problem.key), place: t('analysis.view.coaching'), jump: false } : null;
+    if (jump) return { run: () => onJump(jump), place: jump.place };
+    return onList ? { run: () => listOf(entry), place: t('prob.place') } : null;
   };
-  const firstFixable = sorted.find(p => fixable.has(p.key))?.key;
   return (
     <div className="area-probs">
       <ul ref={listRef} className="area-chips" aria-label={t('analysis.areaProblems', { area })}>
         {entries.length === 0 ? (
           low
-            ? <li><span className={`area-chip low${lowText ? ' calm' : ''}`}>{lowText ?? t(lowKey ? `area.problems.lowAverage.${lowKey}` : 'area.problems.lowAverage')}</span></li>
+            ? <li><span className={`area-chip low${lowSerious ? ' serious' : lowText ? ' calm' : ''}`}>{lowText ?? t(lowKey ? `area.problems.lowAverage.${lowKey}` : 'area.problems.lowAverage')}</span></li>
             : <li><span className="area-chip good"><Icon name="check" />{t('area.problems.clear')}</span></li>
         ) : entries.slice(0, fit).map(entry => {
           const action = actionOf(entry);
           return (
             <ProblemChip key={`${entry.problem.key}|${entry.role ?? ''}`} entry={entry}
-              onOpen={action?.run} go={action?.jump ? action.place : undefined} />
+              onOpen={action?.run} go={action?.place} />
           );
         })}
         {hidden.length > 0 && (
           <MoreProblems hidden={hidden} onPick={entry => actionOf(entry)?.run()} placeOf={entry => actionOf(entry)?.place ?? null} />
         )}
       </ul>
-      {entries.length > 0 && onCoaching && <CoachLink className="area-coach" onClick={() => onCoaching(firstFixable)} />}
+      {entries.length > 0 && onList && link && <TipsLink className="area-tips" label={t('tips.find')} onClick={() => listOf(entries[0])} />}
     </div>
   );
 }

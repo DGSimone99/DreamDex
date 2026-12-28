@@ -1,6 +1,6 @@
-import type { CoachProblem } from '../engine/coach';
 import { battleName } from '../engine/dex';
 import type { EffectiveLists } from '../engine/lists';
+import type { TeamProblem } from '../engine/problems';
 import type { TeamRating } from '../engine/rating';
 import type { TeamSet } from '../engine/sets';
 import { formatPercent, t, type Lang } from '../i18n';
@@ -15,7 +15,8 @@ export function railTabs({ lang, team, replaceIndex, problems, rating, grading, 
   lang: Lang;
   team: TeamSet[];
   replaceIndex: number | null;
-  problems: CoachProblem[];
+  /** I problemi della barra Problemi: il numero è lo stesso. */
+  problems: TeamProblem[];
   rating: TeamRating | null;
   grading: boolean;
   metaOn: boolean;
@@ -26,8 +27,9 @@ export function railTabs({ lang, team, replaceIndex, problems, rating, grading, 
 }): TabInfo[] {
   const teamText = t(lang, team.length ? 'rail.teamCount' : 'rail.teamEmpty', { n: team.length });
   const replacing = replaceIndex !== null ? team[replaceIndex] : undefined;
-  const problemsText = problems.length ? t(lang, problems.length === 1 ? 'tabs.problemsOne' : 'tabs.problemsMany', { n: problems.length }) : null;
-  const serious = problems.some(p => p.severity === 'serious');
+  const n = problems.length;
+  const problemsText = !n ? null : t(lang, n === 1 ? 'tabs.problemsOne' : 'tabs.problemsMany', { n });
+  const serious = problems.some(p => p.serious);
   const noGrade = t(lang, grading ? 'rating.calculating' : 'rail.noGrade');
   const metaText = !metaOn ? t(lang, 'rail.metaOff')
     : team.length > 0 && metaAverage !== null ? t(lang, 'meta.average', { pct: formatPercent(lang, metaAverage) })
@@ -49,11 +51,11 @@ export function railTabs({ lang, team, replaceIndex, problems, rating, grading, 
     { id: 'analysis', label: t(lang, 'tabs.analysis'), icon: 'roles',
       // Col team incompleto il numero resta neutro: giallo o rosso solo a team completo (un team a metà non è «rotto»)
       // Il triangolo davanti al numero dice che conta i problemi (il resto nel fumetto e nella descrizione della scheda)
-      count: problems.length ? { text: String(problems.length), level: team.length < 6 ? 'info' : serious ? 'serious' : 'warn', icon: 'warning' } : null,
+      count: n ? { text: String(n), level: team.length < 6 ? 'info' : serious ? 'serious' : 'warn', icon: 'warning' } : null,
       hint: rating ? [`${rating.grade} ${rating.overall}`, ...(problemsText ? [problemsText] : [])].join(' · ') : noGrade,
       status: rating ? <>
         {/* Team non legale nel formato: il voto in grigio, come nella carta del voto */}
-        <b className={`grade grade-${rating.grade}${problems.some(p => p.category === 'rules') ? ' illegal' : ''}`}>{rating.grade} {rating.overall}</b>
+        <b className={`grade grade-${rating.grade}${problems.some(p => p.problem?.category === 'rules') ? ' illegal' : ''}`}>{rating.grade} {rating.overall}</b>
         {problemsText && <>{' · '}<span className={serious ? 'serious' : 'minor'}>{problemsText}</span></>}
       </> : noGrade },
     { id: 'meta', label: t(lang, 'tabs.meta'), icon: 'globe', disabled: !metaOn, note: metaOn ? undefined : t(lang, 'tabs.metaOff'),

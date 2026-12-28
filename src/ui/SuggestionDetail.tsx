@@ -3,12 +3,10 @@ import type { EngineData } from '../engine/data';
 import { rankedChanges } from '../engine/coach';
 import { battleSpecies, getSpecies } from '../engine/dex';
 import type { TeamRating } from '../engine/rating';
-import { areaDrops, extrasDelta, rolesDelta, withCandidate, type SwapOption, type TeamGain } from '../engine/teamGain';
+import { areaDrops, extrasDelta, rolesDelta, withCandidate } from '../engine/teamGain';
 import { rulesOf } from '../engine/formatRules';
 import { roleLabel } from '../engine/roles';
 import { formatPercent } from '../i18n';
-import type { Replacement } from '../engine/replace';
-import type { Suggestion } from '../engine/scoring';
 import { exportShowdown, presetsFor, type TeamSet } from '../engine/sets';
 import { SmogonLink } from './SmogonLink';
 import type { Format } from '../engine/format';
@@ -19,7 +17,7 @@ import { copyText } from './clipboard';
 import { Icon } from './icons';
 import { useFitCount } from './useFit';
 import { hint } from './MoveTip';
-import { bringsOf, formeParts, kindOfArea, memberLabel, type Bring, type BringKind } from './candidateParts';
+import { bringsOf, formeParts, kindOfArea, memberLabel, type Bring, type BringKind, type Item } from './candidateParts';
 import { PokemonIcon } from './PokemonName';
 import { battleName, toID } from '../engine/dex';
 import { statsEntry } from '../engine/stats';
@@ -32,6 +30,8 @@ import type { TypeName } from '../engine/types';
 import { tabStep } from './tabStep';
 import { mediaMatches } from './useMediaQuery';
 import { useFlash } from './useFlash';
+import { FloatTip, useFloatAnchor } from './FloatTip';
+import { TipGlyph, TipHead, TipRow, TipRows, TipSec } from './TipHead';
 
 
 /** L'ordine dei gruppi di Porta e Toglie, e il segno di ognuno (gli stessi delle carte della lista). */
@@ -39,11 +39,44 @@ const KINDS: BringKind[] = ['roles', 'defense', 'offense', 'threats', 'synergy',
 const SHORT_KINDS = new Set<BringKind>(['defense', 'offense', 'threats']);
 
 /**
+ * Le minacce che ferma, da due in su: solo quante ("Ferma 3 minacce"), chi sono nel tooltip (2026-12-27, utente: i nomi in
+ * fila occupavano tre righe). Una sola resta col suo nome. Ai lettori di schermo la frase coi nomi.
+ */
+function ThreatsLine({ species, text, usageOf }: { species: string[]; text: string; usageOf?: (species: string) => number | null }) {
+  const t = useT();
+  const lang = useLang();
+  const tip = useFloatAnchor<true>();
+  return (
+    <li>
+      <span className="threats-count" tabIndex={0} {...tip.bind(true)}>
+        <span aria-hidden="true">{t('detail.stops', { n: species.length })}</span>
+        <span className="visually-hidden">{text}</span>
+      </span>
+      {tip.anchor && (
+        <FloatTip rect={tip.anchor.rect} tone="var(--good)" className="tip-w-s threats-tip">
+          <TipHead lead={<TipGlyph icon="shield" />} title={t('detail.stops', { n: species.length })} sub={t('detail.stopsSub')} />
+          <TipSec>
+            <TipRows>
+              {species.map(name => {
+                const usage = usageOf?.(name) ?? null;
+                return <TipRow key={name} lead={<PokemonIcon name={name} />} title={name}
+                  sub={<span className="threats-types">{getSpecies(name)?.types.map(type => <TypeTile key={type} type={type} />)}</span>}
+                  value={usage === null ? undefined : formatPercent(lang, usage)} />;
+              })}
+            </TipRows>
+          </TipSec>
+        </FloatTip>
+      )}
+    </li>
+  );
+}
+
+/**
  * Porta o Toglie a gruppi, sempre nello stesso ordine (ruoli, difesa, offesa, minacce, sinergie, avvisi), mostrati come
  * una lista sola: ogni voce una riga col + verde (Porta), il − rosso (Toglie) o il ! giallo (avvisi), come le righe
  * delle carte della lista. Il nome del gruppo resta per i lettori di schermo; i ruoli tutti su una riga.
  */
-function BringGroups({ items, side, none }: { items: Bring[]; side: 'gain' | 'loss'; none: string }) {
+function BringGroups({ items, side, none, usageOf }: { items: Bring[]; side: 'gain' | 'loss'; none: string; usageOf?: (species: string) => number | null }) {
   const tr = useT();
   if (!items.length) return <p className="bring-none">{none}</p>;
   return (
@@ -61,6 +94,7 @@ function BringGroups({ items, side, none }: { items: Bring[]; side: 'gain' | 'lo
             ) : (
               <ul className="bring-items">
                 {group.map(item => {
+                  if (item.symbol?.kind === 'threats' && item.symbol.species.length > 1) return <ThreatsLine key={item.text} species={item.symbol.species} text={item.text} usageOf={usageOf} />;
                   // Difesa, Offesa e Minacce: la forma breve ("Colpisce Ghiaccio, Psico"), il gruppo dice già il resto
                   const text = SHORT_KINDS.has(kind) ? item.short : item.text;
                   return <li key={item.text} {...hint(text !== item.text ? item.text : undefined)}><Typed text={text} /></li>;
@@ -91,14 +125,16 @@ const actionsOver = (el: HTMLElement) => {
   return el.scrollWidth > el.clientWidth + 1 || (!!first && first.scrollWidth > first.clientWidth + 1);
 };
 
-export function SuggestionDetail({ item, rank, team, replaceIndex, data, format, rating, usage, banMark, actionLabel, onAction, teamCollapsed = false, sheet = false, tab: tabProp, onTab }: {
-  item: (Suggestion | Replacement) & { teamGain?: TeamGain; alternatives?: SwapOption[] };
+export function SuggestionDetail({ item, rank, team, replaceIndex, data, format, rating, usage, banMark, onTune, actionLabel, onAction, teamCollapsed = false, sheet = false, tab: tabProp, onTab }: {
+  item: Item;
   rank: number;
   team: TeamSet[];
   /** Il membro che il candidato sostituirebbe, o null se si aggiunge. */
   replaceIndex: number | null;
   data: EngineData;
   format: Format;
+  /** "Migliora questo set": prova le singole mosse; false se il set era già il migliore. Assente dove non si può. */
+  onTune?: () => Promise<boolean>;
   /** Voto del team attuale. */
   rating: TeamRating | null;
   /** Uso nel meta, mostrato al posto del voto col primo Pokémon. */
@@ -394,7 +430,7 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
             <section className="detail-why">
               <div className="why-part">
                 <h4>{tr('detail.brings')}</h4>
-                <BringGroups items={brings} side="gain" none={tr('suggest.noDifference')} />
+                <BringGroups items={brings} side="gain" none={tr('suggest.noDifference')} usageOf={name => statsEntry(data.stats, name)?.usage ?? null} />
                 {mates.length > 0 && (
                   <p className="detail-mates">
                     <Icon name="chain" />
@@ -429,6 +465,7 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
           {showSet && (
             <section className="detail-run">
               <h4 className="visually-hidden">{tr('detail.set')}</h4>
+              <SetChoice item={item} onTune={onTune} />
               <MemberKit set={set} />
               <MemberMoves set={set} movesLabel={tr('editor.moves')} />
               {/* Col team vuoto i ruoli stanno già in Risolve (cosa sa fare il Pokémon): non si ripetono qui */}
@@ -458,6 +495,30 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
         <SmogonLink species={item.species} format={format} presets={presetsFor(data, item.species)} short />
       </div>
     </aside>
+  );
+}
+
+/** Quale set è stato scelto per il team e il pulsante che ne prova le singole mosse. */
+function SetChoice({ item, onTune }: { item: Item; onTune?: () => Promise<boolean> }) {
+  const tr = useT();
+  const [state, setState] = useState<'idle' | 'busy' | 'best'>('idle');
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // Un set nuovo (arrivato dalla lista) si può provare di nuovo
+  const key = JSON.stringify(item.set);
+  useEffect(() => setState(s => (s === 'busy' ? s : 'idle')), [key]);
+  if (!item.chosenSet && !item.tuned && !onTune) return null;
+  const tune = async () => {
+    setState('busy');
+    const better = await onTune!().catch(() => true);
+    if (alive.current) setState(better ? 'idle' : 'best');
+  };
+  return (
+    <div className="set-choice">
+      {(item.tuned || item.chosenSet) && <p>{item.tuned ? tr('detail.setTuned') : <>{tr('detail.setChosen')} <strong>{item.chosenSet}</strong></>}</p>}
+      {onTune && !item.tuned && (state === 'best' ? <p role="status">{tr('detail.setBest')}</p>
+        : <button type="button" className="dash-link" aria-disabled={state === 'busy' || undefined} onClick={() => { if (state !== 'busy') void tune(); }}>{tr(state === 'busy' ? 'detail.setTuning' : 'detail.setTune')}</button>)}
+    </div>
   );
 }
 

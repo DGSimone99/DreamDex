@@ -1,11 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { analyzeTeam } from '../../src/engine/analysis';
 import { coreMoves } from '../../src/engine/bestPreset';
-import { findProblems } from '../../src/engine/coach';
 import { getMove } from '../../src/engine/dex';
 import { DEFAULT_FORMAT, type Format } from '../../src/engine/format';
 import { initBans } from '../../src/engine/formats';
-import { keepMoveFixes, moveFixes, MOVE_FIXES_PER_MEMBER, ZERO_GAIN_TRIES, type MoveFix } from '../../src/engine/moveFixes';
+import { illegalParts } from '../../src/engine/learnsets';
+import { fitsAttackSide, fitsSet, keepMoveFixes, moveFixes, moveKey, moveSwaps, MOVE_FIXES_PER_MEMBER, ZERO_GAIN_TRIES, type MoveFix } from '../../src/engine/moveFixes';
 import { emptySet, mostCommonSet, type TeamSet } from '../../src/engine/sets';
 import { rankByTeamGain } from '../../src/engine/teamGain';
 import { fixtureData, fixtureStats } from '../fixtures/data';
@@ -20,10 +19,9 @@ const six = [...['Great Tusk', 'Gholdengo'].map(n => mostCommonSet(fixtureStats,
   mk('Corviknight', 'Leftovers', 'Pressure', ['Roost', 'Brave Bird', 'Defog', 'U-turn'], 'Impish', { hp: 248, def: 168, spd: 92 }),
   mk('Dragonite', 'Heavy-Duty Boots', 'Multiscale', ['Dragon Dance', 'Extreme Speed', 'Earthquake', 'Roost'], 'Adamant', { atk: 252, spe: 252 }),
   mk('Kingambit', 'Black Glasses', 'Supreme Overlord', ['Swords Dance', 'Kowtow Cleave', 'Sucker Punch', 'Iron Head'], 'Adamant', { hp: 200, atk: 252, spe: 56 })];
-const problemsOf = (team: TeamSet[], d = data, f: Format = format) => findProblems(team, f, d, analyzeTeam(team, d), [], 'it');
-const fixesOf = (team: TeamSet[], d = data, f: Format = format) => moveFixes(team, f, d, problemsOf(team, d, f), 'it');
+const fixesOf = (team: TeamSet[], d = data, f: Format = format) => moveFixes(team, f, d, 'it');
 
-describe('cambi di mossa del Coaching', () => {
+describe('cambi di mossa', () => {
   let fixes: MoveFix[] = [];
   beforeAll(() => { fixes = fixesOf(six); });
   afterEach(() => initBans(null));
@@ -89,22 +87,19 @@ describe('cambi di mossa del Coaching', () => {
   });
 
   it('senza statistiche o con un solo membro, niente', () => {
-    expect(moveFixes(six, format, { ...data, stats: null }, [], 'it')).toEqual([]);
-    expect(moveFixes(six.slice(0, 1), format, data, [], 'it')).toEqual([]);
+    expect(moveFixes(six, format, { ...data, stats: null }, 'it')).toEqual([]);
+    expect(moveFixes(six.slice(0, 1), format, data, 'it')).toEqual([]);
   });
 });
 
 describe('keepMoveFixes', () => {
-  type Delta = { solves: string[]; reduces: string[]; introduces: string[] };
-  const delta = (solves: string[] = [], introduces: string[] = []): Delta => ({ solves, reduces: [], introduces });
-  const keep = (items: { to: string; gain: number; d: Delta }[]) => {
-    const asked: string[] = [];
-    const kept = keepMoveFixes(items, c => { asked.push(c.to); return c.d; }, MOVE_FIXES_PER_MEMBER).map(c => c.to);
-    return { kept, asked };
-  };
+  type Delta = { solves: string[]; brings: string[] };
+  const delta = (solves: string[] = [], brings: string[] = []): Delta => ({ solves, brings });
+  const keep = (items: { to: string; gain: number; penalty?: number; d: Delta }[]) =>
+    keepMoveFixes(items.map(({ d, ...c }) => ({ ...c, ...d })), MOVE_FIXES_PER_MEMBER).map(c => c.to);
 
   it('voto in più: sempre; a pari voto solo se risolve e non porta problemi nuovi; voto in meno: mai', () => {
-    const { kept } = keep([
+    const kept = keep([
       { to: 'up', gain: 2, d: delta() },
       { to: 'zeroSolves', gain: 0, d: delta(['a']) },
       { to: 'zeroNothing', gain: 0, d: delta() },
@@ -115,33 +110,104 @@ describe('keepMoveFixes', () => {
   });
 
   it('un ruolo d\'aiuto perso toglie un punto al voto in più: il +1 vale come un pari, il +3 resta', () => {
-    const run = (items: { to: string; gain: number; penalty?: number; d: Delta }[]) =>
-      keepMoveFixes(items, c => c.d, MOVE_FIXES_PER_MEMBER).map(c => c.to);
     // Toxic → un attacco per +1: non si propone; Toxic → Defog per +3 (risolve il controllo hazard): sì, e col suo +3
-    expect(run([
+    expect(keep([
       { to: 'defog', gain: 3, penalty: 1, d: delta(['removal']) },
       { to: 'attack', gain: 1, penalty: 1, d: delta() },
     ])).toEqual(['defog']);
     // A pari netto si propone solo se risolve qualcosa senza problemi nuovi
-    expect(run([{ to: 'solves', gain: 1, penalty: 1, d: delta(['a']) }])).toEqual(['solves']);
+    expect(keep([{ to: 'solves', gain: 1, penalty: 1, d: delta(['a']) }])).toEqual(['solves']);
     // Chi non perde niente passa davanti a chi perde un ruolo a parità di voto vero
-    expect(run([{ to: 'keeps', gain: 2, d: delta() }, { to: 'loses', gain: 3, penalty: 2, d: delta() }])).toEqual(['keeps', 'loses']);
+    expect(keep([{ to: 'keeps', gain: 2, d: delta() }, { to: 'loses', gain: 3, penalty: 2, d: delta() }])).toEqual(['keeps', 'loses']);
   });
 
   it('il limite per membro dopo il filtro: chi risolve prima di chi no, poi dal voto più alto', () => {
-    const { kept } = keep([
+    const kept = keep([
       { to: 'p3', gain: 3, d: delta() }, { to: 'p2', gain: 2, d: delta() }, { to: 'p1', gain: 1, d: delta() },
       { to: 'zero', gain: 0, d: delta(['a']) },
     ]);
     expect(kept).toEqual(['zero', 'p3', 'p2']);
   });
 
-  it(`a pari voto se ne provano al massimo ${ZERO_GAIN_TRIES}; ci si ferma quando ce ne sono abbastanza che risolvono`, () => {
-    const zeros = Array.from({ length: 6 }, (_, i) => ({ to: `z${i}`, gain: 0, d: delta() }));
-    expect(keep(zeros).asked).toHaveLength(ZERO_GAIN_TRIES);
+  it(`a pari voto se ne guardano al massimo ${ZERO_GAIN_TRIES}; ci si ferma quando ce ne sono abbastanza che risolvono`, () => {
+    const zeros = Array.from({ length: 6 }, (_, i) => ({ to: `z${i}`, gain: 0, d: delta(i === ZERO_GAIN_TRIES ? ['a'] : []) }));
+    expect(keep(zeros)).toEqual([]);
     const solving = ['a', 'b', 'c', 'd'].map((to, i) => ({ to, gain: 5 - i, d: delta([to]) }));
-    const { kept, asked } = keep([...solving, { to: 'z', gain: 0, d: delta(['x']) }]);
-    expect(kept).toEqual(['a', 'b', 'c']);
-    expect(asked).toEqual(['a', 'b', 'c']);
+    expect(keep([...solving, { to: 'z', gain: 0, d: delta(['x']) }])).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('mosse che non può avere (2026-12-27): si correggono prima di cambiare Pokémon', () => {
+  const broken = (moves: string[]) => six.map((s, i) => (i === 3 ? { ...s, moves } : s));
+
+  it('due mosse non legali: un cambio solo le corregge tutte e due, anche se il voto non sale', () => {
+    const team = broken(['Roost', 'Trick Room', 'Calm Mind', 'U-turn']);
+    const repair = fixesOf(team).find(f => f.index === 3 && f.more?.length);
+    expect(repair).toBeDefined();
+    expect(moveSwaps(repair!).map(m => m.from).sort()).toEqual(['Calm Mind', 'Trick Room']);
+    expect(illegalParts(repair!.set, 9).moves).toEqual([]);
+    expect(new Set(repair!.set.moves).size).toBe(4);
+    expect(repair!.solves.some(key => key.startsWith('rules:'))).toBe(true);
+    expect(repair!.brings ?? []).not.toContainEqual(expect.stringMatching(/^rules:/));
+  });
+
+  it('una sola: c\'è sempre almeno un cambio che la toglie', () => {
+    const fixes = fixesOf(broken(['Roost', 'Trick Room', 'Defog', 'U-turn']));
+    expect(fixes.some(f => f.index === 3 && f.from === 'Trick Room' && f.solves.some(key => key.startsWith('rules:')))).toBe(true);
+  });
+});
+
+describe('le mosse proposte vanno col set (2026-12-27)', () => {
+  const hippo = mk('Hippowdon', 'Choice Specs', 'Sand Stream', ['Trick Room', 'Calm Mind', 'Earth Power', 'Stealth Rock'], 'Quiet', { hp: 252, spa: 252, spd: 4 });
+  const tusk = mk('Great Tusk', 'Leftovers', 'Protosynthesis', ['Earthquake', 'Close Combat', 'Stealth Rock', 'Rapid Spin'], 'Jolly', { atk: 252, spe: 252, hp: 4 });
+  const chomp = mk('Garchomp', 'Choice Band', 'Rough Skin', ['Earthquake', 'Outrage', 'Stone Edge', 'Swords Dance'], 'Jolly', { atk: 252, spe: 252, hp: 4 });
+  const pelipper = mk('Pelipper', 'Damp Rock', 'Drizzle', ['Hurricane', 'Surf', 'U-turn', 'Roost'], 'Bold', { hp: 248, def: 252, spd: 8 });
+  // I dati finti non li hanno: le mosse e gli strumenti più usati, in piccolo
+  const used = (moves: string[], items: string[]) => ({ usage: 0.1, count: 100, abilities: {}, teraTypes: {}, spreads: {}, teammates: {}, checks: {}, items: Object.fromEntries(items.map((x, i) => [x, 1 - i / 10])), moves: Object.fromEntries(moves.map((x, i) => [x, 1 - i / 10])) });
+  const rich = { ...data, stats: { ...fixtureStats, pokemon: { ...fixtureStats.pokemon,
+    Hippowdon: used(['Earthquake', 'Slack Off', 'Stealth Rock', 'Whirlwind', 'Toxic', 'Ice Beam'], ['Leftovers', 'Smooth Rock']),
+    Garchomp: used(['Earthquake', 'Outrage', 'Stone Edge', 'Swords Dance', 'Stealth Rock'], ['Choice Band', 'Life Orb']),
+  } } } as unknown as typeof data;
+
+  it('niente attacchi fisici su un attaccante speciale, e viceversa; le mosse utili sì', () => {
+    expect(fitsAttackSide(hippo, 'Ice Fang')).toBe(false);
+    expect(fitsAttackSide(hippo, 'Earth Power')).toBe(true);
+    expect(fitsAttackSide(tusk, 'Ice Beam')).toBe(false);
+    expect(fitsAttackSide(tusk, 'Ice Spinner')).toBe(true);
+    for (const move of ['Slack Off', 'U-turn', 'Knock Off', 'Rapid Spin', 'Seismic Toss', 'Foul Play', 'Body Press']) expect(fitsAttackSide(hippo, move)).toBe(true);
+    // Un muro senza punti in attacco può avere tutte e due
+    expect(['Ice Beam', 'Brave Bird'].map(m => fitsAttackSide(mk('Pelipper', 'Leftovers', 'Drizzle', [], 'Calm', { hp: 252, spd: 252 }), m))).toEqual([true, true]);
+  });
+
+  it('con uno strumento Scelta non si aggiungono altre mosse di stato', () => {
+    expect(fitsSet({ ...hippo, moves: ['Body Slam', 'Whirlwind', 'Earth Power', 'Stealth Rock'] }, 'Whirlwind')).toBe(false);
+    expect(fitsSet({ ...hippo, moves: ['Ice Beam', 'Flash Cannon', 'Earth Power', 'Stealth Rock'] }, 'Ice Beam')).toBe(true);
+    // Una sola (Defog con la Choice Scarf si gioca) va bene, e Trick passa lo strumento
+    for (const moves of [['Hydro Pump', 'Volt Switch', 'Thunderbolt', 'Defog'], ['Trick', 'Volt Switch', 'Will-O-Wisp', 'Defog']]) expect(fitsSet(mk('Rotom-Wash', 'Choice Scarf', 'Levitate', moves, 'Timid', { spa: 252 }), 'Defog')).toBe(true);
+    expect(fitsSet({ ...hippo, item: 'Assault Vest', moves: ['Whirlwind'] }, 'Whirlwind')).toBe(false);
+    expect(fitsSet({ ...hippo, item: 'Leftovers', moves: ['Whirlwind', 'Slack Off', 'Toxic', 'Stealth Rock'] }, 'Toxic')).toBe(true);
+  });
+
+  it('un set sbagliato si corregge in uno che si può giocare', () => {
+    const fixes = fixesOf([pelipper, hippo, tusk], rich).filter(f => f.member === 'Hippowdon' && f.solves.some(k => k.startsWith('rules:')));
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const f of fixes) {
+      for (const m of moveSwaps(f)) expect(fitsAttackSide(hippo, m.to), m.to).toBe(true);
+      if (/^Choice /.test(f.set.item)) expect(f.set.moves.filter(m => getMove(m)?.category === 'Status').length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('se è lo strumento a rendere inutili le mosse, si cambia anche quello', () => {
+    const team = [pelipper, chomp, tusk];
+    const fixes = fixesOf(team, rich).filter(f => f.item);
+    expect(fixes.some(f => f.member === 'Garchomp')).toBe(true);
+    for (const f of fixes) {
+      expect(f.set.item).toBe(f.item!.to);
+      expect(f.item!.from).toBe(team[f.index].item);
+      expect(f.item!.to).not.toMatch(/^Choice /);
+      expect(moveKey(f)).toContain(f.item!.to);
+      for (const m of moveSwaps(f)) expect(f.set.moves[m.slot]).toBe(m.to);
+    }
+    expect(moveSwaps({ slot: -1, from: '', to: '', item: { from: 'Choice Band', to: 'Life Orb' } })).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@ export interface ThreatLine { text: string; state: 'open' | 'thin' | 'ok'; side?
 
 /**
  * Il tooltip di una minaccia del meta, uguale ovunque si apra (le piastrelle della scheda Meta della Copertura nella
- * Panoramica, la pillola del problema nella testata delle aree e nel Coaching): il colore del primo tipo, la sprite in
+ * Panoramica, la pillola del problema nella testata delle aree e nei Consigli): il colore del primo tipo, la sprite in
  * testata, "Minaccia senza check" o "Minaccia con un solo check" sotto il nome, a destra l'uso nel meta ("11,8%" con "nel
  * meta" sotto), le ragioni a righe (col lato, se c'è: scudo Difesa, spada Offesa), e dove porta il clic (`go`: TipGo) se
  * l'elemento porta da qualche parte. Larghezza M.

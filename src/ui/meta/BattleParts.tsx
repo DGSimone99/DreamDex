@@ -148,10 +148,10 @@ export function TurnBar({ tabs, at, count, go, turn, n, of }: {
 }
 
 /** Il riquadro di un turno, come nel singolo (2026-12-15, utente: "la presentazione dei turni del singolo"): la testa e le righe. */
-export function TurnBox({ head, why, entry = false, children }: { head?: string; why?: ReactNode; entry?: boolean; children: ReactNode }) {
+export function TurnBox({ head, entry = false, children }: { head?: string; entry?: boolean; children: ReactNode }) {
   return (
     <div className={`ts-turnbox${entry ? ' entry' : ''}`}>
-      {head && <div className="ts-turn-head"><b>{head}</b>{why}</div>}
+      {head && <div className="ts-turn-head"><b>{head}</b></div>}
       <ol className="ts-beats">{children}</ol>
     </div>
   );

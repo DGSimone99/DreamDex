@@ -213,8 +213,7 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
           {endOf(page.k) && <span className="ts-ch-end">{endOf(page.k)}</span>}
         </div>
         {/* La testa del turno col perché muove prima; l'entrata senza testa (la dice la linguetta) */}
-        <TurnBox entry={!page.turn} head={page.turn ? t('battle.turnName', { n: nOf(page.turn) }) : undefined}
->
+        <TurnBox entry={!page.turn} head={page.turn ? t('battle.turnName', { n: nOf(page.turn) }) : undefined}>
           {page.rows.map(({ shot, i }) => beat(shot, i))}
         </TurnBox>
         {page.n === pages.length - 1 && <TurnEnd tone={fin.tone} head={fin.head} line={fin.line} />}

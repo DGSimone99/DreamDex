@@ -12,7 +12,7 @@ import { useEscape } from './useEscape';
  */
 export function AnalysisSheet({ title, sub, lead, onClose, className = '', children, foot, back, nav, nested = false }: {
   title: string; sub?: ReactNode; lead?: ReactNode; onClose: () => void; className?: string; children: ReactNode;
-  /** In fondo, fuori dalla parte che scorre (es. "Sistemalo nel Coaching" quando il soggetto è un problema). */
+  /** In fondo, fuori dalla parte che scorre (es. "Vedi i consigli" quando il soggetto è un problema). */
   foot?: ReactNode;
   /** Una pagina (scheda Meta, 2026-12-02): in cima la barra "‹ Torna a…" al posto della × (e niente maniglia). */
   back?: string;

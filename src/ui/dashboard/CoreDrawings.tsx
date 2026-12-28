@@ -150,7 +150,7 @@ function GhostDuo({ kind, lines }: { kind: 'defense' | 'offense'; lines: readonl
  * Chi para cosa, una riga per chi para (2026-11-30: con una riga per verso un trio arrivava a sei righe, troppe per la
  * carta): i tipi che para a tutti i compagni insieme, nell'ordine in cui compaiono.
  */
-export function parryLines(core: Pick<DefensiveCore, 'sides'>): { from: string; types: TypeName[] }[] {
+function parryLines(core: Pick<DefensiveCore, 'sides'>): { from: string; types: TypeName[] }[] {
   const lines: { from: string; types: TypeName[] }[] = [];
   for (const side of core.sides) {
     let line = lines.find(l => l.from === side.from);

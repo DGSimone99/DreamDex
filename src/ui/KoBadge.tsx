@@ -39,9 +39,9 @@ export const koBandsText = (fewest: number, most?: number): string => {
   return a === b ? KO_TAG[a] : `${KO_TAG[a]}/${KO_TAG[b]}`;
 };
 
-export function KoBadge({ side, band, n, className = '' }: { side: KoSide; band: KoBadgeBand; n?: ReactNode; className?: string }) {
+export function KoBadge({ side, band, n }: { side: KoSide; band: KoBadgeBand; n?: ReactNode }) {
   return (
-    <span className={`ko-badge ${side} ${band}${className ? ` ${className}` : ''}`}>
+    <span className={`ko-badge ${side} ${band}`}>
       <em>{KO_TAG[band]}</em>
       {n !== undefined && n !== null && <b>{n}</b>}
     </span>

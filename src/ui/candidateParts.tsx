@@ -2,11 +2,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Format } from '../engine/format';
 import { formatRules, type FormatRules } from '../engine/formatRules';
-import type { Replacement } from '../engine/replace';
+import type { RankedCandidate } from '../engine/candidateRanking';
 import { rankedChanges } from '../engine/coach';
 import { detectRoles, roleLabel, shownRoles } from '../engine/roles';
-import type { Suggestion } from '../engine/scoring';
-import type { ScoredArea, SwapOption, TeamGain } from '../engine/teamGain';
+import type { ScoredArea } from '../engine/teamGain';
 import type { TeamSet } from '../engine/sets';
 import { isUserBanned, isUserFavorite, type EffectiveLists } from '../engine/lists';
 import { formatLabel } from '../engine/formats';
@@ -30,7 +29,7 @@ import { useEscape } from './useEscape';
  * Candidato in lista, col voto che darebbe al team (assente col primo Pokémon).
  * Nelle raccomandazioni libere anche il membro che sostituirebbe e gli altri possibili.
  */
-export type Item = (Suggestion | Replacement) & { teamGain?: TeamGain; replaces?: number; alternatives?: SwapOption[] };
+export type Item = RankedCandidate;
 
 
 /** I motivi sotto il nome: bonus (col "+" verde) o, senza bonus, una frase sola. */
@@ -42,6 +41,8 @@ export interface CandidateProps {
   item: Item;
   /** I motivi da mostrare sotto il nome (già tagliati al numero che entra). */
   reasons: ReasonSummary;
+  /** Con un problema scelto nella barra: al posto dei motivi, quali altri problemi risolve. */
+  also?: ReactNode;
   /** Lo sprite: normale o icona del box (impostazioni); `animated` = la carta sotto il mouse (GIF di Showdown, solo sprite normale). */
   sprite: (animated: boolean) => ReactNode;
   /** Uso nel meta, mostrato al posto del voto col primo Pokémon. */
@@ -113,7 +114,7 @@ const plain = (text: string): Bring => ({ text, short: text });
 
 /**
  * I motivi sotto il nome: le prime `n` voci di Porta del dettaglio, in forma breve (stesso ordine, mai una voce che il
- * dettaglio non ha). Il malus resta nel dettaglio. Col team vuoto i ruoli principali. Senza voci, se il voto sale,
+ * dettaglio non ha); chi ferma (VS) per ultimo, solo se avanza una riga (2026-12-27, utente). Il malus resta nel dettaglio. Col team vuoto i ruoli principali. Senza voci, se il voto sale,
  * l'area che sale di più come la riga del dettaglio ("Offesa +13"); "nessuna differenza" solo se non cambia niente.
  */
 export function reasonsOf(item: Item, n: number, usage: number | null, format: Format, lang: Lang): ReasonSummary {
@@ -125,7 +126,8 @@ export function reasonsOf(item: Item, n: number, usage: number | null, format: F
     const roles = shownRoles(detectRoles(item.set, rules), rules).slice(0, n).map(role => plain(roleLabel(role, lang)));
     return { pros: roles.length > 0, items: roles };
   }
-  const items = bringsOf(item, lang, rules).filter(b => !b.usedWith).slice(0, n);
+  const brings = bringsOf(item, lang, rules).filter(b => !b.usedWith);
+  const items = [...brings.filter(b => b.kind !== 'threats'), ...brings.filter(b => b.kind === 'threats')].slice(0, n);
   if (items.length) return { pros: true, items };
   const gain = item.teamGain;
   if (gain && gain.gain > 0) {

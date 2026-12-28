@@ -69,20 +69,12 @@ export interface AreaContext { team: TeamSet[]; analysis: TeamAnalysis; open?: (
   openFocus?: (key: string, focus: KoFocus) => void;
   /** Spegne il dettaglio evidenziato. */
   clearFocus?: () => void;
-  /**
-   * Il Coaching dei problemi dell'area: `keyOf` dice se un soggetto (una minaccia, un tipo) è un problema dell'area (la
-   * sua chiave), `go` apre il Coaching su quel problema. Nei fogli dal basso il link "Sistemalo nel Coaching".
-   */
-  coach?: { keyOf: (subject: string) => string | undefined; go: (key?: string) => void };
-  /** "Chi la ferma?" del Matchup (2026-12-04): apre il Coaching sui cambi che sistemano questa minaccia; senza, niente pulsante. */
+  /** I Consigli su un tipo, se è un problema dell'area: come aprirli (il link in fondo ai fogli di Coverage tipi). */
+  tipsOf?: (subject: string) => (() => void) | undefined;
+  /** "Chi la ferma?" del Matchup (2026-12-04): apre i Consigli su questa minaccia; senza, niente pulsante. */
   stopThreat?: (species: string) => void;
   /** Riduce il team (le strade della Meta che non ci stanno: "+N strade"). */
-  collapseTeam?: () => void;
-  /** Tornati dal Coaching dopo Applica su una minaccia: la riga verde sopra il suo verdetto. */
-  returned?: ThreatReturn | null }
-
-/** Il ritorno al Matchup dopo Applica: la minaccia, il suo punteggio e il voto di prima, il cambio fatto ("Garchomp al posto di Gholdengo"). */
-export interface ThreatReturn { species: string; from: number; vote: number; change: string }
+  collapseTeam?: () => void }
 
 /**
  * La famiglia principale del membro al posto `slot` ('attack', 'wall' o null), la stessa regola dei Ruoli. La usano le
@@ -107,7 +99,7 @@ export type KoFocus = { kind: 'types' | 'meta'; slot: number; band: 'ohko' | 'tw
  */
 export type AreaKey = 'strength' | 'defense' | 'speed' | 'meta' | 'bonusMalus';
 /**
- * Le aree che si possono aprire da un link (voto accanto al team, Panoramica, Coaching): quelle con una scheda in Analisi
+ * Le aree che si possono aprire da un link (voto accanto al team, Panoramica): quelle con una scheda in Analisi
  * e i Ruoli, che non hanno più una scheda loro ma stanno in Bonus/Malus, nella sottoscheda Ruoli.
  */
 export type DetailArea = AreaKey | 'roles';

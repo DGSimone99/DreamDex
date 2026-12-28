@@ -5,6 +5,7 @@ import { getMove, toID } from './dex';
 import { battleSpeed, duelHits, duelSpeed, editorDuel } from './editorDuel';
 import { rateTeam } from './rating';
 import type { TeamSet } from './sets';
+import { withCandidate } from './teamGain';
 
 /**
  * I consigli della Sfida resi azioni: per ogni consiglio le varianti del set (da dove si prendono gli EV, quale mossa
@@ -138,7 +139,7 @@ function keepsOthers(id: TipId, me: TeamSet, next: TeamSet, opp: TeamSet): boole
  */
 export function duelTips(team: TeamSet[], index: number, opp: TeamSet, pool: readonly string[], data: EngineData): DuelTipsResult {
   const me = team[index];
-  const rate = (set: TeamSet) => rateTeam(team.map((s, i) => (i === index ? set : s)), data)?.overall ?? null;
+  const rate = (set: TeamSet) => rateTeam(withCandidate(team, set, index), data)?.overall ?? null;
   const skip = new Set([toID(me.species), toID(opp.species)]);
   const threats = metaThreats(data).filter(t => !skip.has(toID(t.set.species)));
   const duel = editorDuel(me, opp, pool);

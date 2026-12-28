@@ -213,8 +213,6 @@ interface Props {
   smogonLink?: ReactNode;
   /** Accanto ai ruoli, in basso a destra (Sostituisci). */
   memberAction?: ReactNode;
-  /** Sotto la testata: i problemi del membro detti per esteso, con la via d'uscita. */
-  notice?: ReactNode;
   /** Il riquadro del Testo del set, aperto: copre le Statistiche, così Set e Mosse restano in vista per confrontare. */
   textPanel?: ReactNode;
   /** Copia il set negli appunti (testo Showdown): sul telefono sta nel menu Set; vero se è riuscito. */
@@ -225,8 +223,6 @@ interface Props {
   roles?: string[];
   /** La spiegazione di ogni ruolo (stesso ordine di `roles`), nel tooltip. */
   roleTips?: (string | undefined)[];
-  /** Slot di mossa evidenziato perché il coach propone di cambiarlo. */
-  proposedSlot?: number;
   /** Strumento, abilità e mosse fuori regola: segnati sul loro campo, non solo sulla carta. */
   flags?: FieldFlags;
   /** Strumento vietato nel formato: nel menu in fondo, con l'etichetta Vietato. */
@@ -244,7 +240,7 @@ export type FieldFlag = { label: string; text: string; /** Sulle mosse: la mossa
 /** I campi fuori regola del membro: strumento, abilità e le quattro mosse (per posizione). */
 export type FieldFlags = { item?: FieldFlag; ability?: FieldFlag; moves?: (FieldFlag | undefined)[] };
 
-export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', game = null, common, teraBannedIn, speed, title, actions, bestIndex, onBest, onText, onCopy, smogonLink, memberAction, notice, textPanel, duel, roles, roleTips, proposedSlot, flags, startTab, itemBanned, onChange, onSetChange = onChange }: Props) {
+export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', game = null, common, teraBannedIn, speed, title, actions, bestIndex, onBest, onText, onCopy, smogonLink, memberAction, textPanel, duel, roles, roleTips, flags, startTab, itemBanned, onChange, onSetChange = onChange }: Props) {
   const t = useT();
   const lang = useLang();
   // Le più usate vanno in cima al menu, con la quota d'uso (o "Preset" se vengono dalle analisi)
@@ -470,7 +466,6 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
           </div>
         )}
       </div>
-      {notice}
       {/* Sul telefono il riquadro del testo del set sta sopra le schede, visibile in ognuna */}
       {phone && textPanel}
       {/* Le Statistiche e, sopra di loro, il riquadro del Testo del set quando è aperto */}
@@ -640,7 +635,7 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
         {/* Le mosse nello stesso riquadro Set (un gruppo col suo nome per i lettori di schermo) */}
         <div className="editor-group moves" role="group" aria-label={t('editor.moves')}>
         {moves.map((move, i) => (
-          <div key={i} className={`field${proposedSlot === i ? ' is-proposed' : ''}${move ? '' : ' empty'}${flags?.moves?.[i] ? ' flagged' : ''}`} data-move-tip={move || undefined}>
+          <div key={i} className={`field${move ? '' : ' empty'}${flags?.moves?.[i] ? ' flagged' : ''}`} data-move-tip={move || undefined}>
             <span className="field-head">
               {t('editor.move', { n: i + 1 })}
               {/* Fuori regola: al posto di potenza e precisione (stanno nel tooltip) la parola breve, nel colore del problema */}

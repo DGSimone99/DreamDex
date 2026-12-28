@@ -1,4 +1,4 @@
-import { contradictorySet, screensFit } from './coherence';
+import { contradictorySet, screensFit, weatherMoves } from './coherence';
 import { rulesOf } from './formatRules';
 import { commonChoices } from './common';
 import type { EngineData } from './data';
@@ -20,7 +20,7 @@ export const family = (move: string) => (toID(move).startsWith('hiddenpower') ? 
 
 /**
  * Le mosse quasi obbligatorie del Pokémon (quota d'uso almeno CORE_MOVE_SHARE), solo se legali (tranne con Custom Skillset).
- * `game` solo da chi propone i set nel gioco: il Coaching (moveFixes) non lo passa, così resta uguale con e senza gioco.
+ * `game` solo da chi propone i set nel gioco: moveFixes non lo passa, così resta uguale con e senza gioco.
  */
 export function coreMoves(set: TeamSet, data: EngineData, genLimit: number, game: GameId | null = null): string[] {
   if (!data.stats) return [];
@@ -36,7 +36,7 @@ type Vote = number | null;
  * Una scelta fatta coi voti: a ogni passo chiede insieme i voti di una lista di team e li riceve nello stesso ordine. Così
  * la stessa scelta si fa qui, un voto dopo l'altro (`decide`), o coi voti divisi fra i calcoli in sottofondo (`improveWith`).
  */
-type Choosing<T> = Generator<TeamSet[][], T, Vote[]>;
+export type Choosing<T> = Generator<TeamSet[][], T, Vote[]>;
 function decide<T>(steps: Choosing<T>, data: EngineData): T {
   let next = steps.next();
   while (!next.done) next = steps.next(next.value.map(team => rateTeam(team, data, 'en')?.overall ?? null));
@@ -103,7 +103,8 @@ function* tuneSteps(team: TeamSet[], index: number, data: EngineData, genLimit: 
       }
     }
     for (const ability of abilities) if (ability !== current.ability) options.push({ ...current, ability });
-    const fitting = options.filter(set => screensFit(set, mates, rules, current));
+    // Mai un secondo meteo accanto a quello che il set mette già
+    const fitting = options.filter(set => screensFit(set, mates, rules, current) && weatherMoves(set) <= Math.max(1, weatherMoves(current)));
     // Al primo passo anche il voto del set di partenza, insieme alle sue varianti
     const asked = score === undefined ? [current, ...fitting] : fitting;
     if (!asked.length) break;
@@ -184,11 +185,11 @@ export function bestPreset(team: TeamSet[], index: number, data: EngineData, gen
   // Il preset scelto con le mosse quasi obbligatorie che gli mancano
   const complete = withCoreMoves(picked.set, data, genLimit);
   const best = complete === picked.set ? picked
-    : { ...picked, set: complete, overall: rateTeam(team.map((s, j) => (j === index ? complete : s)), data, 'en')?.overall ?? picked.overall };
+    : { ...picked, set: complete, overall: rateTeam(swapped(team, index, complete), data, 'en')?.overall ?? picked.overall };
   // Poi il ritocco tra le mosse e le abilità più usate
-  const tuned = tuneSet(team.map((s, j) => (j === index ? best.set : s)), index, data, genLimit);
+  const tuned = tuneSet(swapped(team, index, best.set), index, data, genLimit);
   if (tuned === best.set) return best;
-  return { ...best, set: tuned, overall: rateTeam(team.map((s, j) => (j === index ? tuned : s)), data, 'en')?.overall ?? best.overall };
+  return { ...best, set: tuned, overall: rateTeam(swapped(team, index, tuned), data, 'en')?.overall ?? best.overall };
 }
 
 /**
@@ -197,12 +198,17 @@ export function bestPreset(team: TeamSet[], index: number, data: EngineData, gen
  * contraddittorio, si tiene il passo prima. Se nessun preset va bene, il membro resta com'è.
  */
 export function bestCoherentPreset(team: TeamSet[], index: number, data: EngineData, genLimit = LATEST_GEN): TeamSet {
+  return decide(coherentSteps(team, index, data, genLimit), data);
+}
+
+/** La stessa scelta un passo alla volta, coi voti chiesti a chi chiama (Completa team li divide fra i calcoli). */
+export function* coherentSteps(team: TeamSet[], index: number, data: EngineData, genLimit = LATEST_GEN): Choosing<TeamSet> {
   const fine = (set: TeamSet) => !contradictorySet(set);
-  const picked = pickPreset(team, index, data, genLimit, fine);
+  const picked = yield* pickSteps(team, index, data, genLimit, fine);
   if (picked.index === null && !picked.reference) return team[index];
   const completed = withCoreMoves(picked.set, data, genLimit);
   const complete = fine(completed) ? completed : picked.set;
-  const tuned = tuneSet(team.map((s, j) => (j === index ? complete : s)), index, data, genLimit);
+  const tuned = yield* tuneSteps(swapped(team, index, complete), index, data, genLimit);
   return fine(tuned) ? tuned : complete;
 }
 
@@ -232,7 +238,7 @@ function* presetsSteps(team: TeamSet[], data: EngineData, genLimit: number): Cho
   for (let i = 0; i < current.length; i++) {
     if (!presetsForSet(data, current[i]).length && !referenceOnly(data, current[i])) continue;
     const tuned = yield* tuneSteps(current, i, data, genLimit);
-    if (tuned !== current[i]) current = current.map((s, j) => (j === i ? tuned : s));
+    if (tuned !== current[i]) current = swapped(current, i, tuned);
   }
   return current;
 }
@@ -281,16 +287,24 @@ function* improveSteps(team: TeamSet[], data: EngineData, genLimit: number): Cho
   return changes;
 }
 
+/** Solo il ritocco (mosse e abilità) di un membro: "Migliora questo set" nel dettaglio di un candidato. */
+function* tuneOne(team: TeamSet[], index: number, data: EngineData, genLimit: number): Choosing<SetChange[]> {
+  const before = team[index];
+  const tuned = yield* tuneSteps(team, index, data, genLimit);
+  const after = contradictorySet(tuned) && !contradictorySet(before) ? before : { ...tuned, moves: alignMoves(before.moves, tuned.moves) };
+  return [{ before, after, changed: !sameSet(before, after), gain: 0 }];
+}
+
 /** Migliora i set a metà strada: i team di cui serve il voto (`ask`), o il risultato. */
 export type ImproveAnswer = { ask: TeamSet[][] } | { changes: SetChange[] };
 
 /**
  * Migliora i set coi voti calcolati altrove (2026-12-17, velocità: nel doppio sono 100-150 voti, un calcolo solo ci metteva
  * 20 secondi). Riparte da capo coi voti già noti (per contenuto del team) e si ferma al primo passo in cui ne mancano: chi
- * chiama li calcola, li aggiunge e richiama. Le scelte sono le stesse di improveSets.
+ * chiama li calcola, li aggiunge e richiama. Le scelte sono le stesse di improveSets. `only`: solo il ritocco di quel membro.
  */
-export function improveWith(team: TeamSet[], data: EngineData, genLimit: number, votes: ReadonlyMap<string, Vote>): ImproveAnswer {
-  const steps = improveSteps(team, data, genLimit);
+export function improveWith(team: TeamSet[], data: EngineData, genLimit: number, votes: ReadonlyMap<string, Vote>, only?: number): ImproveAnswer {
+  const steps = only === undefined ? improveSteps(team, data, genLimit) : tuneOne(team, only, data, genLimit);
   let next = steps.next();
   while (!next.done) {
     const keys = next.value.map(asked => JSON.stringify(asked));

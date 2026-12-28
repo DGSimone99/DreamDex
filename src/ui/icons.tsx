@@ -43,7 +43,7 @@ const paths = {
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   ban: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM5.6 5.6l12.8 12.8',
   target: 'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16zM12 2v5M12 17v5M2 12h5M17 12h5',
-  // Aree dei problemi del Coaching: Difesa, Offesa, Ruoli, Regole, Meta, Condizioni (Ridondanza usa "copy")
+  // Aree dei problemi: Difesa, Offesa, Ruoli, Regole, Meta, Condizioni (Ridondanza usa "copy")
   // Scudo come quello di Zamazenta (largo in alto con le tacche, appuntito in basso, nervatura al centro)
   shield: 'M4 4.5h4l1 1.5h6l1-1.5h4v5.5c0 5.2-3.6 8.8-8 11-4.4-2.2-8-5.8-8-11ZM12 7.5v11',
   // Spada lunga come quella di Zacian, simmetrica sul suo asse e girata in diagonale (punta in alto a destra)

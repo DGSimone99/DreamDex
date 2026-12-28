@@ -14,7 +14,7 @@ import type { TeamSet } from './sets';
  * Il Meta del doppio: ogni minaccia gioca in coppia col suo compagno più frequente (metaPairs) contro tutte le coppie del
  * team (pairClash). Coppie vere (2026-12-17, utente): per fermarla devono cadere tutti e due. Conta quanto costa alla
  * coppia migliore, con un premio per chi ne ha una seconda. Stessa forma della prova del singolo (TeamBreakthrough):
- * voto, malus, Coaching e schermate leggono gli stessi campi.
+ * voto, malus, Consigli e schermate leggono gli stessi campi.
  */
 
 /**
@@ -106,7 +106,7 @@ export function pairRoutes(pair: PairRow, names: string[]): BreakRoute[] {
 
 /**
  * Gli scontri già giocati, per coppia del team e coppia del meta: due team che differiscono di un membro (i cambi del
- * Coaching) hanno in comune 10 coppie su 15, che così non si rigiocano.
+ * Consigli) hanno in comune 10 coppie su 15, che così non si rigiocano.
  */
 const CLASH_LIMIT = 50_000;
 /** Ogni set col suo numero: le chiavi degli scontri restano corte. */

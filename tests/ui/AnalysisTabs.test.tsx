@@ -2,10 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
-import { coachTeam } from '../../src/engine/coach';
-import { DEFAULT_FORMAT } from '../../src/engine/format';
-import { emptySet, exportShowdown, type TeamSet } from '../../src/engine/sets';
-import { AnalysisTabs, HelpButton } from '../../src/ui/AnalysisTabs';
+import { HelpButton } from '../../src/ui/AnalysisTabs';
 import { fixtureData } from '../fixtures/data';
 import { renderIt } from '../helpers/italian';
 
@@ -26,7 +23,7 @@ async function setup(names = ['Great Tusk', 'Gholdengo']) {
 describe('schede interne di Analisi', () => {
   it('schede interne con Panoramica di default', async () => {
     await setup();
-    expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Panoramica', 'Coaching', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
+    expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Panoramica', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
     // I Ruoli non hanno più una scheda loro: stanno in Bonus/Malus, sottoscheda Ruoli
     expect(within(views()).queryByRole('tab', { name: 'Ruoli' })).toBeNull();
     // Il voto di ogni area nella sua scheda, non nella Panoramica
@@ -39,8 +36,8 @@ describe('schede interne di Analisi', () => {
     const user = await setup();
     within(views()).getByRole('tab', { name: 'Panoramica' }).focus();
     await user.keyboard('{ArrowRight}');
-    expect(within(views()).getByRole('tab', { name: 'Coaching' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(views()).getByRole('tab', { name: 'Coaching' })).toHaveFocus();
+    expect(within(views()).getByRole('tab', { name: 'Offesa' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(views()).getByRole('tab', { name: 'Offesa' })).toHaveFocus();
     await user.keyboard('{End}');
     expect(within(views()).getByRole('tab', { name: 'Ruoli e Bonus' })).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowRight}');
@@ -101,72 +98,11 @@ describe('schede interne di Analisi', () => {
     expect(within(panel()).getByRole('region', { name: 'Offesa' })).toBeInTheDocument();
   });
 
-  it('Coaching: badge coi problemi del Coaching (lo stesso numero della barra laterale), grigio col team incompleto anche coi gravi; il nome resta "Coaching"', async () => {
-    // Un tipo scoperto in difesa (nella Coverage tipi della Difesa): un problema grave (in attacco nessun tipo scoperto)
-    // (fino al 2026-12-09 anche una minaccia del Meta "Senza risposta": con Sucker Punch e Make It Rain giusti ora ha risposta)
-    await setup(['Great Tusk', 'Gholdengo', 'Kingambit']);
-    const tab = within(views()).getByRole('tab', { name: 'Coaching' });
-    const badge = tab.querySelector('.tab-badge')!;
-    expect(badge).toHaveAttribute('aria-hidden', 'true');
-    // 3 di 6: un team a metà non è «rotto», il numero resta neutro come nella barra laterale
-    expect(badge).toHaveClass('minor');
-    const total = Number(badge.textContent);
-    expect(screen.getByRole('tab', { name: 'Analisi' })).toHaveAccessibleDescription(new RegExp(`${total} problemi`));
-    expect(tab.getAttribute('title')).toMatch(/^1 grave( · \d+ minor[ei])?$/);
-  });
-
-  it('Coaching: badge e barra laterale non contano le debolezze in comune (non sono nella lista del Coaching)', async () => {
-    const set = (species: string, item: string, ability: string, moves: string[]): TeamSet =>
-      ({ ...emptySet(species), item, ability, moves, nature: 'Jolly', evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 4, spe: 252 } });
-    // Tre deboli al Ghiaccio e nessuno che lo resiste (come in coachSharedWeak.test.ts)
-    const team = [
-      set('Garchomp', 'Life Orb', 'Rough Skin', ['Earthquake']), set('Landorus-Therian', 'Choice Band', 'Intimidate', ['Earthquake']),
-      set('Dragapult', 'Choice Band', 'Infiltrator', ['Dragon Darts']), set('Tyranitar', 'Leftovers', 'Sand Stream', ['Stone Edge']),
-      set('Rotom-Wash', 'Leftovers', 'Levitate', ['Hydro Pump']),
-      { ...set('Clefable', 'Leftovers', 'Magic Guard', ['Moonblast']), nature: 'Bold', evs: { hp: 252, atk: 0, def: 128, spa: 0, spd: 128, spe: 0 } },
-    ];
-    const all = coachTeam(team, DEFAULT_FORMAT, fixtureData, 'it').problems;
-    const counted = all.filter(p => !p.key.startsWith('redundancy:sharedWeak:'));
-    expect(counted.length).toBeLessThan(all.length);
-    const user = userEvent.setup();
-    render(<App initialLang="it" data={fixtureData} />);
-    await user.click(screen.getByLabelText('Testo Showdown'));
-    await user.paste(exportShowdown(team));
-    await user.click(screen.getByRole('button', { name: 'Importa' }));
-    await user.click(screen.getByRole('tab', { name: /^Analisi/ }));
-    const badge = within(views()).getByRole('tab', { name: 'Coaching' }).querySelector('.tab-badge')!;
-    expect(Number(badge.textContent)).toBe(counted.length);
-    expect(screen.getByRole('tab', { name: 'Analisi' })).toHaveAccessibleDescription(new RegExp(`${counted.length} problemi`));
-  });
-
-  it('badge rosso coi gravi solo a team completo', () => {
-    const badge = (neutral: boolean) => {
-      const { unmount } = render(<AnalysisTabs view="overview" onView={() => {}} panelId="p" badges={{ coaching: { n: 3, serious: 2, minor: 1, neutral } }} />);
-      const cls = screen.getByRole('tab', { name: 'Coaching' }).querySelector('.tab-badge')!.className;
-      unmount();
-      return cls;
-    };
-    expect(badge(false)).toBe('tab-badge');
-    expect(badge(true)).toBe('tab-badge minor');
-  });
-
-  it('Coaching senza problemi gravi: badge dei minori, non rosso', async () => {
-    // Nessun tipo scoperto che pesa, ogni tipo retto da qualcuno (con 4 membri nessuno reggeva Ghost: Kingambit lo regge)
-    await setup(['Great Tusk', 'Gholdengo', 'Corviknight', 'Rotom-Wash', 'Toxapex', 'Kingambit']);
-    const tab = within(views()).getByRole('tab', { name: 'Coaching' });
-    const badge = tab.querySelector('.tab-badge');
-    if (badge) {
-      expect(badge).toHaveClass('minor');
-      expect(tab.getAttribute('title')).toMatch(/^\d+ minor[ei]$/);
-    }
-  });
-
-  it('la scheda Coaching mostra i problemi', async () => {
-    const user = await setup();
-    await user.click(within(views()).getByRole('tab', { name: 'Coaching' }));
-    expect(within(views()).getByRole('tab', { name: 'Coaching' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(panel()).getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'analysis-view-coaching');
-    expect(within(panel()).getByRole('tabpanel')).toHaveTextContent(/In difesa: Scopert|Scopert[oi] in difesa contro/);
+  it('la barra laterale conta gli stessi problemi della riga in fondo alla Panoramica', async () => {
+    await setup(['Dragapult', 'Garchomp', 'Dragonite', 'Hydreigon']);
+    const row = within(panel()).getByRole('region', { name: 'Da sistemare' });
+    const n = row.textContent!.match(/(\d+) problem/)![1];
+    expect(screen.getByRole('tab', { name: 'Analisi' })).toHaveAccessibleDescription(new RegExp(`${n} problemi`));
   });
 
   it('Bonus/Malus apre la scheda col catalogo', async () => {
@@ -182,12 +118,12 @@ describe('schede interne di Analisi', () => {
 });
 
 describe('telefono: Analisi senza Panoramica', () => {
-  it('si apre sul Coaching, sei schede e il voto del team a destra (non è una scheda) che apre le aree', async () => {
+  it('si apre sull\'Offesa, cinque schede e il voto del team a destra (non è una scheda) che apre le aree', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 599px)' || query === '(max-width: 1099px)', media: query, addEventListener() {}, removeEventListener() {} }));
     try {
       await setup();
-      expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Coaching', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
-      expect(within(views()).getByRole('tab', { name: 'Coaching' })).toHaveAttribute('aria-selected', 'true');
+      expect(within(views()).getAllByRole('tab').map(tab => tab.querySelector('.tab-name')!.textContent)).toEqual(['Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
+      expect(within(views()).getByRole('tab', { name: 'Offesa' })).toHaveAttribute('aria-selected', 'true');
       const grade = within(panel()).getByRole('button', { name: /^Voto [SABCD], \d+ su 100/ });
       expect(grade.closest('.analysis-grade')).not.toBeNull();
       expect(grade.querySelector('.analysis-grade-overall')).toHaveTextContent(/^\d+$/);
@@ -199,7 +135,7 @@ describe('telefono: Analisi senza Panoramica', () => {
       await user.click(within(pop).getByRole('button', { name: /^Difesa/ }));
       expect(within(views()).getByRole('tab', { name: 'Difesa' })).toHaveAttribute('aria-selected', 'true');
       expect(within(panel()).queryByRole('dialog', { name: 'Voto delle aree' })).toBeNull();
-      // Niente link "Panoramica" nel Coaching
+      // Niente link "Panoramica"
       expect(within(panel()).queryByRole('button', { name: /Panoramica/ })).toBeNull();
       // Team incompleto: in cima alla tendina niente tipo di team (sarebbe provvisorio)
       await user.click(grade);

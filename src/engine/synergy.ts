@@ -113,6 +113,7 @@ const CHIP: Condition[] = ['sand'];
 export const PRIMAL = new Set(['desolateland', 'primordialsea']);
 /** Abilitatori "di passaggio": la condizione è un effetto secondario (Chilly Reception serve a cambiare). */
 const INCIDENTAL = new Set(['chillyreception']);
+const isRoom = (link: ConditionLink) => link.condition === 'trickroom';
 const isPrimal = (link: ConditionLink) => PRIMAL.has(toID(link.via));
 const isIncidental = (link: ConditionLink) => INCIDENTAL.has(toID(link.via));
 const isGeneric = (link: ConditionLink) => GENERIC_MOVES.has(toID(link.via));
@@ -170,7 +171,14 @@ const TERRAIN_SEEDS: Partial<Record<Condition, string>> = {
   electricterrain: 'electricseed', psychicterrain: 'psychicseed', grassyterrain: 'grassyseed', mistyterrain: 'mistyseed',
 };
 
+const benefitsCache = new WeakMap<TeamSet, ConditionLink[]>();
 export function benefits(set: TeamSet): ConditionLink[] {
+  let links = benefitsCache.get(set);
+  if (!links) { links = findBenefits(set); benefitsCache.set(set, links); }
+  return links;
+}
+
+function findBenefits(set: TeamSet): ConditionLink[] {
   const ability = battleAbility(set);
   const moveIds = set.moves.map(toID);
   const item = toID(set.item);
@@ -187,9 +195,12 @@ export function benefits(set: TeamSet): ConditionLink[] {
   return links;
 }
 
-/** Come `benefits`, più Trick Room per chi è un attaccante lento (`slow`: la regola di trickRoom.ts). */
-export const benefitsOf = (set: TeamSet, slow: SlowTest): ConditionLink[] =>
-  (slow(set) ? [...benefits(set), { condition: 'trickroom', via: SLOW }] : benefits(set));
+/**
+ * Come `benefits`, più Trick Room per chi è un attaccante lento (`slow`: la regola di trickRoom.ts). Saperlo costa (i ruoli
+ * misurati): `room` false quando Trick Room non può cambiare la risposta.
+ */
+export const benefitsOf = (set: TeamSet, slow: SlowTest, room = true): ConditionLink[] =>
+  (room && slow(set) ? [...benefits(set), { condition: 'trickroom', via: SLOW }] : benefits(set));
 
 interface MechanicalLink {
   text: string;
@@ -202,7 +213,7 @@ interface MechanicalLink {
 /** Legami meccanici tra un candidato e i membri: chi lo abilita e chi abilita lui. */
 export function mechanicalLinks(candidate: TeamSet, team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): MechanicalLink[] {
   // Weather Ball e Terrain Pulse funzionano con qualunque meteo/campo: non bastano per un legame
-  const specific = (set: TeamSet) => benefitsOf(set, slow).filter(b => !isGeneric(b));
+  const specific = (set: TeamSet, enablers: ConditionLink[]) => benefitsOf(set, slow, enablers.some(isRoom)).filter(b => !isGeneric(b));
   const linkWith = (member: TeamSet, enablers: ConditionLink[], uses: ConditionLink[], text: 'synergy.enabledBy' | 'synergy.enables'): MechanicalLink[] => {
     const enabler = enablers.find(e => uses.some(b => b.condition === e.condition));
     if (!enabler) return [];
@@ -214,10 +225,10 @@ export function mechanicalLinks(candidate: TeamSet, team: TeamSet[], slow: SlowT
       symbol: { kind: 'link', species: name },
     }];
   };
-  const own = { enables: enables(candidate), uses: specific(candidate) };
+  const own = { enables: enables(candidate), uses: specific(candidate, team.flatMap(enables)) };
   return [
     ...team.flatMap(member => linkWith(member, enables(member), own.uses, 'synergy.enabledBy')),
-    ...team.flatMap(member => linkWith(member, own.enables, specific(member), 'synergy.enables')),
+    ...team.flatMap(member => linkWith(member, own.enables, specific(member, own.enables), 'synergy.enables')),
   ];
 }
 
@@ -347,7 +358,7 @@ const unmetNeeds = (member: TeamSet, available: Set<Condition>): ConditionLink[]
 export function teamSynergies(team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): string[] {
   return team.flatMap(member => enables(member).flatMap(enabler => {
     const users = team.filter(other => other !== member).flatMap(other => {
-      const benefit = benefitsOf(other, slow).find(b => b.condition === enabler.condition && !isGeneric(b));
+      const benefit = benefitsOf(other, slow, isRoom(enabler)).find(b => b.condition === enabler.condition && !isGeneric(b));
       return benefit ? [withVia(other, benefit, lang)] : [];
     });
     return users.length ? [`${withVia(member, enabler, lang)} → ${users.join(', ')}`] : [];
@@ -482,7 +493,7 @@ export function neededConditions(team: TeamSet[], index: number, slow: SlowTest)
     .map(e => ({
       condition: e.condition,
       beneficiaries: others.flatMap(member => {
-        const benefit = benefitsOf(member, slow).find(b =>
+        const benefit = benefitsOf(member, slow, isRoom(e)).find(b =>
           b.condition === e.condition && !isGeneric(b) && !PARADOX.has(toID(b.via)));
         return benefit ? [{ species: battleName(member), via: benefit.via }] : [];
       }),

@@ -257,7 +257,7 @@ export function scopeLists(lists: UserLists, scope: ListScope): EffectiveLists {
   return effective;
 }
 
-/** Le liste che valgono nel contesto (suggerimenti, Coaching, Completa team): la raccolta attiva più l'Universale. */
+/** Le liste che valgono nel contesto (suggerimenti, Consigli, Completa team): la raccolta attiva più l'Universale. */
 export const effectiveLists = (lists: UserLists, context: ListContext): EffectiveLists => scopeLists(lists, activeScope(lists, context));
 
 /** Tutti i Pokémon che si possono mettere in un team nel formato, in ordine di Pokédex (la forma base prima delle altre). */

@@ -267,7 +267,7 @@ function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?: (area:
             <Icon name="next" />
           </button>
       ))}
-      {/* Ruoli: una lista, non un'area col peso; senza barra, lo stesso conteggio di Panoramica, Coaching e sottoscheda
+      {/* Ruoli: una lista, non un'area col peso; senza barra, lo stesso conteggio di Panoramica e sottoscheda
           (rolesTally): essenziali e importanti coperte sul totale, nel colore del livello peggiore che manca, poi i punti
           dei Ruoli sul voto (−N / ±0, come Bonus/Malus). Un minore scoperto non è un difetto, quindi non entra nel totale */}
       {judgesRoles(rating.needs.rules) && rating.roles.total > 0 && (() => {

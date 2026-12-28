@@ -127,7 +127,7 @@ function matchesTier(speciesName: string, tier: TierFilter, format: Format): boo
   }
 }
 
-function matchesFilters(candidate: { species: string; set: TeamSet }, f: CandidateFilters, data: EngineData, format: Format): boolean {
+export function matchesFilters(candidate: { species: string; set: TeamSet }, f: CandidateFilters, data: EngineData, format: Format): boolean {
   const { set } = candidate;
   const rules = formatRules(format.formatId);
   const query = toID(f.query);

@@ -10,7 +10,7 @@ import type { TeamSet } from '../../engine/sets';
  */
 
 /** Da qui in su la minaccia è facile; sotto BAND_OK è difficile; in mezzo gestibile. */
-export const BAND_EASY = 90;
+const BAND_EASY = 90;
 export const BAND_OK = 70;
 
 export type ThreatBand = 'none' | 'hard' | 'ok' | 'easy';

@@ -19,7 +19,7 @@ const BARELY = 15;
  * compagno con cui gioca la minaccia (uno solo dal 2026-12-17), poi le due coppie che fanno il voto (la prima, MIGLIORE,
  * e la seconda senza membri in comune). Ogni coppia è una carta su due righe, una per posto in campo: chi la manda KO (chiara) e il compagno (più scura, come la metà sinistra delle carte del singolo).
  */
-export function PairBoard({ row, names, setOf, lead, score, level, levelTone, stop, back, was, sheet = false, turnsOf }: {
+export function PairBoard({ row, names, setOf, lead, score, level, levelTone, stop, sheet = false, turnsOf }: {
   row: BreakRow;
   /** I membri conosciuti del team, nell'ordine dei posti delle coppie (`a`, `b`). */
   names: string[];
@@ -29,9 +29,6 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   level: string;
   levelTone: string;
   stop?: () => void;
-  back?: { line: string };
-  /** Dopo un cambio del Coaching: "era 52", in testa alla seconda riga del riassunto. */
-  was?: string;
   sheet?: boolean;
   /** Il diario di una coppia contro la minaccia e il compagno (per la finestra dei turni); senza, niente "Turni". */
   turnsOf?: (partner: string | null, a: number, b: number) => PairReplay | null;
@@ -52,7 +49,7 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   const sum = (cls: string) => (
     <div className={cls}>
       <b>{found.length === 0 ? t('meta.pairs.none') : barely ? t('meta.pairs.barely') : found.length === 1 ? t('meta.pairs.one') : t('meta.pairs.two')}</b>
-      {(was || pick.first) && <span>{[was, pick.first ? t('meta.banner.bestPair', { a: firstOf(pick.first), b: secondOf(pick.first) }) : ''].filter(Boolean).join(' · ')}</span>}
+      {pick.first && <span>{t('meta.banner.bestPair', { a: firstOf(pick.first), b: secondOf(pick.first) })}</span>}
     </div>
   );
   const mon = (species: string, size: number) => <Sprite species={setOf(species)?.species ?? species} item={setOf(species)?.item} size={size} />;
@@ -128,7 +125,7 @@ export function PairBoard({ row, names, setOf, lead, score, level, levelTone, st
   };
   return (
     <div className={`ma-part rc-board pb-board${sheet ? ' in-sheet' : ''}`}>
-      <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sum} stop={stop} back={back} sheet={sheet} />
+      <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sum} stop={stop} sheet={sheet} />
       <div className="rc-wrap">
         {!pick.first ? <p className="ma-none">{t('meta.playNone')}</p> : (
           <ul className="rc-list pb-list" aria-label={t('meta.banner.list', { name: row.species })}>

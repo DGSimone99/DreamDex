@@ -5,30 +5,8 @@
  */
 @media (max-width: 1099px) {
   /* ── Le altezze si liberano: niente colonne alte quanto lo schermo, niente scorrimenti interni ── */
-  .analysis-view, .area-view, .overview, .coaching { height: auto; min-height: 0; flex: none; overflow: visible; }
+  .analysis-view, .area-view, .overview { height: auto; min-height: 0; flex: none; overflow: visible; }
   .area-panel { flex: none; min-height: 0; overflow: visible; }
-  /* Le misure "a contenitore" contano solo la larghezza: l'altezza è quella del contenuto */
-  .coaching { container-type: inline-size; }
-  /* Il Coaching non scorre dentro (scorre la pagina): niente contenitore di scorrimento che si mangi la rotella o il dito
-     (.coach-cure sul desktop ha overflow auto e overscroll contain, più specifico della riga sopra) */
-  .coaching, .coaching.coach-cure { height: auto; overflow: visible; overscroll-behavior: auto; }
-  .coach-hero, .coach-hero-body, .coach-hero-scroll { overflow: visible; mask-image: none; }
-  /* Il piede della carta (Applica, Vedi, Copia set, Oppure) resta fermo in fondo allo schermo, sopra la barra delle sezioni,
-     finché la carta è in vista, ma solo da quando la fascia VS è salita sopra di lui (is-pinned, usePinnedFoot): così non
-     copre mai il +N, il voto, Costa e i nomi. Il piede sta nel flusso della carta: in fondo alla carta torna al suo posto,
-     dopo l'ultima riga, e non copre niente */
-  .coach-hero-foot { bottom: calc(var(--bottom-h) + var(--safe-b)); z-index: 3; padding-top: var(--sp-4); box-shadow: 0 -1px 0 var(--line-soft); }
-  .coach-hero.is-pinned .coach-hero-foot { position: sticky; box-shadow: 0 -1px 0 var(--line-soft), 0 -8px 16px rgb(0 0 0 / 0.3); }
-  /* Sopra il piede fermo una breve sfumatura: quello che ci passa sotto (una pillola del Set) non spunta a fettine */
-  .coach-hero.is-pinned .coach-hero-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); height: 18px; pointer-events: none;
-    background: linear-gradient(180deg, transparent, var(--panel)); }
-  /* Oppure in una riga sola che scorre col dito (niente righe a capo): il piede resta basso, non si mangia lo schermo */
-  .coaching .coach-alts { flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-start; margin-left: 0; overflow-x: auto; overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity; scrollbar-width: none; padding-block: 1px; }
-  .coaching .coach-alts::-webkit-scrollbar { display: none; }
-  .coaching .coach-alts > * { flex: none; scroll-snap-align: start; }
-  .coaching .coach-alt-name, .coaching .coach-alt-sub { overflow: visible; }
-
   /* ── Schede di Analisi: una fila che scorre col dito, la scheda aperta sempre in vista ── */
   .analysis-tabs {
     margin: 0 -14px var(--sp-6);
@@ -51,7 +29,7 @@
     white-space: nowrap;
     scroll-snap-align: start;
   }
-  /* Lo stacco fra Coaching e le aree: un po' di spazio in più */
+  /* Lo stacco fra la Panoramica e le aree: un po' di spazio in più */
   .analysis-tabs #analysis-view-strength { margin-left: var(--sp-5); }
   /* Sul telefono la punta sotto la scheda aperta resterebbe tagliata dalla fila che scorre: basta il filo magenta */
   .analysis-tabs [role='tab'][aria-selected='true']::after { content: none; }
@@ -83,7 +61,7 @@
   .ad-panel .def-frame > .rob-legend > .area-legend { order: 0; }
   .ad-panel .rob-legend.ht-foot { height: auto; flex-wrap: wrap; white-space: normal; row-gap: var(--sp-2); }
   .area-legend { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; white-space: normal; }
-  /* La striscia Da sistemare della Panoramica: "Vai al Coaching" alto quanto un dito */
+  /* La striscia Da sistemare della Panoramica: "Trova chi lo risolve" alto quanto un dito */
   .fix-row { height: auto; min-height: 44px; }
 
   /* ── Cornice dei membri (Difesa, Offesa, Velocità): righe ad altezza fissa, niente misura sull'altezza ── */
@@ -163,86 +141,6 @@
   .def-frame .def-mon-line { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
   .def-frame .def-mon-name { font-size: var(--fs-caption); }
 
-  /* ── Coaching sul telefono: la pagina scorre (niente pagine né scorrimenti dentro); bersagli da 44px ── */
-  /* Una colonna sola: prima la carta della proposta aperta, sotto la classifica */
-  /* (la carta viene prima anche nel codice, CoachingView: il Tab segue l'ordine che si vede) */
-  .coaching.coach-cure { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; overflow: visible; --gut: var(--sp-8); gap: 0; margin: calc(-1 * var(--sp-6)) -14px 0; padding-bottom: 0; overflow-x: clip; }
-  .coach-hero, .coach-hero-body, .coach-hero-scroll { overflow: visible; mask-image: none; }
-  .coach-hero { flex: none; }
-  .coach-diag-box { --row-h: auto; flex: none; }
-  .coach-diag-list { grid-auto-rows: auto; }
-  .coach-plan-who { flex-direction: column; align-items: flex-start; gap: 0; }
-  /* Il posto di ogni passo resta scritto ("su Landorus-Therian"): sotto il nome c'è spazio */
-  .coaching.coach-cure .coach-plan .coach-plan-steps > li .coach-plan-who small { display: block; }
-  .coach-rank { min-height: 60px; }
-  /* Lo scheletro mentre si calcolano le proposte: righe alte come quelle vere, così la pagina non salta quando arrivano */
-  .coach-diag-list[aria-busy] > .coach-rank-skeleton { min-height: 60px; }
-
-  /* ── Coaching sul telefono a tutto schermo: niente riquadri. Il Coaching va da bordo a bordo (attaccato sotto la barra
-     delle schede); le parti si separano con le fasce dei titoli (la fascia chiara di Champions, a tutta larghezza) e con
-     fili sottili, non con scatole. Il testo resta a 16 px dai bordi; la fascia VS e il piede vanno da bordo a bordo ── */
-  /* Uno sprite largo che sporge di lato si ferma al bordo dello schermo (clip non fa un contenitore che scorre: il piede
-     fermo in fondo continua a funzionare) */
-  .coaching.coach-cure .coach-main { gap: 0; }
-  /* Le fasce dei titoli ("La proposta migliore · 1 di 5", "Proposte"): da bordo a bordo, un filo sotto */
-  .coaching.coach-cure :is(.coach-hero-band, .coach-diag-top) { position: relative; min-height: 44px; margin: 0; padding: 0 var(--sp-3) 0 var(--gut);
-    background: linear-gradient(90deg, var(--champ-band), color-mix(in srgb, var(--champ-band) 30%, var(--ground)) 75%); box-shadow: inset 0 -1px 0 var(--line-soft); }
-  .coaching.coach-cure :is(.coach-hero-band .coach-sec, .coach-diag-head) { margin: 0; padding: var(--sp-4) 0; background: none; font: italic 700 var(--fs-section)/1.25 var(--display); }
-  .coaching.coach-cure :is(.coach-hero-band .coach-sec, .coach-diag-head)::after { content: none; }
-  .coaching.coach-cure .coach-diag-head:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
-  .coaching.coach-cure .coach-hero-of, .coaching.coach-cure .coach-diag-total { font: 500 var(--fs-small)/1.25 var(--ui); font-style: normal; }
-  /* Riga 1 il titolo col numero; a destra (o sotto, se non sta) "Tutte le proposte ↓" e "Torna alla migliore" come
-     collegamenti leggeri, alti 44 px per il dito */
-  .coaching.coach-cure .coach-hero-band.is-phone { flex-wrap: wrap; row-gap: 0; }
-  .coaching.coach-cure .coach-hero-band.is-phone .coach-sec { flex: 1 1 auto; }
-  .coaching.coach-cure .coach-hero-acts { margin-left: auto; gap: 0; }
-  .coaching.coach-cure .coach-hero-band .coach-back { height: 44px; padding: 0 var(--sp-4); border: 0; border-radius: 0; background: none; color: var(--accent); font: 600 var(--fs-small)/1 var(--ui); }
-  .coaching.coach-cure .coach-hero-band .coach-back:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .coaching.coach-cure .coach-hero-band .coach-back:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-  .coaching.coach-cure .coach-to-arrow { margin-left: var(--sp-2); }
-  /* Il Piano: una striscia a tutta larghezza sotto il titolo, senza bordo; un filo la separa dalla carta */
-  .coaching.coach-cure .coach-plan.is-compact { padding: var(--sp-3) var(--gut); background: none; box-shadow: inset 0 -1px 0 var(--line-soft); }
-  /* La carta: nessun fondo a riquadro; la fascia VS da bordo a bordo, più alta (figure di circa 119 px) */
-  .coaching.coach-cure .coach-hero { --in-w: 108px; --out-w: 64px; --vs-pad: var(--sp-6); --art-k: 1.1; background: none; }
-  .coaching.coach-cure .coach-vs-side { padding-inline: var(--sp-2); }
-  .coaching.coach-cure .coach-vs-side.is-out { padding-left: var(--gut); }
-  .coaching.coach-cure .coach-vs-side.is-in { padding-right: var(--gut); }
-  .coaching.coach-cure .coach-vs-mid { gap: var(--sp-3); }
-  .coaching.coach-cure .coach-gain { font-size: var(--fs-stat); }
-  .coaching.coach-cure .coach-grade-change { font-size: var(--fs-small); }
-  .coaching.coach-cure .coach-grade-tag, .coaching.coach-cure .coach-hero-name { font-size: var(--fs-title-s); }
-  .coaching.coach-cure .coach-vs-cost .coach-change b { font-size: var(--fs-label); }
-  /* Risolve e Set: due parti a tutta larghezza, separate da un filo (niente scatole) */
-  .coaching.coach-cure .coach-hero-body { padding: 0; }
-  .coaching.coach-cure .coach-hero-scroll { gap: 0; padding: 0; }
-  .coaching.coach-cure .coach-hero-facts { gap: 0; max-width: none; }
-  .coaching.coach-cure .coach-hero-facts > * { padding: var(--sp-6) var(--gut); }
-  .coaching.coach-cure .coach-hero-facts > * + * { box-shadow: inset 0 1px 0 var(--line-soft); }
-  .coaching.coach-cure .coach-set .coach-set-moves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Il piede: a tutta larghezza, fondo pieno e un filo sopra; Applica largo (sotto il pollice), Vedi e Copia set
-     secondari accanto, Oppure in una fila piccola sotto */
-  .coaching.coach-cure .coach-hero-foot { gap: var(--sp-4); padding: var(--sp-5) var(--gut) var(--sp-5); background: var(--panel); box-shadow: 0 -1px 0 var(--line-soft); }
-  .coaching.coach-cure .coach-apply { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; height: 48px; font-size: var(--fs-section); }
-  .coaching.coach-cure .coach-hero-foot .coach-see { height: 48px; }
-  .coaching.coach-cure .coach-see:not(.coach-copy) { min-width: 48px; padding: 0 var(--sp-5); justify-content: center; }
-  .coaching.coach-cure .coach-alts { gap: var(--sp-2); }
-  /* La classifica: righe da bordo a bordo coi fili fra loro, non carte */
-  .coaching.coach-cure .coach-diag { gap: 0; padding: 0; background: none; }
-  .coaching.coach-cure .coach-diag-sub { margin: 0; padding: var(--sp-4) var(--gut) 0; }
-  .coaching.coach-cure .coach-filter { padding: var(--sp-4) var(--gut); }
-  .coaching.coach-cure .coach-rank-lead { padding-bottom: var(--sp-3); }
-  .coaching.coach-cure .coach-diag-list { gap: 0; padding: 0; box-shadow: inset 0 1px 0 var(--line-soft); }
-  .coaching.coach-cure .coach-rank { padding: var(--sp-4) var(--gut) var(--sp-4) calc(var(--gut) - var(--sp-1)); border-radius: 0;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 16%, var(--ground)), var(--ground) 55%); box-shadow: inset 0 -1px 0 var(--line-soft); }
-  .coaching.coach-cure .coach-rank.is-open { background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 22%, var(--ground)), color-mix(in srgb, var(--accent) 7%, var(--ground)) 55%); box-shadow: inset 0 0 0 2px var(--accent); }
-  .coaching.coach-cure .coach-diag-foot { padding: var(--sp-4) var(--gut) 0; }
-  .coaching.coach-cure .coach-diag-foot:empty { display: none; }
-  .coaching.coach-cure .coach-diag-clean, .coaching.coach-cure .coach-main > .coach-note { padding: var(--sp-4) var(--gut) 0; }
-  /* Coaching su una minaccia: chi è e il ritorno al Matchup in cima, col margine laterale delle altre righe */
-  .coaching.coach-cure .coach-threat-lead { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6) var(--gut) var(--sp-5); box-shadow: inset 0 -1px 0 var(--line-soft); }
-  .coaching.coach-cure .coach-threat-lead .coach-diag-head { padding: 0; }
-  .coach-empty { flex-direction: column; gap: var(--sp-8); padding: 20px; }
-  .coach-empty .eevee-moment, .coach-empty.is-stuck .eevee-moment { width: 120px; }
 
   /* Difesa, Generale a squadra chiusa: le due colonne in più (colpo peggiore, recupero) non ci stanno */
   .def-general.roomy .def-members tr > :nth-last-child(-n + 2) { display: none; }
@@ -250,57 +148,22 @@
 }
 
 @media (max-width: 599px) {
-  .analysis-tabs { margin-inline: -14px; overflow: visible; }
+  .analysis-tabs { overflow: visible; margin: 0 0 var(--sp-6); padding: 0; scroll-snap-type: none; }
 }
 @media (min-width: 600px) and (max-width: 1099px) {
-  /* Coaching su una minaccia: chi è e il ritorno al Matchup prima della proposta */
-  .coach-threat-lead { display: flex; flex-direction: column; gap: var(--sp-4); }
-  /* ── Coaching sul tablet (col team a sinistra o sopra): niente due colonne strette. In alto la carta a tutta larghezza
-     (la fascia VS comoda, Risolve e Set affiancati se c'è posto, il piede con Applica), sotto la classifica a tutta
-     larghezza, tutte le righe (niente pagine: scorre la pagina), su due colonne di righe se è larga. La carta viene prima
-     anche nel codice (CoachingView) ── */
-  .coaching.coach-cure { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; gap: var(--sp-6); }
-  .coach-hero { flex: none; }
-  .coach-diag-box { --row-h: auto; flex: none; }
-  .coach-diag-list { grid-auto-rows: auto; }
-  .coach-rank, .coach-diag-list[aria-busy] > .coach-rank-skeleton { min-height: 60px; }
-  .coach-filter-box { flex: 0 1 420px; }
-  /* Il titolo della carta col numero ("La proposta migliore · 1 di 5") e i tasti sulla stessa riga, a capo se non ci stanno */
-  .coach-hero-band.is-stacked { flex-wrap: wrap; row-gap: var(--sp-2); }
-  .coach-hero-band.is-stacked .coach-sec { flex: 1 1 auto; }
-  @container coaching (min-width: 640px) {
-    .coach-diag-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .coach-hero-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--sp-8); max-width: none; }
-    .coach-hero-facts > .coach-set { grid-column: auto; }
-    .coach-set-moves { grid-template-columns: minmax(0, 1fr); }
-  }
-  /* Tablet basso (1024×768, 960×600): il Set compatto come sul telefono, così le quattro mosse si vedono tutte sopra il
-     piede con Applica appena si apre la pagina (strumento · abilità in una riga, le mosse due per riga senza coda) */
-  @media (max-height: 900px) {
-    .coach-set { gap: var(--sp-2); }
-    .coach-set-kit { gap: 0 var(--sp-3); align-items: center; }
-    .coach-set-kit .coach-plate { height: 22px; background: none; box-shadow: none; }
-    .coach-set-kit .coach-plate-label { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .coach-set-kit .coach-plate-value { padding: 0; }
-    .coach-set-kit .coach-plate + .coach-plate::before { content: '·'; align-self: center; margin-right: var(--sp-3); color: var(--muted); font: 600 var(--fs-small)/1 var(--ui); }
-    .coach-set .coach-set-moves { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
-    .coach-set-moves .mvp-tail { display: none; }
-  }
-
   /* Tablet (2026-12-05, utente, mockup B): le sette schede in una fila sola che non scorre, come sul desktop su una riga
      ("Difesa 83", "Ruoli" corto per Ruoli e Bonus), larghe quanto il loro testo e insieme tutta la riga; lo stacco col filo
-     dopo Coaching resta. Fila stretta (sotto i 640 px): solo l'icona col voto, come la barra del telefono */
+     dopo la Panoramica resta. Fila stretta (sotto i 640 px): solo l'icona col voto, come la barra del telefono */
   .analysis-tabs { container: atabs / inline-size; margin: 0 0 var(--sp-6); padding: 0; overflow: visible; scroll-snap-type: none; }
-  .analysis-tabs [role='tablist'] { display: grid; grid-template-columns: auto auto 10px; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--sp-2); width: 100%; min-width: 0; }
-  .analysis-tabs [role='tablist']::before { content: ''; grid-column: 3; grid-row: 1; }
+  .analysis-tabs [role='tablist'] { display: grid; grid-template-columns: auto 10px; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--sp-2); width: 100%; min-width: 0; }
+  .analysis-tabs [role='tablist']::before { content: ''; grid-column: 2; grid-row: 1; }
   .analysis-tabs [role='tab'], .analysis-tabs [role='tab'][aria-selected='true'],
-  .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-coaching, #analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus),
+  .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus),
   .analysis-tabs #analysis-view-strength, .analysis-tabs #analysis-view-strength[aria-selected='true'] {
     display: flex; align-items: center; justify-content: center; gap: var(--sp-3);
     min-width: 0; min-height: 44px; margin: 0; padding: 0 var(--sp-4); white-space: nowrap; }
   .analysis-tabs [role='tab'] .tab-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .analysis-tabs [role='tab'] .tab-short { display: block; order: 1; }
-  .analysis-tabs [role='tab'] .tab-badge { order: 2; }
   .analysis-tabs [role='tab'] .tab-score { order: 2; }
   .analysis-tabs [role='tab'] .tab-icon .icon { width: 18px; height: 18px; }
   .analysis-tabs [role='tab'][aria-selected='true'] .tab-icon { color: var(--accent-2); }
@@ -323,7 +186,7 @@
   .area-head .area-help { min-width: 44px; min-height: 44px; }
   .area-head .area-chip.good { justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 0; }
   .area-head .area-chip.good > .icon { width: 14px; height: 14px; }
-  /* Con problemi (o voto basso) le pillole e "Sistemalo nel Coaching" vanno nella riga sotto, a tutta larghezza: accanto
+  /* Con problemi (o voto basso) le pillole e il link vanno nella riga sotto, a tutta larghezza: accanto
      alle sottoschede resterebbe posto solo per il "+N" */
   .area-head { flex-wrap: wrap; }
   .area-head:has(.area-probs .area-chip:not(.good)) { padding-bottom: var(--sp-3); }
@@ -337,7 +200,7 @@
   .dash-speed { grid-column: 2; grid-row: auto; }
   .dash-coverage + .dash-speed { grid-column: 1 / -1; }
   .dash-speed .dash-ladder { height: auto; flex: 1; min-height: 170px; }
-  /* Tablet: la striscia Da sistemare (verso il Coaching) in cima alla Panoramica, non in fondo dopo tutte le carte */
+  /* Tablet: la striscia Da sistemare in cima alla Panoramica, non in fondo dopo tutte le carte */
   .overview > .fix-row { order: -1; }
 
 }
@@ -392,6 +255,8 @@
   .analysis .dash-head:not(.is-link) .dash-link::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
   /* Testata tutta cliccabile (Ruoli, Velocità): la zona sale e scende fino a 44 px */
   .analysis .dash-head.is-link .dash-link::after { inset: min(0px, calc((100% - 44px) / 2)) 0; }
+  .panel-switch .eff-switch { position: relative; }
+  .panel-switch .eff-switch::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
   /* "Mostra tutti" nella nota di un elemento evidenziato: piccolo da vedere, 44 px col dito */
   .kf-clear { position: relative; }
   .kf-clear::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; translate: -50% -50%; }
@@ -402,12 +267,11 @@
    ogni scheda con icona e parola corta sotto, le aree col voto accanto all'icona (il nome intero resta ai lettori di schermo). La scelta è la
    piastra chiara col filo magenta, come le schede grandi del computer; il numerino dei problemi in alto a destra -- */
 @media (max-width: 599px) {
-  .analysis-tabs { margin: 0 0 var(--sp-6); padding: 0; scroll-snap-type: none; }
   .analysis-tabs [role='tablist'] { flex: 1; display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; width: auto; min-width: 0; padding: 3px;
     border-radius: 10px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .analysis-tabs [role='tablist']::before { content: none; }
   .analysis-tabs [role='tab'], .analysis-tabs [role='tab'][aria-selected='true'],
-  .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-coaching, #analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) {
+  .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) {
     position: relative; display: flex; flex-flow: row wrap; align-items: center; align-content: center; justify-content: center; gap: 4px 3px; width: auto; min-width: 0; height: 56px; margin: 0; padding: 0;
     border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--muted); font: 600 var(--fs-caption)/1 var(--ui); font-style: normal; }
   .analysis-tabs #analysis-view-strength, .analysis-tabs #analysis-view-strength[aria-selected='true'] { margin-left: 0; }
@@ -417,8 +281,7 @@
   /* Prima riga l'icona (e il voto dell'area accanto), sotto la parola corta: tutte le schede si leggono */
   .analysis-tabs [role='tab'] .tab-score { order: 2; font-size: var(--fs-small); line-height: 18px; }
   .analysis-tabs [role='tab'] .tab-short { order: 3; display: block; flex: 0 0 100%; max-width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.02em; }
-  .analysis-tabs [role='tab'] .tab-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; padding: 1px 4px; font-size: var(--fs-label); }
-  .analysis-tabs [role='tab'][aria-selected='true'], .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-coaching, #analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) { color: var(--text);
+  .analysis-tabs [role='tab'][aria-selected='true'], .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) { color: var(--text);
     background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 78%, white 12%), var(--raised)); box-shadow: inset 0 -3px 0 var(--accent-2), 0 2px 4px #0007; }
   .analysis-tabs [role='tab'][aria-selected='true'] .tab-icon { color: var(--accent-2); }
   .analysis-tabs [role='tab'][aria-selected='true']::after { content: none; }
@@ -432,13 +295,13 @@
 
 /* -- Telefono, Analisi come una pagina: la barra delle schede da bordo a bordo, attaccata sotto il team ridotto; subito
    sotto, attaccate, le sottoschede dell'area (se ci sono) col "?" in fondo. Il voto dell'area e i suoi problemi non ci
-   sono: il voto è già nella barra, i problemi nel numerino della scheda e nel Coaching -- */
+   sono: il voto è già nella barra, i problemi nelle pillole e nei Consigli -- */
 @media (max-width: 599px) {
   .analysis .analysis-tabs { margin: -16px -14px var(--sp-6); }
   /* Le schede attraversano tutta la riga: niente binario, segmenti accostati, la scelta una piastra piena col filo magenta */
   .analysis .analysis-tabs [role='tablist'] { gap: 0; padding: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--line-soft); }
-  .analysis .analysis-tabs [role='tab'], .analysis .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-coaching, #analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) { border-radius: 0; height: 58px; }
-  .analysis .analysis-tabs [role='tab'][aria-selected='true'], .analysis .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-coaching, #analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) { box-shadow: inset 0 -3px 0 var(--accent-2); }
+  .analysis .analysis-tabs [role='tab'], .analysis .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) { border-radius: 0; height: 58px; }
+  .analysis .analysis-tabs [role='tab'][aria-selected='true'], .analysis .analysis-tabs [role='tab'][aria-selected='true']:is(#analysis-view-defense, #analysis-view-speed, #analysis-view-bonusMalus) { box-shadow: inset 0 -3px 0 var(--accent-2); }
   .area-view .area-head {
     gap: var(--sp-2);
     min-height: 0;
@@ -465,15 +328,13 @@
   .area-view .area-head .area-help { order: 1; flex: none; margin-left: auto; }
   /* Senza sottoschede (una sola parte) resta solo il "?", a destra */
   .area-view .area-head:not(:has(.area-subs)) { justify-content: flex-end; padding: var(--sp-2) var(--sp-4); }
-  .area-view > .area-panel { border-top: 1px solid var(--line-soft); border: 0; background: none; }
+  .area-view > .area-panel { border: 0; background: none; margin-inline: -6px; }
 }
 
 /* -- Telefono: fuori dalla scheda Pokémon il team non c'è (la fascia resta montata, nascosta) -- */
 @media (max-width: 1099px) { .band.off { display: none; } }
 
-/* -- Telefono (Panoramica solo col voto bloccato, senza cruscotto): la striscia Da sistemare su due righe, così la frase si legge intera: in alto "N problemi", sotto "il
-   Coaching ha M proposte, la migliore +X" (va a capo se serve); a destra solo la freccia (tutta la striscia porta al
-   Coaching, il pulsante tiene il suo nome per i lettori di schermo) -- */
+/* -- Telefono (Panoramica solo col voto bloccato, senza cruscotto): la striscia Da sistemare su due righe, così la frase si legge intera: in alto "N problemi", sotto "il più serio: …" (va a capo se serve); a destra solo la freccia (tutta la striscia apre la lista, il pulsante tiene il suo nome per i lettori di schermo) -- */
 @media (max-width: 599px) {
   .fix-row.is-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: var(--sp-2) var(--sp-4);
     height: auto; padding: var(--sp-4) var(--sp-2) var(--sp-4) var(--sp-6); line-height: 1.3; }
@@ -483,7 +344,7 @@
   .fix-row.is-link .fix-go .icon { width: 22px; height: 22px; }
 }
 
-/* -- Telefono: niente Panoramica. Cinque schede (Coaching e le aree) e in fondo a destra il voto del team, sempre a vista:
+/* -- Telefono: niente Panoramica. Cinque schede (le aree) e in fondo a destra il voto del team, sempre a vista:
    lettera grande nel colore del voto, sotto il punteggio; non è una scheda: toccandolo si apre la tendina "Voto delle aree"
    (righe delle aree che aprono la loro scheda, e il "?"); grigio col team fuori regola -- */
 .analysis-grade { display: none; }
@@ -493,8 +354,7 @@
   .analysis-grade { --grade: var(--accent); position: relative; flex: none; display: flex; width: 64px;
     background: radial-gradient(90% 80% at 50% 30%, color-mix(in srgb, var(--grade) 22%, transparent), transparent 75%), var(--panel);
     box-shadow: inset 1px 0 0 var(--line), inset 0 -1px 0 var(--line-soft); }
-  .analysis-grade-toggle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0;
-    border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
+  .analysis-grade-toggle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; gap: 2px; }
   .analysis-grade-toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--raised) 70%, transparent); }
   .analysis-grade-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .analysis-grade .grade-pop { top: calc(100% + 4px); right: var(--sp-2); width: min(260px, calc(100vw - 28px)); text-align: left; }
@@ -509,7 +369,6 @@
   .analysis-grade-letter { font: italic 800 var(--fs-display)/0.9 var(--display); color: var(--grade); }
   .analysis-grade-overall { font: 700 var(--fs-small)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
   .analysis-grade.rules-broken .analysis-grade-overall { color: var(--muted); }
-  .analysis-grade-toggle { gap: 2px; }
   .analysis-grade-more { display: flex; color: var(--muted); transition: rotate 0.15s ease-out; }
   .analysis-grade-more .icon { width: 12px; height: 12px; }
   .analysis-grade-toggle[aria-expanded='true'] .analysis-grade-more { rotate: 180deg; color: var(--text); }
@@ -551,7 +410,6 @@
 /* Telefono: niente riquadro attorno alle tabelle dell'Analisi (bordo e fondo del pannello), le tabelle prendono quasi
    tutta la larghezza dello schermo (8 px di margine) */
 @media (max-width: 599px) {
-  .area-view > .area-panel { margin-inline: -6px; }
   .area-view > .area-panel.ad-panel { padding-inline: 0; }
 }
 

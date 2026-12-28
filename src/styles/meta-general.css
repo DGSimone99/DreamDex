@@ -43,6 +43,10 @@
 .cards-legend.def i.cl-mg-rest { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
 .cards-legend.def i.cl-mg-none { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--faint) 60%, transparent); }
 
+/* La testata dell'ultima colonna: "La chiude" e sotto, uguale, "nel piano migliore" */
+.mg-general { --og-share-w: 126px; }
+.def-members thead th .og-share-unit { display: block; font: inherit; color: inherit; white-space: normal; }
+
 /* Quante ne chiude: il numero nella colonna dei punti, in accento; zero in grigio */
 .mg-closes { color: var(--accent); cursor: help; }
 .mg-closes.zero { color: var(--faint); cursor: default; }

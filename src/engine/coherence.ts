@@ -46,6 +46,10 @@ export function contradictorySet(set: TeamSet): boolean {
   return status.some(m => !TRICK_MOVES.has(m.id));
 }
 
+/** Quanti meteo diversi mette il set con le sue mosse: due si annullano a vicenda (Rain Dance e Sunny Day). */
+export const weatherMoves = (set: TeamSet): number =>
+  new Set(set.moves.map(getMove).filter(isDefined).flatMap(m => (m.category === 'Status' && m.weather ? [toID(m.weather)] : []))).size;
+
 const SCREENS = new Set(['reflect', 'lightscreen', 'auroraveil']);
 const isScreen = (move: string): boolean => SCREENS.has(toID(move));
 const hasScreens = (set: TeamSet) => set.moves.some(isScreen);

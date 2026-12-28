@@ -56,13 +56,13 @@ export function SpeedSection({ speed, density, weak, onView }: { speed: Dashboar
       )}
       onOpen={() => onView('speed')}>
       <div className="dash-ladder" style={{ '--sprite': `${SPRITE[density]}px` } as CSSProperties}>
+        {/* Cos'è la linea tratteggiata: sopra il grafico, mai dietro le barre */}
+        {median !== null && <span className="dash-avg-name" aria-hidden="true">{t(vsMeta ? 'dash.avgNameMeta' : 'dash.avgNameTier')}</span>}
         <div ref={nav.ref} className="dash-bars" onKeyDown={nav.onKeyDown} onFocus={nav.onFocus}>
           {median !== null && (
             <span className="dash-avg" style={{ bottom: pct(median) }}>
               {/* A vista solo il numero, fuori dalle barre; per intero ai lettori di schermo */}
               <span aria-hidden="true">{median}</span>
-              {/* Cos'è la linea, piccolo a destra sopra la linea (dove le barre sono le più basse) */}
-              <span className="dash-avg-name" aria-hidden="true">{t(vsMeta ? 'dash.avgNameMeta' : 'dash.avgNameTier')}</span>
               <span className="visually-hidden">{t(vsMeta ? 'dash.avgMeta' : 'dash.avgTier', { n: median })}</span>
             </span>
           )}

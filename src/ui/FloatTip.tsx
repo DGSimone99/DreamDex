@@ -184,7 +184,7 @@ export function HiddenText({ id, children }: { id: string; children: ReactNode }
 /**
  * Il piede dei tooltip il cui elemento porta da qualche parte col clic: una riga Accent Ink sotto un filo, "Clic: vai a
  * {place}" e la freccia. Solo un'indicazione (il tooltip non si clicca): il clic resta sull'elemento. Il modello comune per
- * ogni tooltip che naviga (un'altra scheda, sottoscheda o vista: Coaching, Coverage tipi/meta, Offesa, Difesa, Ruoli...);
+ * ogni tooltip che naviga (un'altra scheda, sottoscheda o vista: Consigli, Coverage tipi/meta, Offesa, Difesa, Ruoli...);
  * `place` è il nome della destinazione come lo mostra l'interfaccia (es. "Coverage tipi"). `verb="open"`: il clic apre
  * una finestra invece di cambiare scheda ("Clic: apri i rivali"). Il piede è solo visivo: le stesse parole stanno nella
  * descrizione dell'elemento (goText, con HiddenText e aria-describedby) o già nel suo nome.

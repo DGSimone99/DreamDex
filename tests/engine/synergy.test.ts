@@ -233,13 +233,13 @@ describe('effetti su suggerimenti e coaching', () => {
   it('coaching: Weather Ball senza nessun meteo, il rimedio è chi ne porta uno', () => {
     const team = [set('Pelipper', 'Keen Eye', ['Weather Ball']), mostCommonSet(data.stats, 'Garchomp')!];
     expect(coachTeam(team, DEFAULT_FORMAT, data).problems)
-      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Pelipper ha Weather Ball ma il team non porta un meteo', fixes: ['Torkoal'], key: 'conditions:unmet:Pelipper:Weather Ball' });
+      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Pelipper ha Weather Ball ma il team non porta un meteo', fixes: ['Torkoal'], key: 'conditions:unmet:Pelipper:Weather Ball', members: ['Pelipper'] });
   });
 
   it('coaching: Chlorophyll senza sole, con rimedi', () => {
     const team = [venusaur, mostCommonSet(data.stats, 'Garchomp')!];
     expect(coachTeam(team, DEFAULT_FORMAT, data).problems)
-      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Venusaur ha Chlorophyll ma il team non porta il sole', fixes: ['Torkoal'], key: 'conditions:unmet:Venusaur:Chlorophyll' });
+      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Venusaur ha Chlorophyll ma il team non porta il sole', fixes: ['Torkoal'], key: 'conditions:unmet:Venusaur:Chlorophyll', members: ['Venusaur'] });
   });
 });
 

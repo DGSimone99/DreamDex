@@ -5,7 +5,7 @@ import { improveReplacements, keepersFirst } from '../../src/engine/replace';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
 import { neededConditions } from '../../src/engine/synergy';
-import { adviceOf } from '../helpers/coach';
+import { solversIn } from '../helpers/tips';
 
 const entry = (usage: number, ability: string, moves: string[]): SpeciesStats => ({
   usage, count: 100, abilities: { [ability]: 1 }, items: {}, teraTypes: {}, spreads: {},
@@ -81,9 +81,9 @@ describe('sostituire un weather setter', () => {
     expect(improveReplacements([ninetales, leafeon], 0, format, noSetter).map(r => r.species)).toEqual(['Garchomp']);
   });
 
-  it('il coaching ordina per voto: chi non porta la condizione può comparire, il voto ne tiene conto', () => {
+  it('la lista ordina per voto: chi non porta la condizione può comparire, il voto ne tiene conto', () => {
     const team = [ninetales, leafeon, set('Garchomp', 'Rough Skin', ['Earthquake'])];
-    const fixes = adviceOf(team, format, withSetter).fixes.filter(f => f.member === 'Ninetales');
+    const fixes = solversIn(team, format, withSetter).filter(f => f.member === 'Ninetales');
     expect(fixes.every(f => f.gain > 0)).toBe(true);
   });
 });

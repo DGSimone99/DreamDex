@@ -7,8 +7,11 @@ import { emptySet } from '../../src/engine/sets';
 import { AreaGuide } from '../../src/ui/AreaGuide';
 import { AreaView } from '../../src/ui/AreaView';
 import { problemsOf } from '../../src/ui/AnalysisPanel';
-import type { CoachAdvice, CoachProblem } from '../../src/engine/coach';
-import type { CoachFix } from '../../src/engine/coachFixes';
+import type { CoachProblem } from '../../src/engine/coach';
+import { teamProblems } from '../../src/engine/problems';
+import { problemLook } from '../../src/ui/problems/problemLook';
+import type { TipsInfo } from '../../src/ui/problems/TipsView';
+import { t as translate } from '../../src/i18n';
 import { fixtureData } from '../fixtures/data';
 import { renderIt } from '../helpers/italian';
 
@@ -19,6 +22,12 @@ const team = [
 const analysis = analyzeTeam(team, fixtureData);
 const withMeta = () => rateTeam(team, fixtureData, 'it')!;
 const noMeta = () => rateTeam(team, { ...fixtureData, ignoreMeta: true }, 'it')!;
+/** I Consigli per questi problemi, coi clic finti. */
+const info = (problems: CoachProblem[], over: Partial<TipsInfo> = {}): TipsInfo => {
+  const list = teamProblems(problems);
+  const t: Parameters<typeof problemLook>[2] = (key, values) => translate('it', key, values);
+  return { problems: list, looks: new Map(list.map(p => [p.id, problemLook(p, team, t, 'it')])), tips: null, picked: {}, onPick: vi.fn(), onList: vi.fn(), onMove: vi.fn(), ...over };
+};
 const tabs = () => screen.getAllByRole('tab').map(tab => tab.textContent!.trim());
 
 describe('vista di un\'area sulla pagina', () => {
@@ -85,32 +94,27 @@ describe('vista di un\'area sulla pagina', () => {
     }
   });
 
-  /** I consigli del Coaching con una proposta sola che risolve `keys`. */
-  const adviceSolving = (...keys: string[]): CoachAdvice =>
-    ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [] });
-
-  it('con una proposta del Coaching la pillola è un pulsante che apre il Coaching su quel problema (clic e tastiera)', async () => {
+  it('una pillola che non parla di una tabella (Ruoli e Bonus) apre la lista di chi lo risolve (clic e tastiera)', async () => {
     const user = userEvent.setup();
-    const onCoaching = vi.fn();
-    const fire = { severity: 'minor' as const, category: 'defense' as const, text: 'Debole a Fuoco', fixes: [], key: 'defense:Fire' };
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} onCoaching={onCoaching}
-      problems={[fire]} advice={adviceSolving('defense:Fire')} />);
-    const chip = screen.getByRole('button', { name: 'Debole a Fuoco' });
-    expect(chip).toHaveAccessibleDescription('Debole a Fuoco · Vai al Coaching');
+    const missing: CoachProblem = { severity: 'minor', category: 'roles', text: 'Mancano ruoli', fixes: [], key: 'roles:important', subjects: ['hazards'] };
+    const tips = info([missing]);
+    renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis} problems={[missing]} tips={tips} />);
+    const chip = screen.getByRole('list', { name: /^Problemi in / }).querySelector<HTMLElement>('.area-chip')!;
+    expect(chip).toHaveClass('is-link');
+    expect(chip).toHaveAccessibleDescription(/Vai a lista Pokémon$/);
     await user.click(chip);
-    expect(onCoaching).toHaveBeenLastCalledWith('defense:Fire');
+    expect(tips.onList).toHaveBeenLastCalledWith('role:hazards');
     chip.focus();
     await user.keyboard('{Enter}');
-    expect(onCoaching).toHaveBeenCalledTimes(2);
     await user.keyboard(' ');
-    expect(onCoaching).toHaveBeenCalledTimes(3);
+    expect(tips.onList).toHaveBeenCalledTimes(3);
   });
 
   it('col fuoco una pillola mostra il problema intero nel tooltip DreamDex (e dove porta: Coverage tipi)', async () => {
     const user = userEvent.setup();
     const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} onCoaching={() => {}}
-      problems={[fire]} advice={adviceSolving('defense:Fire')} />);
+    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis}
+      problems={[fire]} tips={info([fire])} />);
     const chip = screen.getByRole('button', { name: /Nessuno regge Fuoco/ });
     for (let i = 0; i < 20 && document.activeElement !== chip; i++) await user.tab();
     expect(chip).toHaveFocus();
@@ -124,36 +128,30 @@ describe('vista di un\'area sulla pagina', () => {
     expect(chip).toHaveAccessibleDescription('Nessuno regge Fuoco · Vai a Coverage tipi');
   });
 
-  it('problemi che nessuna proposta del Coaching risolve, o consigli ancora da calcolare: la pillola mostra solo il tooltip', async () => {
+  it('senza niente da aprire la pillola mostra solo il tooltip', async () => {
     const user = userEvent.setup();
-    const onCoaching = vi.fn();
     const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Debole a Fuoco', fixes: [], key: 'defense:Fire' };
-    const other = { ...fire, key: 'defense:Water', text: 'Debole a Acqua' };
-    for (const advice of [{ fixes: [], moves: [] }, adviceSolving(other.key), null]) {
-      const { unmount } = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} onCoaching={onCoaching} problems={[fire]} advice={advice} />);
-      const list = screen.getByRole('list', { name: 'Problemi in Difesa' });
-      const chip = within(list).getByText('Debole a Fuoco').closest<HTMLElement>('.area-chip')!;
-      expect(chip).not.toHaveClass('is-link');
-      expect(chip).toHaveAttribute('tabindex', '0');
-      expect(within(list).queryByRole('button')).toBeNull();
-      // Senza clic niente piede TipGo nel tooltip
-      await user.hover(chip);
-      await waitFor(() => expect(document.querySelector('.ftip.area-chip-tip')).not.toBeNull());
-      expect(document.querySelector('.ftip.area-chip-tip .ftip-go')).toBeNull();
-      await user.unhover(chip);
-      // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
-      expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
-      await user.click(chip);
-      expect(onCoaching).not.toHaveBeenCalled();
-      unmount();
-    }
+    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fire]} />);
+    const list = screen.getByRole('list', { name: 'Problemi in Difesa' });
+    const chip = within(list).getByText('Debole a Fuoco').closest<HTMLElement>('.area-chip')!;
+    expect(chip).not.toHaveClass('is-link');
+    expect(chip).toHaveAttribute('tabindex', '0');
+    expect(within(list).queryByRole('button')).toBeNull();
+    // Senza clic niente piede TipGo nel tooltip
+    await user.hover(chip);
+    await waitFor(() => expect(document.querySelector('.ftip.area-chip-tip')).not.toBeNull());
+    expect(document.querySelector('.ftip.area-chip-tip .ftip-go')).toBeNull();
+    await user.unhover(chip);
+    // Uscendo dalla casella il tooltip si chiude subito (non resta aperto per farsi raggiungere)
+    expect(document.querySelector('.ftip:not(.hint)')).toBeNull();
+    await user.click(chip);
   });
 
   it('senza problemi una pillola verde "Nessun problema" (anche in Velocità), ferma; con voto C o D una gialla con le parole di ogni area', async () => {
     const user = userEvent.setup();
-    const onCoaching = vi.fn();
+    const onList = vi.fn();
     for (const area of ['defense', 'speed'] as const) {
-      const { unmount } = renderIt(<AreaView rating={withMeta()} area={area} team={team} analysis={analysis} problems={[]} onCoaching={onCoaching} />);
+      const { unmount } = renderIt(<AreaView rating={withMeta()} area={area} team={team} analysis={analysis} problems={[]} tips={info([], { onList })} />);
       const list = screen.getByRole('list', { name: /^Problemi in / });
       expect(within(list).getAllByRole('listitem')).toHaveLength(1);
       // Voto C o D: niente verde, il voto è basso per la media e non per un buco
@@ -163,24 +161,24 @@ describe('vista di un\'area sulla pagina', () => {
       else expect(chip).toHaveClass('area-chip', 'good');
       expect(within(list).queryByRole('button')).toBeNull();
       await user.click(chip);
-      expect(onCoaching).not.toHaveBeenCalled();
+      expect(onList).not.toHaveBeenCalled();
       // Una sottoscheda sola: il "?" porta il nome dell'area
       if (area === 'speed') expect(screen.getByRole('button', { name: 'Come funziona Velocità' })).toBeInTheDocument();
       unmount();
     }
   });
 
-  it('i problemi stanno in una riga: prima i risolvibili, poi i gravi; quelli che non stanno nel "+N" (tooltip col fuoco e testo nascosto)', async () => {
+  it('i problemi stanno in una riga: prima i gravi; quelli che non stanno nel "+N" (tooltip col fuoco e testo nascosto)', async () => {
     // Misura finta: la lista è larga 300px, ogni voce (anche il "+N") 100px
     const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 300 : 0; });
     const scroll = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 100 * this.children.length : 0; });
     try {
-      const p = (key: string, severity: 'serious' | 'minor', fixes: string[] = []) => ({ severity, category: 'redundancy' as const, text: `Problema ${key}`, fixes, key });
+      const p = (key: string, severity: 'serious' | 'minor') => ({ severity, category: 'redundancy' as const, text: `Problema ${key}`, fixes: [], key });
       renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis}
-        problems={[p('a', 'minor'), p('b', 'serious'), p('c', 'minor', ['Kyurem']), p('d', 'minor'), p('e', 'serious')]} />);
+        problems={[p('a', 'minor'), p('b', 'serious'), p('c', 'minor'), p('d', 'minor'), p('e', 'serious')]} />);
       const list = screen.getByRole('list', { name: /Problemi/ });
       const items = within(list).getAllByRole('listitem');
-      expect(items.map(li => li.textContent)).toEqual(['Problema c', 'Problema b', expect.stringMatching(/^\+3/)]);
+      expect(items.map(li => li.textContent)).toEqual(['Problema b', 'Problema e', expect.stringMatching(/^\+3/)]);
       const more = within(items[2]).getByRole('button', { name: /^Altri 3 problemi:/ });
       // Niente title del browser: il "+N" è un pulsante (col Tab) e col fuoco il tooltip DreamDex li elenca
       expect(more).not.toHaveAttribute('title');
@@ -189,8 +187,8 @@ describe('vista di un\'area sulla pagina', () => {
       expect(more).toHaveFocus();
       // La testata dice quanti, poi una riga per problema (nell'ordine)
       await waitFor(() => expect(document.querySelector('.ftip.area-more-tip .tip-title')).toHaveTextContent('Altri 3 problemi'));
-      expect([...document.querySelectorAll('.ftip.area-more-tip .tip-row-sub')].map(el => el.textContent)).toEqual(['Problema e', 'Problema a', 'Problema d']);
-      expect(more.querySelector('.visually-hidden')).toHaveTextContent('Altri 3 problemi: Problema e; Problema a; Problema d');
+      expect([...document.querySelectorAll('.ftip.area-more-tip .tip-row-sub')].map(el => el.textContent)).toEqual(['Problema a', 'Problema c', 'Problema d']);
+      expect(more.querySelector('.visually-hidden')).toHaveTextContent('Altri 3 problemi: Problema a; Problema c; Problema d');
     } finally {
       width.mockRestore();
       scroll.mockRestore();
@@ -234,7 +232,7 @@ describe('vista di un\'area sulla pagina', () => {
 });
 
 describe('problemi delle aree', () => {
-  it('le stesse colonne della mappa del Coaching: le minacce del meta (scoperte dai due lati) in Difesa e in Offesa, le condizioni in Ruoli e Bonus, niente debolezze in comune né regole', () => {
+  it('le minacce del meta (scoperte dai due lati) in Difesa e in Offesa, le condizioni in Ruoli e Bonus, niente debolezze in comune né regole', () => {
     const p = (category: CoachProblem['category'], key: string): CoachProblem => ({ severity: 'minor', category, text: key, fixes: [], key });
     const all = [p('defense', 'defense:Fire'), p('meta', 'meta:Zapdos'), p('coverage', 'coverage:Fairy'),
       p('roles', 'roles:important'), p('conditions', 'conditions:pivot'), p('redundancy', 'redundancy:hazards'), p('redundancy', 'redundancy:sharedWeak:Ice'), p('rules', 'rules:ban')];
@@ -267,7 +265,7 @@ describe('problemi delle aree', () => {
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[threat]} />);
     const list = screen.getByRole('list', { name: 'Problemi in Difesa' });
     const chip = list.querySelector<HTMLElement>('.area-chip')!;
-    expect(chip.querySelector('.coach-threat-name')).toHaveTextContent('Zapdos');
+    expect(chip.querySelector('.prob-threat')).toHaveTextContent('Zapdos');
     for (let i = 0; i < 20 && document.activeElement !== chip; i++) await user.tab();
     // Lo stesso fumetto delle minacce della Panoramica (ThreatTip, scheda Meta della Copertura): la sprite, "Minaccia senza check", l'uso nel meta, la ragione in una riga;
     // il testo intero resta ai lettori di schermo nella descrizione della pillola
@@ -285,43 +283,32 @@ describe('problemi delle aree', () => {
 });
 
 describe('dai problemi delle aree a dove si sistemano', () => {
-  const threatOf = () => withMeta().breakthrough!.rows.at(-1)!.species;
-  const metaProblem = (species: string): CoachProblem =>
-    ({ severity: 'minor', category: 'meta', text: `Senza check contro ${species}`, fixes: [], key: `meta:${species}`, subjects: [species] });
   const fireProblem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
-  const adviceFor = (...keys: string[]): CoachAdvice =>
-    ({ fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: emptySet('Rotom-Wash'), index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as CoachFix], moves: [] });
 
-  it('"Sistemalo nel Coaching" solo con almeno un problema; apre il Coaching sul problema che una proposta risolve', async () => {
-    const user = userEvent.setup();
-    const onCoaching = vi.fn();
-    const { unmount } = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} onCoaching={onCoaching} />);
-    expect(screen.queryByRole('button', { name: 'Sistemalo nel Coaching' })).toBeNull();
+  it('Consigli: una sottoscheda in fondo, solo con almeno un problema dell\'area', () => {
+    const steel: CoachProblem = { severity: 'minor', category: 'coverage', text: 'Nessuno colpisce Acciaio', fixes: [], key: 'coverage:Steel', subjects: ['Steel'] };
+    const { unmount } = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} tips={info([steel])} />);
+    expect(screen.queryByRole('tab', { name: 'Consigli' })).toBeNull();
     unmount();
-    // Senza onCoaching (nessun Coaching da aprire) niente link
-    const second = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem]} />);
-    expect(screen.queryByRole('button', { name: 'Sistemalo nel Coaching' })).toBeNull();
-    second.unmount();
-    const zap = metaProblem(threatOf());
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem, zap]} advice={adviceFor(zap.key)} onCoaching={onCoaching} />);
-    const link = screen.getByRole('button', { name: 'Sistemalo nel Coaching' });
-    expect(link.closest('.area-head')).not.toBeNull();
-    await user.click(link);
-    expect(onCoaching).toHaveBeenLastCalledWith(zap.key);
+    renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} problems={[steel]} tips={info([steel])} />);
+    expect(tabs().at(-1)).toBe('Consigli');
+    // Dove ci sono i Consigli il link alla lista non serve
+    expect(screen.queryByRole('button', { name: 'Trova chi lo risolve' })).toBeNull();
   });
 
-  it('senza proposte il link apre il Coaching e basta', async () => {
-    const user = userEvent.setup();
-    const onCoaching = vi.fn();
-    renderIt(<AreaView rating={withMeta()} area="strength" team={team} analysis={analysis} onCoaching={onCoaching}
-      problems={[{ severity: 'minor', category: 'coverage', text: 'Nessuno colpisce Acciaio', fixes: [], key: 'coverage:Steel', subjects: ['Steel'] }]} advice={{ fixes: [], moves: [] }} />);
-    await user.click(screen.getByRole('button', { name: 'Sistemalo nel Coaching' }));
-    expect(onCoaching).toHaveBeenLastCalledWith(undefined);
+  it('nelle aree senza Consigli, coi problemi, il link apre la lista sul primo', async () => {
+    const missing: CoachProblem = { severity: 'minor', category: 'roles', text: 'Mancano ruoli', fixes: [], key: 'roles:important', subjects: ['hazards'] };
+    const tips = info([missing]);
+    renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis} problems={[missing]} tips={tips} />);
+    const link = screen.getByRole('button', { name: 'Trova chi lo risolve' });
+    expect(link.closest('.area-head')).not.toBeNull();
+    await userEvent.setup().click(link);
+    expect(tips.onList).toHaveBeenLastCalledWith('role:hazards');
   });
 
   it('un tipo nella testata porta a Coverage tipi con la colonna del tipo accesa', async () => {
     const user = userEvent.setup();
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem]} onCoaching={() => {}} />);
+    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem]} tips={info([fireProblem])} />);
     await user.click(screen.getByRole('button', { name: /Nessuno regge Fuoco/ }));
     expect(screen.getByRole('tab', { name: /^Coverage tipi/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(/^Evidenziato: (Fuoco|Fire)$/)).toBeInTheDocument();
@@ -338,7 +325,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
       const user = userEvent.setup();
       const water: CoachProblem = { ...fireProblem, key: 'defense:Water', text: 'Nessuno regge Acqua', subjects: ['Water'] };
       const grass: CoachProblem = { ...fireProblem, key: 'defense:Grass', text: 'Nessuno regge Erba', subjects: ['Grass'] };
-      renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, grass]} onCoaching={() => {}} />);
+      renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fireProblem, water, grass]} tips={info([fireProblem, water, grass])} />);
       const more = screen.getByRole('button', { name: /^Altri 2 problemi:/ });
       expect(more).toHaveAttribute('aria-expanded', 'false');
       await user.click(more);
@@ -370,13 +357,14 @@ describe('dai problemi ai fogli, sulle carte', () => {
   it('il foglio di un tipo che non è un problema non ha il link; quello di un tipo scoperto sì', async () => {
     const user = userEvent.setup();
     const problem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'] };
-    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[problem]} onCoaching={() => {}} />);
+    renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[problem]} tips={info([problem])} />);
     await user.click(screen.getByRole('button', { name: /Nessuno regge Fuoco/ }));
     const fire = await screen.findByRole('dialog', { name: /^(Fuoco|Fire)$/ });
-    expect(within(fire).getByRole('button', { name: 'Sistemalo nel Coaching' })).toBeInTheDocument();
+    const go = () => within(fire).getByRole('button', { name: 'Vedi i consigli' });
+    expect(go()).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await user.click(within(screen.getByRole('list', { name: 'Coverage tipi' })).getByRole('button', { name: /^(Acqua|Water):/ }));
-    expect(within(screen.getByRole('dialog', { name: /^(Acqua|Water)$/ })).queryByRole('button', { name: 'Sistemalo nel Coaching' })).toBeNull();
+    expect(within(screen.getByRole('dialog', { name: /^(Acqua|Water)$/ })).queryByRole('button', { name: 'Vedi i consigli' })).toBeNull();
   });
 });
 

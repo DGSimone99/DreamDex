@@ -29,6 +29,13 @@ describe('testata del Meta: niente "Nessun problema" accanto a minacce difficili
     expect(chips().getByText('1 minaccia difficile, ma ha una risposta')).toBeInTheDocument();
   });
 
+  it('una senza risposta: rossa, e non dice mai che ognuna ha una risposta', () => {
+    const rating = withThreats(3);
+    rating.breakthrough!.rows[0] = { ...rating.breakthrough!.rows[0], score: 0, lost: 2 };
+    renderIt(<AreaView rating={rating} area="meta" team={team} analysis={analysis} problems={[]} data={fixtureData} />);
+    expect(chips().getByText('1 senza risposta · 2 difficili')).toHaveClass('serious');
+  });
+
   it('nessuna difficile: "Nessun problema", verde', () => {
     renderIt(<AreaView rating={withThreats(0)} area="meta" team={team} analysis={analysis} problems={[]} data={fixtureData} />);
     expect(chips().getByText('Nessun problema').closest('.area-chip')).toHaveClass('good');

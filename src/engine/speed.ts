@@ -186,6 +186,17 @@ export const sameSelf = (a: string, b: string) => selfOf(a) === selfOf(b);
  * La specie stessa (`ownSpecies`) non si confronta con sé.
  */
 export function outspeedShare(speed: number, pool: SpeedRival[], ownSpecies?: string): number {
+  let shares = poolShares.get(pool);
+  if (!shares) poolShares.set(pool, shares = new Map());
+  const key = `${speed}|${ownSpecies ? selfOf(ownSpecies) : ''}`;
+  let share = shares.get(key);
+  if (share === undefined) shares.set(key, share = countShare(speed, pool, ownSpecies));
+  return share;
+}
+/** Le quote già contate di ogni gruppo: il gruppo è tutto il Pokédex del formato e la stessa domanda torna migliaia di volte. */
+const poolShares = new WeakMap<SpeedRival[], Map<string, number>>();
+
+function countShare(speed: number, pool: SpeedRival[], ownSpecies?: string): number {
   const rivals = ownSpecies ? pool.filter(r => !sameSelf(r.species, ownSpecies)) : pool;
   const total = rivals.reduce((acc, r) => acc + r.weight, 0);
   if (!total) return 0;

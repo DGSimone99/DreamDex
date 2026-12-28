@@ -34,8 +34,8 @@ export const CONTROL_CORE_POINTS = 2;
 /** Quota dei tipi che minacciano un membro che il compagno deve battere, nei due versi. */
 const SYNERGY_THREATS = 1 / 3;
 /** Credito minimo d'Attacco (0–1) contro ogni tipo, e di Difesa per ogni tipo e lato, del migliore dei due. */
-export const SYNERGY_MIN_ATTACK = 0.33;
-export const SYNERGY_MIN_DEFENSE = 0.05;
+const SYNERGY_MIN_ATTACK = 0.33;
+const SYNERGY_MIN_DEFENSE = 0.05;
 const EPS = 1e-9;
 
 /** I tipi che minacciano `to` e che `from` batte (per il disegno: una freccia per verso). */

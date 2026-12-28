@@ -1,14 +1,12 @@
-import { useState, type RefObject } from 'react';
+import { useState } from 'react';
 import type { TeamSet } from '../../engine/sets';
-import { gameName } from '../../i18n/game';
-import { useLang, useT } from '../../i18n/react';
-import { gainText } from '../coaching/gainText';
+import { useT } from '../../i18n/react';
 import { Hint } from '../Hint';
 import { Icon } from '../icons';
 import { hint as bubble } from '../MoveTip';
 import { Sprite, TypeChip, typePair } from '../Sprite';
 import { EditorGrade } from './EditorGrade';
-import type { EditorGradeShown, MoveProposal } from './slotTypes';
+import type { EditorGradeShown } from './slotTypes';
 
 /**
  * La testata dell'editor aperto: il nome (cliccandolo si scrive il soprannome), i tipi, sul telefono lo sprite grande
@@ -65,26 +63,6 @@ export function EditorTitle({ set, name, types, grade, onChange }: {
           <Icon name="shiny" filled={!!set.shiny} />
         </button>
       </Hint>
-    </div>
-  );
-}
-
-/** La proposta di mossa del Coaching, sopra le mosse dell'editor: Applica (col fuoco, `applyRef`) o Annulla. */
-export function MoveProposalNote({ proposal, applyRef, onDone }: {
-  proposal: MoveProposal;
-  applyRef: RefObject<HTMLButtonElement | null>;
-  onDone?: (applied: boolean) => void;
-}) {
-  const lang = useLang();
-  const tr = useT();
-  return (
-    <div className="move-proposal" role="note">
-      <Icon name="spark" />
-      <span>{proposal.from
-        ? tr('team.moveProposal', { to: gameName('move', proposal.to, lang), from: gameName('move', proposal.from, lang), n: gainText(proposal.gain) })
-        : tr('team.moveProposalEmpty', { to: gameName('move', proposal.to, lang), n: gainText(proposal.gain) })}</span>
-      <button type="button" className="apply" ref={applyRef} onClick={() => onDone?.(true)}>{tr('team.moveProposalApply')}</button>
-      <button type="button" onClick={() => onDone?.(false)}>{tr('team.moveProposalCancel')}</button>
     </div>
   );
 }

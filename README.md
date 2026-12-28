@@ -9,20 +9,20 @@ Try it at **[dreamdex.dev](https://dreamdex.dev)**. It runs in the browser and n
 
 [Leggi in italiano](README.it.md)
 
-![The Pokémon section: a team of five, its B grade, and the candidates ranked for the last slot](docs/img/team-and-candidates.png)
+![The Pokémon section: a team of five, its A grade, and the candidates ranked for the last slot](docs/img/team-and-candidates.png)
 
 ## What it does
 
 - Ranks the candidates for your team and gives the reasons behind each one: the weaknesses it fixes, the meta threats it checks and what the team loses by taking it.
 - Grades the team out of 100, from S to D, across Offense, Defense, Speed, Meta and Roles, with bonuses and penalties you can open one by one.
-- Coaching proposes swaps and set changes that raise the grade and shows the new grade before you apply them.
+- For every problem of the team (a type nobody withstands, a threat, a missing role) it shows the Pokémon and the move changes that solve it, and how much the grade rises.
 - Fill team builds complete teams around the Pokémon you already have, by team type (from Hyper Offense to Stall) or condition (rain, sun, sand, snow, Trick Room), and can load real tournament teams.
 - The set editor has Smogon presets, EVs, natures, Tera and moves, plus a matchup tester against the meta.
 - Showdown import and export, saved teams and a short link that holds the whole team.
 
-| Analysis                                                                                                         | Coaching                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| ![Analysis of a six-member team: summary, coverage against meta threats, roles and speed](docs/img/analysis.png) | ![Coaching: the best proposal swaps Gholdengo for Victini and raises the grade from A 82 to A 88](docs/img/coaching.png) |
+| Analysis | Tips |
+| --- | --- |
+| ![Analysis of a six-member team: summary, types covered, roles and speed](docs/img/analysis.png) | ![Tips: one problem of the team, the move changes and the Pokémon that solve it, each with how much the grade rises](docs/img/consigli.png) |
 
 ## Formats
 

@@ -74,7 +74,7 @@ const LONE = [
   member('Goodra', 'Assault Vest', 'Sap Sipper', ['Draco Meteor', 'Sludge Bomb', 'Fire Blast', 'Thunderbolt'], 'Modest', { spa: 252, hp: 252, spd: 4 }),
   member('Kommo-o', 'Leftovers', 'Soundproof', ['Close Combat', 'Clanging Scales', 'Dragon Dance', 'Iron Head'], 'Adamant', { atk: 252, spe: 252, hp: 4 }),
 ];
-/** Team da torneo senza problemi per il Coaching (stato coaching-clear). */
+/** Team da torneo senza problemi. */
 const CLEAR = [{"species":"Urshifu-Rapid-Strike","item":"Choice Scarf","ability":"Unseen Fist","moves":["Surging Strikes","Close Combat","U-turn","Ice Spinner"],"nature":"Jolly","evs":{"atk":252,"def":4,"spe":252}},{"species":"Zapdos","item":"Heavy-Duty Boots","ability":"Static","moves":["Volt Switch","Defog","Heat Wave","Roost"],"nature":"Bold","evs":{"hp":248,"def":188,"spe":72},"ivs":{"atk":0}},{"species":"Slowking-Galar","item":"Heavy-Duty Boots","ability":"Regenerator","moves":["Future Sight","Sludge Bomb","Chilly Reception","Thunder Wave"],"nature":"Sassy","evs":{"hp":248,"def":8,"spd":252},"ivs":{"atk":0,"spe":0}},{"species":"Kyurem","item":"Choice Specs","ability":"Pressure","moves":["Freeze-Dry","Blizzard","Draco Meteor","Earth Power"],"nature":"Timid","evs":{"spa":252,"spd":4,"spe":252},"ivs":{"atk":0}},{"species":"Scizor","item":"Scizorite","ability":"Light Metal","moves":["Swords Dance","Bullet Punch","Knock Off","Roost"],"nature":"Impish","evs":{"hp":248,"def":112,"spd":128,"spe":20}},{"species":"Ting-Lu","item":"Leftovers","ability":"Vessel of Ruin","moves":["Earthquake","Ruination","Stealth Rock","Whirlwind"],"nature":"Careful","evs":{"hp":252,"def":4,"spd":252}}];
 /** Preferiti per gli stati *-fav: Pokémon che di solito compaiono fra i primi candidati. */
 const FAVS = ['Corviknight', 'Kyurem', 'Gholdengo', 'Rotom-Wash', 'Landorus-Therian', 'Iron Valiant', 'Zamazenta', 'Slowking-Galar', 'Heatran', 'Garganacl'];
@@ -95,7 +95,7 @@ const ATTACK = [
   LONG[5],
   member('Victini', 'Choice Band', 'Victory Star', ['V-create', 'U-turn', 'Bolt Strike', 'Zen Headbutt'], 'Jolly', { atk: 252, spd: 4, spe: 252 }),
 ];
-// Team con una mossa non legale (Flamethrower su Great Tusk): il Coaching propone anche un cambio di mossa
+// Team con una mossa non legale (Flamethrower su Great Tusk): i Consigli propongono anche un cambio di mossa
 const MOVE = [
   member('Great Tusk', 'Booster Energy', 'Protosynthesis', ['Headlong Rush', 'Ice Spinner', 'Flamethrower', 'Bulk Up'], 'Jolly', { atk: 252, spe: 252, hp: 4 }),
   ...TEAM.slice(1, 3),
@@ -885,7 +885,6 @@ const STATES: Record<string, State> = {
   ...ROLES_STATES,
   'analysis-offense-strip': { hash: hash(SIX), run: async p => gradeRow(p, /^Offesa/) },
   'analysis-roles': { run: async p => gradeRow(p, /^Ruoli/) },
-  'analysis-coaching': { run: async p => { await tab(p, 'analysis'); await wait(300); const ok = await clickText(p, '.analysis-tabs [role="tab"]', /^Coaching/); await wait(900); return ok; } },
   'analysis-bonus': { run: async p => { await tab(p, 'analysis'); await wait(300); const ok = await clickText(p, '.analysis-tabs [role="tab"]', /^(Ruoli e Bonus|Roles & Bonus)/); await wait(900); return ok; } },
   // Bonus/Malus con altri team: SIX (due core a tre), LONE (nessun core, malus), RAIN, STRESS (un core e tante voci); il secondo core aperto; il catalogo
   'analysis-bonus-six': bonusState(SIX),
@@ -911,27 +910,6 @@ const STATES: Record<string, State> = {
   'analysis-meta-tablet': { hash: hash(SIX), only: 'small', run: async p => metaBattle(p, 0, false) },
   'analysis-meta-next': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 2, false) },
   'analysis-meta-all': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 0, true) },
-  // Telefono e tablet: lo stesso dal foglio della prima minaccia; SCREEN_APPLY: anche Applica
-  'coaching-threat-phone': { hash: hash(SIX), only: 'small', run: async p => {
-    const r = await metaSheet(p, false);
-    if (r !== true) return r;
-    if (!await p.evaluate(() => { const b = document.querySelector<HTMLElement>('.ma-sheet .ma-stop'); b?.click(); return !!b; })) return 'no stop button';
-    await p.waitForSelector('.coach-threat .coach-hero, .coach-threat-empty', { timeout: 60000 }).catch(() => null);
-    await wait(800);
-    await p.evaluate(() => window.scrollTo(0, 0));
-    if (process.env.SCREEN_APPLY) { await p.evaluate(() => document.querySelector<HTMLElement>('.coach-threat .coach-apply')?.click()); await wait(2500); }
-    return true;
-  } },
-  // "Chi la ferma?" (2026-12-04): dal verdetto della minaccia (SCREEN_THREAT) al Coaching su di lei; SCREEN_APPLY: anche Applica
-  'coaching-threat': { hash: hash(SIX), only: 'desktop', run: async p => {
-    const r = await metaBattle(p, 0, false);
-    if (r !== true) return r;
-    if (!await p.evaluate(() => { const b = document.querySelector<HTMLElement>('.ma-stop'); b?.click(); return !!b; })) return 'no stop button';
-    await p.waitForSelector('.coach-threat .coach-hero, .coach-threat-empty', { timeout: 60000 }).catch(() => null);
-    await wait(800);
-    if (process.env.SCREEN_APPLY) { await p.evaluate(() => document.querySelector<HTMLElement>('.coach-threat .coach-apply')?.click()); await wait(2500); }
-    return true;
-  } },
   // Telefono e tablet: il foglio della prima minaccia con lo schermo di lotta, poi portato in fondo (i comandi fissi)
   'analysis-meta-sheet': { hash: hash(SIX), only: 'small', run: async p => metaSheet(p, false) },
   'analysis-meta-sheet-end': { hash: hash(SIX), only: 'small', run: async p => metaSheet(p, true) },
@@ -951,104 +929,20 @@ const STATES: Record<string, State> = {
     await wait(300);
     return clickText(p, 'button.area-help', /./);
   } },
-  // Stampa l'altezza delle righe delle proposte mentre i consigli si calcolano (scheletro) e dopo: devono coincidere
-  'coaching-six': { hash: hash(SIX), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-    const rowH = (sel: string) => p.evaluate(q => document.querySelector(q)?.getBoundingClientRect().height ?? -1, sel);
-    const start = Date.now();
-    const skeleton = await rowH('.coach-diag-list[aria-busy] > li');
-    await p.waitForSelector('.coach-diag-list:not([aria-busy]), .coach-empty', { timeout: 20000 });
-    console.log(`coaching-six: proposte pronte in ${Date.now() - start} ms; row skeleton=${skeleton} real=${await rowH('.coach-diag-list:not([aria-busy]) > li')}`);
-    const rows = await p.evaluate(() => [...document.querySelectorAll('.coach-diag-list > li')].map(li => { const r = li.getBoundingClientRect(); return `${Math.round(r.top)}-${Math.round(r.bottom)}`; }).join(' '));
-    const box = await p.evaluate(() => { const r = document.querySelector('.coaching')?.getBoundingClientRect(); const ol = document.querySelector('.coach-diag-list'); return r ? `${Math.round(r.top)}-${Math.round(r.bottom)} rows=${ol ? getComputedStyle(ol).gridAutoRows : '-'}` : '-'; });
-    console.log(`coaching-six: righe ${rows}; coaching ${box}`);
-    return true;
-  } },
-  // Team senza problemi (un team da torneo di National Dex OU): Eevee contento, "Il team è a posto"
-  'coaching-clear': { hash: hash(CLEAR), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-    await wait(600);
-    return (await p.evaluate(() => !!document.querySelector('.coach-empty.is-clear'))) || 'team con problemi';
-  } },
-  // Un'alternativa ("Oppure") messa nella carta grande
-  'coaching-menu': { hash: hash(SIX), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-    await p.waitForSelector('.coach-diag-list:not([aria-busy]), .coach-empty', { timeout: 20000 });
-    if (!await clickText(p, 'button.coach-alt-tile', /./)) return 'no alternatives';
-    await wait(300);
-    return true;
-  } },
-  // Un problema scelto nella diagnosi (la lista filtrata) e una proposta della lista aperta nella carta grande
-  'coaching-filter': { hash: hash(LONG), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-    await p.waitForSelector('.coach-diag-list:not([aria-busy])', { timeout: 20000 });
-    if (!await p.evaluate(() => { const sel = document.querySelector<HTMLSelectElement>('.coach-filter select'); if (!sel || sel.options.length < 2) return false; sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })) return 'no problem';
-    await wait(300);
-    await clickText(p, '.coach-rank:not(.is-open)', /./);
-    await wait(300);
-    return true;
-  } },
-  // Il "?" del Coaching aperto
-  'coaching-help': { hash: hash(SIX), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-    await p.waitForSelector('.coach-diag-list:not([aria-busy]), .coach-empty', { timeout: 20000 });
-    if (!await clickText(p, '.coach-diag-top .help-button', /./)) return 'no help';
-    await wait(300);
-    return true;
-  } },
-  // Coaching del team coi nomi lunghi (molti problemi minori di coverage)
-  'coaching-long': { hash: hash(LONG), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-    await p.waitForSelector('.coach-diag-list:not([aria-busy]), .coach-empty', { timeout: 20000 });
-    return true;
-  } },
-  // Coaching col team chiuso: la scheda ha più altezza (versione estesa)
-  'coaching-collapsed': { hash: hash(SIX), only: 'desktop', run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, 'button.band-toggle', /./)) return 'no band toggle';
-    await wait(300);
-    return clickText(p, '#analysis-view-coaching', /./);
-  } },
-  // Coaching con la palette Scarlatto/Violetto (controllo dei token)
-  'coaching-sv': { hash: hash(SIX), storage: { 'dreamdex.palette': '"sv"' }, run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    return clickText(p, '#analysis-view-coaching', /./);
-  } },
-  'coaching-three': { hash: hash(TEAM.slice(0, 3)), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    return clickText(p, '#analysis-view-coaching', /./);
-  } },
-  // Clic su un candidato del Coaching: scheda Pokémon su quel membro, il candidato aperto nel dettaglio
-  'coaching-click': { hash: hash(SIX), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return 'no coaching tab';
-    // I consigli arrivano dopo il calcolo: si aspettano le righe delle proposte
-    await p.waitForSelector('.coach-hero button.coach-see', { timeout: 20000 });
-    // Applica applica la proposta: "Vedi nella scheda Pokémon" apre le alternative nella scheda Pokémon
-    if (!await clickText(p, 'button.coach-see', /./)) return false;
-    // La lista per membro si calcola dopo il clic: si aspetta che non sia più attenuata
-    const start = Date.now();
-    await wait(100);
+  // La barra Problemi della lista: la tendina aperta, e un problema scelto
+  'problems-menu': { hash: hash(LONE), run: async p => { await p.waitForSelector('.prob-bar .tt-trigger:not(:disabled)', { timeout: 20000 }); return clickText(p, '.prob-bar .tt-trigger', /./); } },
+  'problems-picked': { hash: hash(LONE), run: async p => {
+    await p.waitForSelector('.prob-bar .tt-trigger:not(:disabled)', { timeout: 20000 });
+    await clickText(p, '.prob-bar .tt-trigger', /./);
+    await p.evaluate(() => document.querySelectorAll<HTMLElement>('.prob-menu [role="option"]')[1]?.click());
     await p.waitForSelector('.suggestions:not(.stale)', { timeout: 20000 });
-    console.log(`coaching-click: lista pronta in ${Date.now() - start} ms`);
     return true;
   } },
+  // I Consigli di ogni area coi problemi
+  'tips-defense': { hash: hash(LONE), run: async p => tipsOf(p, 'defense') },
+  'tips-meta': { hash: hash(LONE), run: async p => tipsOf(p, 'meta') },
+  'tips-long': { hash: hash(LONG), run: async p => tipsOf(p, 'defense') },
+  'tips-en': { hash: hash(LONE), lang: 'en', run: async p => tipsOf(p, 'defense') },
   // Cruscotto della Panoramica col team ridotto: più spazio, più informazione
   // Team ridotto: la tendina "Voto delle aree" aperta sotto il voto (voce 3.1)
   'grade-pop': { hash: hash(SIX), only: 'desktop', run: async p => {
@@ -1163,69 +1057,6 @@ const STATES: Record<string, State> = {
   'analysis-six': { hash: hash(SIX), run: async p => { await tab(p, 'analysis'); return true; } },
   'analysis-empty': { hash: '', run: async p => { await tab(p, 'analysis'); return true; } },
   'analysis-en': { hash: hash(SIX), lang: 'en', run: async p => { await tab(p, 'analysis'); return true; } },
-  'coaching-meta-off': { hash: hashWith(TEAM, { meta: false }), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    return clickText(p, '#analysis-view-coaching', /./);
-  } },
-  // Sul telefono, a team vuoto, l'Analisi non ha schede (la pagina vuota è analysis-empty)
-  'coaching-empty': { hash: '', only: 'desktop', run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    return clickText(p, '#analysis-view-coaching', /./);
-  } },
-  'coaching-en': { hash: hash(SIX), lang: 'en', run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    return clickText(p, '#analysis-view-coaching', /./);
-  } },
-  // Il team dell'utente in inglese, a tappe pronte
-  'coaching-user': { hash: hash(USER), lang: 'en', run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return 'no coaching tab';
-    await p.waitForSelector('.coach-diag-list:not([aria-busy]), .coach-empty', { timeout: 20000 });
-    return true;
-  } },
-  // Proposte di mossa (team con set poveri): stampa quante righe di mossa ci sono nella prima pagina
-  'coaching-move-steps': { hash: hash(MOVE), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return 'no coaching tab';
-    await p.waitForSelector('.coach-diag-list:not([aria-busy])', { timeout: 20000 });
-    const count = () => p.evaluate(() => document.querySelectorAll('.coach-rank.is-move, .coach-hero.is-move').length);
-    const n = await count();
-    // Se nella prima pagina non ce ne sono, le pagine dopo (come coaching-move): la foto sulla prima che ne ha
-    let page = 1;
-    for (; page <= 8 && !await count(); page++) {
-      const next = await p.$('.coach-diag .coach-pages .cm-step:last-child:not(:disabled)');
-      if (!next) break;
-      await next.click();
-      await wait(300);
-    }
-    const found = await count();
-    console.log(`coaching-move-steps: ${n} proposte di mossa nella prima pagina${n ? '' : `, ${found} a pagina ${page}`}`);
-    return found > 0 || 'no move proposal';
-  } },
-  // Clic su una proposta di mossa: editor del membro con la mossa nuova in anteprima
-  'coaching-move': { hash: hash(MOVE), run: async p => {
-    await tab(p, 'analysis');
-    await wait(300);
-    if (!await clickText(p, '#analysis-view-coaching', /./)) return 'no coaching tab';
-    await p.waitForSelector('.coach-diag-list:not([aria-busy])', { timeout: 20000 });
-    // La prima proposta di mossa: nella carta grande, o nella lista (pagina dopo pagina) e da lì nella carta
-    for (let i = 0; i < 8 && !await p.evaluate(() => !!document.querySelector('.coach-hero.is-move, .coach-rank.is-move')); i++) {
-      const next = await p.$('.coach-diag .coach-pages .cm-step:last-child:not(:disabled)');
-      if (!next) break;
-      await next.click();
-      await wait(300);
-    }
-    if (!await p.evaluate(() => !!document.querySelector('.coach-hero.is-move')) && !await clickText(p, '.coach-rank.is-move', /./)) return 'no move proposal';
-    await wait(300);
-    if (!await clickText(p, '.coach-hero.is-move button.coach-see', /./)) return 'no move proposal';
-    await wait(600);
-    return (await p.evaluate(() => !!document.querySelector('.move-proposal'))) || 'no preview in the editor';
-  } },
   meta: { run: async p => { await tab(p, 'meta'); return true; } },
   lists: { run: async p => { await tab(p, 'lists'); return true; } },
   // Telefono e tablet: tocca il pulsante dei Preferiti, la lista si apre nel foglio
@@ -1941,27 +1772,6 @@ const RARE_STATES: Record<string, State> = {
     if (!sel || !await longPress(p, sel)) return 'no hint';
     return (!!await p.$('.tip-sheet, .ftip[data-tip-sheet]')) || 'no tip sheet';
   } },
-  // Coaching: il set copiato dalla carta grande, le alternative scorse a destra, l'elenco di chi resta senza risposta
-  'coaching-copy': { hash: hash(SIX), run: async p => {
-    if (!await coachingReady(p)) return 'no coaching';
-    await fakeClipboard(p);
-    const ok = await clickText(p, '.coach-hero .coach-copy', /./);
-    await wait(300);
-    return ok || 'no copy';
-  } },
-  'coaching-alts-scrolled': { hash: hash(SIX), run: async p => {
-    if (!await coachingReady(p)) return 'no coaching';
-    const ok = await p.evaluate(() => { const el = document.querySelector<HTMLElement>('.coach-alts'); if (!el || el.scrollWidth <= el.clientWidth) return false; el.scrollLeft = el.scrollWidth; el.dispatchEvent(new Event('scroll')); return true; });
-    await wait(400);
-    return ok || 'alternatives fit';
-  } },
-  // (LONE: dei problemi restano senza proposta, il pulsante sotto la classifica ne apre l'elenco)
-  'coaching-stuck': { hash: hash(LONE), run: async p => {
-    if (!await coachingReady(p)) return 'no coaching';
-    const ok = await clickText(p, '.coach-rank-stuck', /./);
-    await wait(300);
-    return ok || 'nothing stuck';
-  } },
   // Menu Set › Salva come… col nome di un altro dei miei set: il pulsante diventa Sovrascrivi
   'set-menu-overwrite': { storage: { 'dreamdex.mySets': JSON.stringify({ 'Great Tusk': [MY_SET('Mio', 'Bulk Up'), MY_SET('Veloce', 'Rapid Spin')] }) }, run: async p => {
     const ok = await openSetMenu(p);
@@ -2021,18 +1831,6 @@ const RARE_STATES: Record<string, State> = {
   // fuori dai 40 (senza link)
   'meta-nobody': { hash: hash(LONE), run: async p => metaCardWith(p, '.mvs-none') },
   'meta-mate-off': { hash: hash(SIX), run: async p => metaCardWith(p, '.meta-mate-off') },
-  // Coaching di un team debole (due membri): minacce del meta scoperte da tutti e due i lati, le pillole col Pokémon
-  'coaching-threats': { hash: hash([STRESS[3], STRESS[2]]), run: async p => {
-    if (!await coachingReady(p)) return 'no coaching';
-    return (!!await p.$('.coach-prob-text.is-threat')) || 'no threat problem';
-  } },
-  // Coaching: il piano intero applicato (l'avviso con Annulla del piano)
-  'coaching-plan': { hash: hash(LONG), run: async p => {
-    if (!await coachingReady(p)) return 'no coaching';
-    if (!await clickText(p, '.coach-plan-apply', /./)) return 'no plan';
-    await wait(800);
-    return (!!await p.$('.undo-toast.is-plan')) || 'no plan toast';
-  } },
 };
 /** Il calcolo del worker di quel tipo non parte mai (es. 'improve', 'duelTips'): la finestra resta su "sto calcolando". */
 const holdWorker = (p: Page, kind: string) => p.evaluate(`(() => { const post = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...rest) { if (m && m.kind === '${kind}') return; return post.call(this, m, ...rest); }; })()`);
@@ -2069,12 +1867,14 @@ async function duelWith(p: Page, who: RegExp, opp: string): Promise<boolean | st
   await wait(1200);
   return picked || 'no option';
 }
-/** Analisi › Coaching coi consigli pronti. */
-async function coachingReady(p: Page): Promise<boolean> {
+/** Un'area dell'Analisi sulla sottoscheda Consigli, coi consigli pronti; false se l'area non ha problemi. */
+async function tipsOf(p: Page, area: 'strength' | 'defense' | 'meta'): Promise<boolean | string> {
   await tab(p, 'analysis');
   await wait(300);
-  if (!await clickText(p, '#analysis-view-coaching', /./)) return false;
-  await p.waitForSelector('.coach-diag-list:not([aria-busy]), .coach-empty', { timeout: 20000 });
+  if (!await clickText(p, `#analysis-view-${area}`, /./)) return 'no area';
+  await wait(400);
+  if (!await clickText(p, '.area-subs button', /^(Consigli|Tips)/)) return 'no tips';
+  await p.waitForFunction(() => !!document.querySelector('.tips-main') && !document.querySelector('.tips-bone'), { timeout: 60000 });
   await wait(300);
   return true;
 }
@@ -2145,7 +1945,7 @@ for (const [w, h] of sizes) {
     // Un clic che fallisce (es. elemento fuori schermo col dito) salta lo stato invece di fermare tutto
     const result = state.run ? await state.run(page).catch((e: Error) => e.message) : true;
     if (result !== true) { console.log(`skip ${name} @${w}x${h}: ${result === false ? 'element not found' : result}`); await page.close(); continue; }
-    // --wait <ms>: aspetta di più prima della foto (es. finché il Coaching ha finito di calcolare)
+    // --wait <ms>: aspetta di più prima della foto (es. finché i Consigli hanno finito di calcolare)
     await wait(Number(arg('wait') ?? 800));
     // --palette sv: la palette di Scarlatto/Violetto (accento arancione) sulla pagina, per controllare i colori
     const palette = arg('palette');
@@ -2275,21 +2075,13 @@ for (const [w, h] of sizes) {
         dash: box ? `dash=${box.clientHeight}x${box.clientWidth} density=${box.dataset.density} cards=[${heights.join(',')}] cut=${cut} inCut=[${[...new Set(inCut)].join(',')}] overflow=[${over.join(',')}] sumClip=${sumClip} rows=[${sumRows.join(',')}] sumHidden=${sumHidden} sumFill=${fill}% fitCut=${fitCut} covBand=${covBand} overviewScroll=${(document.querySelector('.overview')?.scrollHeight ?? 0) - (document.querySelector('.overview')?.clientHeight ?? 0)} hScroll=${document.scrollingElement!.scrollWidth - window.innerWidth}` : '',
       };
     });
-    // Coaching (Diagnosi → Cura): la carta grande, le righe della lista e della diagnosi che sbordano, i nomi tagliati,
-    // le righe oltre il fondo del loro riquadro, gli scorrimenti
-    const coach = await page.evaluate(() => {
-      const box = document.querySelector<HTMLElement>('.coaching');
+    // Consigli: quanto scorre, i testi tagliati, i pezzi fuori dal proprio riquadro
+    const tips = await page.evaluate(() => {
+      const box = document.querySelector<HTMLElement>('.tips');
       if (!box) return '';
-      const hero = box.querySelector<HTMLElement>('.coach-hero:not(.skeleton)');
-      const rows = [...box.querySelectorAll<HTMLElement>('.coach-rank')];
-      const rail = [...box.querySelectorAll<HTMLElement>('.coach-diag-list > li')];
-      // (niente funzioni con nome qui dentro: tsx aggiunge __name, che nella pagina non c'è)
-      const listB = box.querySelector('.coach-diag-box')?.getBoundingClientRect().bottom ?? Infinity;
-      const railB = box.querySelector('.coach-diag-box')?.getBoundingClientRect().bottom ?? Infinity;
-      const wide = [...box.querySelectorAll<HTMLElement>('.coach-hero-name, .coach-plate-value, .coach-rank-who b')].filter(e => e.scrollWidth - e.clientWidth > 1).length;
-      const sc = hero?.querySelector<HTMLElement>('.coach-hero-scroll'); const foot = hero?.querySelector('.coach-hero-foot')?.getBoundingClientRect(); const heroOver = hero ? Math.max(hero.scrollHeight - hero.clientHeight, foot && foot.bottom > hero.getBoundingClientRect().bottom + 1 ? 1 : 0) : 0; const heroScroll = sc ? sc.scrollHeight - sc.clientHeight : 0;
-      const last = rows.at(-1)?.getBoundingClientRect().bottom ?? 0;
-      return `coach: hero=${hero ? Math.round(hero.getBoundingClientRect().height) : 0} heroOverflow=${heroOver} heroScroll=${heroScroll} rows=${rows.length} rowOverflow=${rows.filter(r => r.scrollHeight - r.clientHeight > 1).length} rowsBelow=${rows.filter(r => r.getBoundingClientRect().bottom > listB + 1).length} rail=${rail.length} railOverflow=${rail.filter(r => r.scrollHeight - r.clientHeight > 1).length} railBelow=${rail.filter(r => r.getBoundingClientRect().bottom > railB + 1).length} clipped=${wide} lastBottom=${Math.round(last)} coachBottom=${Math.round(box.getBoundingClientRect().bottom)} hScroll=${box.scrollWidth - box.clientWidth} coachScroll=${box.scrollHeight - box.clientHeight} docHScroll=${document.scrollingElement!.scrollWidth - window.innerWidth}`;
+      const main = box.querySelector<HTMLElement>('.tips-main')!;
+      const cut = [...box.querySelectorAll<HTMLElement>('*')].filter(e => e.scrollWidth - e.clientWidth > 1 && getComputedStyle(e).overflowX === 'hidden').length;
+      return `tips: scroll=${main.scrollHeight - main.clientHeight} wide=${box.scrollWidth - box.clientWidth} cut=${cut}`;
     });
     // Lista candidati: scorrimento interno, caselle tagliate dal fondo, misure delle Carte
     const list = await page.evaluate(() => {
@@ -2406,7 +2198,7 @@ for (const [w, h] of sizes) {
     const clipEl = arg('clip') ? await page.$(arg('clip')!) : null;
     // --full: la foto di tutta la pagina (anche la parte sotto lo schermo, per il telefono)
     if (clipEl) await clipEl.screenshot({ path: file }); else await page.screenshot({ path: file, fullPage: process.argv.includes('--full') });
-    console.log(`${file} pageScroll=${scroll} clipped=${clipped}${fixStrip}${panel}${ratingHelp} ${dash} ${coach} ${list} ${listMore} ${band}`);
+    console.log(`${file} pageScroll=${scroll} clipped=${clipped}${fixStrip}${panel}${ratingHelp} ${dash} ${tips} ${list} ${listMore} ${band}`);
     await page.close();
   }
 }

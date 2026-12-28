@@ -12,7 +12,7 @@ import { hint as bubble } from './MoveTip';
 
 export function ShowdownPanel({ team, format, choice, tera = true, onImport, onExport }: { team: TeamSet[]; format: Format; /** La scelta del formato, per il link */ choice: FormatChoice; /** Tera ammesso nel formato */ tera?: boolean; /** `again`: lo stesso import ritoccato (Custom Skillset sbloccato dopo la domanda), non un import nuovo */
   onImport: (team: TeamSet[], again?: boolean) => void;
-  /** Esporta il testo per Showdown e dice "team pronto" con l'avviso (DoneToast, lo stesso del Coaching); senza, copia e basta */
+  /** Esporta il testo per Showdown e dice "team pronto" con l'avviso (DoneToast); senza, copia e basta */
   onExport?: () => Promise<boolean> }) {
   const t = useT();
   const lang = useLang();
@@ -20,7 +20,7 @@ export function ShowdownPanel({ team, format, choice, tera = true, onImport, onE
   // Esito dell'import da dire in una finestra: cosa lo ferma, o le mosse non imparabili (con i set già importati)
   const [review, setReview] = useState<{ review: ImportReview; sets: TeamSet[] } | null>(null);
   // Esporta: il testo Showdown o il link vanno negli appunti. Il testo lo dice l'avviso "Team copiato per Showdown" col voto
-  // (onExport, lo stesso del Coaching), il link un fumetto sotto la linguetta; la linguetta resta verde con la spunta un attimo
+  // (onExport), il link un fumetto sotto la linguetta; la linguetta resta verde con la spunta un attimo
   const [copied, setCopied] = useState<'text' | 'link' | null>(null);
   // Sotto il mouse (o col fuoco) il fumetto dice prima cosa farà il clic
   const [hint, setHint] = useState<'text' | 'link' | null>(null);

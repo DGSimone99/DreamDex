@@ -62,7 +62,7 @@ export function pagesOf<T extends { turn: unknown }>(rows: T[], per = Infinity):
  * in "+N turni". In cima ai turni la vita della minaccia che scende in quel passo. I numeri vengono dal diario del motore
  * (duelLog), gli stessi del voto. Cambiata la giocata si riparte dal passo 1.
  */
-export function BattleScreen({ steps, threat, threatName, setOf, anon, title, stacked = false, onStep, chapter, was, flash = false, extra }: {
+export function BattleScreen({ steps, threat, threatName, setOf, anon, title, stacked = false, chapter, was, flash = false, extra }: {
   steps: BreakStep[]; threat: TeamSet; threatName: string; setOf: (species: string) => TeamSet | undefined; anon: boolean; title: string;
   /**
    * I passi in fila (pagina del telefono e del tablet, dettaglio stretto; 2026-12-02, utente): ogni carta coi suoi turni
@@ -72,7 +72,6 @@ export function BattleScreen({ steps, threat, threatName, setOf, anon, title, st
   /** Dopo una scelta (non mentre si guarda): le carte con un altro membro lampeggiano un attimo. */
   flash?: boolean;
   /** Il membro del passo scelto (null: il membro qualsiasi). */
-  onStep?: (species: string | null) => void;
   /** Per il passo k: la frase d'uso (sulla carta), il ruolo (la sua chiave) e l'etichetta del ruolo. */
   chapter?: (k: number) => { use?: string; role?: string; tag?: (change: Change | null) => ReactNode; note?: ReactNode };
   /** Il piano di prima: sulle carte si colora quello che cambia. */
@@ -159,7 +158,6 @@ export function BattleScreen({ steps, threat, threatName, setOf, anon, title, st
   const at = Math.min(sel, Math.max(0, steps.length - 1));
   const nameless = (k: number) => anon && k === 0;
   const nameOf = (k: number) => (nameless(k) ? t('meta.sacrifice') : steps[k].species);
-  useEffect(() => { onStep?.(steps.length && !nameless(at) ? steps[at].species : null); }, [at, steps]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!steps.length) return null;
   const rowsOf = (k: number) => shots.filter(s => s.step === k);
   // La vita della minaccia prima e dopo il passo k (all'inizio piena: la minaccia non prende le tue rocce)

@@ -36,10 +36,10 @@ import { gameName, typeName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
 import { slotAlerts } from './slotAlerts';
 import { MemberMenu } from './MemberMenu';
-import { EditorTitle, MoveProposalNote } from './EditorTitle';
+import { EditorTitle } from './EditorTitle';
 import { useSetText } from './SetTextPanel';
 import { TypeTextContext, nameCut } from './typeFit';
-import type { EditorGradeShown, MoveProposal, SlotActions } from './slotTypes';
+import type { EditorGradeShown, SlotActions } from './slotTypes';
 import { useFlash } from '../useFlash';
 
 /**
@@ -52,7 +52,7 @@ const IdleSetEditor = memo(
     && a.speed === b.speed && a.genLimit === b.genLimit && a.pokedex === b.pokedex && a.teraBannedIn === b.teraBannedIn,
 );
 
-export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRoles, proposal, data, format, warning: megaWarning, repeated = false, open, dragging, dropTarget, actions, collapsed = false, grade = null, startTab = null }: {
+export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRoles, data, format, warning: megaWarning, repeated = false, open, dragging, dropTarget, actions, collapsed = false, grade = null, startTab = null }: {
   index: number;
   /** Telefono: la scheda dell'editor da aprire (la Sfida, arrivando da "lascialo a" di un compagno). */
   startTab?: { tab: 'duel'; key: number } | null;
@@ -64,8 +64,6 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   total: number;
   /** Il team intero, solo per la carta aperta (la Sfida ne usa meteo, campi e Ventoincoda). */
   team?: TeamSet[];
-  /** Proposta di mossa per questo membro (si mostra solo con il suo editor aperto). */
-  proposal?: MoveProposal | null;
   /** Sotto-ruoli misurati del membro nel team (gli stessi del voto, già in cache): la carta li mostra. */
   subRoles?: SubRoleValues;
   dragging: boolean;
@@ -92,14 +90,10 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   const onTip = (next: TeamSet, change: string) => actions.tip(index, next, change);
   const onRemove = () => actions.remove(index);
   const onReplace = () => actions.replace(index);
-  const onProposalDone = actions.proposalDone;
   const lang = useLang();
   const tr = useT();
   const card = useRef<HTMLButtonElement>(null);
   const drawerId = useId();
-  // Una proposta del coach apre l'editor: il fuoco va su Applica (l'azione che si cerca)
-  const applyRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (open && proposal) applyRef.current?.focus(); }, [open, proposal?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   // Calcoli del membro (il confronto di Velocità prova 40 rivali): solo quando cambia il set
   // Preset resi legali fino al limite di generazione: menu e Preset migliore propongono lo stesso set
   const presets = useMemo<Preset[]>(() => presetsForSet(data, set, format.genLimit), [data, set, format.genLimit]);
@@ -398,11 +392,9 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
             <Icon name="swap" /> <span className="btn-label">{tr('team.replaceButton')}</span>
           </button>
         }
-        proposedSlot={open && proposal ? proposal.slot : undefined}
         flags={open ? fieldFlags : undefined}
         itemBanned={open ? itemBannedIn : undefined}
         startTab={startTab}
-        notice={open && proposal && <MoveProposalNote proposal={proposal} applyRef={applyRef} onDone={onProposalDone} />}
         textPanel={setText.panel}
         actions={<>
           {/* Copia il set a un clic, senza aprire niente (il testo intero si incolla o si guarda da Set › Incolla testo) */}

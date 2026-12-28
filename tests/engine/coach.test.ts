@@ -12,7 +12,7 @@ import { rateTeam } from '../../src/engine/rating';
 import { fixtureData, fixtureStats, gholdengo, tusk } from '../fixtures/data';
 import { megaData } from '../fixtures/megaData';
 
-import { adviceOf } from '../helpers/coach';
+import { solversIn } from '../helpers/tips';
 
 const junk = (species: string): TeamSet => ({ ...emptySet(species), moves: ['Splash'] });
 
@@ -26,7 +26,7 @@ describe('coachTeam', () => {
     expect(weak).toEqual(['Fire', 'Water', 'Ghost']);
     // Le minacce "Senza risposta" del Meta sono gravi anche loro (2026-12-04): qui contano solo i tipi
     expect(coaching.problems.filter(p => p.severity === 'serious' && p.category !== 'meta').map(p => p.key)).toEqual(weak.map(type => `defense:${type}`));
-    // 3 gravi in difesa e una riga di ruoli: "coperto poco" in difesa e in attacco non è più un problema del Coaching (2026-11-24);
+    // 3 gravi in difesa e una riga di ruoli: "coperto poco" in difesa e in attacco non è più un problema (2026-11-24);
     // Pivot e Rimozione Strumenti sono voci minori: nessun problema "Ruoli importanti mancanti"
     expect(coaching.problems.filter(p => p.category !== 'meta')).toHaveLength(4);
   });
@@ -95,10 +95,10 @@ describe('coachTeam', () => {
 
   it('i preferiti non ricevono mai suggerimenti di sostituzione', () => {
     const team = [tusk, gholdengo, { ...junk('Magikarp'), favorite: true }];
-    expect(adviceOf([tusk, gholdengo, junk('Magikarp')], DEFAULT_FORMAT, fixtureData).fixes.some(f => f.index === 2)).toBe(true);
-    expect(adviceOf(team, DEFAULT_FORMAT, fixtureData).fixes.some(f => f.index === 2)).toBe(false);
+    expect(solversIn([tusk, gholdengo, junk('Magikarp')], DEFAULT_FORMAT, fixtureData).some(f => f.index === 2)).toBe(true);
+    expect(solversIn(team, DEFAULT_FORMAT, fixtureData).some(f => f.index === 2)).toBe(false);
     const allFavorite = [tusk, gholdengo, junk('Magikarp')].map(s => ({ ...s, favorite: true }));
-    expect(adviceOf(allFavorite, DEFAULT_FORMAT, fixtureData).fixes.filter(f => f.kind === 'swap')).toEqual([]);
+    expect(solversIn(allFavorite, DEFAULT_FORMAT, fixtureData).filter(f => f.index !== null)).toEqual([]);
   });
 
   it('testo di un cambio', () => {
@@ -110,7 +110,7 @@ describe('coachTeam', () => {
   it('un membro non legale nel formato è un problema serio (Regole)', () => {
     const team = [tusk, gholdengo, { ...emptySet('Mewtwo'), item: 'Mewtwonite Y' }];
     const problems = coachTeam(team, DEFAULT_FORMAT, fixtureData).problems;
-    expect(problems).toContainEqual({ severity: 'serious', category: 'rules', text: 'Mewtwo-Mega-Y non è legale in National Dex OU: tier troppo alto', fixes: [], key: 'rules:Mewtwo-Mega-Y non è legale in National Dex OU: tier troppo alto', subjects: ['Mewtwo-Mega-Y'] });
+    expect(problems).toContainEqual({ severity: 'serious', category: 'rules', text: 'Mewtwo-Mega-Y non è legale in National Dex OU: tier troppo alto', fixes: [], key: 'rules:species:Mewtwo-Mega-Y', subjects: ['Mewtwo-Mega-Y'] });
     expect(problems.filter(p => p.category === 'rules')).toHaveLength(1);
   });
 
@@ -134,14 +134,13 @@ describe('coachTeam', () => {
 
   it('0–1 membri: solo invito ad aggiungere', () => {
     expect(coachTeam([tusk], DEFAULT_FORMAT, fixtureData)).toEqual({
-      verdict: 'Aggiungi un altro Pokémon per ricevere il coaching', teamType: null, strengths: [], problems: [],
+      verdict: 'Aggiungi un altro Pokémon per vedere problemi e consigli', teamType: null, strengths: [], problems: [],
     });
   });
 
   it('senza statistiche: niente minacce, rimedi né sostituzioni', () => {
     const noData = coachTeam([tusk, gholdengo, emptySet('Fakemon-Xyz')], DEFAULT_FORMAT, { stats: null, sets: null });
-    const advice = adviceOf([tusk, gholdengo, emptySet('Fakemon-Xyz')], DEFAULT_FORMAT, { stats: null, sets: null });
-    expect(advice.fixes).toEqual([]);
+    expect(solversIn([tusk, gholdengo, emptySet('Fakemon-Xyz')], DEFAULT_FORMAT, { stats: null, sets: null })).toEqual([]);
     expect(noData.problems.every(p => p.fixes.length === 0)).toBe(true);
     expect(noData.problems.some(p => p.text.includes('check'))).toBe(false);
     expect(noData.strengths.some(s => s.startsWith('Ferma'))).toBe(false);

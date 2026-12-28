@@ -165,6 +165,8 @@ export interface Redundancy {
    * scrivere il caso corto, senza ripetizioni, quando quello lungo non sta nella medaglia (src/ui/bonusMalusShort.ts).
    */
   parts?: Record<string, string>;
+  /** I membri di cui parla (nome in battaglia), dove i Consigli li mostrano. */
+  members?: string[];
 }
 
 interface Redundancies {
@@ -248,14 +250,16 @@ export function hazardDuplicates(team: TeamSet[], lang: Lang = 'it'): Redundancy
       setters.set(hazard, (setters.get(hazard) ?? 0) + 1);
     }
   }
-  return [...setters].filter(([, n]) => n > 1).map(([hazard, n]) =>
-    entry(lang, 'rating.redundancy.setters', 'hazardDuplicate', HAZARD_DUPLICATE * (n - 1), { n: String(n), hazard: gameName('move', hazard, lang) }));
+  return [...setters].filter(([, n]) => n > 1).map(([hazard, n]) => ({
+    ...entry(lang, 'rating.redundancy.setters', 'hazardDuplicate', HAZARD_DUPLICATE * (n - 1), { n: String(n), hazard: gameName('move', hazard, lang) }, `setters:${toID(hazard)}`),
+    members: team.filter(set => set.moves.some(m => HAZARDS[toID(m)] === hazard)).map(battleName),
+  }));
 }
 
 /** Meteo/campi in conflitto (WEATHER_CLASH_POINTS). */
 export function weatherClashes(team: TeamSet[], lang: Lang = 'it'): Redundancy[] {
-  return conditionConflicts(team, lang).map(c => entry(lang, 'rating.redundancy.conflict', 'weatherClash', WEATHER_CLASH_POINTS,
-    { kind: t(lang, `conflict.${c.kind}`), list: c.setters.join(', ') }, `conflict:${c.kind}`));
+  return conditionConflicts(team, lang).map(c => ({ ...entry(lang, 'rating.redundancy.conflict', 'weatherClash', WEATHER_CLASH_POINTS,
+    { kind: t(lang, `conflict.${c.kind}`), list: c.setters.join(', ') }, `conflict:${c.kind}`), members: c.setters.map(who => who.replace(/ \(.*$/, '')) }));
 }
 
 /**
@@ -267,6 +271,7 @@ export function weakenedMoveNotes(team: TeamSet[], lang: Lang = 'it'): Redundanc
     text: t(lang, 'rating.redundancy.weakens', { condition: capitalize(conditionLabel(w.condition, lang)), setter: w.setter, type: typeName(w.type, lang), member: w.member }),
     points: 0,
     key: `weakens:${w.condition}:${w.member}:${w.type}`,
+    members: [w.member, w.setter],
   }));
 }
 
@@ -281,7 +286,7 @@ function weatherSabotage(team: TeamSet[], lang: Lang): Redundancy[] {
   return sabotagedMembers(team).map(w => {
     const item = entry(lang, 'rating.redundancy.sabotage', 'weatherSabotage', SABOTAGE_POINTS,
       { condition: conditionLabel(w.condition, lang), setter: w.setter, type: typeName(w.type, lang), member: w.member }, `sabotage:${w.member}`);
-    return { ...item, text: capitalize(item.text) };
+    return { ...item, text: capitalize(item.text), members: [w.member, w.setter] };
   });
 }
 
@@ -301,8 +306,8 @@ function trickRoomFastIssues(team: TeamSet[], speed: TeamSpeed, lang: Lang): Red
   const setter = team.find(set => set.moves.some(move => toID(move) === 'trickroom'));
   const fast = speed.members.filter(m => m.raw > TRICK_ROOM_FAST);
   if (!setter || !fast.length || 2 * fast.length < speed.members.length) return [];
-  return [entry(lang, fast.length === 1 ? 'rating.redundancy.trickRoomFastOne' : 'rating.redundancy.trickRoomFast', 'trickRoomFast',
-    Math.min(TRICK_ROOM_MAX, fast.length * TRICK_ROOM_FAST_POINTS), { setter: battleName(setter), n: String(fast.length), list: fast.map(m => m.species).join(', ') })];
+  return [{ members: [battleName(setter)], ...entry(lang, fast.length === 1 ? 'rating.redundancy.trickRoomFastOne' : 'rating.redundancy.trickRoomFast', 'trickRoomFast',
+    Math.min(TRICK_ROOM_MAX, fast.length * TRICK_ROOM_FAST_POINTS), { setter: battleName(setter), n: String(fast.length), list: fast.map(m => m.species).join(', ') }) }];
 }
 
 /** Forza sotto cui un membro senza utilità chiave è considerato debole (doppio, e singolo senza dati del meta). */

@@ -96,7 +96,7 @@ describe('Ruoli in Ruoli e Bonus: la sottoscheda Ruoli a fasce', () => {
     const tab = screen.getByRole('tab', { name: 'Ruoli' });
     expect(tab).toHaveTextContent(/^Ruoli$/);
     expect(tab.querySelector('.icon, svg')).toBeNull();
-    // X/Y e i punti dei Ruoli sul voto (minori meno mancanze), come nella carta del voto, in Panoramica e nel Coaching
+    // X/Y e i punti dei Ruoli sul voto (minori meno mancanze), come nella carta del voto, in Panoramica e nei Consigli
     expect(tab).toHaveAccessibleDescription([
       `${counted.length - missing.length} di ${counted.length} ruoli essenziali e importanti coperti`, `${missing.length} mancanti`,
       ...(points !== 0 ? [`punti ${label}`] : []),

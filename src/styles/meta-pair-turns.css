@@ -20,18 +20,16 @@
 /* I quattro: ognuno nella sua casella, la mossa sopra chi la usa, il danno sopra chi lo prende */
 .pt-mons { display: contents; }
 .pt-field .bf-mon { align-items: flex-end; justify-content: center; }
-.pt-s0 { grid-area: m0; } .pt-s1 { grid-area: m1; } .pt-s2 { grid-area: f2; } .pt-s3 { grid-area: f3; }
+.pt-s0 { grid-area: m0; } .pt-s1 { grid-area: m1; } .pt-s2 { grid-area: f2; justify-content: flex-start; } .pt-s3 { grid-area: f3; justify-content: flex-end; }
 .pt-s0, .pt-s1 { align-items: flex-end; margin-bottom: calc(var(--sp-4) * -1); }
 /* Il meta un po' più in alto e i due staccati, così le pedane non si toccano (2026-12-15, utente): la minaccia verso il
    centro della sua metà, il compagno verso il bordo, pedana un po' più stretta */
 .pt-s2, .pt-s3 { --pad-w: 130%; align-items: flex-start; margin-top: -36px; }
-.pt-s2 { justify-content: flex-start; } .pt-s3 { justify-content: flex-end; }
 .pt-field .back-sprite { width: 168px; height: 168px; object-fit: contain; object-position: center bottom; }
 .pt-s2 .sprite, .pt-s3 .sprite { width: 118px; height: 118px; }
-.pt-move .mvp { max-width: none; }
+.pt-move .mvp { max-width: none; pointer-events: auto; }
 .pt-move { width: max-content; position: absolute; z-index: 4; left: 50%; bottom: calc(100% + 2px); translate: -50% 0; white-space: nowrap; animation: ts-pop .4s cubic-bezier(.2, .8, .2, 1) both; pointer-events: none; }
 .pt-s2 .pt-move, .pt-s3 .pt-move { bottom: auto; top: calc(100% + 2px); }
-.pt-move .mvp { pointer-events: auto; }
 .pt-pop { position: absolute; z-index: 5; right: -8px; top: 10%; pointer-events: none; animation: ts-pop .45s cubic-bezier(.2, .8, .2, 1) both; }
 .pt-s0 .pt-pop, .pt-s1 .pt-pop { top: -10px; right: auto; left: 50%; translate: -50% 0; }
 .pt-pop.shield, .pt-pop.in { padding: 3px 7px; border-radius: 3px; font: 700 var(--fs-caption)/1 var(--ui); text-shadow: none; background: rgb(12 14 22 / 88%); }
@@ -41,10 +39,9 @@
 /* Le righe e la barra sono quelle comuni (meta-arena.css). Qui solo quello che ha il doppio: piu' colpiti in una riga, le
    etichette (a vuoto, protetto, la vita di chi entra) e la fine dello scontro sotto l'ultimo turno */
 /* La fine dello scontro, sotto l'ultimo turno */
-.pt-fin { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; column-gap: var(--sp-5); min-height: 50px; padding: var(--sp-3) var(--sp-7) var(--sp-3) var(--sp-5); }
+.pt-fin { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; column-gap: var(--sp-5); min-height: 50px; padding: var(--sp-3) var(--sp-7) var(--sp-3) var(--sp-5); margin-top: var(--sp-3); border-radius: var(--alt-r-sm); }
 .pt-fin.t-good { background: color-mix(in srgb, var(--good) 8%, transparent); } .pt-fin.t-good .pt-n { background: color-mix(in srgb, var(--good) 25%, var(--raised)); color: var(--good); } .pt-fin.t-good .pt-who { color: var(--good); }
 .pt-fin.t-warn .pt-who { color: var(--warn); } .pt-fin.t-bad .pt-who { color: var(--bad); }
-.pt-fin { margin-top: var(--sp-3); border-radius: var(--alt-r-sm); }
 .pt-n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); color: var(--muted); font: 700 var(--fs-caption)/1 var(--ui); }
 .pt-n .icon { width: 12px; height: 12px; }
 .pt-what { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -54,8 +51,7 @@
 
 /* Telefono: campo più basso, piastre strette; il bottone Turni diventa una riga in fondo alla carta */
 @media (max-width: 599px) {
-  .pt-field { height: 270px; padding: var(--sp-4); }
-  .pt-field { grid-template: "pf f2 f3" minmax(0, 1fr) "m0 m1 pm" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); }
+  .pt-field { height: 270px; padding: var(--sp-4); grid-template: "pf f2 f3" minmax(0, 1fr) "m0 m1 pm" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); }
   .pt-plates { gap: var(--sp-2); justify-self: stretch; align-items: stretch; }
   .pt-plates .pt-plate { padding: 4px var(--sp-5) 5px var(--sp-4); }
   .pt-plates .pt-plate-top b { font-size: var(--fs-caption); }

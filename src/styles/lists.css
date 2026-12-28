@@ -52,7 +52,6 @@
   .toolbar .mode-switch > .segmented button { padding: 0 var(--sp-5); font-size: var(--fs-small); }
   .toolbar .mode-switch > .segmented .target-toggle { padding: 0 9px; }
   .picker.has-detail { gap: var(--sp-6); }
-  .suggestions-panel { --picker-gap: 12px; }
   .detail-hero .detail-id h3 { font-size: var(--fs-title-l); }
   .detail-hero { padding-top: 3px; padding-bottom: 3px; }
   .detail:not(.detail-empty) > .detail-actions { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
@@ -314,15 +313,6 @@
 .grade-badge .grade-delta.up { background: color-mix(in srgb, var(--good) 22%, var(--panel)); }
 .grade-badge .grade-delta.down { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); }
 
-/* Proposta di mossa del coach nell'editor: stessa riga dei problemi, in magenta */
-.move-proposal { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-6); border: 1px solid color-mix(in srgb, var(--accent-2) 55%, transparent); background: color-mix(in srgb, var(--accent-2) 10%, transparent); font-size: var(--fs-small); }
-.move-proposal .icon { flex: none; color: var(--accent-2); }
-.move-proposal span { flex: 1; min-width: 0; }
-.move-proposal button { flex: none; height: 30px; white-space: nowrap; }
-/* Applica: l'azione principale, come negli altri pannelli (Incolla, Riempi) */
-.move-proposal .apply { background: var(--accent-2); border-color: var(--accent-2); color: var(--on-accent-2); }
-.move-proposal .apply:hover:not(:disabled) { background: var(--accent-2-ink); border-color: var(--accent-2-ink); }
-.editor-group.moves .field.is-proposed { outline: 2px solid var(--accent-2); outline-offset: 3px; }
 /* Schermi bassi (un portatile 1366×768 con Chrome massimizzato lascia circa 1366×657): la fascia del team si abbassa,
    carte alte 160 px (prima ~214) e carta del voto più compatta, così la lista dei candidati ha l'altezza per sprite ben
    visibili. Sulla carta restano sprite, strumento, nome, tipi e ruolo (l'abilità è nell'editor) */
@@ -418,7 +408,7 @@
 .lbox-count { font: italic 700 var(--fs-section)/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
 .lbox-note { flex: 1; min-width: 0; font-size: var(--fs-caption); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lists-panel.dragging .lbox-note { color: var(--text); }
-/* Pagine "‹ 1/2 ›": quelle del Coaching (Pager, .cm-pages), che nella barra non si restringono */
+/* Pagine "‹ 1/2 ›": (Pager, .cm-pages), che nella barra non si restringono */
 .lists-pager { flex: none; }
 
 .lslots-wrap { position: relative; padding: var(--sp-4); }
@@ -530,9 +520,8 @@
 .lists-big-grid { flex: 1; min-height: 0; list-style: none; margin: 0; padding: var(--sp-5); display: grid; gap: var(--sp-4);
   grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
 .lists-expgrid.one .lists-big-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-.lists-big .dex-card { cursor: default; }
+.lists-big .dex-card { cursor: default; --name-h: 32px; }
 .lists-big .dex-sprite .sprite { width: min(101px, 100%); height: min(101px, 100%); }
-.lists-big .dex-card { --name-h: 32px; }
 .lists-big .dex-label { font-size: var(--fs-body); }
 .lists-big-empty { position: absolute; inset: 44px 0 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center; color: var(--muted); font-size: var(--fs-section); }
 
@@ -584,7 +573,7 @@
  */
 @media (min-width: 1100px) {
   /* Riempie il cassetto fino a 580px (quanto basta alle righe al massimo): sugli schermi molto alti lo spazio oltre resta in fondo, non fra le righe */
-  .drawer > .set-editor { min-height: min(100%, 580px); --ed-gap: var(--sp-4); --stat-row-h: 40px; }
+  .drawer > .set-editor { min-height: min(100%, 580px); --ed-gap: var(--sp-4); }
   /* Con la Sfida l'editor riempie tutto il cassetto: l'altezza in più va alla Sfida (titoli, sprite grande), non resta
      vuota in fondo; Ruoli e Sostituisci stanno sul fondo */
   .drawer > .set-editor:has(> .editor-side.with-duel) { min-height: 100%; }
@@ -604,7 +593,7 @@
   .set-editor .editor-side > .editor-group { align-content: space-evenly; }
 }
 @media (min-width: 1100px) and ((max-width: 1279px) or (max-height: 799px)) {
-  .drawer > .set-editor { --ed-gap: var(--sp-3); --stat-row-h: 36px; }
+  .drawer > .set-editor { --ed-gap: var(--sp-3); }
 }
 /* Schermi alti (1920×1080 in su): le righe delle Statistiche fino a 64px e l'aria che resta divisa sopra e sotto la
    Natura, non tutta in un buco sopra la riga della Velocità */

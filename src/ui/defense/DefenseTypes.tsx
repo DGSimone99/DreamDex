@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type CSSProperties, type FocusEvent } from 'react';
 import { AnalysisSheet } from '../AnalysisSheet';
-import { SheetCoachLink } from '../CoachLink';
+import { SheetTipsLink } from '../problems/TipsLink';
 import { countClass } from '../CardsLegend';
 import { GRID_CELLS, useRoving } from '../useRoving';
 import { dummyStats, stands, type HoldBand, type TypeCell } from '../../engine/defense';
@@ -129,7 +129,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
     const band = HOLD_BANDS[cell.band];
     const tag = effLabel(multipliers.get(row.type as TypeName)?.[member] ?? 1, 'defense');
     return (
-      <td key={`${member}-${row.type}`} className={colClass(i, `rob-cell ht-cell ${band.cls}${effClass(tag, 'defense', ctx.effOnly)}${focus ? (member === focus.slot && cell.band === focus.band ? ' kf-hit' : ' kf-dim') : typeFocus ? (i === typeCol ? ' kf-hit' : ' kf-dim') : ''}`)}
+      <td key={`${member}-${row.type}`} className={colClass(i, `rob-cell ht-cell ${band.cls}${effClass(tag, ctx.effOnly)}${focus ? (member === focus.slot && cell.band === focus.band ? ' kf-hit' : ' kf-dim') : typeFocus ? (i === typeCol ? ' kf-hit' : ' kf-dim') : ''}`)}
         onMouseEnter={e => { setHover({ row: member, col: i }); tip.open({ slot: member, col: i }, e.currentTarget); }} onMouseLeave={tip.close}
         {...focusAt(member, i, { slot: member, col: i })}>
         <span className="ct-num">{cell.band !== 'ohko' && cell.pct >= 100 ? 99 : cell.pct}<i>%</i></span>
@@ -194,7 +194,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
         {foot(t('ddetail.tiles.note'))}
         {openRow && sheetCol !== null && (
           <AnalysisSheet title={typeName(openRow.type as TypeName, lang)} lead={<TypeIcons types={[openRow.type]} />} onClose={() => setSheetCol(null)} className="ct-sheet"
-            foot={<SheetCoachLink ctx={ctx} subject={openRow.type} onClose={() => setSheetCol(null)} />}
+            foot={<SheetTipsLink ctx={ctx} subject={openRow.type} onClose={() => setSheetCol(null)} />}
             sub={`${t('detail.level')} ${openRow.level}%${best[sheetCol] ? ` · ${t('ddetail.tiles.bestHolder')}: ${nameOf(best[sheetCol]!.slot)}` : ''}`}>
             <ul className="ct-sheet-rows">
               {team.map((_, slot) => {
@@ -245,7 +245,7 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
               {rows.map((row, i) => levelCell(row, i))}
             </tr>
             <tr className="ct-sum ct-best">
-              <th scope="row" onMouseEnter={() => setHover(null)} onFocus={() => setHover(null)}>{plate(t('odetail.types.best'), t('flip.best'))}</th>
+              <th scope="row" onMouseEnter={() => setHover(null)} onFocus={() => setHover(null)}>{plate(t('ddetail.types.best'), t('flip.best'))}</th>
               {rows.map((row, i) => {
                 const top = best[i];
                 const who = top === null ? null : battleName(team[top.slot]);

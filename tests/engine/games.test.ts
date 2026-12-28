@@ -95,12 +95,12 @@ describe('ottenibili nel gioco', () => {
 });
 
 describe('valutazione intatta col gioco', () => {
-  it('stesso team: stesso voto e stessi cambi di mossa del Coaching, con o senza gioco', () => {
+  it('stesso team: stesso voto e stessi cambi di mossa, con o senza gioco', () => {
     const team = [tusk, gholdengo];
     const plainData = { ...fixtureData, formatId: 'gen9ag' as const, ignoreMeta: true };
     const gameData = { ...plainData, game: 'sv' as const };
     const plainFormat = { ...DEFAULT_FORMAT, formatId: 'gen9ag' as const, meta: false };
     expect(rateTeam(team, gameData)).toEqual(rateTeam(team, plainData));
-    expect(moveFixes(team, withGame(DEFAULT_FORMAT, 'sv'), gameData, [], 'it')).toEqual(moveFixes(team, plainFormat, plainData, [], 'it'));
+    expect(moveFixes(team, withGame(DEFAULT_FORMAT, 'sv'), gameData, 'it')).toEqual(moveFixes(team, plainFormat, plainData, 'it'));
   });
 });

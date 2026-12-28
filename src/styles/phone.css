@@ -68,8 +68,6 @@
     clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   }
   .tabs.vertical .tab-icon { width: auto; height: auto; background: none; }
-  .tabs.vertical .tab-name { font-size: var(--fs-section); letter-spacing: 0.01em; }
-  .tabs.vertical .tab-status { max-width: 100%; }
   .tabs.vertical [role='tab'][aria-selected='true'] { width: auto; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
   .tabs.vertical [role='tab']:hover:not([aria-selected='true']) { background: none; }
   .tabs.vertical [role='tab']:hover:not([aria-selected='true']) .tab-icon { background: none; }
@@ -147,7 +145,6 @@
   .band:not(.collapsed) .grade-badge:not(.none) .label { flex-direction: column; align-items: flex-start; gap: 3px; }
   .band:not(.collapsed) .grade-badge .grade-type { font-size: var(--fs-caption); }
   .band:not(.collapsed) .grade-badge .grade-areas { grid-column: 3; grid-row: 2 / span 4; gap: 1px; margin: 0; }
-  .band:not(.collapsed) .grade-badge button.grade-area { grid-template-columns: 60px minmax(0, 1fr) 28px 10px; box-sizing: border-box; margin: 0; }
 
   /* ── Sezione Pokémon: barra degli strumenti su più righe, carte dei candidati a due colonne ── */
   .toolbar { flex-wrap: wrap; }
@@ -480,8 +477,9 @@
 @media (max-width: 1099px) {
   /* Solo la riga del nome (nome, tipi, shiny, Set, copia e chiudi) resta in vista mentre scorri.
      La testata si scioglie (display: contents) così la riga del nome è figlia diretta dell'editor e resta ferma per tutta la sua altezza */
-  .drawer .set-editor .editor-head { display: block; margin: -12px -14px 0; }
-  .drawer .set-editor .editor-top { top: -12px; z-index: 5; background: var(--panel); margin: 0; border-bottom: 0; flex-wrap: wrap; column-gap: var(--sp-4); display: grid; grid-template-columns: minmax(0, 1fr); }
+  /* Editor: la testata è il riepilogo del membro (non resta ferma: le schede scorrono con lei) */
+  .drawer .set-editor .editor-head { display: block; margin: -12px -14px 0; border-bottom: 0; }
+  .drawer .set-editor .editor-top { top: -12px; z-index: 5; background: var(--panel); margin: 0; border-bottom: 0; flex-wrap: wrap; column-gap: var(--sp-4); display: grid; grid-template-columns: minmax(0, 1fr); position: relative; padding: 0; row-gap: 0; }
   /* Il menu Set non esce dallo schermo */
   .set-menu-pop { width: min(410px, calc(100vw - 28px)); }
   .editor-foot { flex-direction: column; align-items: stretch; }
@@ -521,21 +519,6 @@
   .rail { position: relative; }
 }
 /* Completa team: anche lui sale dal basso (nella fila delle azioni, che scorre, verrebbe tagliato) */
-@media (max-width: 1099px) and (not ((min-width: 900px) and (pointer: fine))) {
-  .fill-panel {
-    position: fixed;
-    z-index: 61;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding-bottom: calc(var(--sp-7) + var(--safe-b));
-    box-shadow: 0 0 0 100vmax rgba(6, 7, 12, 0.6);
-    animation: sheet-up 0.22s var(--ease);
-  }
-}
 
 @media (max-width: 1099px) and (not ((min-width: 900px) and (pointer: fine))) {
   /* Le colonne una sotto l'altra: i tuoi Pokémon, le scelte, le proposte */
@@ -543,8 +526,9 @@
   .fill-mine-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 var(--sp-7); }
   .fill-keep { flex: none; min-height: 44px; }
   /* I tipi di team in una fila che scorre: le proposte prendono tutta la larghezza */
-  .fill-types { display: flex; overflow-x: auto; scrollbar-width: none; }
-  .fill-types .fill-option { flex: none; width: auto; }
+  /* I tipi di team vanno a capo (prima uscivano dallo schermo a destra) */
+  .fill-types { display: flex; overflow-x: auto; scrollbar-width: none; flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: var(--sp-3); }
+  .fill-types .fill-option { flex: none; width: auto; max-width: none; }
   .fill-side { gap: var(--sp-6); }
   .fill-cards { grid-template-columns: minmax(0, 1fr); }
 }
@@ -557,7 +541,7 @@
   .fill-mon-name { display: none; }
   .fill-kind { justify-self: start; }
   .fill-about, .fill-why { justify-items: start; }
-  .fill-result { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: var(--sp-4); text-align: right; }
+  .fill-result { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: var(--sp-4); text-align: right; justify-items: end; }
   .fill-foot { flex-wrap: wrap; }
   .fill-pager .step { width: 44px; height: 44px; }
 }
@@ -570,30 +554,19 @@
 .set-editor fieldset { min-inline-size: 0; }
 @media (max-width: 1099px) {
   /* La testata intera (nome, tipi, Set, copia, chiudi e le schede) resta ferma in alto mentre la scheda scorre */
-  /* Riga 1: nome (intero, si rimpicciolisce), tipi e shiny; riga 2: Set largo, copia e chiudi */
-  .set-editor .editor-title {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    row-gap: var(--sp-2);
-    margin-right: 0;
-    isolation: isolate;
-    transition: min-height 0.2s var(--ease), padding 0.2s var(--ease);
-  }
-  .set-editor .editor-title .nickname strong { font-size: var(--fs-stat-s); text-shadow: 0 2px 0 #0008; transition: font-size 0.2s var(--ease); white-space: normal; line-height: 1.05; }
+  /* Un nome lungo va a capo (Urshifu-Rapid- / Strike) invece di tagliarsi */
+  .set-editor .editor-title .nickname strong { font-size: var(--fs-stat-s); text-shadow: 0 2px 0 #0008; transition: font-size 0.2s var(--ease); white-space: normal; line-height: 1.05; text-align: left; }
   /* Riga 1 nome e shiny, riga 2 i tipi (a sinistra sotto il nome): un nome lungo non spinge fuori i tipi né lo shiny */
   .set-editor .editor-title > .types { order: 0; flex-basis: auto; display: flex; gap: var(--sp-3); }
   .set-editor .editor-title .types .type-chip > span { width: auto; padding: 0 var(--sp-3) 0 var(--sp-2); }
-  .set-editor .editor-title .shiny-toggle { width: 40px; height: 40px; }
-  .set-editor .editor-actions { flex: 1 1 100%; margin-left: 0; flex-wrap: nowrap; }
+  .set-editor .editor-title .shiny-toggle { width: 40px; height: 40px; position: absolute; z-index: 2; }
   .set-editor .editor-actions .set-menu { flex: 1; min-width: 0; margin: var(--sp-6) var(--sp-7) 0; }
   .set-editor .editor-actions .set-menu-button { width: 100%; height: 44px; }
   .set-editor .editor-actions .set-menu-current { flex: 1; max-width: none; text-align: left; }
   .set-editor .editor-actions :is(.member-copy, .editor-close) { width: 44px; height: 44px; z-index: 2; }
-  .set-editor .editor-tera { flex: 1 1 100%; }
   /* Le schede: tre linguette larghe uguali, quella aperta sottolineata nel ciano del lavoro */
   .editor-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--line-soft); margin: var(--sp-6) var(--sp-7) 0; border: 0; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .editor-tabs [role='tab'] { padding: 0; border: 0; background: none; font: 600 var(--fs-section)/1 var(--display); color: var(--muted); justify-content: center; }
-  .editor-tabs [role='tab'][aria-selected='true'] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
   .editor-tabs [role='tab']:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* Una scheda alla volta */
   /* Strisciare cambia scheda (useSwipeTabs): mentre si striscia il contenuto segue il dito, la testata resta; se non
@@ -610,7 +583,7 @@
   .set-editor .stat-head > span:nth-child(3) { display: none; }
   .set-editor .stat-head .ev-total { grid-column: 3 / 5; grid-template-columns: minmax(0, 1fr) auto; }
   .set-editor .stat-head .ev-total .ev-used { grid-column: 2; }
-  .set-editor .stat-head .ev-total .ev-head { grid-column: 1; }
+  .set-editor .stat-head .ev-total .ev-head { grid-column: 1; justify-self: end; margin-right: var(--sp-3); }
   /* Il riquadro non si allarga per il contenuto: la colonna si ferma alla larghezza dello schermo */
   .set-editor .stats-cell, .set-editor .evs { grid-template-columns: minmax(0, 1fr); min-width: 0; }
   /* La riga della Velocità: la frase va a capo, il rimando (che apre la lista con un tocco sulla frase) non serve */
@@ -684,7 +657,6 @@
   .undo-toast .undo-button { min-height: 40px; }
   .undo-toast .undo-close { top: 50%; translate: 0 -50%; width: 40px; height: 40px; display: grid; place-items: center; right: 2px; }
   /* Applica il piano: la frase va a capo su due righe, così i voti ("B 70 → A 84") restano in vista anche a 360 px */
-  .undo-toast.is-plan .undo-text { flex-wrap: wrap; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
   .done-toast { padding: var(--sp-5) 44px var(--sp-5) var(--sp-6); }
 }
 /* Barra in alto sul telefono: il formato su una riga sola (il nome lungo finisce coi puntini, intero nella finestra) */
@@ -731,7 +703,7 @@
   .band:not(.collapsed) .grade-badge .grade-tools { top: 0; right: 14px; height: 36px; }
   .band:not(.collapsed) .grade-badge .grade-tools .help-button { width: 28px; height: 28px; }
   /* Le aree: righe da 30, e Ruoli e Bonus/Malus col valore allineato a destra come i numeri delle altre */
-  .band:not(.collapsed) .grade-badge button.grade-area { min-height: 30px; }
+  .band:not(.collapsed) .grade-badge button.grade-area { grid-template-columns: 60px minmax(0, 1fr) 28px 10px; box-sizing: border-box; margin: 0; min-height: 30px; }
   .band:not(.collapsed) .grade-badge button.grade-area.grade-roles, .band:not(.collapsed) .grade-badge button.grade-area.grade-bm { grid-template-columns: minmax(0, 1fr) auto 10px; }
   .band:not(.collapsed) .grade-badge button.grade-area.grade-bm > b { grid-column: 2; text-align: right; }
 }
@@ -788,27 +760,37 @@
 }
 /* Editor a riepilogo da gioco: telefono e tablet in verticale */
 @media (max-width: 1099px) {
-  /* Editor: la testata è il riepilogo del membro (non resta ferma: le schede scorrono con lei) */
-  .drawer .set-editor .editor-head { border-bottom: 0; }
-  .drawer .set-editor .editor-top { position: relative; padding: 0; row-gap: 0; }
-  .set-editor .editor-title { position: relative; display: grid; align-content: end; justify-items: start; gap: var(--sp-4); padding: 56px 132px var(--sp-7) var(--sp-7);
-    border-bottom: 3px solid var(--accent-2); overflow: hidden; }
+  /* Riga 1: nome (intero, si rimpicciolisce), tipi e shiny; riga 2: Set largo, copia e chiudi */
+  .set-editor .editor-title {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    row-gap: var(--sp-2);
+    margin-right: 0;
+    isolation: isolate;
+    transition: min-height 0.2s var(--ease), padding 0.2s var(--ease);
+    position: relative;
+    display: grid;
+    align-content: end;
+    justify-items: start;
+    gap: var(--sp-4);
+    padding: 56px 132px var(--sp-7) var(--sp-7);
+    border-bottom: 3px solid var(--accent-2);
+    overflow: hidden; }
   .set-editor .editor-title .species-tag { position: static; order: -1; }
   .editor-hero { display: block; position: absolute; inset: 0; z-index: -1;
     background: radial-gradient(130% 120% at 88% 30%, color-mix(in srgb, var(--t1) 42%, transparent), transparent 62%), var(--stripes), var(--panel); }
   .editor-hero > .sprite { position: absolute; right: var(--sp-6); bottom: var(--sp-3); width: 112px; height: 112px; image-rendering: pixelated; filter: drop-shadow(0 4px 4px #0008); transition: all 0.2s var(--ease); }
   /* Shiny, Copia e Chiudi in alto a destra sulla testata; il Set sotto, largo */
-  .set-editor .editor-actions { display: contents; }
+  .set-editor .editor-actions { flex: 1 1 100%; margin-left: 0; flex-wrap: nowrap; display: contents; }
   .set-editor .editor-actions :is(.member-copy, .editor-close) { position: absolute; top: var(--sp-5); background: color-mix(in srgb, var(--field) 70%, transparent); }
   /* I contenitori dei tooltip non fanno da riferimento: i pulsanti si posizionano sulla testata */
   .set-editor .editor-actions > .hint-wrap { position: static; }
-  .set-editor .editor-title .shiny-toggle { position: absolute; z-index: 2; }
   .set-editor .editor-title > .hint-wrap, .set-editor .editor-title > span:has(> .shiny-toggle) { position: static; }
-  .set-editor .editor-tera { margin: var(--sp-5) var(--sp-7) 0; }
+  .set-editor .editor-tera { flex: 1 1 100%; margin: var(--sp-5) var(--sp-7) 0; }
   /* Le schede come un selettore a tre */
   .editor-tabs { padding: 3px; }
   .editor-tabs [role='tab'] { border-radius: 6px; }
-  .editor-tabs [role='tab'][aria-selected='true'] { background: var(--raised); }
+  .editor-tabs [role='tab'][aria-selected='true'] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); background: var(--raised); }
 }
 /* ── Telefono: testata del team più ariosa, pallino delle modifiche sul menu, team compresso (2026-11-19) ── */
 @media (max-width: 599px) {
@@ -829,13 +811,12 @@
   .band.collapsed .slot.empty .empty-ring { width: 26px; height: 26px; }
   .band.collapsed > .grade-badge { flex: none; margin: 0; width: auto; min-width: 0; }
   .band.collapsed .grade-badge .grade-mini { display: none; }
-  .band.collapsed .grade-badge .grade-pop-toggle { border-radius: 8px 2px 8px 2px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-soft); width: auto; align-items: center; flex-direction: column; gap: 2px; min-width: 56px; padding: 0 var(--sp-4); }
   .band.collapsed .grade-badge .letter { font-size: 26px; line-height: 0.9; }
   .band.collapsed .grade-badge .overall { position: static; align-self: center; margin: 0; font-size: var(--fs-caption); white-space: nowrap; }
 }
 @media (max-width: 599px) {
   /* Team compresso col dito: il voto in colonna (lettera sopra, punteggio sotto) lascia alle carte almeno 44 px di larghezza */
-  .band.collapsed .grade-badge .grade-pop-toggle { justify-content: center; }
+  .band.collapsed .grade-badge .grade-pop-toggle { border-radius: 8px 2px 8px 2px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-soft); width: auto; align-items: center; flex-direction: column; gap: 2px; min-width: 56px; padding: 0 var(--sp-4); justify-content: center; height: 52px; }
   .band.collapsed .grade-badge .grade-pop-caret { display: none; }
   /* La maniglia per comprimere e riaprire il team: più grande, e la zona del tocco alta 44 px */
   .band { margin-bottom: var(--sp-8); }
@@ -926,8 +907,6 @@ html.touch-tips .band .slot > .slot-card { -webkit-touch-callout: none; -webkit-
   .set-editor :is(.editor-close, .shiny-toggle) .icon { width: 20px; height: 20px; }
   /* Il riepilogo senza la fila dei pulsanti in alto: il nome sale un po' */
   .set-editor .editor-title { padding-top: 44px; min-height: 150px; }
-  /* Un nome lungo va a capo (Urshifu-Rapid- / Strike) invece di tagliarsi */
-  .set-editor .editor-title .nickname strong { text-align: left; }
 }
 /* Telefono: niente piede dell'editor (Ruoli e Sostituisci). Sostituisci sta nel menu del membro (tenendo premuta la carta) */
 @media (max-width: 1099px) {
@@ -950,9 +929,9 @@ html.touch-tips .band .slot > .slot-card { -webkit-touch-callout: none; -webkit-
   .tabs.vertical [role='tab'][aria-selected='true'] .tab-icon { background: var(--accent-2); color: var(--on-accent-2); }
   .tabs.vertical .tab-icon .icon { width: 20px; height: 20px; }
   .tabs.vertical .tab-text { width: 100%; justify-items: center; gap: 1px; }
-  .tabs.vertical .tab-name { font: 700 var(--fs-caption)/1.1 var(--display); font-style: italic; color: inherit; }
+  .tabs.vertical .tab-name { font-size: var(--fs-section); letter-spacing: 0.01em; font: 700 var(--fs-caption)/1.1 var(--display); font-style: italic; color: inherit; }
   .tabs.vertical [role='tab'][aria-selected='true'] .tab-name { color: var(--text); }
-  .tabs.vertical .tab-status { font-size: var(--fs-label); }
+  .tabs.vertical .tab-status { max-width: 100%; font-size: var(--fs-label); }
   /* Riga di stato della sezione aperta: grigia come le altre, il voto e gli avvisi nei loro colori */
   .tabs.vertical [role='tab'][aria-selected='true'] .tab-status { color: var(--muted); }
   .tabs.vertical [role='tab'][aria-selected='true'] .tab-status * { color: inherit; }
@@ -984,7 +963,7 @@ html.touch-tips .band .slot > .slot-card { -webkit-touch-callout: none; -webkit-
 /* (Titolo e × di Completa team: sul computer nella fascia della finestra, fill.css; su telefono e tablet qui sotto) */
 @media (max-width: 1099px) and (not ((min-width: 900px) and (pointer: fine))) {
   /* A tutto schermo; in testa titolo, voto di adesso e ×; sotto le due schede, metà e metà */
-  .fill-panel { top: 0; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-top: 0; }
+  .fill-panel { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; width: auto; overflow: auto; overscroll-behavior: contain; padding-bottom: calc(var(--sp-7) + var(--safe-b)); box-shadow: 0 0 0 100vmax rgba(6, 7, 12, 0.6); animation: sheet-up 0.22s var(--ease); top: 0; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-top: 0; }
   .fill-top { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; row-gap: 0; column-gap: var(--sp-4); padding: var(--sp-3) var(--sp-3) 0 var(--sp-7); background: var(--panel); }
   .fill-title { display: block; order: 0; flex: 1; margin: 0; font: italic 800 var(--fs-heading)/1 var(--display); }
   .fill-now { order: 1; margin: 0; }
@@ -992,9 +971,6 @@ html.touch-tips .band .slot > .slot-card { -webkit-touch-callout: none; -webkit-
   .fill-close .icon { width: 20px; height: 20px; }
   .fill-tabs { order: 3; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; margin: var(--sp-2) 0 0 calc(-1 * var(--sp-4)); }
   .fill-tab { justify-content: center; align-items: center; padding: var(--sp-5) var(--sp-3) var(--sp-4); white-space: nowrap; font-size: var(--fs-section); }
-  /* I tipi di team vanno a capo (prima uscivano dallo schermo a destra) */
-  .fill-types { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: var(--sp-3); }
-  .fill-types .fill-option { max-width: none; }
   /* Usa col dito */
   .fill-panel .fill-add { min-height: 44px; min-width: 64px; }
 
@@ -1094,7 +1070,6 @@ html { -webkit-tap-highlight-color: transparent; }
   .fill-row { align-items: center; }
   .fill-about { justify-items: start; }
   .fill-proposal .fill-why { display: none; }
-  .fill-result { justify-items: end; }
 }
 
 /* ── Telefono: guida più alta, lucchetto in alto a destra, editor senza striscia, team proposti a colori (2026-11-20) ── */
@@ -1173,8 +1148,6 @@ html { -webkit-tap-highlight-color: transparent; }
   .fill-main > .fill-think { order: -1; }
   .fill-think { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-5); border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font: 500 var(--fs-small)/1.3 var(--ui); }
   .fill-think .eevee-moment { position: static; width: 56px; height: auto; margin: 0; animation: none; }
-  /* Coaching che calcola: la stessa riga, sopra le sagome delle proposte */
-  .coach-think { margin: 0 2px var(--sp-3); }
 }
 
 /* La carta del set tenuta premuta: lo sprite può uscire dal foglio, in alto (la carta non è alta: niente scorrimento) */
@@ -1275,7 +1248,6 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
    riquadro leggero anche senza mouse, così si vede che si toccano. ⇄ più alto (28) con la zona da 44 che non entra
    nel campo della mossa sotto */
 @media (max-width: 1099px) {
-  .set-editor .stat-head .ev-total .ev-head { justify-self: end; margin-right: var(--sp-3); }
   .set-editor .stat-row .ev-input.zero:not(:focus), .set-editor .stat-row .iv-input.max { border-color: var(--line-soft); }
   .set-editor .field-swap { height: 28px; padding: 0 var(--sp-4); }
   .set-editor .field-swap::before { inset: -9px 0; }
@@ -1345,21 +1317,17 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
     align-items: center;
     border-radius: 0;
     box-shadow: inset 0 0 0 1px var(--line-soft);
+    gap: 0 var(--sp-6);
+    padding: var(--sp-3) 76px var(--sp-3) var(--sp-6);
   }
   .band:not(.collapsed) .grade-badge .grade-head { display: none; }
-  .band:not(.collapsed) .grade-badge .letter { grid-column: 1; grid-row: 1 / 3; align-self: center; }
-  .band:not(.collapsed) .grade-badge .overall { grid-column: 2; grid-row: 1; align-self: end; white-space: nowrap; }
+  .band:not(.collapsed) .grade-badge .letter { grid-column: 1; grid-row: 1 / 3; align-self: center; font-size: 40px; }
+  .band:not(.collapsed) .grade-badge .overall { grid-column: 2; grid-row: 1; align-self: end; white-space: nowrap; font-size: var(--fs-title); }
   .band:not(.collapsed) .grade-badge .label { grid-column: 2; grid-row: 2; align-self: start; font-size: var(--fs-caption); }
   .band:not(.collapsed) .grade-badge:not(.none) .label { flex-direction: column; align-items: flex-start; }
   .band:not(.collapsed) .grade-badge .grade-tools { top: 50%; right: var(--sp-5); height: auto; translate: 0 -50%; }
-  .band:not(.collapsed) .grade-badge .grade-tools .help-button { color: var(--muted); border-color: var(--line); }
+  .band:not(.collapsed) .grade-badge .grade-tools .help-button { color: var(--muted); border-color: var(--line); width: 28px; height: 28px; }
   .band:not(.collapsed) .grade-badge .grade-areas { grid-column: 3; grid-row: 1 / 3; display: grid; margin: 0; }
-  .band:not(.collapsed) .grade-badge button.grade-area, .band:not(.collapsed) .grade-badge button.grade-area:is(.grade-roles, .grade-bm) {
-    margin: 0;
-    border-radius: 3px;
-    background: var(--raised);
-    align-content: center;
-  }
   .band:not(.collapsed) .grade-badge button.grade-area > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); }
   .band:not(.collapsed) .grade-badge button.grade-area > .meter { display: block; width: 100%; }
   .band:not(.collapsed) .grade-badge button.grade-area > svg { display: none; }
@@ -1392,14 +1360,16 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
     grid-template-rows: auto auto auto;
     align-items: center;
     box-shadow: inset 0 0 0 1px var(--line-soft);
+    gap: 0 var(--sp-4);
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
   }
   .band:not(.collapsed) .grade-badge .grade-head { display: none; }
-  .band:not(.collapsed) .grade-badge .letter { grid-column: 1; grid-row: 1 / 3; }
-  .band:not(.collapsed) .grade-badge .overall { grid-column: 2; grid-row: 1; align-self: end; white-space: nowrap; }
+  .band:not(.collapsed) .grade-badge .letter { grid-column: 1; grid-row: 1 / 3; font-size: 38px; }
+  .band:not(.collapsed) .grade-badge .overall { grid-column: 2; grid-row: 1; align-self: end; white-space: nowrap; font-size: var(--fs-title); }
   .band:not(.collapsed) .grade-badge .label { grid-column: 2; grid-row: 2; align-self: start; font-size: var(--fs-caption); }
   .band:not(.collapsed) .grade-badge:not(.none) .label { flex-direction: row; flex-wrap: wrap; gap: 0 var(--sp-3); }
   .band:not(.collapsed) .grade-badge .grade-tools { top: var(--sp-3); right: var(--sp-3); height: auto; }
-  .band:not(.collapsed) .grade-badge .grade-tools .help-button { color: var(--muted); border-color: var(--line); }
+  .band:not(.collapsed) .grade-badge .grade-tools .help-button { color: var(--muted); border-color: var(--line); width: 26px; height: 26px; }
   .band:not(.collapsed) .grade-badge .grade-areas { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); margin: var(--sp-4) 0 0; margin-top: var(--sp-3); }
   .band:not(.collapsed) .grade-badge button.grade-area, .band:not(.collapsed) .grade-badge button.grade-area:is(.grade-roles, .grade-bm) {
     grid-column: span 2;
@@ -1413,7 +1383,7 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
   .band:not(.collapsed) .grade-badge button.grade-area:is(.grade-roles, .grade-bm) { grid-column: span 3; grid-template-rows: auto; }
   .band:not(.collapsed) .grade-badge button.grade-area > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); }
   .band:not(.collapsed) .grade-badge button.grade-area > b, .band:not(.collapsed) .grade-badge button.grade-area.grade-bm > b, .band:not(.collapsed) .grade-badge button.grade-area.grade-roles > .grade-roles-val { grid-column: 2; grid-row: 1; text-align: right; }
-  .band:not(.collapsed) .grade-badge button.grade-area > .meter { display: block; grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .band:not(.collapsed) .grade-badge button.grade-area > .meter { display: block; grid-column: 1 / -1; grid-row: 2; width: 100%; height: 3px; }
   .band:not(.collapsed) .grade-badge button.grade-area > svg { display: none; }
   /* Testata: targa e menu Team; sotto, larga, l'azione principale */
   .band:not(.collapsed) .team-head { flex-wrap: wrap; margin: 0 0 var(--sp-5); padding: 0; overflow: visible; row-gap: var(--sp-3); margin-bottom: var(--sp-4); }
@@ -1464,15 +1434,19 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
 }
 /* A · verticale: il voto in una riga bassa (lettera, punteggio, aree con valore accanto al nome e una barretta sottile) */
 @media (min-width: 600px) and (max-width: 1099px) and (not (((orientation: landscape) and (min-width: 760px) and (min-height: 501px)) or ((min-width: 900px) and (pointer: fine)))) {
-  .band:not(.collapsed) .grade-badge { gap: 0 var(--sp-6); padding: var(--sp-3) 76px var(--sp-3) var(--sp-6); }
-  .band:not(.collapsed) .grade-badge .letter { font-size: 40px; }
-  .band:not(.collapsed) .grade-badge .overall { font-size: var(--fs-title); }
   .band:not(.collapsed) .grade-badge:not(.none) .label { gap: 0; }
-  .band:not(.collapsed) .grade-badge .grade-tools .help-button { width: 28px; height: 28px; }
   /* Ruoli (8/8 +2) e Bonus/Malus hanno più da scrivere: le loro caselle un po' più larghe */
   .band:not(.collapsed) .grade-badge .grade-areas { gap: var(--sp-2); grid-template-columns: repeat(3, minmax(0, 0.88fr)) minmax(0, 1.12fr) minmax(0, 1.25fr); }
   .band:not(.collapsed) .grade-badge button.grade-area, .band:not(.collapsed) .grade-badge button.grade-area:is(.grade-roles, .grade-bm) {
-    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 3px; row-gap: 4px; min-height: 0; padding: var(--sp-2) var(--sp-4); }
+    margin: 0;
+    border-radius: 3px;
+    background: var(--raised);
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 3px;
+    row-gap: 4px;
+    min-height: 0;
+    padding: var(--sp-2) var(--sp-4); }
   .band:not(.collapsed) .grade-badge button.grade-area:is(.grade-roles, .grade-bm) { grid-template-rows: auto; }
   .band:not(.collapsed) .grade-badge button.grade-area > b, .band:not(.collapsed) .grade-badge button.grade-area.grade-bm > b,
   .band:not(.collapsed) .grade-badge button.grade-area.grade-roles > .grade-roles-val { grid-column: 2; grid-row: 1; text-align: right; font: italic 800 var(--fs-section)/1 var(--display); }
@@ -1481,12 +1455,7 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
 }
 /* C · orizzontale: il voto compatto in cima alla colonna */
 @media (min-width: 760px) and (max-width: 1099px) and (orientation: landscape) and (min-height: 501px), (min-width: 900px) and (max-width: 1099px) and (pointer: fine) {
-  .band:not(.collapsed) .grade-badge { gap: 0 var(--sp-4); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
-  .band:not(.collapsed) .grade-badge .letter { font-size: 38px; }
-  .band:not(.collapsed) .grade-badge .overall { font-size: var(--fs-title); }
-  .band:not(.collapsed) .grade-badge .grade-tools .help-button { width: 26px; height: 26px; }
   .band:not(.collapsed) .grade-badge button.grade-area, .band:not(.collapsed) .grade-badge button.grade-area:is(.grade-roles, .grade-bm) { row-gap: 2px; padding: 3px var(--sp-3); }
-  .band:not(.collapsed) .grade-badge button.grade-area > .meter { height: 3px; }
 }
 /* Tablet stretto in verticale: le aree del voto su due righe (tre e due), come prima */
 @media (min-width: 600px) and (max-width: 759px) {
@@ -1613,7 +1582,6 @@ label.improve-col-head { cursor: pointer; }
   .band.collapsed .slot > .slot-card { height: 52px; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
   .band.collapsed .slot.empty { height: 52px; }
   .band.collapsed .slot > .slot-card > .name-line { display: none; }
-  .band.collapsed .grade-badge .grade-pop-toggle { height: 52px; }
 }
 
 /* Tipo di team: sul tablet la casella sta a destra, la tendina si apre dal suo bordo destro verso sinistra (dentro lo
@@ -1689,9 +1657,6 @@ label.improve-col-head { cursor: pointer; }
 @media (pointer: coarse) {
   /* Interruttori (Ignora ban, Custom Skillset): la levetta resta 36×20, si tocca su 44×44 */
   :is(.format-toggle, .custom-toggle) input.switch::before { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%; }
-  /* Coaching: Esporta e i link alti 44 */
-  .coach-btn { min-height: 44px; }
-  .coach-link { min-height: 44px; }
   /* Trick Room spento (nessuno la usa): il fumetto si apre toccando 44 px attorno */
   .sp-room-off { position: relative; }
   .sp-room-off::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
@@ -1728,10 +1693,10 @@ label.improve-col-head { cursor: pointer; }
    Col mouse (computer) ogni comando piccolo si colpisce su almeno 24×24 (WCAG 2.5.8) ── */
 @media (min-width: 1100px) {
   /* :where: le regole più precise (le zone da 44 col dito) vincono sempre su queste */
-  :where(.help-button, .sp-bar-btn, .speed-line-anchor, .coach-link, .duel-tip-chip:not(.out), .dash-role:not(.more)) { position: relative; }
-  :where(.help-button, .sp-bar-btn, .speed-line-anchor, .coach-link, .duel-tip-chip:not(.out))::after {
+  :where(.help-button, .sp-bar-btn, .speed-line-anchor, .duel-tip-chip:not(.out), .dash-role:not(.more)) { position: relative; }
+  :where(.help-button, .sp-bar-btn, .speed-line-anchor, .duel-tip-chip:not(.out))::after {
     content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); translate: -50% -50%; }
-  /* I link "Vai al Coaching", "Sistemalo nel Coaching", Meta (20 a vista): la zona alta 24 */
+  /* I link "Trova chi lo risolve", Meta (20 a vista): la zona alta 24 */
   :where(.dash-link)::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 24px); translate: 0 -50%; }
   /* I consigli della Sfida: la riga ritaglia quello che non entra; 2px d'aria sopra e sotto (a vista uguale) così la zona
      da 24 dei chip non viene tagliata */

@@ -81,9 +81,9 @@ describe('memberSummaries', () => {
 
 describe('threatLevel sulle fasce', () => {
   it('Facile, Difficile, Senza risposta; Gestibile senza parola', () => {
-    expect(threatLevel({ score: 95, lost: 0.2 }, t, 'it')).toEqual({ text: 'Facile', tone: 'good' });
-    expect(threatLevel({ score: 60, lost: 1 }, t, 'it')).toEqual({ text: 'Difficile', tone: 'warn' });
-    expect(threatLevel({ score: 0, lost: 2 }, t, 'it')).toEqual({ text: 'Senza risposta', tone: 'bad' });
-    expect(threatLevel({ score: 80, lost: 0.6 }, t, 'it')).toEqual({ text: '', tone: null });
+    expect(threatLevel({ score: 95, lost: 0.2 }, t)).toEqual({ text: 'Facile', tone: 'good' });
+    expect(threatLevel({ score: 60, lost: 1 }, t)).toEqual({ text: 'Difficile', tone: 'warn' });
+    expect(threatLevel({ score: 0, lost: 2 }, t)).toEqual({ text: 'Senza risposta', tone: 'bad' });
+    expect(threatLevel({ score: 80, lost: 0.6 }, t)).toEqual({ text: '', tone: null });
   });
 });

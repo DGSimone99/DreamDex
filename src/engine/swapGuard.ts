@@ -27,7 +27,7 @@ export function lostRoles(before: TeamNeeds, after: TeamNeeds): LostRole[] {
  * I ruoli d'aiuto che il voto non misura in nessuna area (utente, 2026-11-22): danno nel tempo, Disruptor (Taunt, Encore,
  * paralisi, sonno), rimozione degli strumenti, pivot, anti-setup e Cleric. Dove sono minori non danno e non tolgono punti,
  * quindi per il voto la mossa che li porta vale zero: "zero" però vuol dire "non misurato", non "inutile" (li portano il
- * 58% dei team da torneo non stall di National Dex OU, quanto i team medi). Senza protezione il Coaching proponeva di
+ * 58% dei team da torneo non stall di National Dex OU, quanto i team medi). Senza protezione i Consigli proponevano di
  * togliere Toxic per un +1 in un team da torneo su quattro (9 su 40 fra Bulky Offense e Balance). Attaccanti, muri,
  * recupero e schermi restano fuori: li misurano già Attacco e Difesa.
  */

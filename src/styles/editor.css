@@ -172,7 +172,8 @@
 .stat-head .ev-total .ev-used { grid-column: 4; grid-row: 1; justify-self: center; }
 .stat-head .ev-total.over .ev-left { justify-self: start; grid-column: 1 / 4; min-width: 0; font-weight: 600; }
 .stat-head .ev-total strong { font-size: var(--fs-section); }
-.stat-head .ev-total .ev-head { font: 700 var(--fs-caption)/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+/* La scritta EV al centro sopra i cursori (come 508 / 510 sopra le caselle e IV sopra gli IV) */
+.stat-head .ev-total .ev-head { font: 700 var(--fs-caption)/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); grid-column: 1 / 4; grid-row: 1; justify-self: center; }
 .ev-total { display: flex; align-items: center; gap: var(--sp-4); margin: 0 0 0 var(--sp-3); font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
 .ev-total strong { font: 700 var(--fs-title-s)/1 var(--display); color: var(--text); }
 .ev-total .ev-used { display: inline-flex; align-items: baseline; gap: var(--sp-1); }
@@ -484,8 +485,6 @@
    le frecce della tastiera o col cursore */
 .stat-row :is(.ev-input, .iv-input)::-webkit-inner-spin-button, .stat-row :is(.ev-input, .iv-input)::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stat-row :is(.ev-input, .iv-input) { -moz-appearance: textfield; appearance: textfield; }
-/* La scritta EV al centro sopra i cursori (come 508 / 510 sopra le caselle e IV sopra gli IV) */
-.stat-head .ev-total .ev-head { grid-column: 1 / 4; grid-row: 1; justify-self: center; }
 /* La freccetta della natura più grande (16px) e attaccata al numero, a sinistra; il numero resta allineato a destra */
 .stat-final { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 .stat-final .nature-arrow { width: 16px; height: 16px; vertical-align: 0; }

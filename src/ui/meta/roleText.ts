@@ -91,7 +91,7 @@ export const threatCostShort = (row: Pick<BreakRow, 'lost'>, t: T, lang: Lang) =
  * La parola accanto al punteggio (lista delle minacce, verdetto): la fascia della scheda Generale, un solo vocabolario
  * (2026-12-03, utente). "Facile", "Difficile", "Senza risposta"; le gestibili senza parola (testo vuoto, tono null).
  */
-export function threatLevel(row: Pick<BreakRow, 'score' | 'lost'>, t: T, _lang?: Lang): { text: string; tone: 'good' | 'warn' | 'bad' | null } {
+export function threatLevel(row: Pick<BreakRow, 'score' | 'lost'>, t: T): { text: string; tone: 'good' | 'warn' | 'bad' | null } {
   const band = threatBand(row);
   return band === 'easy' ? { text: t('meta.level.free'), tone: 'good' }
     : band === 'hard' ? { text: t('meta.level.hard'), tone: 'warn' }

@@ -96,7 +96,7 @@ export function CandidateCard(props: CandidateProps) {
             <PickButton rank={rank} species={item.species} selected={selected} onSelect={onSelect} onAction={props.onAction} describedBy={resultId} />
             <CandidateMarks item={item} format={format} lists={lists} />
           </span>
-          <Reasons reasons={reasons} />
+          {props.also ?? <Reasons reasons={reasons} />}
         </span>
       </div>
       {popped && <span className="card-sprite popped" aria-hidden="true">{sprite(true)}</span>}

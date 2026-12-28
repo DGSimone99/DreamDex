@@ -59,9 +59,6 @@ meter::-moz-meter-bar { background: var(--accent); border-radius: 2px; }
    pagina dietro (Aggiungi al team, Applica della prima proposta) tornano neutre, Raised come gli altri pulsanti */
 .workspace.fill-open button.primary,
 .workspace.fill-open .detail.first .detail-actions .go,
-.workspace.fill-open .coach-apply.is-primary,
-body:has(.help-backdrop) .workspace button.primary,
-body:has(.help-backdrop) .workspace .coach-apply.is-primary { background: var(--raised); border-color: var(--line); color: var(--text); }
+body:has(.help-backdrop) .workspace button.primary { background: var(--raised); border-color: var(--line); color: var(--text); }
 .workspace.fill-open button.primary:hover,
-.workspace.fill-open .detail.first .detail-actions .go:hover,
-.workspace.fill-open .coach-apply.is-primary:hover { background: color-mix(in srgb, var(--text) 10%, var(--raised)); }
+.workspace.fill-open .detail.first .detail-actions .go:hover { background: color-mix(in srgb, var(--text) 10%, var(--raised)); }

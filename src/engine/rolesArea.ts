@@ -21,7 +21,7 @@ export const ESSENTIAL_POINTS = 4;
 export const IMPORTANT_POINTS = 2;
 
 /**
- * Il conteggio dei Ruoli, uguale ovunque (Panoramica, Coaching, sottoscheda Ruoli, carta del voto): coperti sul totale
+ * Il conteggio dei Ruoli, uguale ovunque (Panoramica, sottoscheda Ruoli, carta del voto): coperti sul totale
  * delle sole essenziali e importanti (le minori non sono un difetto se mancano) e i punti dei Ruoli sul voto (i malus
  * delle mancanze), es. "6/8 −6".
  */

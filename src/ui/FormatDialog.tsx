@@ -31,10 +31,10 @@ const SOURCES: { id: SourceId; file: string; ready: boolean }[] = [
 const GEN_LIMITS = Array.from({ length: LATEST_GEN }, (_, i) => i + 1);
 
 /** Un'immagine; se il file non c'è, il nome scritto al suo posto. */
-function Logo({ src, alt, fallback, className }: { src: string; alt: string; fallback: ReactNode; className?: string }) {
+function Logo({ src, alt, fallback }: { src: string; alt: string; fallback: ReactNode }) {
   const [missing, setMissing] = useState(false);
   if (missing) return <span className="fmt-logo-text">{fallback}</span>;
-  return <img className={className ?? 'fmt-logo'} src={src} alt={alt} onError={() => setMissing(true)} />;
+  return <img className="fmt-logo" src={src} alt={alt} onError={() => setMissing(true)} />;
 }
 
 /** Un interruttore della finestra (stesso aspetto delle opzioni di oggi). */

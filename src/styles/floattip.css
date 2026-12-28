@@ -247,8 +247,6 @@
 }
 /* Lo sprite (fermo) sta sopra a tutto: se capita che sbordi esce dalla fascia invece di essere tagliato; chi esce in
    Sostituisci (fermo anche lui) può uscire dal suo spazio, ma sotto lo sprite */
-aside.detail.compact .detail-hero.mcard-head { grid-template-columns: 64px minmax(0, 1fr) auto; }
-.detail.compact .detail-hero .detail-mon .sprite { width: 72px; height: 72px; margin: -14px 0 -10px -6px; }
 /* I ruoli del set in fondo alla carta (tooltip e dettaglio): una riga semplice, l'etichetta come quelle dei dati del set */
 .mcard-roles { display: flex; align-items: baseline; gap: var(--sp-4); margin: 0; padding: 0 var(--sp-6) var(--sp-5); font: 600 var(--tip-body)/1.35 var(--ui); color: var(--text); }
 .mcard-roles small { flex: none; font: 700 var(--tip-small)/1 var(--display); letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint); }
@@ -262,13 +260,14 @@ aside.detail.compact .detail-hero.mcard-head { grid-template-columns: 64px minma
    della scheda mossa (.mtip-stats: fascia tinta in maiuscoletto, valore grande nello slot incassato, sotto per chi vale);
    chi ne approfitta a righe alterne come le statistiche dell'editor. L'unico movimento: la pioggia che scende (spento con
    riduci animazioni) */
-.ctip-tex { overflow: hidden; }
+/* Niente overflow: hidden qui: la sprite di chi la porta esce dal bordo alto. La pioggia si ritaglia da sola (clip-path) */
 .ctip-tex::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
 .ctip-tex > * { position: relative; }
 .ctip-tex.k-rain::before { inset: -40px 0 0; opacity: 0.5;
   background: repeating-linear-gradient(105deg, transparent 0 9px, rgb(207 224 255 / 0.45) 9px 10px, transparent 10px 23px);
-  mask: linear-gradient(90deg, transparent, #000 35%); animation: ctip-rain 1.6s linear infinite; }
-@keyframes ctip-rain { to { transform: translate(-11px, 40px); } }
+  mask: linear-gradient(90deg, transparent, #000 35%); clip-path: inset(40px 0 0); animation: ctip-rain 1.6s linear infinite; }
+/* Il ritaglio scorre al contrario: resta fermo sulla testata */
+@keyframes ctip-rain { to { transform: translate(-11px, 40px); clip-path: inset(0 0 40px 11px); } }
 .ctip-tex.k-sun::before { background: radial-gradient(60% 140% at 85% 0%, rgb(255 214 120 / 0.45), transparent 70%); }
 .ctip-tex.k-sand::before { opacity: 0.55; background: radial-gradient(circle, rgb(240 214 150 / 0.55) 1px, transparent 1.5px) 0 0 / 9px 7px, radial-gradient(circle, rgb(240 214 150 / 0.35) 1px, transparent 1.5px) 4px 3px / 11px 9px; mask: linear-gradient(90deg, transparent, #000 40%); }
 .ctip-tex.k-snow::before { opacity: 0.6; background: radial-gradient(circle, rgb(255 255 255 / 0.7) 1.2px, transparent 1.8px) 0 0 / 16px 14px, radial-gradient(circle, rgb(255 255 255 / 0.45) 1px, transparent 1.5px) 7px 6px / 13px 12px; mask: linear-gradient(90deg, transparent, #000 40%); }

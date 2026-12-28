@@ -166,7 +166,7 @@ interface Ctx {
 
 /**
  * Le memorie condivise fra i team (2026-12-10, velocità): lo scontro fra un membro e una minaccia, da uno stato, non
- * dipende dal resto del team (solo da chi toglie le rocce). Completa team, Coaching e il preset migliore votano tanti
+ * dipende dal resto del team (solo da chi toglie le rocce). Completa team, Consigli e il preset migliore votano tanti
  * team che cambiano un membro solo: gli scontri degli altri cinque si giocano una volta. Per scontro (setup) i risultati.
  */
 const NO_DATA = {};
@@ -267,28 +267,45 @@ function foePlansOf(ctx: Ctx): SidePlan[] {
 type FoundRoute = { lost: number; steps: BreakStep[]; options: RouteOption[] };
 interface BreakResult { lost: number; steps: BreakStep[]; plans: number[]; routes?: Map<number, FoundRoute> }
 
+/** Quello che si sa di ogni membro senza guardare la minaccia: si prepara una volta per team (breakOf si fa 300 volte a voto). */
+interface TeamPrep {
+  ids: string[][]; names: string[]; screens: number[];
+  /** Le condizioni di campo che mette entrando (abilità) e quelle che mette solo con la mossa; `any`: ne mette almeno una. */
+  fieldParts: { ability: ClashCondition[]; move: ClashCondition[]; any: boolean }[];
+}
+const preps = new WeakMap<TeamSet[], TeamPrep>();
+function prepOf(team: TeamSet[]): TeamPrep {
+  let prep = preps.get(team);
+  if (!prep) {
+    const ids = team.map(set => set.moves.map(m => toID(m)));
+    prep = {
+      ids, names: team.map(set => battleSpecies(set)?.name ?? set.species), screens: ids.map(own => own.filter(id => SCREEN_MOVES.includes(id)).length),
+      fieldParts: team.map(set => {
+        const own = ownConditions(set), moveOnly = conditionsOf(set, [set]).moveOnly;
+        return { ability: own.filter(c => !moveOnly.includes(c)), move: own.filter(c => moveOnly.includes(c)), any: own.length > 0 };
+      }),
+    };
+    preps.set(team, prep);
+  }
+  return prep;
+}
+
 /** Lo sfondamento di una minaccia, come breakOf del vecchio (vedi lì i perché di ogni passo). */
 function breakOf(ctx: Ctx, front = -1, opts: { stayOnly?: boolean; routes?: boolean } = {}): BreakResult {
   const { team, threat } = ctx;
   const all = team.map((_, k) => k);
-  const ids = team.map(set => set.moves.map(m => toID(m)));
-  const fielded = team.map(set => ownConditions(set).length > 0);
-  const hasField = (k: number) => fielded[k];
-  const screensOf = (k: number) => ids[k].filter(id => SCREEN_MOVES.includes(id)).length;
+  const { ids, names, screens, fieldParts } = prepOf(team);
+  const hasField = (k: number) => fieldParts[k].any;
+  const screensOf = (k: number) => screens[k];
   const carriers = all.filter(k => hasField(k) || screensOf(k) > 0).slice(0, CARRIER_LIMIT);
   const bitOf = (q: number) => 1 << carriers.indexOf(q);
   const facts = (k: number) => openingFacts(setupOf(ctx, k, 'hit'));
-  const name = (k: number) => battleSpecies(team[k])?.name ?? team[k].species;
+  const name = (k: number) => names[k];
   const plans = ctx.foePlans.map((_, i) => i);
   const threatSpeed = facts(0).threatSpeed;
   const slowPivot = (q: number) => ids[q].some(id => PIVOT_MOVES.has(id)) && (ids[q].includes('teleport') || facts(q).speed <= threatSpeed);
   const pivotOnly = new Set(all.filter(k => !carriers.includes(k) && slowPivot(k)).slice(0, PIVOT_LIMIT));
   carriers.push(...pivotOnly);
-  /** Le condizioni di campo che `q` mette entrando (abilità) e quelle che mette solo con la mossa. */
-  const fieldParts = team.map(set => {
-    const own = ownConditions(set), moveOnly = conditionsOf(set, [set]).moveOnly;
-    return { ability: own.filter(c => !moveOnly.includes(c)), move: own.filter(c => moveOnly.includes(c)) };
-  });
   const abilityField = (q: number) => fieldParts[q].ability.length > 0;
   /** Il campo con la minaccia appena arrivata: il suo, coi suoi turni. */
   const threatField = (): FieldState => {
@@ -577,13 +594,14 @@ export function singleRoleFacts(team: TeamSet[], data: EngineData): SingleRoleFa
 }
 
 /** Il Meta del singolo col motore unico: la stessa forma della prova vecchia (teamBreakthrough). */
-export function singleBreakthrough(team: TeamSet[], data: EngineData): SingleBreakthrough | null {
+export function singleBreakthrough(team: TeamSet[], data: EngineData, only?: readonly number[]): SingleBreakthrough | null {
   const known = team.filter(set => !!battleSpecies(set));
   const threats = metaThreats(data);
   if (!threats.length || !known.length) return null;
   const ctxOf = contexts(known, data);
+  const picked = only ? only.map(i => threats[i]) : threats;
   let total = 0;
-  const rows = threats.map(({ set }): SingleRow => {
+  const rows = picked.map(({ set }): SingleRow => {
     const ctx = ctxOf(set);
     const { lost, steps, plans, routes: found } = breakOf(ctx, -1, { routes: true });
     const front = known.map((_, k) => {
@@ -594,7 +612,7 @@ export function singleBreakthrough(team: TeamSet[], data: EngineData): SingleBre
       .map(([k, r]): BreakRoute => ({ member: k, species: battleSpecies(known[k])?.name ?? known[k].species, lost: r.lost, steps: r.steps, options: r.options }))
       .sort((a, b) => a.lost - b.lost);
     const score = routeScore(front, routes.map(r => r.lost));
-    total += score / threats.length;
+    total += score / picked.length;
     return { species: set.species, set, lost, score, steps, front, routes };
   });
   return { value: total, rows };

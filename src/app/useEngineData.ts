@@ -26,7 +26,7 @@ export function useSourceData(initialData: EngineData, format: Format, loadSourc
 }
 
 /**
- * Nel browser la pagina si disegna prima del voto: voto, analisi e Coaching del team (migliaia di colpi, sul telefono
+ * Nel browser la pagina si disegna prima del voto: voto, analisi e Consigli del team (migliaia di colpi, sul telefono
  * qualche secondo) si calcolano subito dopo il primo disegno, intanto la carta del voto dice che lo sta calcolando.
  * Senza worker (test, browser vecchi) come prima, tutto al primo disegno.
  */

@@ -3,9 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { fixtureData } from '../fixtures/data';
-import type { CoachAdvice, CoachProblem } from '../../src/engine/coach';
-import type { CoachFix } from '../../src/engine/coachFixes';
-import { coachingOffer, FixRow, solvable } from '../../src/ui/dashboard/FixRow';
+import type { TeamProblem } from '../../src/engine/problems';
+import { FixRow } from '../../src/ui/dashboard/FixRow';
 import { LangProvider } from '../../src/i18n/react';
 
 // File lento (calcola le proposte o monta l'App intera): sotto il carico della suite completa supera i 15 s del default
@@ -32,13 +31,6 @@ async function importTeam(text: string) {
   return user;
 }
 
-
-const NO_ADVICE: CoachAdvice = { fixes: [], moves: [] };
-/** I consigli del Coaching con una proposta sola che risolve `keys`. */
-const adviceSolving = (...keys: string[]): CoachAdvice => ({
-  fixes: [{ kind: 'swap', species: 'Rotom-Wash', set: { species: 'Rotom-Wash', item: '', ability: '', moves: [], nature: 'Serious', evs: {} }, index: 0, member: 'X', gain: 1, solves: keys, reduces: [] } as unknown as CoachFix],
-  moves: [],
-});
 describe('Panoramica di Analisi', () => {
   it('il cruscotto: quattro sezioni coi titoli, senza "Cosa fare" e "Minacce non gestite"', async () => {
     await setup();
@@ -129,12 +121,12 @@ describe('Panoramica di Analisi', () => {
     expect(within(summary).queryByText('Minacce')).toBeNull();
   });
 
-  it('niente più tessera Bonus/Malus; "Vai al Coaching" solo nella riga Da sistemare', async () => {
+  it('niente più tessera Bonus/Malus; "Trova chi lo risolve" solo nella riga Da sistemare', async () => {
     await setup(['Great Tusk', 'Dragapult']);
     // Le linguette dell'Analisi hanno "Bonus/Malus": si guarda solo la Panoramica, dove c'è solo la riga in fondo al Riassunto
     const overview = panel().querySelector<HTMLElement>('.overview')!;
     for (const el of overview.querySelectorAll('.dash-card')) if (!el.classList.contains('dash-summary')) expect(el).not.toHaveTextContent(/Bonus\/Malus/);
-    for (const button of within(panel()).queryAllByRole('button', { name: /Vai al Coaching/ })) expect(button.closest('.fix-row')).not.toBeNull();
+    for (const button of within(panel()).queryAllByRole('button', { name: /Trova chi lo risolve/ })) expect(button.closest('.fix-row')).not.toBeNull();
     expect(panel().querySelector('.summary-tile, .summary-strip')).toBeNull();
   });
 
@@ -149,27 +141,6 @@ describe('Panoramica di Analisi', () => {
     await setup();
     expect(within(panel()).queryByText(/Col meta del formato/)).toBeNull();
     expect(panel().querySelector('.overview-headline .alert-mark')).toBeNull();
-  });
-
-  it('Coaching: un membro fuori regola ha una proposta che lo toglie: il problema nel filtro a sinistra, la proposta lo risolve', async () => {
-    const user = await setup(['Great Tusk', 'Dragapult']);
-    await user.click(within(views()).getByRole('tab', { name: 'Coaching' }));
-    await within(panel()).findByRole('article', {}, { timeout: 8000 });
-    // Il problema della regola è fra quelli del filtro della classifica (una proposta lo risolve: non in "Restano")
-    const select = within(panel()).getByRole('combobox', { name: 'Problema' }) as HTMLSelectElement;
-    const rule = [...select.options].find(o => /Dragapult.*(legale|vietat)/.test(o.textContent!))!;
-    expect(rule).toBeTruthy();
-    expect(panel().querySelector('.coach-rank-stuck')?.textContent ?? '').not.toMatch(/Dragapult/);
-    // Scelto nel filtro: la carta grande è una proposta al posto di Dragapult, e fra i problemi risolti c'è la regola
-    await user.selectOptions(select, rule.value);
-    expect(select).toHaveValue(rule.value);
-    const hero = within(panel()).getByRole('article');
-    expect(hero.querySelector('h4')).toHaveTextContent(/al posto di Dragapult, voto/);
-    expect([...hero.querySelectorAll('li.coach-solved')].some(li => /Dragapult.*(legale|vietat)/.test(li.textContent!))).toBe(true);
-    // La classifica filtrata: ogni riga rimasta risolve la regola (lo dice il suo testo per lo screen reader)
-    const rows = [...panel().querySelectorAll<HTMLElement>('.coach-rank')];
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) expect(document.getElementById(row.getAttribute('aria-describedby')!)).toHaveTextContent(/Dragapult.*(legale|vietat)/);
   });
 
   it('team stall: niente più la nota "valutato come stall"', async () => {
@@ -297,21 +268,19 @@ describe('Panoramica: Copertura › scheda Meta', () => {
 
 });
 
-describe('Panoramica: la riga del Coaching', () => {
-  const problem = (p: Partial<CoachProblem> & Pick<CoachProblem, 'text'>): CoachProblem =>
-    ({ severity: 'minor', category: 'roles', fixes: [], key: p.text, ...p });
-  /** Una proposta di sostituzione: posto `index`, voto `gain`, problemi risolti `solves`. */
-  const fix = (index: number, gain: number, solves: string[], species = `Mon${index}`) =>
-    ({ kind: 'swap', species, set: { species, item: '', ability: '', moves: [], nature: 'Serious', evs: {} }, index, member: `M${index}`, gain, solves, reduces: [] } as unknown as CoachFix);
+describe('Panoramica: la riga dei problemi', () => {
+  const problem = (id: string, serious = false): TeamProblem => ({ id, serious });
 
-  it('nel team vero: "N problemi" con le proposte del Coaching, il pulsante porta al Coaching', async () => {
-    const user = await setup(['Great Tusk', 'Gholdengo', 'Kingambit']);
+  it('nel team vero: quanti problemi e il più serio; il pulsante apre la lista con quello scelto, e si torna', async () => {
+    const user = await setup(['Dragapult', 'Garchomp', 'Dragonite', 'Hydreigon']);
     const row = await within(panel()).findByRole('region', { name: 'Da sistemare' }, { timeout: 5000 });
-    const go = await within(row).findByRole('button', { name: /^Vai al Coaching/ }, { timeout: 8000 });
-    expect(row).toHaveTextContent(/\d+ problemi?/);
-    expect(row).toHaveTextContent(/Il Coaching ha \d+ propost[ae]|Nessun cambio singolo/);
-    await user.click(go);
-    expect(within(views()).getByRole('tab', { name: 'Coaching' })).toHaveAttribute('aria-selected', 'true');
+    expect(row).toHaveTextContent(/\d+ problemi/);
+    const name = row.textContent!.match(/il più serio: (.+?)Trova/)![1];
+    await user.click(within(row).getByRole('button', { name: /Trova chi lo risolve$/ }));
+    expect(screen.getByRole('tab', { name: /^Pokémon/ })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: `Problemi: ${name}` })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Torna all'Analisi" }));
+    expect(screen.getByRole('tab', { name: /^Analisi/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('con 2 o più membri niente titolo in cima', async () => {
@@ -319,21 +288,21 @@ describe('Panoramica: la riga del Coaching', () => {
     expect(panel().querySelector('.overview-headline')).toBeNull();
   });
 
-  it('senza problemi la striscia resta, verde e ferma: "Nessun problema da sistemare", niente link al Coaching', async () => {
+  it('senza problemi la striscia resta, verde e ferma: "Nessun problema da sistemare", niente link', async () => {
     const user = userEvent.setup();
-    const onView = vi.fn();
-    render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} onView={onView} /></LangProvider>);
+    const onList = vi.fn();
+    render(<LangProvider lang="it"><FixRow problems={[]} first="" onList={onList} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     expect(row).toHaveClass('is-clear');
     expect(row).not.toHaveClass('is-link');
     expect(row).toHaveTextContent('Nessun problema da sistemare');
     expect(within(row).queryByRole('button')).toBeNull();
     await user.click(within(row).getByText('Nessun problema da sistemare'));
-    expect(onView).not.toHaveBeenCalled();
+    expect(onList).not.toHaveBeenCalled();
   });
 
   it('senza problemi ma con un’area bassa (C, D): niente "Nessun problema" accanto al voto rosso, gialla e ferma', () => {
-    render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} weak={['Velocità']} onView={() => {}} /></LangProvider>);
+    render(<LangProvider lang="it"><FixRow problems={[]} first="" weak={['Velocità']} onList={() => {}} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     expect(row).toHaveClass('minor');
     expect(row).not.toHaveClass('is-link');
@@ -341,7 +310,7 @@ describe('Panoramica: la riga del Coaching', () => {
   });
 
   it('l’area bassa pesa poco nel tipo del team: la striscia dice il perché', () => {
-    render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} weak={['Velocità']} lightType="Balance" onView={() => {}} /></LangProvider>);
+    render(<LangProvider lang="it"><FixRow problems={[]} first="" weak={['Velocità']} lightType="Balance" onList={() => {}} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     // Rassicura: tono neutro, non giallo d'avviso
     expect(row).toHaveClass('calm');
@@ -349,104 +318,48 @@ describe('Panoramica: la riga del Coaching', () => {
     expect(row).toHaveTextContent('Nessun buco grosso: Velocità bassa, ma in un Balance pesa poco');
   });
 
-  it('problemi e proposte: "N problemi · Il Coaching ha M proposte, la migliore +X", tutta la riga porta al Coaching', async () => {
+  it('"N problemi · il più serio", tutta la riga apre la lista su quello', async () => {
     const user = userEvent.setup();
-    const onView = vi.fn();
-    const a = problem({ text: 'Debole a Fuoco', key: 'a', severity: 'serious' });
-    const b = problem({ text: 'Manca Pivot', key: 'b' });
-    // Due posti diversi: due righe del Coaching; la migliore +4
-    const advice: CoachAdvice = { fixes: [fix(0, 2, ['a']), fix(1, 4, ['b'])], moves: [] };
-    expect(coachingOffer([a, b], advice)).toEqual({ count: 2, best: 4 });
-    render(<LangProvider lang="it"><FixRow problems={[a, b]} advice={advice} onView={onView} /></LangProvider>);
+    const onList = vi.fn();
+    render(<LangProvider lang="it"><FixRow problems={[problem('defense:Ice', true), problem('role:pivot')]} first="Ghiaccio in difesa" onList={onList} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     expect(row).toHaveClass('is-link', 'serious');
-    expect(row).toHaveTextContent('2 problemi');
-    expect(row).toHaveTextContent('Il Coaching ha 2 proposte, la migliore +4');
-    expect(row.querySelector('.fix-gain')).toHaveTextContent('+4');
-    expect(within(row).getByRole('button', { name: 'Vai al Coaching: 2 problemi, Il Coaching ha 2 proposte, la migliore +4' })).toBeInTheDocument();
+    expect(row.querySelector('.fix-label')).toHaveTextContent(/^2 problemi$/);
+    expect(row.querySelector('.fix-items')).toHaveTextContent(/^il più serio: Ghiaccio in difesa$/);
+    expect(within(row).getByRole('button', { name: '2 problemi, il più serio: Ghiaccio in difesa: Trova chi lo risolve' })).toBeInTheDocument();
     await user.click(within(row).getByText('2 problemi'));
-    expect(onView).toHaveBeenCalledWith('coaching');
+    expect(onList).toHaveBeenCalledWith('defense:Ice');
   });
 
-  it('una proposta sola: "Il Coaching ha 1 proposta: +X"; coi soli minori la riga è gialla', () => {
-    const p = problem({ text: 'Manca Pivot', key: 'p' });
-    render(<LangProvider lang="it"><FixRow problems={[p]} advice={adviceSolving('p')} onView={() => {}} /></LangProvider>);
+  it('un problema solo: il suo nome e basta; coi soli minori la riga è gialla', () => {
+    render(<LangProvider lang="it"><FixRow problems={[problem('role:pivot')]} first="Pivot" onList={() => {}} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     expect(row).toHaveClass('minor');
-    expect(row).toHaveTextContent('1 problema');
-    expect(row).toHaveTextContent('Il Coaching ha 1 proposta: +1');
-  });
-
-  it('le proposte si contano come le righe del Coaching: stesso posto e stesso problema sono una riga', () => {
-    const p = problem({ text: 'x', key: 'x' });
-    const advice: CoachAdvice = { fixes: [fix(0, 3, ['x'], 'A'), fix(0, 2, ['x'], 'B'), fix(0, 1, ['x'], 'C')], moves: [] };
-    expect(coachingOffer([p], advice)).toEqual({ count: 1, best: 3 });
-  });
-
-  it('problemi senza proposta: "N problemi · Nessun cambio singolo li risolve", e porta comunque al Coaching', async () => {
-    const user = userEvent.setup();
-    const onView = vi.fn();
-    const problems = [problem({ text: 'x', severity: 'serious' }), problem({ text: 'y' })];
-    render(<LangProvider lang="it"><FixRow problems={problems} advice={NO_ADVICE} onView={onView} /></LangProvider>);
-    const row = screen.getByRole('region', { name: 'Da sistemare' });
-    expect(row).toHaveClass('is-link', 'serious');
-    expect(row).toHaveTextContent('2 problemi');
-    expect(row).toHaveTextContent('Nessun cambio singolo li risolve');
-    await user.click(within(row).getByRole('button', { name: /^Vai al Coaching/ }));
-    expect(onView).toHaveBeenCalledWith('coaching');
+    expect(row).toHaveTextContent(/^1 problemaPivotTrova chi lo risolve$/);
   });
 
   it('in inglese', () => {
-    const p = problem({ text: 'x', key: 'x' });
-    render(<LangProvider lang="en"><FixRow problems={[p]} advice={NO_ADVICE} onView={() => {}} /></LangProvider>);
-    expect(screen.getByRole('region', { name: 'To fix' })).toHaveTextContent('1 problemNo single change solves itGo to Coaching');
+    render(<LangProvider lang="en"><FixRow problems={[problem('role:pivot')]} first="Pivot" onList={() => {}} /></LangProvider>);
+    expect(screen.getByRole('region', { name: 'To fix' })).toHaveTextContent('1 problemPivotFind who solves it');
   });
 
   it('nessun problema col team incompleto: neutra "5 di 6 nel team · Nessun problema finora", verde solo a team completo', () => {
-    const { unmount } = render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} members={5} onView={() => {}} /></LangProvider>);
+    const { unmount } = render(<LangProvider lang="it"><FixRow problems={[]} first="" members={5} onList={() => {}} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     expect(row).toHaveClass('building');
     expect(row).not.toHaveClass('is-clear');
     expect(row).toHaveTextContent(/^5 di 6 nel teamNessun problema finora$/);
     unmount();
-    render(<LangProvider lang="it"><FixRow problems={[]} advice={NO_ADVICE} members={6} onView={() => {}} /></LangProvider>);
+    render(<LangProvider lang="it"><FixRow problems={[]} first="" members={6} onList={() => {}} /></LangProvider>);
     expect(screen.getByRole('region', { name: 'Da sistemare' })).toHaveClass('is-clear');
   });
 
-  it('consigli ancora da calcolare (advice null): numero e colore subito, aspetta solo la parte delle proposte (senza link)', () => {
-    render(<LangProvider lang="it"><FixRow problems={[problem({ text: 'x', severity: 'serious' }), problem({ text: 'y' })]} advice={null} onView={() => {}} /></LangProvider>);
-    const row = screen.getByRole('region', { name: 'Da sistemare' });
-    expect(row).toHaveAttribute('aria-live', 'polite');
-    expect(row).toHaveClass('is-waiting', 'serious');
-    expect(row.querySelector('.fix-label')).toHaveTextContent(/^2 problemi$/);
-    expect(row.querySelector('.fix-items')).toHaveTextContent(/^Il Coaching sta calcolando…$/);
-    expect(within(row).queryByRole('button')).toBeNull();
-  });
-
-  it('consigli da calcolare con il team incompleto: neutra, "4 di 6 nel team" e i problemi nel testo', () => {
-    render(<LangProvider lang="it"><FixRow problems={[problem({ text: 'x', severity: 'serious' })]} advice={null} members={4} onView={() => {}} /></LangProvider>);
-    const row = screen.getByRole('region', { name: 'Da sistemare' });
-    expect(row).toHaveClass('building');
-    expect(row.querySelector('.fix-label')).toHaveTextContent(/^4 di 6 nel team$/);
-    expect(row.querySelector('.fix-items')).toHaveTextContent(/^1 problema · Il Coaching sta calcolando…$/);
-  });
-
   it('team incompleto: striscia neutra "4 di 6 nel team", i problemi nel testo, niente rosso', () => {
-    const problems = [problem({ text: 'x', severity: 'serious' }), problem({ text: 'y' })];
-    render(<LangProvider lang="it"><FixRow problems={problems} advice={NO_ADVICE} members={4} onView={() => {}} /></LangProvider>);
+    render(<LangProvider lang="it"><FixRow problems={[problem('defense:Ice', true), problem('role:pivot')]} first="Ghiaccio in difesa" members={4} onList={() => {}} /></LangProvider>);
     const row = screen.getByRole('region', { name: 'Da sistemare' });
     expect(row).toHaveClass('is-link', 'building');
     expect(row).not.toHaveClass('serious');
     expect(row.querySelector('.fix-label')).toHaveTextContent(/^4 di 6 nel team$/);
-    expect(row.querySelector('.fix-items')).toHaveTextContent(/^2 problemi · Nessun cambio singolo li risolve$/);
-    expect(within(row).getByRole('button', { name: /^Vai al Coaching: 2 problemi/ })).toBeInTheDocument();
-  });
-
-  it('solvable: i problemi che almeno una proposta del Coaching risolve (cambi di Pokémon e di mossa, tutte)', () => {
-    const a = problem({ text: 'a', key: 'a' }), b = problem({ text: 'b', key: 'b' }), c = problem({ text: 'c', key: 'c' }), d = problem({ text: 'd', key: 'd' });
-    const advice = adviceSolving('a', 'b');
-    const moves = [{ index: 0, member: 'X', slot: 0, from: '', to: 'Tackle', set: advice.fixes[0].set, gain: 0, solves: ['c'], reduces: [] }];
-    expect(solvable([a, b, c, d], { ...advice, moves }).map(p => p.key)).toEqual(['a', 'b', 'c']);
-    expect(solvable([a, b, c, d], NO_ADVICE)).toEqual([]);
+    expect(row.querySelector('.fix-items')).toHaveTextContent(/^2 problemi · il più serio: Ghiaccio in difesa$/);
   });
 });

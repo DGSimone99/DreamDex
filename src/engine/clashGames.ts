@@ -35,7 +35,7 @@ export function entryCost(arena: Arena, b: Fighter, life: number, c: EntryScene)
 }
 
 /**
- * Le partite già giocate fra gli stessi quattro (2026-12-17, velocità). Nelle liste e nel Coaching cambia un membro alla
+ * Le partite già giocate fra gli stessi quattro (2026-12-17, velocità). Nelle liste e nei Consigli cambia un membro alla
  * volta: 10 coppie su 15 sono sempre le stesse e cambia solo chi sta in panchina. Se chi è cambiato non è entrato, e non
  * sarebbe entrato nemmeno il nuovo, la partita è la stessa e il suo valore si riusa. Il controllo è esatto
  * (`sameGame`): nel dubbio si rigioca.

@@ -5,6 +5,7 @@ import { primeHits, recordHits, type HitEntry } from './damage';
 import type { EngineData } from './data';
 import { isOneType, rulesOf } from './formatRules';
 import { withUsableMoves } from './lockedMoves';
+import { forgetPieces } from './metaPieces';
 import { teamDefense } from './defense';
 import { teamOffense } from './offense';
 import { rateTeam } from './rating';
@@ -33,6 +34,7 @@ const stepsOf = (rows: BreakRow[]) => rows.flatMap(row => [row.steps, ...row.rou
 /** Nel calcolo in sottofondo: fa i conti del team e raccoglie quello che serve alla pagina per ritrovarli pronti. */
 export function readyTeam(team: TeamSet[], data: EngineData, lang: Lang): ReadyTeam {
   const single = !isOneType(rulesOf(data));
+  forgetPieces(team, data);
   const { value, hits } = recordHits(() => {
     analyzeTeam(team, data);
     // In doppio il Meta arriva a parte: qui solo le altre aree del voto

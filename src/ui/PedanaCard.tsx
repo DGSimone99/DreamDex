@@ -20,14 +20,13 @@ export function PedanaBack({ beam = false }: { beam?: boolean }) {
  * La carta Pedana delle schede dell'Analisi (pedana.css): la striscia dei tipi in cima, lo sprite sulla pedana col nome
  * (la parte alta apre la scheda del Pokémon), l'etichetta, le icone dei tipi, poi il contenuto della scheda (barre, righe).
  */
-export function PedanaCard({ className, types, name, species, item, size = 80, openLabel, onOpen, disabled, openRef, tag, children }: {
+export function PedanaCard({ className, types, name, species, item, openLabel, onOpen, disabled, openRef, tag, children }: {
   /** Le classi dopo `og-card pedana-face` (es. "wall"). */
   className?: string;
   types: readonly string[];
   name: string;
   species: string;
   item?: string;
-  size?: number;
   openLabel: string;
   onOpen: () => void;
   disabled?: boolean;
@@ -41,7 +40,7 @@ export function PedanaCard({ className, types, name, species, item, size = 80, o
       style={typePair(types)}>
       <PedanaBack />
       <button ref={openRef} type="button" className="og-card-open" disabled={disabled} aria-label={openLabel} onClick={onOpen}>
-        <span className="og-card-sprite" aria-hidden="true"><Sprite species={species} item={item} size={size} /></span>
+        <span className="og-card-sprite" aria-hidden="true"><Sprite species={species} item={item} size={80} /></span>
         <span className="og-card-name">{name}</span>
       </button>
       {tag}

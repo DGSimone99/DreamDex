@@ -18,14 +18,17 @@ interface CardsLayout {
 /** Spazio fra le carte e margine interno della griglia (CSS .suggestions.cards): lo spazio per la carta che si alza. */
 const CARDS_GAP = 8;
 const CARDS_PAD = 14;
-/** Carta più alta: oltre, le carte non si allungano e la griglia si centra. */
+/** Carta più alta: oltre, le carte non si allungano (la griglia parte dall'alto). */
 const CARDS_MAX_TILE = 232;
 const CARDS_MAX_ROWS = 4;
 /** La quarta fila (schermi alti, team nascosto) solo se le carte restano almeno così alte: niente carte schiacciate. */
 const CARDS_FOURTH_ROW_TILE = 196;
-/** Larghezza della carta: 150 px sugli schermi normali, 140 su quelli compatti. */
+/** Larghezza della carta: 150 px sugli schermi normali, 140 su quelli compatti, 181 su quelli larghi. */
 const CARDS_WIDE_W = 150;
 const CARDS_NARROW_W = 140;
+const CARDS_LARGE_W = 181;
+/** Schermi larghi (1920 in su): 5 carte più larghe nello spazio di 6 (2026-12-27, utente: 6 per riga erano troppe). */
+const LARGE_PICKER = 1600;
 
 /** Spazio fra la lista e il dettaglio (CSS .picker.has-detail) e larghezza minima del dettaglio: sotto, Perché e Set
  *  non stanno più affiancati e il dettaglio finisce a linguette. Una colonna di carte in meno piuttosto che un dettaglio
@@ -42,17 +45,20 @@ export const cardsReasons = (teamCollapsed: boolean): number => (teamCollapsed ?
 /** Altezza minima di una carta: 18 sopra + sprite 72 + pedana 16 + nome 20 + 8 sotto, più 16 per motivo. */
 export const cardsMinTile = (reasons: number): number => 134 + 16 * reasons;
 
-/** Colonne dalla larghezza della scheda (lista + dettaglio): 3 sotto 1000 px, 4 fino a 1500, 5 fino a 1600, poi 6
- *  (anche senza misura 4). Da 1600 il dettaglio resta sui 650-800 px (come a 1440) e lo spazio in più va alla lista,
- *  invece di una scheda larga e vuota. */
+/** Colonne dalla larghezza della scheda (lista + dettaglio): 3 sotto 1000 px, 4 fino a 1500, poi 5
+ *  (anche senza misura 4). Da 1600 sono le carte ad allargarsi: il dettaglio resta sui 650-800 px (come a 1440) invece di
+ *  una scheda larga e vuota. */
 export function cardsColumns(pickerWidth: number): number {
   const w = num(pickerWidth);
   if (!w) return 4;
-  return w < 1000 ? 3 : w < 1500 ? 4 : w < 1600 ? 5 : 6;
+  return w < 1000 ? 3 : w < 1500 ? 4 : 5;
 }
 
-/** Larghezza di una carta: 150 da 1150 px di scheda, sennò 140. */
-export const cardsWidth = (pickerWidth: number): number => (num(pickerWidth) >= 1150 ? CARDS_WIDE_W : CARDS_NARROW_W);
+/** Larghezza di una carta: 181 da 1600 px di scheda, 150 da 1150, sennò 140. */
+export const cardsWidth = (pickerWidth: number): number => {
+  const w = num(pickerWidth);
+  return w >= LARGE_PICKER ? CARDS_LARGE_W : w >= 1150 ? CARDS_WIDE_W : CARDS_NARROW_W;
+};
 
 /** Larghezza della lista: le colonne, gli spazi, il margine interno e il bordo di 1 px per lato. */
 export function cardsListWidth(pickerWidth: number, cols = cardsColumns(pickerWidth)): number {

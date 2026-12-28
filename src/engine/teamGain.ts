@@ -4,8 +4,10 @@ import { isPassive } from './roles';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
+import { MISSING_BELOW } from './needs';
 import { rateTeam, type TeamRating, type AreaKey } from './rating';
 import { isQuickMeta, setQuickMeta } from './pairBreak';
+import { problemIds, solvedIds } from './problems';
 import { rolesTally } from './rolesArea';
 import type { TeamSet } from './sets';
 import type { LevelKey } from './roleLevels';
@@ -25,8 +27,10 @@ export interface TeamGain {
   lostHelpers?: LevelKey[];
   /** Tipi a cui nessuno resiste più dopo il cambio. */
   lostResists?: TypeName[];
-  /** Con un tipo scelto e un team di 6 non ancora di quel tipo: il cambio lo porta a quel tipo. */
-  reaches?: boolean;
+  /** I problemi del team che il cambio toglie (problems.ts); assente senza formato nei dati e nel conto veloce del doppio. */
+  solves?: string[];
+  /** I problemi nuovi che il cambio porta. */
+  brings?: string[];
   /** Punti di voto per area: variazione dell'area per il suo peso nel voto (servono a pesare pro e contro). */
   areaPoints?: Partial<Record<ScoredArea, number>>;
   /**
@@ -39,7 +43,7 @@ export interface TeamGain {
   roles?: number;
   /** Come cambia il voto tipo per tipo (Offesa e Difesa): le righe "Forte contro / Resiste a" restano solo se il voto è d'accordo. */
   typeShift?: TypeShift;
-  /** I valori delle aree col cambio (Offesa, Difesa, Velocità, Bonus/Malus, Ruoli): il Coaching li mostra come "da → a". */
+  /** I valori delle aree col cambio (Offesa, Difesa, Velocità, Bonus/Malus, Ruoli): i Consigli li mostrano come "da → a". */
   after?: AreaSnapshot;
   /** Il bonus "Pivot sfruttato" che il cambio fa guadagnare o perdere al team (assente se non cambia). */
   pivot?: 'gained' | 'lost';
@@ -47,10 +51,13 @@ export interface TeamGain {
   rough?: true;
 }
 
+/** I core del voto: difensivo e offensivo in singolo, di sinergia e di controllo in doppio. */
+type CoreKind = 'defense' | 'offense' | 'synergy' | 'control';
+
 /**
  * I valori delle aree di un voto come li mostra l'app: Offesa, Difesa e Velocità (0–100, null senza valore), il netto di
  * Bonus/Malus senza i ruoli (come la scheda Bonus/Malus) e il conteggio dei Ruoli (coperti sul totale e i loro punti, come
- * "8/8 +2"). Per il "da → a" delle proposte del Coaching: si legge dal voto già calcolato, non costa un voto in più.
+ * "8/8 +2"). Per il "da → a" delle proposte dei Consigli: si legge dal voto già calcolato, non costa un voto in più.
  */
 export interface AreaSnapshot {
   strength: number | null;
@@ -60,6 +67,10 @@ export interface AreaSnapshot {
   meta: number | null;
   bonusMalus: number;
   roles: { covered: number; total: number; points: number };
+  /** I membri dei core che il voto conta, in ordine alfabetico; null se il core manca (o non è di questo formato). */
+  cores: Record<CoreKind, string[] | null>;
+  /** Le voci dei Ruoli coperte da qualcuno: i Consigli propongono un cambio per un ruolo solo se lo copre davvero. */
+  coveredRoles: LevelKey[];
   /**
    * Le minacce del Meta (prova di sfondamento): punteggio e membri persi. "Chi la ferma?" legge qui il punteggio di una
    * minaccia dopo un cambio, senza rifare la prova (nel worker i voti si calcolano altrove). Assente senza Meta a sé.
@@ -67,11 +78,15 @@ export interface AreaSnapshot {
   threats?: Record<string, { score: number; lost: number }>;
 }
 
+const coreMembers = (core: { members: string[] } | null) => (core ? [...core.members].sort() : null);
+
 export function areaSnapshot(rating: TeamRating): AreaSnapshot {
   const value = (key: ScoredArea) => rating.areas.find(a => a.key === key)?.value ?? null;
   const { covered, total, points } = rolesTally(rating.roles);
   const threats = rating.breakthrough ? Object.fromEntries(rating.breakthrough.rows.map(r => [r.species, { score: r.score, lost: r.lost }])) : null;
   return { strength: value('strength'), defense: value('defense'), speed: value('speed'), meta: value('meta'), bonusMalus: bonusMalusNet(rating), roles: { covered, total, points },
+    cores: { defense: coreMembers(rating.coreDefense), offense: coreMembers(rating.coreOffense), synergy: coreMembers(rating.coreSynergy), control: coreMembers(rating.coreControl) },
+    coveredRoles: rating.roles.rows.filter(r => r.value >= MISSING_BELOW).map(r => r.key),
     ...(threats && { threats }) };
 }
 
@@ -162,6 +177,13 @@ function swapEvaluator(team: TeamSet[], data: EngineData, lang: Lang, archetype:
   // Il voto è sempre quello vero del team (lo stesso della card del voto): il tipo scelto decide solo chi compare
   const before = rateTeam(team, data, lang);
   const rules = rulesOf(data);
+  // Cosa non va nel team di oggi: si guarda una volta sola, e solo se serve
+  let wrong: string[] | null = null;
+  const problemsAfter = (after: TeamSet[], rating: TeamRating) => {
+    const was = wrong ??= problemIds(team, data, before!, lang);
+    const now = problemIds(after, data, rating, lang);
+    return { solves: solvedIds(was, now), brings: solvedIds(now, was) };
+  };
   const already = !!archetype && team.length === 6 && teamArchetype(team, rules)?.archetype === archetype;
   /**
    * Col tipo scelto compare solo chi rende il team di quel tipo; a team incompleto, chi aiuta a costruirlo.
@@ -197,6 +219,7 @@ function swapEvaluator(team: TeamSet[], data: EngineData, lang: Lang, archetype:
         roles: rolesDelta(before, rating),
         typeShift: typeShiftOf(before, rating),
         after: areaSnapshot(rating),
+        ...(data.format && !isQuickMeta() && team.length > 1 && problemsAfter(after, rating)),
         ...(pivot && { pivot }),
         ...(helpers.length > 0 && { lostHelpers: helpers, penalty: helpers.length * HELPER_PENALTY }),
       },
@@ -216,10 +239,10 @@ export const idOf = (value: object | null | undefined) => {
 };
 /** Chiave dei dati per le cache: cambiano identità a ogni copia ({ ...data, formatId }), quindi contano le parti. */
 export const dataKey = (data: EngineData) => [data.stats, data.sets, data.fallback, data.presets, data.fallbackPresets, data.fallbackStats, data.userLists]
-  .map(idOf).join(',') + `|${data.formatId ?? ''}|${!!data.ignoreMeta}`;
+  .map(idOf).join(',') + `|${data.formatId ?? ''}|${!!data.ignoreMeta}${data.format ? '|p' : ''}`;
 
 /**
- * Voti dei singoli candidati già calcolati: il Coaching valuta i primi sostituti di un membro (swapsPerMember), la vista per membro
+ * Voti dei singoli candidati già calcolati: i Consigli valutano i primi sostituti di un membro (swapsPerMember), la vista per membro
  * i primi 100; così la seconda valuta solo quelli in più. Chiave: team (per identità), membro, dati, lingua, tipo di
  * team, ordine e il set del candidato. Oltre il limite si svuota.
  */
@@ -263,6 +286,9 @@ const storeGain = (key: string, value: GainValue) => {
   if (evaluations.size >= EVALUATION_LIMIT) evaluations.clear();
   evaluations.set(key, value);
 };
+
+/** Un voto già in cache (undefined: mai calcolato). */
+export const knownGain = (key: string): GainValue | undefined => evaluations.get(key);
 
 /** I voti calcolati altrove, nella cache: la classifica che li chiede non li ricalcola. */
 export function primeGains(results: [string, GainValue][]): void {
@@ -337,7 +363,11 @@ function gainsOf(jobs: GainJob[], data: EngineData, lang: Lang, archetype: Arche
 /** Conta i cambi esclusi dal tipo di team scelto (per dire all'utente perché la lista è vuota). */
 export interface SwapReport {
   excluded: number;
+  /** Se c'è, ci finiscono tutti i cambi votati (anche due posti per lo stesso Pokémon): chi risolve un problema si cerca qui. */
+  rated?: RatedSwap[];
 }
+/** Un cambio votato: `replaces` assente quando il membro che esce lo dice già la lista. */
+type RatedSwap = { species: string; set: TeamSet; score: number; teamGain: TeamGain; replaces?: number }
 
 /** I punti in più di un cambio per chi decide se proporlo: quelli veri meno la penalità per i ruoli d'aiuto persi. */
 export const netGain = (change: { gain: number; penalty?: number } | undefined): number => (change ? change.gain - (change.penalty ?? 0) : 0);
@@ -345,9 +375,9 @@ export const netGain = (change: { gain: number; penalty?: number } | undefined):
 /** Chiave dell'ordine: il voto dopo il cambio, meno la penalità per le voci perse. */
 export const rankKey = (gain: TeamGain | undefined) => (gain ? gain.overall - (gain.penalty ?? 0) : -1);
 
-/** Ordine fra due cambi: prima chi porta il team al tipo scelto, poi la chiave d'ordine più alta. */
-const compareGains = (a: TeamGain | undefined, b: TeamGain | undefined): number =>
-  Number(!!b?.reaches) - Number(!!a?.reaches) || Number(!!a?.rough) - Number(!!b?.rough) || rankKey(b) - rankKey(a);
+/** Ordine fra due cambi: prima i voti veri, poi la chiave d'ordine più alta. */
+export const compareGains = (a: TeamGain | undefined, b: TeamGain | undefined): number =>
+  Number(!!a?.rough) - Number(!!b?.rough) || rankKey(b) - rankKey(a);
 
 /** Il team col candidato: aggiunto in fondo, o al posto del membro `replaceIndex`. */
 export function withCandidate(team: TeamSet[], set: TeamSet, replaceIndex: number | null): TeamSet[] {
@@ -425,6 +455,7 @@ export function rankByTeamGain<T extends { set: TeamSet; score: number }>(
     }
     return gain ? [{ ...item, teamGain: gain }] : [item];
   });
+
   if (!sort) return rated;
   return rated.sort((a, b) => compareGains(a.teamGain, b.teamGain) || b.score - a.score);
 }
@@ -457,7 +488,7 @@ export const swapsPerMember = (rules: FormatRules): number => (isOneType(rules) 
  * Chi può prendere il posto del membro `index` senza doppioni: non la specie di un altro membro, non lo stesso Pokémon
  * di chi esce. null se il membro è un preferito (i preferiti non si propongono da sostituire).
  */
-export function freshFor(team: TeamSet[], index: number): ((set: TeamSet) => boolean) | null {
+function freshFor(team: TeamSet[], index: number): ((set: TeamSet) => boolean) | null {
   const member = team[index];
   if (member.favorite) return null;
   const base = (set: TeamSet) => battleSpecies(set)?.baseSpecies ?? set.species;
@@ -468,7 +499,7 @@ export function freshFor(team: TeamSet[], index: number): ((set: TeamSet) => boo
 
 export function bestSwaps<T extends { species: string; set: TeamSet; score: number }>(
   team: TeamSet[], data: EngineData, lang: Lang, candidatesFor: (index: number) => T[],
-  { archetype, report }: { archetype?: Archetype; report?: SwapReport } = {},
+  { archetype, report, perMember }: { archetype?: Archetype; report?: SwapReport; perMember?: number } = {},
 ): (T & { teamGain: TeamGain; replaces: number; alternatives: SwapOption[] })[] {
   const { before, evaluate } = swapEvaluator(team, data, lang, archetype);
   if (!before || team.length < 2) return [];
@@ -492,11 +523,12 @@ export function bestSwaps<T extends { species: string; set: TeamSet; score: numb
     if (!fresh) return;
     const candidates = candidatesFor(index)
       .filter(c => fresh(c.set))
-      .slice(0, swapsPerMember(rulesOf(data)));
+      .slice(0, perMember ?? swapsPerMember(rulesOf(data)));
     for (const candidate of candidates) {
       const gain = gainOf(index, candidate.set);
       if (gain === 'excluded' && report) report.excluded += 1;
       if (!gain || gain === 'excluded') continue;
+      report?.rated?.push({ ...candidate, teamGain: gain, replaces: index });
       const option = { index, gain: gain.gain };
       const current = best.get(candidate.species);
       // Fra gli slot possibili vince quello con la chiave d'ordine più alta (voto meno penalità)

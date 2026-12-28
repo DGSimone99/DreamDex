@@ -69,8 +69,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
-    // I test del server girano a parte (backend/, npm test lì dentro)
-    exclude: [...configDefaults.exclude, 'backend/**'],
+    // I test del server girano a parte (backend/, npm test lì dentro); il materiale locale ha copie vecchie del progetto
+    exclude: [...configDefaults.exclude, 'backend/**', 'Materiale DreamDex/**'],
     // I test UI digitano lettera per lettera in jsdom: sotto carico parallelo superano i 5 s di default
     testTimeout: 15000,
     // Metà dei core: con un worker per core i test che montano l'App e calcolano i candidati si rubano la CPU e

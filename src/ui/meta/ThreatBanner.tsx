@@ -2,7 +2,6 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { BreakRow } from '../../engine/breakthrough';
 import { battleSpecies, getSpecies } from '../../engine/dex';
 import { useT } from '../../i18n/react';
-import { Icon } from '../icons';
 import { TypeChip, typeColor } from '../Sprite';
 
 /**
@@ -10,7 +9,7 @@ import { TypeChip, typeColor } from '../Sprite';
  * riassunto, il voto e "Chi la ferma?". Nel foglio il riassunto e il pulsante vanno in una riga sotto. `sum` riceve la
  * classe del suo posto (rc-sum in testata, rc-psum nel foglio).
  */
-export function ThreatBanner({ row, lead, score, level, levelTone, sum, stop, back, sheet }: {
+export function ThreatBanner({ row, lead, score, level, levelTone, sum, stop, stopLabel, sheet }: {
   row: BreakRow;
   lead: ReactNode;
   score: ReactNode;
@@ -18,7 +17,8 @@ export function ThreatBanner({ row, lead, score, level, levelTone, sum, stop, ba
   levelTone: string;
   sum: (cls: string) => ReactNode;
   stop?: () => void;
-  back?: { line: string };
+  /** Il testo del pulsante (nei Consigli riporta a Matchup); di suo "Chi la ferma?". */
+  stopLabel?: string;
   sheet: boolean;
 }) {
   const t = useT();
@@ -29,10 +29,9 @@ export function ThreatBanner({ row, lead, score, level, levelTone, sum, stop, ba
   const chips = (list: readonly string[]) => <span className="rc-types">{list.map(type => <TypeChip key={type} type={type} />)}</span>;
   const duo = partner && <><span className="rc-mate"><span className="rc-name">{row.species}</span>{chips(typeList)}</span>{' '}<span className="rc-mate"><span className="rc-name">{partner}</span>{chips(mateTypes)}</span></>;
   const plate = { '--t1': typeColor(typeList[0] ?? ''), '--t2': typeColor((partner ? mateTypes[0] : typeList[1]) ?? typeList[0] ?? '') } as CSSProperties;
-  const stopBtn = stop && <button type="button" className="ma-stop" onClick={stop}>{t('meta.stop')}</button>;
+  const stopBtn = stop && <button type="button" className="ma-stop" onClick={stop}>{stopLabel ?? t('meta.stop')}</button>;
   return (
     <>
-      {back && <p className="ma-back-line" role="status"><Icon name="check" />{back.line}</p>}
       <div className="rc-banner">
         <div className="rc-plate" style={plate}>{lead}<span className="rc-vs" aria-hidden="true">VS</span></div>
         <div className="rc-id">

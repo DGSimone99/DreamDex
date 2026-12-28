@@ -25,7 +25,7 @@ function ProblemText({ text, plain = false }: { text: string; plain?: boolean })
 export const isThreat = (p: CoachProblem) => p.category === 'meta';
 
 /** I problemi "ruoli mancanti" (essenziali o importanti) coi ruoli come soggetti. */
-export const isMissingRoles = (p: CoachProblem) => p.category === 'roles' && (p.key === 'roles:essential' || p.key === 'roles:important') && (p.subjects?.length ?? 0) > 0;
+const isMissingRoles = (p: CoachProblem) => p.category === 'roles' && (p.key === 'roles:essential' || p.key === 'roles:important') && (p.subjects?.length ?? 0) > 0;
 
 /**
  * Il testo intero di un problema per i tooltip: per i tipi della Difesa che qualcuno regge, anche quanti
@@ -38,7 +38,7 @@ function tipOf(p: CoachProblem, tr: ReturnType<typeof useT>): string {
 }
 
 /**
- * Il testo corto di un problema come pillola, uguale nelle righe del Coaching e nella testata delle aree: una minaccia con
+ * Il testo corto di un problema come pillola, nella testata delle aree: una minaccia con
  * l'icona e il nome del Pokémon; un ruolo mancante (`role`) con la × e il nome del ruolo; un tipo della Difesa con quanti
  * lo reggono ("Fuoco · 1 regge"); Difesa e Offesa con le icone dei tipi davanti e il testo senza colori; il resto col suo
  * testo. Ai lettori di schermo il testo intero dove la pillola lo accorcia.
@@ -53,23 +53,23 @@ export function ProblemPill({ problem, role }: { problem: CoachProblem; role?: s
   const counts = problem.category === 'defense' && subjects.length === 1 ? problem.counts : undefined;
   if (threat) {
     return (
-      <span className="coach-prob-text is-threat">
-        <PokemonIcon name={threat} /><span className="coach-threat-name" aria-hidden="true">{threat}</span><span className="visually-hidden">{problem.text}</span>
+      <span className="prob-text is-threat">
+        <PokemonIcon name={threat} /><span className="prob-threat" aria-hidden="true">{threat}</span><span className="visually-hidden">{problem.text}</span>
       </span>
     );
   }
-  if (role) return <span className="coach-prob-text coach-miss"><Icon name="close" />{needLabel(role as Need, lang)}</span>;
+  if (role) return <span className="prob-text prob-miss"><Icon name="close" />{needLabel(role as Need, lang)}</span>;
   if (counts) {
     return (
-      <span className="coach-prob-text">
+      <span className="prob-text">
         <TypeIcons types={subjects} /><span aria-hidden="true">{typeName(subjects[0], lang)}{' '}
-          <span className="coach-counts">· <span className={counts.held ? 'count-resist' : 'count-weak'}>{tr(counts.held === 0 ? 'coach.pill.held0' : counts.held === 1 ? 'coach.pill.held1' : 'coach.pill.heldN', { n: counts.held })}</span></span>
+          <span className="prob-counts">· <span className={counts.held ? 'count-resist' : 'count-weak'}>{tr(counts.held === 0 ? 'coach.pill.held0' : counts.held === 1 ? 'coach.pill.held1' : 'coach.pill.heldN', { n: counts.held })}</span></span>
         </span><span className="visually-hidden">{problem.text}</span>
       </span>
     );
   }
   return (
-    <span className="coach-prob-text">
+    <span className="prob-text">
       {typed && <TypeIcons types={subjects} />}
       <ProblemText text={problem.text} plain={typed} />
     </span>
@@ -125,13 +125,12 @@ const moreRows = (hidden: ProblemEntry[], texts: string[], subjects: ReturnType<
 };
 
 /**
- * Una pillola di problema, uguale nella testata delle aree e nelle righe del Coaching: il testo corto (ProblemPill) nel
+ * Una pillola di problema, nella testata delle aree: il testo corto (ProblemPill) nel
  * colore della gravità. Mouse e fuoco: il tooltip DreamDex col problema intero. `onOpen`: la pillola è un pulsante (nella
- * testata: il Coaching ha una proposta per lei; il tooltip finisce con "Clic: vai a Coaching", TipGo); senza, si raggiunge col Tab solo per il tooltip. `as`: l'elemento
- * esterno (li in una lista, span altrove).
+ * testata: porta a quello di cui parla, o alla lista di chi lo risolve; il tooltip finisce con "Clic: vai a …", TipGo); senza, si raggiunge col Tab solo per il tooltip.
  */
-export function ProblemChip({ entry, onOpen, go, as: Tag = 'li' }: { entry: ProblemEntry; onOpen?: () => void; as?: 'li' | 'span';
-  /** Dove porta il clic (es. "Coverage tipi"); senza, il Coaching. */
+export function ProblemChip({ entry, onOpen, go }: { entry: ProblemEntry; onOpen?: () => void;
+  /** Dove porta il clic (es. "Coverage tipi"); senza, la lista dei Pokémon. */
   go?: string }) {
   const t = useT();
   const lang = useLang();
@@ -144,40 +143,39 @@ export function ProblemChip({ entry, onOpen, go, as: Tag = 'li' }: { entry: Prob
   const props = { className: `area-chip ${problem.severity}${onOpen ? ' is-link' : ''}`, 'data-key': problem.key, 'aria-describedby': descId, ...tip.bind(true) };
   const content = <><Icon name="warning" /><ProblemPill problem={problem} role={role} /></>;
   return (
-    <Tag className="area-chip-item">
+    <li className="area-chip-item">
       {onOpen
         ? <button type="button" {...props} onClick={onOpen}>{content}</button>
         : <span tabIndex={0} {...props}>{content}</span>}
       {/* Il tooltip è solo visivo: le stesse parole ai lettori di schermo, e dove porta il pulsante */}
-      <HiddenText id={descId}>{[full, onOpen ? (go ? t('area.problems.goTo', { place: go }) : t('overview.fix.go')) : ''].filter(Boolean).join(' · ')}</HiddenText>
+      <HiddenText id={descId}>{[full, onOpen ? t('area.problems.goTo', { place: go ?? t('prob.place') }) : ''].filter(Boolean).join(' · ')}</HiddenText>
       {/* Una minaccia del meta: lo stesso tooltip delle minacce della Panoramica (ThreatTip, scheda Meta della Copertura: la sprite, "Minaccia senza check"
           sotto il nome, l'uso nel meta, le ragioni "Nessuno lo regge bene" e "Nessuno lo manda KO in due colpi") */}
       {tip.anchor && subject.species && (
         <ThreatTip rect={tip.anchor.rect} species={subject.species} status="open" usage={problem.usage}
-          // Una minaccia del Coaching è scoperta da due lati: le due ragioni
+          // Una minaccia è scoperta da due lati: le due ragioni
           reasons={[{ text: t('dash.threatDefNone'), state: 'open', side: 'defense' }, { text: t('dash.threatOffNone'), state: 'open', side: 'offense' }]}
-          go={onOpen ? go ?? t('analysis.view.coaching') : undefined} />
+          go={onOpen ? go ?? t('prob.place') : undefined} />
       )}
       {tip.anchor && !subject.species && (
         <FloatTip rect={tip.anchor.rect} tone={problem.severity === 'serious' ? 'var(--bad)' : 'var(--warn)'} className="tip-w-m area-chip-tip">
           <TipHead lead={subject.lead} title={subject.title}
             sub={subject.plain ? undefined : t(problem.severity === 'serious' ? 'tip.problem.serious' : 'tip.problem.minor')} />
           <TipSec><p><Typed text={full} tip /></p>{role && <p>{needBrief(role as Need, lang)}</p>}</TipSec>
-          {onOpen && <TipGo place={go ?? t('analysis.view.coaching')} />}
+          {onOpen && <TipGo place={go ?? t('prob.place')} />}
         </FloatTip>
       )}
-    </Tag>
+    </li>
   );
 }
 
 /**
- * Il "+N" in fondo alle pillole: quelle che non stanno in riga, nel tooltip DreamDex col mouse e col fuoco; per lo screen
- * reader sono scritte nel testo nascosto. `onPick` (testata delle aree): il "+N" è un pulsante che apre una tendina con
- * le pillole nascoste, ognuna un pulsante che porta dove porta la sua pillola (`placeOf`: dove; null: da nessuna parte);
- * sul telefono la tendina è un foglio dal basso.
+ * Il "+N" in fondo alle pillole, quelle che non stanno in riga: un pulsante che apre una tendina con le pillole nascoste,
+ * ognuna un pulsante che porta dove porta la sua pillola (`placeOf`: dove; null: da nessuna parte); sul telefono la tendina è
+ * un foglio dal basso. Col mouse e col fuoco il tooltip DreamDex; per lo screen reader sono scritte nel testo nascosto.
  */
-export function MoreProblems({ hidden, as: Tag = 'li', onPick, placeOf }: { hidden: ProblemEntry[]; as?: 'li' | 'span';
-  onPick?: (entry: ProblemEntry) => void; placeOf?: (entry: ProblemEntry) => string | null }) {
+export function MoreProblems({ hidden, onPick, placeOf }: { hidden: ProblemEntry[];
+  onPick: (entry: ProblemEntry) => void; placeOf: (entry: ProblemEntry) => string | null }) {
   const t = useT();
   const lang = useLang();
   const tip = useFloatAnchor<true>();
@@ -200,17 +198,8 @@ export function MoreProblems({ hidden, as: Tag = 'li', onPick, placeOf }: { hidd
       </TipSec>
     </FloatTip>
   );
-  if (onPick) {
-    return <MoreMenu hidden={hidden} rows={rows} subjects={subjects} title={title} srText={srText} tip={tip} tipEl={tipEl}
-      onPick={onPick} placeOf={placeOf} as={Tag} />;
-  }
-  return (
-    <Tag className="area-chips-more" tabIndex={0} {...tip.bind(true)}>
-      <span aria-hidden="true">+{hidden.length}</span>
-      <span className="visually-hidden">{srText}</span>
-      {tipEl}
-    </Tag>
-  );
+  return <MoreMenu hidden={hidden} rows={rows} subjects={subjects} title={title} srText={srText} tip={tip} tipEl={tipEl}
+    onPick={onPick} placeOf={placeOf} />;
 }
 
 /** La testa di una riga del "+N": la sprite della minaccia, o l'icona del tipo, del ruolo, della gravità. */
@@ -220,10 +209,10 @@ const leadOf = (subject: ReturnType<typeof problemSubject>) => (subject.species 
  * Il "+N" come pulsante con la sua tendina (vedi MoreProblems): col mouse il tooltip resta finché la tendina è chiusa.
  * Frecce, Home e Fine fra le voci; Esc (il fuoco torna al "+N"), Tab o un clic fuori chiudono.
  */
-function MoreMenu({ hidden, rows, subjects, title, srText, tip, tipEl, onPick, placeOf, as: Tag }: {
+function MoreMenu({ hidden, rows, subjects, title, srText, tip, tipEl, onPick, placeOf }: {
   hidden: ProblemEntry[]; rows: ReturnType<typeof moreRows>; subjects: ReturnType<typeof problemSubject>[]; title: string; srText: string;
   tip: ReturnType<typeof useFloatAnchor<true>>; tipEl: ReactNode;
-  onPick: (entry: ProblemEntry) => void; placeOf?: (entry: ProblemEntry) => string | null; as: 'li' | 'span';
+  onPick: (entry: ProblemEntry) => void; placeOf: (entry: ProblemEntry) => string | null;
 }) {
   const t = useT();
   const menuId = useId();
@@ -245,7 +234,7 @@ function MoreMenu({ hidden, rows, subjects, title, srText, tip, tipEl, onPick, p
     else if (e.key === 'Tab') close(false);
   };
   return (
-    <Tag className="area-chip-item">
+    <li className="area-chip-item">
       <button ref={button} type="button" className="area-chips-more is-link" aria-haspopup="menu" aria-expanded={open}
         aria-controls={open ? menuId : undefined} {...(open ? {} : tip.bind(true))} onClick={() => { tip.close(); setOpen(o => !o); }}>
         <span aria-hidden="true">+{hidden.length}</span>
@@ -257,7 +246,7 @@ function MoreMenu({ hidden, rows, subjects, title, srText, tip, tipEl, onPick, p
           popover={supportsPopover ? 'manual' : undefined}>
           <p className="more-probs-title" aria-hidden="true">{title}{rows.shared && <small className="more-probs-shared"><Typed text={rows.shared} tip /></small>}</p>
           {hidden.map((e, i) => {
-            const place = placeOf?.(e) ?? null;
+            const place = placeOf(e);
             return (
               <button key={`${e.problem.key}|${e.role ?? ''}`} type="button" role="menuitem" className={`more-probs-item prob-${e.problem.severity}`}
                 disabled={!place} onClick={() => { setOpen(false); onPick(e); }}>
@@ -273,6 +262,6 @@ function MoreMenu({ hidden, rows, subjects, title, srText, tip, tipEl, onPick, p
           })}
         </div>
       )}
-    </Tag>
+    </li>
   );
 }

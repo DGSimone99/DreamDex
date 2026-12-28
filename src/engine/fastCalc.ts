@@ -23,6 +23,60 @@ function among(args: IArguments, value: unknown): boolean {
   return false;
 }
 
+type Copier<T> = new (from: T) => T;
+const copyStats = (s: Record<string, number>) => ({ hp: s.hp, atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe });
+/**
+ * Le copie coi campi scritti uno per uno (2026-12-27): nascono tutte con la stessa forma e il browser ci legge i campi
+ * molto più in fretta che dopo Object.assign. Se la libreria cambia i suoi campi si torna alla copia generica.
+ */
+const PokemonCopy = function (this: Record<string, unknown>, p: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  this.species = p.species; this.gen = p.gen; this.name = p.name; this.types = [...p.types]; this.level = p.level; this.gender = p.gender;
+  this.ability = p.ability; this.abilityOn = p.abilityOn; this.isDynamaxed = p.isDynamaxed; this.dynamaxLevel = p.dynamaxLevel;
+  this.weightkg = p.weightkg; this.alliesFainted = p.alliesFainted; this.boostedStat = p.boostedStat; this.teraType = p.teraType; this.item = p.item;
+  this.nature = p.nature; this.ivs = copyStats(p.ivs); this.evs = copyStats(p.evs); this.boosts = copyStats(p.boosts);
+  this.rawStats = copyStats(p.rawStats); this.stats = copyStats(p.stats); this.originalCurHP = p.originalCurHP; this.status = p.status;
+  this.toxicCounter = p.toxicCounter; this.moves = p.moves.slice();
+} as unknown as Copier<Pokemon>;
+(PokemonCopy as unknown as { prototype: unknown }).prototype = Pokemon.prototype;
+const MoveCopy = function (this: Record<string, unknown>, m: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  this.originalName = m.originalName; this.hits = m.hits; this.timesUsedWithMetronome = m.timesUsedWithMetronome; this.gen = m.gen;
+  this.name = m.name; this.ability = m.ability; this.item = m.item; this.useZ = m.useZ; this.useMax = m.useMax; this.overrideMove = m.overrideMove;
+  this.overrides = m.overrides; this.bp = m.bp; this.type = m.type; this.category = m.category; this.timesUsed = m.timesUsed;
+  this.secondaries = m.secondaries; this.target = m.target; this.recoil = m.recoil; this.hasCrashDamage = m.hasCrashDamage;
+  this.mindBlownRecoil = m.mindBlownRecoil; this.struggleRecoil = m.struggleRecoil; this.isCrit = m.isCrit;
+  this.isStellarFirstUse = m.isStellarFirstUse; this.drain = m.drain; this.flags = { ...(m.flags as object) }; this.priority = m.priority;
+  this.ignoreDefensive = m.ignoreDefensive; this.overrideOffensiveStat = m.overrideOffensiveStat;
+  this.overrideDefensiveStat = m.overrideDefensiveStat; this.overrideOffensivePokemon = m.overrideOffensivePokemon;
+  this.overrideDefensivePokemon = m.overrideDefensivePokemon; this.breaksProtect = m.breaksProtect; this.isZ = m.isZ; this.isMax = m.isMax;
+  this.multiaccuracy = m.multiaccuracy;
+  // L'unico campo che ha solo qualche mossa (Draco Meteor, Superpower…)
+  if (m.dropsStats !== undefined) this.dropsStats = m.dropsStats;
+} as unknown as Copier<Move>;
+(MoveCopy as unknown as { prototype: unknown }).prototype = Move.prototype;
+/** La copia scritta ha tutti i campi di `from`: si guarda una volta, sul primo oggetto copiato. */
+const complete = <T extends object>(Copy: Copier<T>, from: T): boolean => {
+  const copy = new Copy(from);
+  return Object.keys(from).every(key => key in copy);
+};
+let pokemonFits: boolean | null = null, moveFits: boolean | null = null;
+
+function slowPokemon(p: Pokemon): Pokemon {
+  const copy: Pokemon = Object.assign(Object.create(Pokemon.prototype) as Pokemon, p);
+  copy.types = [...p.types] as Pokemon['types'];
+  copy.ivs = { ...p.ivs };
+  copy.evs = { ...p.evs };
+  copy.boosts = { ...p.boosts };
+  copy.rawStats = { ...p.rawStats };
+  copy.stats = { ...p.stats };
+  copy.moves = p.moves.slice();
+  return copy;
+}
+function slowMove(m: Move): Move {
+  const copy: Move = Object.assign(Object.create(Move.prototype) as Move, m);
+  copy.flags = { ...m.flags };
+  return copy;
+}
+
 type Names = (...names: string[]) => boolean;
 
 export function installFastClone(): void {
@@ -52,20 +106,10 @@ export function installFastClone(): void {
   field.hasTerrain = function hasTerrain(this: Field) { return !!this.terrain && among(arguments, this.terrain); } as Names;
 
   Pokemon.prototype.clone = function clone(this: Pokemon): Pokemon {
-    const copy: Pokemon = Object.assign(Object.create(Pokemon.prototype) as Pokemon, this);
-    copy.types = [...this.types] as Pokemon['types'];
-    copy.ivs = { ...this.ivs };
-    copy.evs = { ...this.evs };
-    copy.boosts = { ...this.boosts };
-    copy.rawStats = { ...this.rawStats };
-    copy.stats = { ...this.stats };
-    copy.moves = this.moves.slice();
-    return copy;
+    return (pokemonFits ??= complete(PokemonCopy, this)) ? new PokemonCopy(this) : slowPokemon(this);
   };
   Move.prototype.clone = function clone(this: Move): Move {
-    const copy: Move = Object.assign(Object.create(Move.prototype) as Move, this);
-    copy.flags = { ...this.flags };
-    return copy;
+    return (moveFits ??= complete(MoveCopy, this)) ? new MoveCopy(this) : slowMove(this);
   };
 }
 

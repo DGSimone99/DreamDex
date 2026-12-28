@@ -76,9 +76,9 @@ export function Tabs({ tabs, active, onChange, orientation = 'horizontal' }: {
 }
 
 /** Il contenuto di una scheda: resta montato (ricerca, filtri e pagina non si perdono), nascosto dal CSS. */
-export function TabPanel({ id, active, children, className = '' }: { id: TabId; active: TabId; children: ReactNode; className?: string }) {
+export function TabPanel({ id, active, children }: { id: TabId; active: TabId; children: ReactNode }) {
   return (
-    <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className={`tab-panel ${className}${id === active ? ' active' : ''}`}>
+    <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className={`tab-panel${id === active ? ' active' : ''}`}>
       {children}
     </div>
   );

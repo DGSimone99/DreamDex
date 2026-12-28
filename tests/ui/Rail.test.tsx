@@ -54,7 +54,7 @@ describe('Barra laterale', () => {
   it('col team incompleto il numero dei problemi è neutro (non giallo né rosso)', async () => {
     const user = userEvent.setup();
     render(<App initialLang="it" data={fixtureData} />);
-    for (const name of ['Great Tusk', 'Toxapex']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
+    for (const name of ['Great Tusk', 'Gholdengo', 'Kingambit', 'Garchomp']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
     const count = document.querySelector('#tab-analysis .tab-count');
     expect(count).not.toBeNull();
     expect(count).toHaveClass('info');
@@ -65,9 +65,9 @@ describe('Barra laterale', () => {
   it('passando sopra una sezione il fumetto dice cosa conta il numero', async () => {
     const user = userEvent.setup();
     render(<App initialLang="it" data={fixtureData} />);
-    for (const name of ['Great Tusk', 'Toxapex']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
-    expect(document.querySelector('#tab-pokemon')).toHaveAttribute('data-hint', '2 di 6 nel team');
-    expect(document.querySelector('#tab-analysis')!.getAttribute('data-hint')).toMatch(/problemi$/);
+    for (const name of ['Great Tusk', 'Gholdengo', 'Kingambit', 'Garchomp']) await user.type(screen.getByLabelText('Aggiungi Pokémon'), `${name}{Enter}`);
+    expect(document.querySelector('#tab-pokemon')).toHaveAttribute('data-hint', '4 di 6 nel team');
+    expect(document.querySelector('#tab-analysis')!.getAttribute('data-hint')).toMatch(/\d+ problem(a|i)$/);
   });
 
   it('chiudendo la finestra del formato la tastiera torna sulla targa (anche col resto della pagina bloccato mentre è aperta)', async () => {

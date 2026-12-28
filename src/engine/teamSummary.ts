@@ -5,7 +5,6 @@ import type { DefensiveCore, OffensiveCore } from './cores';
 import type { EngineData } from './data';
 import { battleName, getMove, toID } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
-import type { DashboardData } from './overviewDashboard';
 import type { TeamRating } from './rating';
 import type { TeamSet } from './sets';
 import { FAMILIES, measuredSubRoles } from './subRoles';
@@ -52,8 +51,8 @@ export interface TeamSummary {
   links: TeamLink[];
 }
 
-/** I dati del Riassunto della Panoramica: riusa ciò che il motore già calcola e ne ricava core e legami di squadra. `_dash` resta per non cambiare la firma. */
-export function teamSummary(team: TeamSet[], rating: TeamRating, coaching: Coaching, _dash: DashboardData, data: EngineData, lang: Lang = 'it'): TeamSummary {
+/** I dati del Riassunto della Panoramica: riusa ciò che il motore già calcola e ne ricava core e legami di squadra. */
+export function teamSummary(team: TeamSet[], rating: TeamRating, coaching: Coaching, data: EngineData, lang: Lang = 'it'): TeamSummary {
   const rules = rulesOf(data);
   const attackers: string[] = [];
   const walls: string[] = [];

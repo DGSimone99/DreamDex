@@ -1,5 +1,5 @@
 import { doublesStyles, fitsArchetype, teamArchetype, type Archetype, type FitArchetype, type TeamStyle } from './archetype';
-import { alignMoves, bestCoherentPreset } from './bestPreset';
+import { alignMoves, coherentSteps, type Choosing } from './bestPreset';
 import { coherenceGaps, contradictorySet, screensFit, type Gap } from './coherence';
 import type { EngineData } from './data';
 import { applyFavorites, isUserFavorite } from './lists';
@@ -215,6 +215,29 @@ const sameSet = (a: TeamSet, b: TeamSet) => JSON.stringify(a) === JSON.stringify
 export function* fillProposals(
   team: TeamSet[], choice: FillChoice, shown: string[][], format: Format, data: EngineData, minOverall?: number,
 ): Generator<Proposal | null, FillEnd, undefined> {
+  const steps = fillSteps(team, choice, shown, format, data, minOverall);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+    if (!next.value || !('soon' in next.value)) yield next.value;
+  }
+}
+
+/** I team che si stanno per votare: chi ha altri calcoli liberi può preparare intanto il loro Meta (ranking.worker.ts). */
+interface FillSoon {
+  soon: TeamSet[][];
+  /** Di questi serve solo il voto: chi li calcola altrove può rendere i voti a `next`, nello stesso ordine. */
+  vote?: true;
+}
+/** I voti di un annuncio con `vote`; senza, li fa chi li ha chiesti. */
+export type SoonVotes = (number | null)[] | undefined;
+/** All'ultimo posto: quanti team si annunciano insieme, il primo giro e i dopo. Spesso basta il primo; oltre, di solito ne servono tanti. */
+const SOON_FIRST = 1, SOON_NEXT = 3;
+
+/** Come fillProposals, che è questa senza gli annunci (`FillSoon`). Chi la consuma può ignorarli: le proposte sono le stesse. */
+export function* fillSteps(
+  team: TeamSet[], choice: FillChoice, shown: string[][], format: Format, data: EngineData, minOverall?: number,
+): Generator<Proposal | FillSoon | null, FillEnd, SoonVotes> {
   if (!data.stats || team.length >= 6) return 'exhausted';
   const rules = formatRules(format.formatId);
   // Col tipo unico (doppio) non c'è un tipo da scegliere: una scelta rimasta da prima si ignora
@@ -303,9 +326,10 @@ export function* fillProposals(
   };
   // Voto del team per forma e strumento (le Mega dello stesso Pokémon hanno voti diversi)
   const memo = new Map<string, number>();
+  // Lo stesso Pokémon può arrivare con set diversi (del meta o adattati allo stile)
+  const teamId = (sets: TeamSet[]) => sets.map(s => `${formeId(s)}@${toID(s.item)}@${toID(s.ability)}@${s.moves.map(toID).join('.')}`).join('|');
   const overallOf = (sets: TeamSet[]) => {
-    // Lo stesso Pokémon può arrivare con set diversi (del meta o adattati allo stile)
-    const key = sets.map(s => `${formeId(s)}@${toID(s.item)}@${toID(s.ability)}@${s.moves.map(toID).join('.')}`).join('|');
+    const key = teamId(sets);
     let value = memo.get(key);
     if (value === undefined) {
       value = rateTeam(sets, data, 'en')?.overall ?? -Infinity;
@@ -313,6 +337,17 @@ export function* fillProposals(
     }
     return value;
   };
+
+  /** Una scelta coi voti (bestPreset.ts): li chiede con un annuncio, e fa qui quelli che non arrivano. */
+  function* votedElsewhere<T>(steps: Choosing<T>): Generator<FillSoon, T, SoonVotes> {
+    let next = steps.next();
+    while (!next.done) {
+      const asked = next.value;
+      const given = yield { soon: asked, vote: true };
+      next = steps.next(asked.map((t, i) => (given && given[i] !== undefined ? given[i] : rateTeam(t, data, 'en')?.overall ?? null)));
+    }
+    return next.value;
+  }
 
   /** I candidati per il prossimo slot, già ristretti e ordinati per voto del team (a pari voto, per punteggio). */
   const candidates = (current: TeamSet[], taken: Set<string>, last: boolean): TeamSet[] => {
@@ -487,12 +522,17 @@ export function* fillProposals(
   const reserve: { full: TeamSet[]; value: number }[] = [];
   let missed = false;
   let bandBest = -Infinity;
-  const build = (current: TeamSet[], taken: Set<string>, first: TeamSet[], need: number, tries: number): TeamSet[] | null => {
+  function* build(current: TeamSet[], taken: Set<string>, first: TeamSet[], need: number, tries: number): Generator<FillSoon, TeamSet[] | null, SoonVotes> {
     const left = 6 - current.length;
     const options = current.length === team.length ? first : candidates(current, taken, left === 1);
     if (left === 1) {
-      for (const set of options.slice(0, tries)) {
-        const full = [...current, set];
+      const tried = options.slice(0, tries).map(set => [...current, set]);
+      let announced = 0;
+      for (const [n, full] of tried.entries()) {
+        if (n === announced) {
+          announced += n ? SOON_NEXT : SOON_FIRST;
+          yield { soon: tried.slice(n, announced).filter(t => !memo.has(teamId(t))) };
+        }
         const value = overallOf(full);
         if (value >= need) return full;
         bandBest = Math.max(bandBest, value);
@@ -504,14 +544,14 @@ export function* fillProposals(
     const paths = left === 2 ? 1 + BACKTRACK_ALTERNATIVES : 1;
     let best: TeamSet[] | null = null;
     for (const set of options.slice(0, paths)) {
-      const done = build([...current, set], new Set([...taken, formeId(set)]), first, need, tries);
+      const done = yield* build([...current, set], new Set([...taken, formeId(set)]), first, need, tries);
       // Le alternative servono a chiudere un buco, non a cercare la fascia: mancata la fascia, si prova un'altra strada
       if (!done) { if (missed) break; continue; }
       if (!avoidable(done).length) return done;
       if (!best || coherenceGaps(done, rules).length < coherenceGaps(best, rules).length) best = done;
     }
     return best;
-  };
+  }
   /** Un team da parte che arriva a `need` e si può ancora proporre (i nuovi non già mostrati, la regola della metà). */
   const fromReserve = (need: number): TeamSet[] | null => {
     for (let k = 0; k < reserve.length; k++) {
@@ -553,7 +593,7 @@ export function* fillProposals(
       break;
     }
     missed = false;
-    const full = kept ?? build(team, new Set(), first, need, BAND_TRIES[need] ?? RATE_TOP);
+    const full = kept ?? (yield* build(team, new Set(), first, need, BAND_TRIES[need] ?? RATE_TOP));
     if (!full) {
       // Fascia mancata: dopo BAND_MISSES (o se il migliore trovato ne è lontano) si scende, senza scartare nessuno
       if (missed && band < levels.length - 1) {
@@ -576,20 +616,21 @@ export function* fillProposals(
     // a costo del tipo o dello stile chiesti né di un buco di coerenza nuovo (es. Garchomp che perde Stealth Rock)
     const changed: number[] = [];
     let final = full;
-    team.forEach((member, i) => {
-      if (choice.keepSets?.[i] !== false) return;
-      const next = bestCoherentPreset(final, i, data, format.genLimit);
-      if (next === member) return;
+    for (const [i, member] of team.entries()) {
+      if (choice.keepSets?.[i] !== false) continue;
+      const next = yield* votedElsewhere(coherentSteps(final, i, data, format.genLimit));
+      if (next === member) continue;
       const aligned = { ...next, moves: alignMoves(member.moves, next.moves) };
-      if (sameSet(aligned, member)) return;
+      if (sameSet(aligned, member)) continue;
       const trial = final.map((s, j) => (j === i ? aligned : s));
-      if (overallOf(trial) <= overallOf(final)) return;
-      if (!matchesChoice(trial, choice, format, data)) return;
+      if (!memo.has(teamId(trial))) yield { soon: [trial] };
+      if (overallOf(trial) <= overallOf(final)) continue;
+      if (!matchesChoice(trial, choice, format, data)) continue;
       const before = coherenceGaps(final, rules);
-      if (coherenceGaps(trial, rules).some(gap => !before.some(other => sameGap(gap, other)))) return;
+      if (coherenceGaps(trial, rules).some(gap => !before.some(other => sameGap(gap, other)))) continue;
       final = trial;
       changed.push(i);
-    });
+    }
     const added = final.slice(team.length);
     const rating = rateTeam(final, data, 'en');
     const found = teamArchetype(final, rules, slowIn(final, data));

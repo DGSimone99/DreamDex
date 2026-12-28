@@ -3,7 +3,7 @@
  */
 
 /** Punti di un membro contro un tipo: immunità +2, ×¼ +1,5, ×½ +1, neutro 0, ×2 −1, ×4 −2. */
-export function resistPoints(multiplier: number): number {
+function resistPoints(multiplier: number): number {
   if (multiplier === 0) return 2;
   if (multiplier <= 0.25) return 1.5;
   if (multiplier < 1) return 1;
@@ -12,7 +12,7 @@ export function resistPoints(multiplier: number): number {
 }
 
 /** Saldo che separa un tipo scoperto (0) da uno sicuro (1); a saldo 0 il tipo vale 0,5. */
-export const BALANCE_SPAN = 2;
+const BALANCE_SPAN = 2;
 
 /** Punti di un membro contro un tipo contando solo chi: +1 se resiste o è immune, −1 se è debole, a qualunque moltiplicatore. */
 function memberPoints(multiplier: number): number {

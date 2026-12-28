@@ -24,7 +24,7 @@ import { offenseSlots } from './slots';
 import { PokemonIcon } from '../PokemonName';
 import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
 import { AnalysisSheet } from '../AnalysisSheet';
-import { SheetCoachLink } from '../CoachLink';
+import { SheetTipsLink } from '../problems/TipsLink';
 import { countClass } from '../CardsLegend';
 import type { CSSProperties } from 'react';
 import { AreaHero, HeroCount } from '../AreaHero';
@@ -132,7 +132,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
     // Solo coi due insieme (setup e meteo del team): tutti e due i triangoli, il tooltip dice che servono entrambi
     const bothUp = !!found && !lifted && !teamUp && koRank(found.ko.combo) > koRank(found.ko.base);
     return (
-      <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${tier && ` ${tier}`}${lifted || bothUp ? ' has-setup' : ''}${teamUp || bothUp ? ' has-team' : ''}${effClass(tag, 'offense', ctx.effOnly)}${focus ? (slot === focus.slot && found && inBand(found.ko.base, focus.band) ? ' kf-hit' : ' kf-dim') : typeFocus ? (type === typeFocus ? ' kf-hit' : ' kf-dim') : ''}`)}
+      <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${tier && ` ${tier}`}${lifted || bothUp ? ' has-setup' : ''}${teamUp || bothUp ? ' has-team' : ''}${effClass(tag, ctx.effOnly)}${focus ? (slot === focus.slot && found && inBand(found.ko.base, focus.band) ? ' kf-hit' : ' kf-dim') : typeFocus ? (type === typeFocus ? ' kf-hit' : ' kf-dim') : ''}`)}
         onMouseEnter={e => { setHover({ row: slot, col: i }); if (hit || low) tip.open({ slot, type }, e.currentTarget); else tip.leave(); }} onMouseLeave={tip.close}
         {...focusAt(slot, i, hit || low ? { slot, type } : undefined)}>
         {hit && <>
@@ -204,7 +204,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
         {foot}
         {open && (
           <AnalysisSheet title={typeName(open, lang)} lead={<TypeIcons types={[open]} />} onClose={() => setSheetType(null)} className="ct-sheet"
-            foot={<SheetCoachLink ctx={ctx} subject={open} onClose={() => setSheetType(null)} />}
+            foot={<SheetTipsLink ctx={ctx} subject={open} onClose={() => setSheetType(null)} />}
             sub={`${t('detail.level')} ${byType.get(open)?.level ?? 0}%${best[openIndex] ? ` · ${t('odetail.types.best')}: ${nameOf(best[openIndex]!.slot)}` : ''}`}>
             <ul className="ct-sheet-rows">
               {team.map((_, slot) => {

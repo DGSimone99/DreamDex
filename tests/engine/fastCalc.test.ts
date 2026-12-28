@@ -82,4 +82,17 @@ describe('installFastClone', () => {
     calculate(gen, attacker, defender, new Move(gen, 'Body Slam'), new Field({ weather: 'Rain' }));
     expect(JSON.stringify([attacker, defender].map(p => [p.stats, p.rawStats, p.boosts, p.types, p.species]))).toBe(snapshot);
   });
+
+  it('la copia tiene tutti i campi, per ogni mossa e Pokémon della libreria', () => {
+    installFastClone();
+    const plain = (o: object) => JSON.stringify(Object.entries(o).filter(([key, value]) => key !== 'gen' && value !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
+    for (const data of gen.moves) for (const options of [{}, { useZ: true }, { isCrit: true }]) {
+      const move = new Move(gen, data.name, options);
+      expect(plain(move.clone()), data.name).toBe(plain(move));
+    }
+    for (const data of gen.species) {
+      const pokemon = new Pokemon(gen, data.name, { item: 'Life Orb', boosts: { atk: 1 }, evs: { atk: 252 }, moves: ['Tackle'] });
+      expect(plain(pokemon.clone()), data.name).toBe(plain(pokemon));
+    }
+  });
 });

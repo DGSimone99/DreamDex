@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { TeamAnalysis } from '../engine/analysis';
-import type { Coaching, CoachAdvice } from '../engine/coach';
+import type { Coaching } from '../engine/coach';
+import type { TeamProblem } from '../engine/problems';
 import type { EngineData } from '../engine/data';
 import { judgesRoles, metaIsSeparate, rulesOf } from '../engine/formatRules';
 import { dashboardData } from '../engine/overviewDashboard';
@@ -17,12 +18,13 @@ import { lowAreas } from './lowAreas';
 
 /**
  * La Panoramica, il riassunto di tutto: il cruscotto (Riassunto con la riga Bonus/Malus, Copertura, con le minacce del
- * meta solo dove il Meta non è un'area a sé, Ruoli, Velocità) che riempie lo spazio e in fondo una riga sola per il Coaching (quanti problemi, quante proposte e la
- * migliore); il giudizio in cima solo con un membro.
+ * meta solo dove il Meta non è un'area a sé, Ruoli, Velocità) che riempie lo spazio e in fondo una riga sola coi problemi; il giudizio in cima solo con un membro.
  */
-export function AnalysisOverview({ team, analysis, rating, coaching, advice = null, data, onView, onAdd, onCollapseTeam, teamCollapsed = false }: {
-  /** I consigli del Coaching (null finché si calcolano): la riga Da sistemare mostra solo ciò che risolvono. */
-  advice?: CoachAdvice | null;
+export function AnalysisOverview({ team, analysis, rating, coaching, problems, firstProblem = '', onList, data, onView, onAdd, onCollapseTeam, teamCollapsed = false }: {
+  /** I problemi del team (gli stessi della barra Problemi) e il nome del primo; senza, la riga Da sistemare aspetta. */
+  problems?: TeamProblem[];
+  firstProblem?: string;
+  onList?: (id: string) => void;
   /** Team ridotto: il cruscotto usa la densità ampia. */
   teamCollapsed?: boolean;
   /** Riduce il team (le sinergie che non stanno nel Riassunto). */
@@ -37,13 +39,12 @@ export function AnalysisOverview({ team, analysis, rating, coaching, advice = nu
 }) {
   const t = useT();
   const lang = useLang();
-  const problems = coaching?.problems;
   const dash = useMemo(() => (rating ? dashboardData(team, analysis, rating, data, lang) : null), [team, analysis, rating, data, lang]);
   const bonusMalus = useMemo(() => (rating ? bonusMalusLine(rating, lang) : undefined), [rating, lang]);
   // A team completo le aree deboli (C, D): il loro numero nelle testate delle card prende il colore del voto
   const lows = useMemo(() => lowAreas(rating, team.length), [rating, team.length]);
   const weak: Partial<Record<'strength' | 'defense' | 'speed', 'C' | 'D'>> = Object.fromEntries(lows.map(low => [low.key, low.grade]));
-  const summary = useMemo(() => (rating && coaching && dash ? teamSummary(team, rating, coaching, dash, data, lang) : null), [team, rating, coaching, dash, data, lang]);
+  const summary = useMemo(() => (rating && coaching && dash ? teamSummary(team, rating, coaching, data, lang) : null), [team, rating, coaching, dash, data, lang]);
   if (team.length === 0) {
     // Team vuoto: l'invito e, sotto, le quattro carte della Panoramica vuote (tratteggiate) con cosa mostreranno
     const ghosts = [
@@ -75,8 +76,8 @@ export function AnalysisOverview({ team, analysis, rating, coaching, advice = nu
       {/* Prima com'è fatto il team e in fondo cosa sistemare; con un membro solo, in fondo, l'invito ad aggiungerne un altro
           nella stessa striscia neutra del team incompleto */}
       {dash && summary && <OverviewDashboard data={dash} summary={summary} members={team.length} grade={rating?.grade} weak={weak} bonusMalus={team.length >= 2 ? bonusMalus : undefined} onView={onView} onCollapseTeam={onCollapseTeam} teamCollapsed={teamCollapsed} />}
-      {team.length >= 2 && problems && <FixRow problems={problems} advice={advice ?? null} members={team.length} weak={lows.map(a => a.label)}
-        lightType={lows.length && lows.every(a => a.light) && rating ? t(`archetype.${rating.teamType}`) : undefined} onView={onView} />}
+      {team.length >= 2 && problems && <FixRow problems={problems} first={firstProblem} members={team.length} weak={lows.map(a => a.label)}
+        lightType={lows.length && lows.every(a => a.light) && rating ? t(`archetype.${rating.teamType}`) : undefined} onList={id => onList?.(id)} />}
       {team.length < 2 && coaching && (
         <section className="fix-row building overview-headline" aria-label={t('overview.fix.title')}>
           <span className="fix-label">{t('overview.fix.building', { n: team.length })}</span>

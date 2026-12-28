@@ -73,8 +73,3 @@ function useMetaArrival(team: TeamSet[] | null, data: EngineData): number {
   }, [team, data]); // eslint-disable-line react-hooks/exhaustive-deps
   return tick;
 }
-
-/** Prima del voto di `team`, il suo Meta del doppio in sottofondo (subito se non serve). */
-export function primeRating(team: TeamSet[], data: EngineData): Promise<void> {
-  return pairMetaLater(team, data) ?? Promise.resolve();
-}

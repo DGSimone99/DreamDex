@@ -9,20 +9,20 @@ Si usa su **[dreamdex.dev](https://dreamdex.dev)**, direttamente nel browser e s
 
 [Read in English](README.md)
 
-![La sezione Pokémon: un team da cinque, il suo voto B e i candidati in ordine per l'ultimo posto](docs/img/team-and-candidates.png)
+![La sezione Pokémon: un team da cinque, il suo voto A e i candidati in ordine per l'ultimo posto](docs/img/team-and-candidates.png)
 
 ## Cosa fa
 
 - Mette in ordine i candidati per il team e dice perché: quali debolezze coprono, quali minacce del meta gestiscono e cosa perde il team a prenderli.
 - Dà al team un voto su 100, da S a D, diviso fra Offesa, Difesa, Velocità, Meta e Ruoli, con bonus e malus da aprire uno per uno.
-- Il Coaching propone cambi di Pokémon e di set che alzano il voto, e mostra il voto nuovo prima di applicarli.
+- Per ogni problema del team (un tipo che nessuno regge, una minaccia, un ruolo che manca) mostra i Pokémon e i cambi di mossa che lo risolvono, con quanto sale il voto.
 - Completa team costruisce team interi attorno ai Pokémon che hai già, per tipo di team (da Hyper Offense a Stall) o per condizione (pioggia, sole, sabbia, neve, Trick Room), e può caricare team veri da torneo.
 - L'editor del set ha i preset di Smogon, EV, natura, Tera e mosse, più una prova dei matchup contro il meta.
 - Import ed export per Showdown, team salvati e un link corto che contiene tutto il team.
 
-| Analisi | Coaching |
+| Analisi | Consigli |
 | --- | --- |
-| ![Analisi di un team da sei: riassunto, copertura contro le minacce del meta, ruoli e velocità](docs/img/analysis.png) | ![Coaching: la proposta migliore mette Victini al posto di Gholdengo e porta il voto da A 82 ad A 88](docs/img/coaching.png) |
+| ![Analisi di un team da sei: riassunto, tipi coperti, ruoli e velocità](docs/img/analysis.png) | ![Consigli: un problema del team, i cambi di mossa e i Pokémon che lo risolvono, ognuno con quanto sale il voto](docs/img/consigli.png) |
 
 ## Formati
 

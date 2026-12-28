@@ -13,7 +13,7 @@ const THREAT_COUNT = 20;
 
 /** Una minaccia del meta. In `analyzeTeam` i check vengono dalle statistiche Smogon e servono solo a classificare i
  * candidati. */
-export interface ThreatRow {
+interface ThreatRow {
   name: string;
   usage: number;
   handledBy: string[];

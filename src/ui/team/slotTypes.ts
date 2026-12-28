@@ -6,8 +6,6 @@ export interface EditorGradeInfo { letter: string; overall: number; illegal: boo
 /** Il chip dell'editor: il voto di adesso e quello di quando si è aperto il membro. */
 export type EditorGradeShown = EditorGradeInfo & { from: number };
 
-export interface MoveProposal { index: number; slot: number; from: string; to: string; gain: number; nonce: number }
-
 /**
  * Azioni delle carte, una volta sola per tutto il team (prendono la posizione del membro): restano le stesse
  * a ogni disegno, così una carta si ridisegna solo quando cambia qualcosa di suo (memo).
@@ -38,7 +36,6 @@ export interface SlotActions {
   openWith: (index: number, opponent: string) => void;
   remove: (index: number) => void;
   replace: (index: number) => void;
-  proposalDone: (applied: boolean) => void;
 }
 
 /** Dove si è afferrata una carta da trascinare: il punto, lo scarto dal suo angolo, la misura, team ridotto o no. */

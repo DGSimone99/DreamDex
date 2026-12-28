@@ -13,12 +13,22 @@ import { measuredSubRoles, primaryFamily } from './subRoles';
 export type SlowTest = (set: TeamSet) => boolean;
 
 /** La regola per un membro del team o per un candidato che ci entra. */
-export const slowIn = (team: TeamSet[], data: EngineData): SlowTest => set => {
+export const slowIn = (team: TeamSet[], data: EngineData): SlowTest => {
+  // La stessa domanda torna per ogni condizione e per ogni candidato: la risposta si tiene per oggetto
+  const known = new WeakMap<TeamSet, boolean>();
+  return set => {
+    let slow = known.get(set);
+    if (slow === undefined) known.set(set, slow = isSlowIn(set, team, data));
+    return slow;
+  };
+};
+
+function isSlowIn(set: TeamSet, team: TeamSet[], data: EngineData): boolean {
   if (!battleSpecies(set)) return false;
   // Prima la Velocità: costa poco e scarta quasi tutti
   if (outspeedShare(speedStat(set).value, speedPool(data), set.species) >= PIVOT_SLOW_BELOW) return false;
   return primaryFamily(set, measuredSubRoles(set, team.includes(set) ? team : [...team, set], data)) === 'attack';
-};
+}
 
 /** La stessa regola coi numeri di un team già misurato. `attackers`: per ogni set, se il suo ruolo principale è l'attacco. */
 export function slowAttackers(team: TeamSet[], speed: { members: { raw: number }[] }, attackers: boolean[]): Set<TeamSet> {

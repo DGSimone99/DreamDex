@@ -137,7 +137,7 @@ export function OffenseGeneral({ offense, ctx, value = null }: { offense: TeamOf
               {/* Accanto alla testata il "?" coi bersagli, come nella guida: il Pokémon medio dei 18 tipi */}
               <th scope="col"><BarHead icon="sword" word={t('kob.headTypes')} /><Ask label={t('guide.off.targets.typesTitle')} guide={openGuide} describe={typeStatText(averageCols(ctx.formatId ?? DEFAULT_FORMAT.formatId, t), lang)}><TypeAverages formatId={ctx.formatId ?? DEFAULT_FORMAT.formatId} /></Ask></th>
               {/* Il +N di ogni membro: quanti punti porta al voto dell'Offesa (la piccola riga sopra lo dice) */}
-              <th scope="col" className="og-share-col">{t('area.strength')} <small className="og-share-unit">{t('odetail.gen.shareUnit')}</small></th>
+              <th scope="col" className="og-share-col">{t('area.strength')}</th>
             </tr>
           </thead>
           <tbody>

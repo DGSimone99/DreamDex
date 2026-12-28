@@ -42,19 +42,18 @@ describe('lista dei candidati in parti (calcolo in parallelo)', () => {
   });
 });
 
-describe('consigli del Coaching in parti (calcolo in parallelo)', () => {
+describe('Consigli in parti (calcolo in parallelo)', () => {
   it('stessi consigli del calcolo diretto', async () => {
-    const { coachAdvice, coachTeam } = await import('../../src/engine/coach');
+    const { teamTips } = await import('../../src/engine/teamTips');
     const make = () => team('Great Tusk', 'Kingambit', 'Toxapex', 'Dragapult');
-    const direct = (() => { const t = make(); return coachAdvice(t, DEFAULT_FORMAT, fixtureData, coachTeam(t, DEFAULT_FORMAT, fixtureData).problems, 'it'); })();
+    // Come il client: i dati col formato scelto per tutti i passi
+    const data = { ...fixtureData, formatId: DEFAULT_FORMAT.formatId, format: DEFAULT_FORMAT };
+    const direct = teamTips(make(), DEFAULT_FORMAT, data, 'it');
     const t = make();
-    const problems = coachTeam(t, DEFAULT_FORMAT, fixtureData).problems;
-    // Come il client: i dati col formato scelto per tutti i passi (coachAdvice lo aggiunge da sé se manca)
-    const data = { ...fixtureData, formatId: DEFAULT_FORMAT.formatId };
-    const jobs = collectGainJobs(() => { coachAdvice(t, DEFAULT_FORMAT, data, problems, 'it'); });
+    const jobs = collectGainJobs(() => { teamTips(t, DEFAULT_FORMAT, data, 'it'); });
     const values = computeGains(JSON.parse(JSON.stringify(jobs)), data, 'it', undefined);
     primeGains(jobs.map((job, i) => [job.key, values[i]]));
     expect(jobs.length).toBeGreaterThan(0);
-    expect(coachAdvice(t, DEFAULT_FORMAT, fixtureData, problems, 'it')).toEqual(direct);
+    expect(teamTips(t, DEFAULT_FORMAT, data, 'it')).toEqual(direct);
   });
 });

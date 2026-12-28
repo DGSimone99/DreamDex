@@ -3,6 +3,7 @@ import { battleName, battleSpecies, isMega } from '../engine/dex';
 import type { Format } from '../engine/format';
 import { measuredSubRoles } from '../engine/subRoles';
 import type { TeamSet } from '../engine/sets';
+import { withCandidate } from '../engine/teamGain';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setEditing } from './editing';
 import { bestPreset, bestPresetIndex } from '../engine/bestPreset';
@@ -24,9 +25,9 @@ import { useLang } from '../i18n/react';
 import { animated } from './team/viewTransition';
 import { ClearTeamButton, TeamMoreMenu } from './team/TeamHeadParts';
 import { TypeTextContext, TYPE_STEPS, typesOverflow } from './team/typeFit';
-import type { EditorGradeInfo, Lift, MoveProposal, SlotActions } from './team/slotTypes';
+import type { EditorGradeInfo, Lift, SlotActions } from './team/slotTypes';
 
-export type { EditorGradeInfo, MoveProposal } from './team/slotTypes';
+export type { EditorGradeInfo } from './team/slotTypes';
 import { SlotGhost } from './team/SlotGhost';
 import { EmptySlot } from './team/EmptySlot';
 import { TeamSlot } from './team/TeamSlot';
@@ -51,8 +52,6 @@ interface Props {
   onOpenChange?: (index: number | null) => void;
   /** Ogni cambio chiude l'editor aperto (es. si sceglie una sezione nella barra laterale). */
   closeSignal?: number;
-  /** Ogni cambio apre la finestra Migliora i set (dal Coaching, quando nessuna sostituzione singola risolve i problemi). */
-  improveSignal?: number;
   /** Team compresso: ogni carta diventa la sola icona del box (con il puntino degli avvisi). */
   collapsed?: boolean;
   /** Completa team aperto o chiuso: intanto la pagina spegne il suo magenta (resta solo l'azione migliore del pannello). */
@@ -73,14 +72,10 @@ interface Props {
   saved?: ReactNode;
   /** Sulla targa, dopo il numero: il nome del team salvato in uso. */
   plateName?: ReactNode;
-  /** Proposta di mossa del coach: a ogni nonce nuovo apre l'editor del membro e la mostra con Applica / Annulla. */
-  proposal?: MoveProposal | null;
-  /** Proposta chiusa: applicata (true) o annullata (false). */
-  onProposalDone?: (applied: boolean) => void;
 }
 
 
-export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, onReplace, onRemove, onDropSet, onAllowMultipleMegas, onOpenChange, closeSignal, improveSignal, collapsed = false, onFillOpenChange, onPaste, onSetChange, onTipApply, onBulk, onAddClick, proposal, onProposalDone, io, saved, plateName }: Props) {
+export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, onReplace, onRemove, onDropSet, onAllowMultipleMegas, onOpenChange, closeSignal, collapsed = false, onFillOpenChange, onPaste, onSetChange, onTipApply, onBulk, onAddClick, io, saved, plateName }: Props) {
   const lang = useLang();
   // Un solo membro aperto alla volta: il suo editor scende sotto la fila del team
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -107,14 +102,6 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
     lastClose.current = closeSignal;
     setOpenIndex(null);
   }, [closeSignal]);
-  // Proposta nuova: apre il membro (dichiarato dopo il segnale di chiusura, così vince l'apertura)
-  const lastNonce = useRef(proposal?.nonce);
-  useEffect(() => {
-    if (!proposal || proposal.nonce === lastNonce.current) return;
-    lastNonce.current = proposal.nonce;
-    animated(() => setOpenIndex(proposal.index));
-    // Conta solo il nonce: la proposta cambia a ogni modifica, ma si apre una volta per nonce (lastNonce)
-  }, [proposal?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const slotsRef = useRef<HTMLDivElement>(null);
   const typeKey = `${lang}|${collapsed}|${team.map(set => battleSpecies(set)?.types.join('/') ?? '?').join(',')}`;
   // I tipi scendono a passi uguali per tutte le carte fino a "fit" (larghezza che segue il nome); lì, le sole carte la cui
@@ -183,7 +170,7 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
     if (team.some((s, j) => j !== i && s.species === set.species)) return;
     setOpenIndex(null);
     if (onDropSet) onDropSet(i < team.length ? i : null, set);
-    else if (i < team.length) onChange(team.map((s, j) => (j === i ? set : s)));
+    else if (i < team.length) onChange(withCandidate(team, set, i));
     else onAdd(set);
   };
   const overSlot = (i: number) => setDrag(d => (d ? (d.over !== i ? { ...d, over: i } : d) : draggedSet() ? { from: -1, over: i } : d));
@@ -204,7 +191,7 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   // Dopo un Incolla set: mosse non imparabili (Custom Skillset?) o nomi non trovati del membro incollato
   const [ask, setAsk] = useState<{ index: number; review: ImportReview } | null>(null);
   const presetsButton = useRef<HTMLButtonElement>(null);
-  // Aperta da fuori (il Coaching): chiudendo, il fuoco torna dove era (il pulsante del Coaching), non sul pulsante del team
+  // Aperta da fuori: chiudendo, il fuoco torna dove era, non sul pulsante del team
   const reopenFocus = useRef<HTMLElement | null>(null);
   const closeConfirm = () => {
     setConfirmPresets(false);
@@ -212,14 +199,6 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
     reopenFocus.current = null;
     (back?.isConnected ? back : presetsButton.current)?.focus();
   };
-  const lastImprove = useRef(improveSignal);
-  useEffect(() => {
-    if (improveSignal === lastImprove.current) return;
-    lastImprove.current = improveSignal;
-    if (!team.length) return;
-    reopenFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setConfirmPresets(true);
-  }, [improveSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   // Team pieno e fermo da un secondo e mezzo: Migliora i set si prepara in sottofondo, al clic la finestra è già pronta
   useEffect(() => {
     if (team.length < 6 || !data.stats) return;
@@ -275,18 +254,18 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
     },
     lift: (i, at) => { if (team[i]) setGhost({ set: team[i], index: i, at }); },
     paste: (i, next, review) => {
-      if (onPaste) onPaste(i, next); else onChange(team.map((s, j) => (j === i ? next : s)));
+      if (onPaste) onPaste(i, next); else onChange(withCandidate(team, next, i));
       if (review) setAsk({ index: i, review });
     },
     best: i => { const found = bestPreset(team, i, data, format.genLimit); return found.index === null ? null : found.set; },
     bestIndex: i => bestPresetIndex(team, i, data, format.genLimit),
     ignoreWarning: onAllowMultipleMegas,
-    change: (i, next) => onChange(team.map((s, j) => (j === i ? next : s))),
-    setChange: (i, next) => { if (onSetChange) onSetChange(i, next); else onChange(team.map((s, j) => (j === i ? next : s))); },
+    change: (i, next) => onChange(withCandidate(team, next, i)),
+    setChange: (i, next) => { if (onSetChange) onSetChange(i, next); else onChange(withCandidate(team, next, i)); },
     tip: (i, next, change) => {
       if (onTipApply) onTipApply(i, next, change);
       else if (onSetChange) onSetChange(i, next);
-      else onChange(team.map((s, j) => (j === i ? next : s)));
+      else onChange(withCandidate(team, next, i));
     },
     openWith: (i, opponent) => {
       const member = team[i];
@@ -306,7 +285,6 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
       });
     },
     replace: i => onReplace(i),
-    proposalDone: applied => onProposalDone?.(applied),
   };
   const actions = useMemo<SlotActions>(() => ({
     toggle: (i, open) => live.current.toggle(i, open),
@@ -324,7 +302,6 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
     openWith: (i, opponent) => live.current.openWith(i, opponent),
     remove: i => live.current.remove(i),
     replace: i => live.current.replace(i),
-    proposalDone: applied => live.current.proposalDone(applied),
   }), []);
   // Il titolo della targa: la parola Team e quanti sono (i lettori di schermo sentono "Team (n/6)")
   const title = t(lang, 'team.title', { n: team.length });
@@ -427,7 +404,6 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
             total={team.length}
             set={set}
             team={openIndex === i ? team : undefined}
-            proposal={proposal?.index === i ? proposal : null}
             subRoles={subRoles[i]}
             dragging={drag?.from === i}
             dropTarget={drag !== null && drag.over === i && drag.from !== i}

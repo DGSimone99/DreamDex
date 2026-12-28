@@ -33,6 +33,10 @@ import { CandidateCard } from './CandidateCard';
 import { BanMark, ExclusiveMark, SymbolLegend, memberLabel, reasonsOf, type CandidateProps, type Item } from './candidateParts';
 import { useLang, useT } from '../i18n/react';
 import { PAGE, usePerPage } from './usePerPage';
+
+import { hardThreats, PROBLEMS_FROM, type TeamProblem } from '../engine/problems';
+import { ProblemBar } from './problems/ProblemBar';
+import { AlsoSolves, alsoText, problemLook } from './problems/problemLook';
 import { useFitCount } from './useFit';
 import { ModeSwitch } from './ModeSwitch';
 import { shortcutBlocked } from './shortcutGuard';
@@ -59,16 +63,23 @@ interface Props {
   onTarget?: (index: number | null) => void;
   /** Cambia a ogni clic su uno slot vuoto: si torna ad Aggiungi con il cursore nella ricerca. */
   focusSearch?: number;
-  /** Candidato da mostrare (dal Coaching): a ogni `nonce` nuovo si va alla sua pagina e lo si apre nel dettaglio. */
+  /** Candidato da mostrare (dai Consigli): a ogni `nonce` nuovo si va alla sua pagina e lo si apre nel dettaglio. */
   focus?: CandidateFocus;
+  /** I problemi del team, dal più grave (problems.ts); null mentre si calcolano. */
+  problems?: TeamProblem[] | null;
+  /** Arrivati dai Consigli ("Vedi la scheda"): il ritorno. */
+  onBackToTips?: () => void;
   /** Team nascosto: la lista ha più spazio, il numero per pagina resta quello a team aperto. */
   teamCollapsed?: boolean;
 }
 
-/** Un candidato scelto nel Coaching: in modalità Aggiungi o fra i sostituti del membro. */
+/** Un candidato scelto nei Consigli: in modalità Aggiungi o fra i sostituti del membro. */
 export interface CandidateFocus {
-  species: string;
-  mode: 'add' | 'member';
+  /** null: nessuno in particolare, solo la lista (col problema scelto). */
+  species: string | null;
+  mode: 'add' | 'member' | 'all';
+  /** Il problema da scegliere nella barra. */
+  problem?: string;
   nonce: number;
 }
 
@@ -83,6 +94,7 @@ function useDebounced<T>(value: T, delay: number): T {
 }
 
 const SEARCH_DELAY = 200;
+const NO_ITEMS: Item[] = [];
 
 /** I tipi di team che si possono scegliere per giudicare i cambi, dopo Nessuno. */
 const TEAM_TYPES: Archetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'semiStall', 'stall'];
@@ -91,7 +103,7 @@ const TEAM_TYPES: Archetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'sem
 const PHONE_LIST = '(max-width: 599px)';
 const SCROLL_STEP = 12;
 
-export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onReplaceWith, onCancelReplace, rating = null, onTarget, focusSearch, focus, teamCollapsed = false }: Props) {
+export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onReplaceWith, onCancelReplace, rating = null, onTarget, focusSearch, focus, problems: givenProblems = null, onBackToTips, teamCollapsed = false }: Props) {
   const tr = useT();
   const lang = useLang();
   const [pageState, setPage] = useState(0);
@@ -158,7 +170,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
     const lists = data.userLists;
     if (!lists?.bans.size) return data;
     const allow = new Set<string>([...(exactQuery ? [exactQuery] : []), ...(revealed ? lists.bans : [])]);
-    // Nessuno ammesso: gli stessi dati del Coaching (le classifiche già calcolate si riusano)
+    // Nessuno ammesso: gli stessi dati dei Consigli (le classifiche già calcolate si riusano)
     if (!allow.size) return data;
     return { ...data, userLists: { ...lists, allow } };
   }, [data, exactQuery, revealed]);
@@ -168,12 +180,30 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   const source = useMemo(() => ({ team, replaceIndex, format, data: ranking, scope, archetype }), [team, replaceIndex, format, ranking, scope, archetype]);
   const listQuery = useMemo(() => ({ applied, filtering, lang }), [applied, filtering, lang]);
   const rankingInput = useMemo(() => ({ source, query: listQuery }), [source, listQuery]);
-  const { result: rankingResult, pending: stale, input: shownInput } = useRanking(rankingInput);
+  const { result: rankingResult, pending: stale, input: shownInput, tune, bestSetOf } = useRanking(rankingInput, !scrollList);
   // Gli input della lista mostrata (con la lista ancora in calcolo, quelli di prima)
   const deferred = shownInput.source;
   // Quanti cambi ha escluso il tipo di team scelto nell'ultimo calcolo della lista
   const report = { excluded: rankingResult.excluded };
-  const ranked: Item[] = rankingResult.items;
+  // Il problema scelto nella barra: la lista tiene solo chi lo risolve, sempre dal voto più alto. Mentre i problemi si
+  // rifanno (team cambiato) restano quelli di prima, così la barra non lampeggia
+  const [problemId, setProblemId] = useState<string | null>(null);
+  const lastProblems = useRef<TeamProblem[] | null>(givenProblems);
+  if (givenProblems) lastProblems.current = givenProblems;
+  const teamList = team.length < 2 ? null : lastProblems.current;
+  const problems = useMemo(() => {
+    const list = teamList ?? [];
+    // Una minaccia difficile arriva dai Consigli del Meta: non è un problema del voto, sta nella tendina solo se scelta
+    const extra = problemId?.startsWith('threat:') && rating ? hardThreats(rating).filter(p => p.id === problemId) : [];
+    return [...list, ...extra];
+  }, [teamList, problemId, rating]);
+  const problem = problems.some(p => p.id === problemId) ? problemId : null;
+  // Risolto (o team cambiato): la lista torna intera
+  useEffect(() => { if (problemId && !problem && givenProblems) setProblemId(null); }, [problemId, problem, givenProblems]);
+  const looks = useMemo(() => new Map(problems.map(p => [p.id, problemLook(p, team, tr, lang)])), [problems, team, tr, lang]);
+  const solvers = rankingResult.solvers;
+  const counts = useMemo(() => (stale ? null : Object.fromEntries(problems.map(p => [p.id, solvers[p.id]?.length ?? 0]))), [stale, problems, solvers]);
+  const ranked: Item[] = problem ? solvers[problem] ?? NO_ITEMS : rankingResult.items;
   // Preferiti dell'utente: a voto quasi pari passano davanti
   const items: Item[] = useMemo(() => {
     const lists = deferred.data.userLists;
@@ -202,22 +232,43 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   const [cursor, setCursor] = useState<number | null>(null);
   // Riga aperta nel dettaglio col clic; null: quella scelta dalla ricerca o la prima della pagina
   const [selectedName, setSelectedName] = useState<string | null>(null);
-  // Una lista nuova riparte dalla prima pagina; il candidato aperto resta finché c'è ancora
+  // Una lista nuova riparte dalla prima pagina; il candidato aperto resta finché c'è ancora. La stessa lista rimessa in
+  // ordine (voti veri del doppio, set migliori) resta dov'è: la pagina segue il candidato aperto
+  const listed = useRef<{ input: unknown; problem: string | null; items: Item[] }>({ input: null, problem: null, items: [] });
   useEffect(() => {
+    const before = listed.current;
+    listed.current = { input: shownInput, problem, items };
+    if (before.input === shownInput && before.problem === problem && before.items.length) {
+      const placeOf = (name: string | undefined | null) => (name ? items.findIndex(item => item.species === name) : -1);
+      const at = placeOf(selectedName);
+      if (selectedName && at < 0) setSelectedName(null);
+      if (cursor !== null) { const next = placeOf(before.items[cursor]?.species); setCursor(next < 0 ? null : next); }
+      if (at >= 0) { setPage(Math.floor(at / perPage)); if (scrollList) setShown(n => Math.max(n, at + 1)); }
+      return;
+    }
     setCursor(null);
     setPage(0);
     setShown(SCROLL_STEP);
     setSelectedName(name => (name && items.some(item => item.species === name) ? name : null));
-  }, [items]);
-  // Candidato dal Coaching: dopo l'effetto qui sopra, appena la lista aggiornata lo contiene (o non lo contiene più)
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Candidato dai Consigli: dopo l'effetto qui sopra, appena la lista aggiornata lo contiene (o non lo contiene più)
   const [focusing, setFocusing] = useState<string | null>(null);
   useEffect(() => {
     if (!focus) return;
     if (focus.mode === 'add') setScope('add');
-    // Impostazioni predefinite, come il Coaching: niente ricerca né filtri, tipo di team riconosciuto (stesso +N)
+    if (focus.mode === 'all') setScope('all');
+    setProblemId(focus.problem ?? null);
+    // Impostazioni predefinite, come i Consigli: niente ricerca né filtri, tipo di team riconosciuto (stesso +N)
     setFilters(EMPTY_FILTERS);
     setPickedType(null);
     setFocusing(focus.species);
+    // Dai Consigli con la tastiera: il fuoco era sulla riga cliccata, che non c'è più; riparte dal ritorno
+    // (il browser lo toglie un attimo dopo aver nascosto l'Analisi: si guarda al disegno dopo)
+    const timer = window.setTimeout(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body || at.closest('.tips')) document.querySelector<HTMLElement>('.tips-back')?.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(timer);
   }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // Aspetta che la ricerca azzerata arrivi alla lista (dopo il ritardo) e che la lista sia aggiornata
@@ -275,7 +326,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
       if (!item) return;
       act(item);
     } else {
-      const set = chosen?.set ?? (exact ? defaultSet(data, exact.name, format.genLimit) : fallback?.set);
+      const set = chosen?.set ?? (exact ? items.find(i => i.species === exact.name)?.set ?? defaultSet(data, exact.name, format.genLimit) : fallback?.set);
       if (!set) return;
       if (replacing) onReplaceWith(replaceIndex, set);
       else onAdd(set);
@@ -299,7 +350,9 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
     setCursor(null);
     setSelectedName(null);
   };
-  const selected = pageItems.find(item => item.species === selectedName)
+  // Un candidato scelto nei Consigli sta arrivando con la lista nuova: intanto niente scheda, quella di prima è di un altro
+  const arriving = focusing !== null && (stale || filtering);
+  const selected = arriving ? undefined : pageItems.find(item => item.species === selectedName)
     ?? (pickedIndex >= page * perPage && pickedIndex < (page + 1) * perPage ? items[pickedIndex] : undefined)
     ?? pageItems[0];
   const selectedRank = selected ? items.indexOf(selected) + 1 : 0;
@@ -338,7 +391,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   const sheetOpen = sheet.value !== null, sheetClosing = sheet.closing;
   const closeSheet = useBackClose(sheetOpen, sheet.close, DETAIL_SHEET);
   /** Apre il candidato nel dettaglio. */
-  const select = (item: Item) => { setSelectedName(item.species); sheet.open(true); };
+  const select = (item: Item) => { setSelectedName(item.species); sheet.open(true); if (scrollList) bestSetOf?.(item); };
   // Sul telefono e sul tablet la scheda è una finestra: il fuoco ci entra, Esc la chiude, la lista sotto non si raggiunge
   const phone = useMediaQuery(DETAIL_SHEET);
 
@@ -422,6 +475,18 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   const resultsText = full || !filtering ? '' : items.length === 0 ? tr('suggest.resultsNone') : tr('suggest.resultsAria', { text: countText });
   // Le frecce nella ricerca cambiano chi aggiunge Invio: si dice chi è
   const cursorText = cursor !== null && target ? `${tr('suggest.enter')} ${tr(replacing ? 'suggest.enterReplaces' : 'suggest.enterAdds')} ${target}` : '';
+  /** Gli altri problemi che il candidato risolve, oltre a quello scelto, nell'ordine della barra. */
+  const alsoOf = (item: Item) => {
+    const ids = problems.map(p => p.id).filter(id => id !== problem && item.teamGain?.solves?.includes(id));
+    const text = alsoText(ids, looks, tr);
+    return (
+      <small {...hint(ids.length ? text : null)}>
+        <span className="visually-hidden">{text}</span>
+        <span className="reason plain" aria-hidden="true">{tr(ids.length ? 'prob.also' : 'prob.onlyThis')}</span>
+        {ids.length > 0 && <span className="reason plain"><AlsoSolves ids={ids} looks={looks} max={3} /></span>}
+      </small>
+    );
+  };
   // Note sopra (a tutta larghezza); sotto, lista e dettaglio partono alla stessa altezza
   let notes = null;
   let body;
@@ -439,6 +504,14 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
         {filters.query && <button type="button" onClick={() => setFilters({ ...filters, query: '' })}>{tr('suggest.clear')}</button>}
         {/* Vuota per colpa dei filtri: si azzerano da qui (la ricerca resta) */}
         {isFiltering({ ...filters, query: '' }) && <button type="button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>{tr('filters.reset')}</button>}
+      </div>
+    );
+  } else if (problem && items.length === 0) {
+    body = (
+      <div className="list-empty">
+        <EeveeMoment pose="thinking" />
+        <p>{tr(stale ? 'prob.emptyWait' : 'prob.empty')}</p>
+        <button type="button" onClick={() => setProblemId(null)}>{tr('prob.showAll')}</button>
       </div>
     );
   } else {
@@ -470,6 +543,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
               onAction: () => act(item),
               format,
               lists: data.userLists,
+              also: problem ? alsoOf(item) : undefined,
             };
             return <CandidateCard key={item.species} {...candidate} />;
           })}
@@ -507,6 +581,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
 
   return (
     <section aria-label={tr('suggest.title')} className="suggestions-panel">
+      {onBackToTips && <button type="button" className="tips-back" onClick={onBackToTips}><Icon name="prev" />{tr('tips.back')}</button>}
       <div className="toolbar">
         <ModeSwitch team={team} view={view} replacing={replacing} replaceIndex={replaceIndex}
           addDisabled={team.length >= 6} improveDisabled={team.length < 2 && !replacing}
@@ -514,7 +589,9 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
           onAll={() => { setScope('all'); onCancelReplace(); }} onTarget={index => onTarget?.(index)} />
         {search}
       </div>
-      <p className="visually-hidden" aria-live="polite">{resultsText}</p>
+      {!full && <ProblemBar problems={problems} looks={looks} value={problem} onChange={id => { setProblemId(id); setSelectedName(null); }} counts={counts}
+        total={rankingResult.items.length} few={team.length < PROBLEMS_FROM} waiting={team.length >= 2 && !teamList} />}
+      <p className="visually-hidden" aria-live="polite">{resultsText || (problem && counts ? tr(items.length === 1 ? 'prob.solversOne' : 'prob.solvers', { n: items.length }) : '')}</p>
       <p className="visually-hidden" aria-live="polite">{cursorText}</p>
       {!full && <ActiveFilters filters={filters} onChange={setFilters} />}
       {notes}
@@ -536,18 +613,18 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
             c'è). Senza candidati resta lo scheletro: la pagina non si accorcia e non salta in alto; mentre la prima lista
             si calcola dice che arriva, non "scegli dalla lista" (la lista non c'è ancora) */}
         {!selected && !full && (
-          <aside className={`detail detail-empty${stale ? ' is-loading' : ''}`} aria-hidden="true">
+          <aside className={`detail detail-empty${stale || arriving ? ' is-loading' : ''}`} aria-hidden="true">
             <Icon name="search" />
             {/* Lista vuota per una ricerca o per i filtri: niente "scegli dalla lista", il rimedio sta nella lista */}
-            <p>{tr(stale ? 'suggest.detailLoading' : filtering && items.length === 0 ? (isFiltering({ ...filters, query: '' }) ? 'suggest.detailNoMatch' : 'suggest.detailNoMatchSearch') : 'suggest.detailEmpty')}</p>
+            <p>{tr(stale || arriving ? 'suggest.detailLoading' : filtering && items.length === 0 ? (isFiltering({ ...filters, query: '' }) ? 'suggest.detailNoMatch' : 'suggest.detailNoMatchSearch') : 'suggest.detailEmpty')}</p>
           </aside>
         )}
         {/* Tablet: il velo scuro sulla lista; toccarlo chiude la scheda (il CSS lo mostra solo lì) */}
         {selected && !full && sheetOpen && <div className="sheet-scrim" aria-hidden="true" onClick={closeSheet} />}
         {selected && !full && sheetOpen && (
           // Solo sul telefono e sul tablet (il CSS la nasconde altrove): torna alla lista
-          <button type="button" className="sheet-back" onClick={closeSheet}>
-            <Icon name="prev" /> {tr('suggest.backToList')}
+          <button type="button" className="sheet-back" onClick={onBackToTips ?? closeSheet}>
+            <Icon name="prev" /> {tr(onBackToTips ? 'tips.back' : 'suggest.backToList')}
           </button>
         )}
         {selected && !full && (
@@ -565,6 +642,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
             banMark={<><BanMark species={selected.species} format={format} /><ExclusiveMark species={battleName(selected.set)} format={format} /></>}
             actionLabel={actionLabelOf(selected)}
             onAction={() => act(selected)}
+            onTune={tune && !stale && selected.teamGain && !selected.teamGain.rough ? () => { setSelectedName(selected.species); return tune(selected); } : undefined}
             teamCollapsed={teamCollapsed}
             tab={detailTab}
             onTab={setDetailTab}

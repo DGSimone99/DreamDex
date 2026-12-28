@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -455,10 +455,29 @@ describe('SuggestionsPanel', () => {
     // Le caselle: le prime voci in ordine di peso, in forma breve, senza "Usato con"
     const brings = bringsOf(item, 'it', formatRules(DEFAULT_FORMAT.formatId)).filter(b => !b.usedWith);
     expect(brings.map(b => b.text)).toEqual(['Resiste ad Acqua: debolezze del team', 'Porta Pivot (mancanti nel team)', 'Abilita Venusaur: Siccità → Clorofilla', 'Ferma Kingambit', 'Colpisce super efficace Fuoco, scoperti dal team']);
-    for (const n of [1, 2, 3]) {
+    // Nelle caselle chi ferma (VS) è l'ultimo: prima difesa, ruoli, sinergie e offesa
+    const shorts = ['Resiste ad Acqua', 'Pivot', 'Abilita Venusaur', 'Colpisce Fuoco', 'Ferma Kingambit'];
+    for (const n of [1, 2, 3, 4, 5]) {
       const { items } = reasonsOf(item, n, null, DEFAULT_FORMAT, 'it');
-      expect(items.map(b => b.short)).toEqual(brings.slice(0, n).map(b => b.short));
+      expect(items.map(b => b.short)).toEqual(shorts.slice(0, n));
     }
+  });
+
+  it('nel dettaglio due o più minacce sono un numero, chi sono nel tooltip', async () => {
+    const { SuggestionDetail } = await import('../../src/ui/SuggestionDetail');
+    const { renderIt } = await import('../helpers/italian');
+    const set = { species: 'Rotom-Wash', item: 'Leftovers', ability: 'Levitate', moves: ['Hydro Pump'], nature: 'Bold', evs: { hp: 252 } };
+    const text = 'Ferma Kingambit, Gholdengo';
+    const item = { species: 'Rotom-Wash', set, score: 50, components: {}, tags: [], penalty: 0, facts: { clashes: [] },
+      reasons: [{ component: 'threats', weight: 2, text, short: text, symbol: { kind: 'threats', species: ['Kingambit', 'Gholdengo'] } }] } as never;
+    renderIt(<SuggestionDetail item={item} rank={2} team={[tusk] as never} replaceIndex={null} data={fixtureData} format={DEFAULT_FORMAT} rating={null} usage={null} banMark={null} actionLabel="Aggiungi al team" onAction={() => {}} />);
+    const line = document.querySelector<HTMLElement>('.threats-count')!;
+    expect(line).toHaveTextContent('Ferma 2 minacce');
+    expect(line.querySelector('.visually-hidden')).toHaveTextContent(text);
+    await userEvent.setup().hover(line);
+    await waitFor(() => expect(document.querySelectorAll('.threats-tip .tip-row')).toHaveLength(2));
+    expect(document.querySelector('.threats-tip')).toHaveTextContent('Kingambit');
+    expect(document.querySelector('.threats-tip')).toHaveTextContent('Gholdengo');
   });
 
   it('niente pulsante rapido nelle caselle: si aggiunge col doppio clic o dal dettaglio', async () => {

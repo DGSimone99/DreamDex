@@ -10,7 +10,7 @@ import { bannedInPool, scoreSets, suggest } from '../../src/engine/scoring';
 import { defaultSet, emptySet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData, gholdengo, tusk } from '../fixtures/data';
 import { fillData } from '../fixtures/fillData';
-import { adviceOf } from '../helpers/coach';
+import { solversIn } from '../helpers/tips';
 
 /** Liste effettive con un solo Pokémon bannato nel formato. */
 const banning = (species: string, allow?: string[]): EffectiveLists => ({
@@ -43,12 +43,12 @@ describe('bannati dall\'utente: mai suggeriti', () => {
     expect(bannedInPool(team, DEFAULT_FORMAT, allowed)).toBe(0);
   });
 
-  it('coach: nessuno scambio verso un bannato', () => {
+  it('Consigli: nessuno scambio verso un bannato', () => {
     const weak = [tusk, gholdengo, { ...emptySet('Magikarp'), moves: ['Splash'] }];
-    const before = adviceOf(weak, DEFAULT_FORMAT, fixtureData, 'it').fixes.map(f => f.species);
+    const before = solversIn(weak, DEFAULT_FORMAT, fixtureData).map(f => f.species);
     expect(before.length).toBeGreaterThan(0);
     for (const species of before) {
-      const after = adviceOf(weak, DEFAULT_FORMAT, { ...fixtureData, userLists: banning(species) }, 'it').fixes;
+      const after = solversIn(weak, DEFAULT_FORMAT, { ...fixtureData, userLists: banning(species) });
       expect(after.map(f => f.species)).not.toContain(species);
     }
   });

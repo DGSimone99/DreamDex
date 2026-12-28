@@ -56,7 +56,7 @@ export const isOneType = (rules: FormatRules): boolean => rules.typeRule === 'on
 /**
  * Il formato giudica i Ruoli (sezione Ruoli, riga nel voto, malus)? Solo il singolo, dove ogni tipo di team chiede i suoi.
  * In doppio no (utente, 2026-12-23): il tipo è uno solo e la lista era uguale per tutti; con due voci, che avevano il
- * 97–100% dei team veri e il 94–98% degli altri, il voto non distingueva di più. I ruoli restano per carte, filtri e Coaching.
+ * 97–100% dei team veri e il 94–98% degli altri, il voto non distingueva di più. I ruoli restano per carte, filtri e Consigli.
  */
 export const judgesRoles = (rules: FormatRules): boolean => !isOneType(rules);
 

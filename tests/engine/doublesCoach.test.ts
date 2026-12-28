@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
 import { findProblems } from '../../src/engine/coach';
-import { problemChanges } from '../../src/engine/coachFixes';
 import type { EngineData } from '../../src/engine/data';
 import { DEFAULT_FORMAT, type Format } from '../../src/engine/format';
 import { rateTeam } from '../../src/engine/rating';
@@ -30,6 +29,7 @@ const garchomp = mk('Garchomp', 'Rough Skin', ['Earthquake', 'Dragon Claw', 'Pro
 
 const problems = (team: TeamSet[], data = doublesData, format = doubles) => findProblems(team, format, data, analyzeTeam(team, data), [], 'it');
 const conditions = (team: TeamSet[], data = doublesData, format = doubles) => problems(team, data, format).filter(p => p.category === 'conditions');
+const keysOf = (team: TeamSet[]) => problems(team).map(p => p.key);
 const KEY = 'conditions:sabotage:Incineroar';
 
 describe('doppio: il meteo contro nel coach', () => {
@@ -77,12 +77,12 @@ describe('doppio: il meteo contro nel coach', () => {
 
   it('si risolve cambiando la mossa, sostituendo lui o chi porta il meteo', () => {
     const team = [pelipper, kingdra, incineroar];
-    const changes = problemChanges(doubles, doublesData, problems(team), 'it');
+    expect(keysOf(team)).toContain(KEY);
     // Via Flare Blitz dal set (2026-12-24)
-    expect(changes([pelipper, kingdra, dryIncineroar]).solves).toContain(KEY);
+    expect(keysOf([pelipper, kingdra, dryIncineroar])).not.toContain(KEY);
     // Un altro al posto di Incineroar, o via la pioggia
-    expect(changes([pelipper, kingdra, garchomp]).solves).toContain(KEY);
-    expect(changes([garchomp, kingdra, incineroar]).solves).toContain(KEY);
+    expect(keysOf([pelipper, kingdra, garchomp])).not.toContain(KEY);
+    expect(keysOf([garchomp, kingdra, incineroar])).not.toContain(KEY);
   });
 });
 

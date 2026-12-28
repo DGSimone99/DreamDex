@@ -140,9 +140,10 @@ const ROOM_SLOW_DOUBLES = 3;
  */
 function styleMembers(team: TeamSet[], condition: Condition, slow: SlowTest, terrain = false): number {
   const setters = team.filter(set => enables(set).some(e => e.condition === condition && toID(e.via) !== 'chillyreception'));
+  if (!setters.length) return 0;
   const users = team.filter(set => !setters.includes(set)
-    && (terrain ? usesCondition(set, condition) : benefitsOf(set, slow).some(b => b.condition === condition && toID(b.via) !== 'weatherball')));
-  return setters.length > 0 && users.length >= (condition === 'trickroom' ? ROOM_USERS_SINGLES : 1) ? setters.length + users.length : 0;
+    && (terrain ? usesCondition(set, condition) : benefitsOf(set, slow, condition === 'trickroom').some(b => b.condition === condition && toID(b.via) !== 'weatherball')));
+  return users.length >= (condition === 'trickroom' ? ROOM_USERS_SINGLES : 1) ? setters.length + users.length : 0;
 }
 
 function conditionStyles(team: TeamSet[], slow: SlowTest): TeamStyle[] {
@@ -168,8 +169,9 @@ function doublesStyle(team: TeamSet[], slow: SlowTest): TeamStyle[] {
 /** Trick Room in doppio: chi la porta e gli attaccanti lenti, se i lenti sono almeno ROOM_SLOW_DOUBLES; altrimenti 0. */
 function roomMembers(team: TeamSet[], slow: SlowTest): number {
   const setters = team.filter(set => enables(set).some(e => e.condition === 'trickroom'));
+  if (!setters.length) return 0;
   const users = team.filter(slow);
-  return setters.length > 0 && users.length >= ROOM_SLOW_DOUBLES ? new Set([...setters, ...users]).size : 0;
+  return users.length >= ROOM_SLOW_DOUBLES ? new Set([...setters, ...users]).size : 0;
 }
 
 /** Quanti membri contano per ogni stile del doppio che il team ha (almeno uno), nell'ordine di DOUBLES_STYLES. */

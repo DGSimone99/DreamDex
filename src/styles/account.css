@@ -16,7 +16,6 @@
 .acc-avatar .face { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; }
 .acc-avatar .acc-dot { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--raised); }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.st-ok { --st: var(--good); } .st-busy { --st: var(--accent); } .st-err { --st: var(--warn); } .st-off { --st: var(--faint); }
 .st-ok .sync-dot, .st-ok .acc-dot, .sync-dot.st-ok, .acc-dot.st-ok { background: var(--good); }
 .st-busy .sync-dot, .st-busy .acc-dot, .sync-dot.st-busy { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .st-err .sync-dot, .st-err .acc-dot, .sync-dot.st-err { background: var(--warn); }
@@ -61,7 +60,7 @@
 .auth-field.bad input { border-color: var(--bad); }
 .auth-err { display: flex; gap: var(--sp-3); align-items: flex-start; font-size: var(--fs-small); line-height: 1.4; color: var(--bad); }
 .auth-err svg, .auth-banner svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
-.auth-primary { height: 44px; border: 0; border-radius: var(--alt-r); background: var(--accent-2); color: var(--on-accent-2); font: 700 var(--fs-body) var(--ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.auth-primary { height: 44px; border: 0; border-radius: var(--alt-r); background: var(--accent-2); color: var(--on-accent-2); font: 700 var(--fs-body) var(--ui); letter-spacing: 0.04em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; text-align: center; }
 .auth-primary:disabled { opacity: 0.4; }
 .auth-primary.busy { display: flex; align-items: center; justify-content: center; gap: var(--sp-4); }
 .auth-foot { margin: 0; font-size: var(--fs-caption); color: var(--faint); line-height: 1.45; text-align: center; }
@@ -81,7 +80,7 @@
 .auth-sent p b { color: var(--text); font-weight: 600; }
 .auth-row { display: flex; gap: var(--sp-4); justify-content: center; width: 100%; }
 .auth-row button { height: 38px; padding: 0 var(--sp-8); }
-.auth-link { border: 0; background: none; color: var(--accent-ink); font: 600 var(--fs-small) var(--ui); padding: 0; }
+.auth-link { border: 0; background: none; color: var(--accent-ink); font: 600 var(--fs-small) var(--ui); padding: 0; cursor: pointer; }
 
 /* ===== Impostazioni › Account ===== */
 .acc-sec { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-5); }
@@ -139,9 +138,8 @@
 .pv { min-height: 100vh; background: var(--ground); color: var(--text); font-family: var(--ui); }
 .pv-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-10); background: var(--stripes), var(--band); border-bottom: 2px solid var(--line); }
 .pv-top .logo { display: flex; align-items: center; gap: var(--sp-5); }
-.pv-top .logo svg { width: 34px; height: 34px; }
+.pv-top .logo svg { width: auto; height: 34px; }
 .pv-top .logo b { font: 800 22px var(--display); font-style: italic; }
-.pv-top .back { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-3); height: 34px; padding: 0 var(--sp-6); }
 .pv-main { max-width: 720px; margin: 0 auto; padding: 40px var(--sp-10) 80px; }
 .pv-main h1 { margin: 0; font: 800 40px/1 var(--display); font-style: italic; letter-spacing: 0.01em; }
 .pv-date { margin: var(--sp-5) 0 0; color: var(--faint); font-size: var(--fs-small); }
@@ -166,10 +164,7 @@
 }
 
 .auth-row .apply-like { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
-.auth-primary { display: flex; align-items: center; justify-content: center; text-align: center; }
-.pv-top .logo svg { width: auto; height: 34px; }
 .pv-top .lang-switch { margin-left: auto; }
-.pv-top .back { margin-left: 0; }
 
 .lang-row { display: grid; grid-template-columns: 1fr 1fr; } .lang-row button { height: 36px; }
 
@@ -187,7 +182,6 @@
 /* Aggiunte rispetto ai mockup */
 .auth-social button span { display: contents; }
 .auth-social button:disabled { opacity: 0.5; }
-.auth-link { cursor: pointer; }
 .auth-link:hover { text-decoration: underline; }
 .auth-back { justify-self: start; display: inline-flex; align-items: center; gap: var(--sp-2); height: 28px; padding: 0 var(--sp-3) 0 0; border: 0; background: none; color: var(--muted); font: 600 var(--fs-small) var(--ui); }
 .auth-back:hover { color: var(--text); }
@@ -208,6 +202,6 @@
 .other-choice .ic .icon { width: 18px; height: 18px; }
 .del-body .auth-err { margin: 0; }
 /* Privacy: "Torna al sito" è un link ma si presenta come pulsante; EN|IT alto come lui */
-.pv-top .back { border: 1px solid var(--line); border-radius: var(--alt-r-sm); background: var(--raised); color: var(--text); text-decoration: none; font: 600 var(--fs-small) var(--ui); }
+.pv-top .back { display: inline-flex; align-items: center; gap: var(--sp-3); height: 34px; padding: 0 var(--sp-6); margin-left: 0; border: 1px solid var(--line); border-radius: var(--alt-r-sm); background: var(--raised); color: var(--text); text-decoration: none; font: 600 var(--fs-small) var(--ui); }
 .pv-top .back:hover { border-color: var(--accent); }
 .pv-top .lang-switch button { height: 34px; padding: 0 var(--sp-5); }

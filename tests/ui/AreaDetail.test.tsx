@@ -40,7 +40,7 @@ describe("dettaglio dell'Offesa a schede", () => {
     expect(within(panel).queryAllByRole('button').filter(b => !b.classList.contains('kob')).map(b => b.className)).toEqual(['guide-ask']);
     const table = within(panel).getByRole('table');
     const headers = within(table).getAllByRole('columnheader').map(visibleText);
-    expect(headers).toEqual(['Pokémon', 'Tipi', 'Offesa punti nel voto']);
+    expect(headers).toEqual(['Pokémon', 'Tipi', 'Offesa']);
     const rows = [...table.querySelectorAll('tbody tr:not(.og-fill)')] as HTMLElement[];
     expect(rows.map(r => r.querySelector('.def-mon-name')!.textContent)).toEqual(['Great Tusk', 'Gholdengo']);
     for (const row of rows) {
@@ -92,7 +92,7 @@ describe("dettaglio dell'Offesa a schede", () => {
     const { dialog } = await openOffense('en');
     expect(within(dialog).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['General', 'Type coverage']);
     const headers = within(dialog).getAllByRole('columnheader').map(visibleText);
-    expect(headers).toEqual(['Pokémon', 'Types', 'Offense points in the grade']);
+    expect(headers).toEqual(['Pokémon', 'Types', 'Offense']);
     const foot = document.querySelector('.def-members tfoot tr')!;
     // Gli scoperti in inglese nel nome accessibile
     const bad = foot.querySelector('.kob.rest.bad');
@@ -107,15 +107,23 @@ async function openDefense(lang: 'it' | 'en') {
 
 describe('dettaglio della Difesa a schede', () => {
   // Nel singolo col meta la Difesa ha solo i tipi (il meta è la scheda Meta); Coverage meta in doppio: DefenseTabs.test.tsx
+  it('da 4 Pokémon in su ci sono anche i Consigli, col numero dei problemi', async () => {
+    const { dialog } = await openArea('it', /^Difesa \d+, apri il dettaglio/, ['Dragapult', 'Garchomp', 'Dragonite', 'Hydreigon']);
+    expect(within(dialog).getByRole('tab', { name: 'Consigli' })).toHaveAccessibleDescription(/^\d+ problem/);
+    expect(dialog).not.toHaveTextContent('da 4 Pokémon in su');
+  });
+
   it('due schede col loro valore; Generale con Tipi e Difesa di ogni membro', async () => {
     const { dialog } = await openDefense('it');
     const tabs = within(dialog).getAllByRole('tab');
     expect(tabs.map(tab => tab.textContent)).toEqual(['Generale', 'Coverage tipi']);
     for (const tab of tabs) expect(tab).toHaveAccessibleDescription(/^\d+$/);
+    // Meno di 4 Pokémon: niente problemi né Consigli, la testata lo dice (2026-12-27, utente)
+    expect(dialog).toHaveTextContent('Problemi e consigli da 4 Pokémon in su');
     const panel = within(dialog).getByRole('tabpanel');
     expect(panel.querySelectorAll('.def-tile')).toHaveLength(0);
     const table = within(panel).getByRole('table');
-    expect(within(table).getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Tipi', 'Difesa punti nel voto']);
+    expect(within(table).getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Tipi', 'Difesa']);
     const all = within(table).getAllByRole('row');
     const rows = all.slice(1, -1);
     expect(rows.map(r => within(r).getByRole('rowheader').querySelector('.def-mon-name')!.textContent)).toEqual(['Great Tusk', 'Gholdengo']);
@@ -164,7 +172,7 @@ describe('dettaglio della Difesa a schede', () => {
     await user.click(within(dialog).getByRole('tab', { name: /^Type coverage/ }));
     expect(within(within(dialog).getByRole('tabpanel')).getByRole('rowheader', { name: 'Team Coverage' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('tab', { name: /^General/ }));
-    expect(within(dialog).getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Types', 'Defense points in the grade']);
+    expect(within(dialog).getAllByRole('columnheader').map(visibleText)).toEqual(['Pokémon', 'Types', 'Defense']);
   });
 });
 

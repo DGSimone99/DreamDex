@@ -95,7 +95,7 @@
   --fs-title: 17px;       /* nomi sulle carte del team, sezioni della barra laterale */
   --fs-title-l: 18px;     /* titoli dentro i pannelli, numeri delle statistiche */
   --fs-plate: 19px;       /* numeri e nomi sulle targhette (formato, conto del team, parola del voto) */
-  --fs-heading: 20px;     /* testate delle guide, nomi nel Coaching */
+  --fs-heading: 20px;     /* testate delle guide, nomi nei Consigli */
   --fs-headline: 22px;    /* h2 delle pagine, numero grande dei tooltip */
   --fs-headline-l: 24px;  /* nome nel riepilogo, totali */
   --fs-display: 26px;     /* logo, nome del membro nell'editor */
@@ -110,6 +110,8 @@
   --ti-chip: 18px;
   --ti-tip: 22px;
   --ti-head: 24px;
+  /* La tessera grande nel banner dei Consigli, accanto al titolo su due righe */
+  --ti-banner: 38px;
   /* Tooltip DreamDex: tre larghezze (piccolo: una nota o pochi numeri; medio: righe con icone e nomi; largo: sprite in
      colonna, profili, tabelle) e quattro misure di testo (titolo e numeri in riga, testo, note ed etichette, il numero grande) */
   --tip-s: 300px;

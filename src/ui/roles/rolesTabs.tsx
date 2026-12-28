@@ -5,7 +5,7 @@ import { RolesGeneral } from './RolesGeneral';
 import { RolesGuideSection } from './RolesGuide';
 
 /**
- * La sottoscheda Ruoli di Ruoli e Bonus: il valore "X/Y" e i punti −N sono lo stesso conteggio di Panoramica, Coaching
+ * La sottoscheda Ruoli di Ruoli e Bonus: il valore "X/Y" e i punti −N sono lo stesso conteggio di Panoramica
  * e carta del voto (rolesTally). X/Y conta solo essenziali e importanti (coperti sul totale per questo tipo di team); −N
  * sono i punti tolti dalle mancanze, solo se non 0. Sul selettore c'è solo il nome:
  * tutto a parole nella descrizione della scheda.

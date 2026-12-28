@@ -118,7 +118,7 @@ export function DefenseGeneral({ defense, ctx }: { defense: TeamDefense; ctx: Ar
             <tr>
               <th scope="col" className="def-mon-h">{t('detail.member')}</th>
               <th scope="col"><BarHead icon="shield" word={t('kob.headTypes')} /><Ask label={t('hold.attackersTitle')} guide={openGuide} describe={typeStatText(attackerCols(ctx.formatId ?? DEFAULT_FORMAT.formatId, t), lang)}><TypeAttackers formatId={ctx.formatId ?? DEFAULT_FORMAT.formatId} /></Ask></th>
-              <th scope="col" className="og-share-col">{t('area.defense')} <small className="og-share-unit">{t('odetail.gen.shareUnit')}</small></th>
+              <th scope="col" className="og-share-col">{t('area.defense')}</th>
             </tr>
           </thead>
           <tbody>

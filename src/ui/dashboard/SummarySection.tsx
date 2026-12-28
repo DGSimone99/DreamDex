@@ -8,7 +8,7 @@ import { useLang, useT } from '../../i18n/react';
 import { SHORT_SCREEN, useMediaQuery } from '../useMediaQuery';
 import type { AnalysisView } from '../analysisView';
 import type { BonusMalusPiece } from '../BonusMalusView';
-import { TeamTypeHelp } from '../CoachPanel';
+import { TeamTypeHelp } from '../TeamTypeHelp';
 import { Icon } from '../icons';
 import type { Density } from '../OverviewDashboard';
 import { Sprite, typeColor } from '../Sprite';

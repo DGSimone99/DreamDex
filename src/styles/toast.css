@@ -1,5 +1,5 @@
 /* Avviso con Annulla: al centro dell'area di lavoro (oltre la barra laterale), in orizzontale e in verticale, così non
-   copre i suggerimenti in fondo al Coaching né il pulsante della scheda del candidato (scelta dell'utente, 2026-11-14);
+   copre il pulsante della scheda del candidato (scelta dell'utente, 2026-11-14);
    bordo e alone azzurri leggeri perché si veda subito. 3 o 6 secondi (barra che si accorcia, ferma finché ci sei sopra) */
 .undo-toast {
   position: fixed;

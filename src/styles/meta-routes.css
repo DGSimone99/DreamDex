@@ -14,7 +14,7 @@
 .rc-plate::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(100deg, rgb(255 255 255 / 5%) 0 2px, transparent 2px 9px); }
 .rc-plate .ma-top { position: relative; z-index: 1; display: flex; }
 .rc-plate .ma-top-mon { padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 45%)); }
-.rc-vs { position: absolute; right: 40px; top: 50%; translate: 0 -50%; z-index: 1; font: 800 italic var(--fs-display)/1 var(--display); color: rgb(255 255 255 / 90%); text-shadow: 0 2px 6px rgb(0 0 0 / 50%); }
+.rc-vs { position: absolute; right: 40px; top: 50%; translate: 0 -50%; z-index: 1; font: 800 italic var(--fs-display)/1 var(--display); color: white; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); }
 .rc-id { min-width: 0; }
 .rc-name { margin: 0; font: 800 italic var(--fs-headline)/1.05 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-types { display: flex; gap: var(--sp-3); margin-top: var(--sp-3); }
@@ -191,6 +191,11 @@ button.rc-main[aria-expanded="true"] .rc-node.on .icon { rotate: 90deg; }
 .rc-board.in-sheet .rc-list { gap: var(--sp-4); }
 .rc-sheet .rc-list { gap: var(--sp-4); }
 
+/* Telefoni stretti (fino a 360 px): dei tipi solo l'icona, se no la parola finisce sotto "Difficile"; il nome resta ai lettori di schermo */
+@container rcz (max-width: 345px) {
+  .rc-types .type-chip { position: relative; width: auto; min-width: 0; }
+  .rc-types .type-chip > span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+}
 /* Telefono: banner corto (lastra 104, nome su due righe se serve) e schede alte: chi entra prima in una striscia di 52 px
    con il +N a destra, chi la chiude sotto su tre righe (nome, "La manda KO" e la vita, la barra), ≡ nel suo quadrato */
 @container rcz (max-width: 599px) {

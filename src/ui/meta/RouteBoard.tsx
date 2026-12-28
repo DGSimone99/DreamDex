@@ -52,7 +52,7 @@ const low = (text: string) => (text ? text[0].toLocaleLowerCase() + text.slice(1
  * scorre, quindi tutte le schede; "N strade" e "Chi la ferma?" in una riga sotto il banner; sul telefono le schede alte
  * (chi entra prima in una striscia sopra, chi la chiude sotto) e "Altre strade" in un foglio dal basso.
  */
-export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf, lead, score, level, levelTone, sub, stop, back, roomy, onCollapseTeam, sheet = false }: {
+export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf, lead, score, level, levelTone, sub, stop, roomy, onCollapseTeam, sheet = false }: {
   row: BreakRow;
   entries: RouteEntry[];
   planOf: (pick: number | null, kind: ShownKind | null) => RoutePlan;
@@ -68,7 +68,6 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
   /** La seconda riga del banner sotto "N strade per fermarla" (es. "era 52"). */
   sub?: string;
   stop?: () => void;
-  back?: { line: string };
   roomy: boolean;
   onCollapseTeam?: () => void;
   sheet?: boolean;
@@ -114,7 +113,7 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
   );
   return (
     <div ref={board} className={`ma-part rc-board${sheet ? ' in-sheet' : ''}`}>
-      <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sumBox} stop={stop} back={back} sheet={sheet} />
+      <ThreatBanner row={row} lead={lead} score={score} level={level} levelTone={levelTone} sum={sumBox} stop={stop} sheet={sheet} />
       <div ref={wrap} className="rc-wrap">
         {n === 0 ? <p className="ma-none">{t('meta.playNone')}</p> : (
           <ul ref={lines} className="rc-list" aria-label={t('meta.banner.list', { name })}>

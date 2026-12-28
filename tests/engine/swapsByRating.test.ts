@@ -6,7 +6,7 @@ import { rateTeam } from '../../src/engine/rating';
 import { isPassive } from '../../src/engine/roles';
 import { emptySet, mostCommonSet, type TeamSet } from '../../src/engine/sets';
 import { fixtureData, fixtureStats } from '../fixtures/data';
-import { adviceOf } from '../helpers/coach';
+import { solversIn } from '../helpers/tips';
 
 const set = (species: string, item: string, ability: string, moves: string[]): TeamSet =>
   ({ ...emptySet(species), item, ability, moves });
@@ -21,7 +21,7 @@ describe('sostituzioni giudicate col voto', () => {
   it('ogni sostituzione alza davvero il voto, di quanto dice', () => {
     for (const team of [balance, weak]) {
       const before = rateTeam(team, ouData)!.overall;
-      const swaps = adviceOf(team, DEFAULT_FORMAT, fixtureData).fixes.filter(f => f.kind === 'swap');
+      const swaps = solversIn(team, DEFAULT_FORMAT, fixtureData).filter(f => f.index !== null);
       if (team === weak) expect(swaps.length).toBeGreaterThan(0);
       for (const fix of swaps) {
         const after = rateTeam(swapped(team, fix.index!, fix.set), ouData)!.overall;
@@ -37,7 +37,7 @@ describe('sostituzioni giudicate col voto', () => {
     const team = [...balance.slice(0, 5), set('Mewtwo', 'Mewtwonite Y', 'Pressure', ['Psystrike', 'Fire Blast', 'Ice Beam', 'Recover'])];
     const coaching = coachTeam(team, DEFAULT_FORMAT, fixtureData);
     const rules = coaching.problems.find(p => p.category === 'rules')!.key;
-    expect(adviceOf(team, DEFAULT_FORMAT, fixtureData).fixes.some(f => f.index === 5 && f.solves.includes(rules))).toBe(true);
+    expect(solversIn(team, DEFAULT_FORMAT, fixtureData).some(f => f.index === 5 && f.solves.includes(rules))).toBe(true);
   });
 });
 
@@ -52,13 +52,13 @@ describe('sostituzioni in uno stall', () => {
   ];
 
   it('i cambi alzano il voto vero; con un sostituto passivo il team resta stall, con un attaccante può diventare semi-stall', () => {
-    // Il Coaching non blocca il tipo di team fuori da Ubers (archetypeLock): giudica col voto vero, "Tipo di team Qualunque".
+    // La lista non blocca il tipo di team fuori da Ubers (archetypeLock): giudica col voto vero, "Tipo di team Qualunque".
     // Coi pesi 2026-11-03 (stall 65/25/10) uno stall vale meno di prima in Difesa, e mettere un attaccante (Gholdengo al
     // posto di Clodsire, +8) lo porta a semi-stall con un voto più alto: il cambio si propone. Con un passivo (Rotom-Wash)
     // il team resta stall. Prima dei nuovi pesi (76/24/0) uscivano solo sostituti passivi: era un effetto dei pesi, non una regola.
     const before = rateTeam(stall, ouData)!;
     expect(before.teamType).toBe('stall');
-    const fixes = adviceOf(stall, DEFAULT_FORMAT, fixtureData).fixes;
+    const fixes = solversIn(stall, DEFAULT_FORMAT, fixtureData);
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.some(fix => isPassive(fix.set, DEFAULT_RULES))).toBe(true);
     for (const fix of fixes) {

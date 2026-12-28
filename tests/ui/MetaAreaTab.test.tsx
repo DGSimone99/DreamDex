@@ -33,7 +33,7 @@ async function start(doubles = false) {
 describe('area Meta nell\'Analisi', () => {
   it('c\'è la scheda Meta fra Velocità e Ruoli e Bonus, col voto', async () => {
     await start();
-    expect(names()).toEqual(['Panoramica', 'Coaching', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
+    expect(names()).toEqual(['Panoramica', 'Offesa', 'Difesa', 'Velocità', 'Meta', 'Ruoli e Bonus']);
     expect(within(views()).getByRole('tab', { name: 'Meta' }).querySelector('.tab-score')).toHaveTextContent(/^\d+$/);
   });
 
@@ -308,7 +308,7 @@ describe('scheda Meta sul tablet: il foglio della minaccia', () => {
     expect(sheet.querySelector('.bt')).toBeNull();
     // In cima "Torna alle minacce" al posto della ×, e ‹ › per la minaccia vicina
     expect(within(sheet).getByRole('button', { name: 'Torna alle minacce' })).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: 'Minaccia precedente' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'Minaccia precedente' })).toHaveAttribute('aria-disabled', 'true');
     const turns = within(sheet).queryAllByRole('button', { name: /^Vedi i turni: / })[0];
     if (turns) {
       const title = turns.getAttribute('aria-label')!.replace(/^Vedi i turni: c/, 'C');

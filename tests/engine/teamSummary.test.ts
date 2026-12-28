@@ -23,7 +23,7 @@ const build = (team: TeamSet[] = base, data = fixtureData, tweak?: (c: Coaching)
   const rating = rateTeam(team, data)!;
   const coaching = tweak ? tweak(coachTeam(team, DEFAULT_FORMAT, data)) : coachTeam(team, DEFAULT_FORMAT, data);
   const dash = dashboardData(team, analysis, rating, data, 'it');
-  return { rating, coaching, dash, summary: teamSummary(team, rating, coaching, dash, data), data };
+  return { rating, coaching, dash, summary: teamSummary(team, rating, coaching, data), data };
 };
 
 // Team senza mosse di campo né abilità di condizione: punto di partenza per i test di condizioni e hazard
@@ -44,13 +44,13 @@ describe('teamSummary', () => {
   });
 
   it("attaccanti: l'Offesa del membro non conta, solo il ruolo", () => {
-    const { rating, coaching, dash, data } = build();
+    const { rating, coaching, data } = build();
     const low = { ...rating, offense: { ...rating.offense, members: rating.offense.members.map(m => ({ ...m, value: 1, total: 1 })) } };
     const high = { ...rating, offense: { ...rating.offense, members: rating.offense.members.map(m => ({ ...m, value: 100, total: 100 })) } };
-    expect(teamSummary(base, low, coaching, dash, data).attackers).toEqual(attackersOf(base));
-    expect(teamSummary(base, high, coaching, dash, data).attackers).toEqual(attackersOf(base));
+    expect(teamSummary(base, low, coaching, data).attackers).toEqual(attackersOf(base));
+    expect(teamSummary(base, high, coaching, data).attackers).toEqual(attackersOf(base));
     // Un muro (Toxapex) non è un attaccante anche con l'Offesa al massimo
-    expect(teamSummary(base, high, coaching, dash, data).attackers).not.toContain('Toxapex');
+    expect(teamSummary(base, high, coaching, data).attackers).not.toContain('Toxapex');
   });
 
   it('muri: physicalWall/specialWall nelle carte del team', () => {
@@ -138,8 +138,8 @@ describe('teamSummary', () => {
     const lopunny = { ...emptySet('Lopunny'), item: 'Lopunnite' };
     const tusk = mostCommonSet(megaData.stats, 'Great Tusk')!;
     const team = [lopunny, tusk];
-    const { rating, coaching, dash, data } = build(team, megaData);
-    const s = teamSummary(team, rating, coaching, dash, data);
+    const { rating, coaching, data } = build(team, megaData);
+    const s = teamSummary(team, rating, coaching, data);
     expect(s.attackers).toEqual(attackersOf(team, megaData));
     expect(s.attackers).not.toContain('Lopunny');
   });

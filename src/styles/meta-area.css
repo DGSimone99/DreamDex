@@ -73,6 +73,7 @@
 /* Computer piccolo (sotto i 1280 px) e tablet in orizzontale: la lista più stretta, al dettaglio lo spazio */
 @media (max-width: 1279px) {
   .ma-frame { grid-template-columns: 220px minmax(0, 1fr); }
+  .ma-list-head { letter-spacing: 0; white-space: nowrap; }
   /* Nomi lunghi su due righe, non tagliati (2026-12-03, critique: "Urshifu-Rapid-St…") */
   .ma-list:not(.ma-list-narrow) .ma-item-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; padding-block: var(--sp-2); }
 }

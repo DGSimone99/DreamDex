@@ -170,7 +170,7 @@ interface Rivals { weights: number[]; totalWeight: number; cells: SpeedCell[] }
 const rivals = new WeakMap<SpeedRival[], Map<string, Rivals>>();
 /**
  * Il gruppo visto da una specie: la propria pesa 0 (non si confronta con sé), le versioni di una specie pesano per la loro
- * quota. Uguale in ogni team: si tiene una copia sola, il Coaching misura la stessa specie in centinaia di team.
+ * quota. Uguale in ogni team: si tiene una copia sola, i Consigli misurano la stessa specie in centinaia di team.
  */
 function rivalsOf(pool: SpeedRival[], species: string): Rivals {
   let bySpecies = rivals.get(pool);

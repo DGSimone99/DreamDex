@@ -1,5 +1,4 @@
 import { GRADES, type TeamRating } from '../engine/rating';
-import { t as translate, type Lang } from '../i18n';
 
 type LowKey = 'strength' | 'defense' | 'speed';
 
@@ -26,19 +25,4 @@ export function lowAreas(rating: TeamRating | null, members: number): LowArea[] 
     if (grade === 'C' || grade === 'D') out.push({ key: area.key, label: area.label, grade, light: weighsLittle(rating, area.key) });
   }
   return out;
-}
-
-/**
- * La riga corta che spiega le aree basse che non sono un problema: "Velocità bassa: in un Balance pesa poco" quando
- * tutte pesano poco nel tipo del team, se no "Velocità bassa in media". null senza aree basse.
- * `light`: la riga rassicura (tutte pesano poco) e va in tono neutro; se no chiede di alzare il voto e resta gialla.
- */
-export function lowAreasLine(rating: TeamRating, lows: LowArea[], lang: Lang): { text: string; light: boolean } | null {
-  if (!lows.length) return null;
-  const list = lows.map(l => l.label).join(', ');
-  const one = lows.length === 1;
-  if (lows.every(l => l.light)) {
-    return { text: translate(lang, one ? 'area.low.lightOne' : 'area.low.lightMany', { list, type: translate(lang, `archetype.${rating.teamType}`) }), light: true };
-  }
-  return { text: translate(lang, one ? 'area.low.averageOne' : 'area.low.averageMany', { list }), light: false };
 }

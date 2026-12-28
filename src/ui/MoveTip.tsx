@@ -56,11 +56,11 @@ export function MoveTipBody({ name }: { name: string }) {
 }
 
 /** Il tooltip di una mossa nello stile DreamDex, nel colore del suo tipo. */
-function MoveTip({ name, rect, side = false, layer = false }: { name: string; rect: DOMRect; side?: boolean; layer?: boolean }) {
+function MoveTip({ name, rect, layer = false }: { name: string; rect: DOMRect; layer?: boolean }) {
   const move = getMove(name);
   if (!move) return null;
   return (
-    <FloatTip rect={rect} tone={typeColor(move.type)} className="move" side={side} layer={layer}>
+    <FloatTip rect={rect} tone={typeColor(move.type)} className="move" layer={layer}>
       <MoveTipBody name={name} />
     </FloatTip>
   );

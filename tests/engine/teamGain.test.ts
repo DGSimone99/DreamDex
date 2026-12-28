@@ -3,7 +3,8 @@ import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { rateTeam } from '../../src/engine/rating';
 import { suggest } from '../../src/engine/scoring';
 import { emptySet } from '../../src/engine/sets';
-import { areaDrops, bestSwaps, collectGainJobs, DOUBLES_SWAPS_PER_MEMBER, exactFirst, extrasDelta, primeGains, rankByTeamGain, rolesDelta, SWAPS_PER_MEMBER, swapsPerMember, withCandidate, type GainJob, type TeamGain } from '../../src/engine/teamGain';
+import { MISSING_BELOW } from '../../src/engine/needs';
+import { areaDrops, areaSnapshot, bestSwaps, collectGainJobs, DOUBLES_SWAPS_PER_MEMBER, exactFirst, extrasDelta, primeGains, rankByTeamGain, rolesDelta, SWAPS_PER_MEMBER, swapsPerMember, withCandidate, type GainJob, type TeamGain } from '../../src/engine/teamGain';
 import { formatRules } from '../../src/engine/formatRules';
 import { getSpecies } from '../../src/engine/dex';
 import { improveReplacements } from '../../src/engine/replace';
@@ -148,10 +149,10 @@ describe('liste del doppio: conto veloce, poi il voto vero dei primi', () => {
   const gainOf = (overall: number, extra: Partial<TeamGain> = {}): TeamGain => ({ grade: 'B', overall, gain: overall - 70, ...extra });
   const job = (species: string, replaceIndex: number | null = null): GainJob => ({ key: `${species}|${replaceIndex}`, team: [], replaceIndex, set: emptySet(species) });
 
-  it('sceglie i primi candidati per il conto veloce (prima chi arriva al tipo); gli altri dopo, nello stesso ordine', () => {
+  it('sceglie i primi candidati per il conto veloce; gli altri dopo, nello stesso ordine', () => {
     const jobs = [job('A'), job('B'), job('C'), job('D')];
-    const values = [gainOf(70), gainOf(80), gainOf(60, { reaches: true }), gainOf(75)];
-    expect(exactFirst(jobs, values, 2)).toEqual({ now: [2, 1], later: [3, 0] });
+    const values = [gainOf(70), gainOf(80), gainOf(60), gainOf(75)];
+    expect(exactFirst(jobs, values, 2)).toEqual({ now: [1, 3], later: [0, 2] });
   });
 
   it('nel Sostituto tutte le richieste di un candidato scelto si rifanno', () => {
@@ -170,5 +171,32 @@ describe('liste del doppio: conto veloce, poi il voto vero dei primi', () => {
     expect(ranked[ranked.length - 1].set.species).toBe(jobs[0].set.species);
     // Raccogliendo di nuovo i voti, la stima si chiede ancora (il voto vero non c'è); gli altri no
     expect(collectGainJobs(() => { rankByTeamGain(items, team, null, fixtureData, 'it'); }).map(j => j.key)).toEqual([jobs[0].key]);
+  });
+});
+
+describe('i valori del voto dopo un cambio (Coaching a passi)', () => {
+  const set = (species: string, moves: string[], item = '') => ({ ...emptySet(species), item, moves });
+  const team = [
+    set('Great Tusk', ['Headlong Rush', 'Rapid Spin', 'Stealth Rock', 'Close Combat']), set('Gholdengo', ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover']),
+    set('Kingambit', ['Kowtow Cleave', 'Sucker Punch', 'Swords Dance', 'Iron Head']), set('Dragapult', ['Draco Meteor', 'Shadow Ball', 'U-turn', 'Flamethrower']),
+    set('Toxapex', ['Recover', 'Haze', 'Toxic', 'Surf']), set('Zapdos', ['Thunderbolt', 'Hurricane', 'Roost', 'Heat Wave']),
+  ];
+
+  it('porta i membri di ogni core del voto, o null se il core manca', () => {
+    const rating = rateTeam(team, fixtureData)!;
+    const names = (core: { members: string[] } | null) => (core ? [...core.members].sort() : null);
+    expect(areaSnapshot(rating).cores).toEqual({
+      defense: names(rating.coreDefense), offense: names(rating.coreOffense), synergy: names(rating.coreSynergy), control: names(rating.coreControl) });
+    expect(areaSnapshot({ ...rating, coreDefense: { ...rating.coreDefense!, members: ['Zapdos', 'Gholdengo'] }, coreOffense: null }).cores)
+      .toMatchObject({ defense: ['Gholdengo', 'Zapdos'], offense: null });
+  });
+
+  it('porta solo i ruoli coperti davvero', () => {
+    const rating = rateTeam(team, fixtureData)!;
+    const covered = areaSnapshot(rating).coveredRoles;
+    expect(covered).toContain('removal');
+    expect(covered).toEqual(rating.roles.rows.filter(r => r.value >= MISSING_BELOW).map(r => r.key));
+    const without = { ...rating, roles: { ...rating.roles, rows: rating.roles.rows.map(r => (r.key === 'removal' ? { ...r, value: 0 } : r)) } };
+    expect(areaSnapshot(without).coveredRoles).not.toContain('removal');
   });
 });

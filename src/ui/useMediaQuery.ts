@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
  * altezza in su (es. 2K col ridimensionamento al 150%, 1707×780) team compatto ed editor stanno insieme: niente chiusura.
  */
 export const SHORT_SCREEN = '(min-width: 1100px) and (max-height: 759px)';
-/** Telefono: l'Analisi senza Panoramica (si apre sul Coaching, il voto del team nella barra delle schede). */
+/** Telefono: l'Analisi senza Panoramica (si apre sull'Offesa, il voto del team nella barra delle schede). */
 export const PHONE_QUERY = '(max-width: 599px)';
 /** Editor a schede (Set, Statistiche, Sfida) sotto la testata a riepilogo: telefono e tablet. */
 export const EDITOR_TABS_QUERY = '(max-width: 1099px)';
@@ -22,8 +22,6 @@ export const TABLET_SIDE_QUERY = '(min-width: 760px) and (max-width: 1099px) and
 /** La finestra corrisponde ora alla media query; `fallback` se il browser non sa rispondere (jsdom, vecchi browser). */
 export const mediaMatches = (query: string, fallback = false): boolean =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : fallback;
-/** Il tablet del Coaching (la carta in alto, la classifica sotto; la pagina scorre): fra il telefono e il desktop. */
-export const TABLET_QUERY = '(min-width: 600px) and (max-width: 1099px)';
 /** Chi usa il sito ha chiesto meno movimento al sistema: niente animazioni. `fallback` se il browser non lo sa dire. */
 export const reducedMotion = (fallback = false): boolean => mediaMatches('(prefers-reduced-motion: reduce)', fallback);
 

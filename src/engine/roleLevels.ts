@@ -155,7 +155,7 @@ const COLUMNS: Archetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'semiSt
 
 /**
  * La colonna del doppio (tipo unico): dal 2026-12-23 (utente) tutti minori, cioè nessun malus e nessuna sezione Ruoli
- * (judgesRoles, formatRules.ts). Servono solo al Coaching e ai punteggi dei candidati. Sui 128 team certi di Gen 9 Doubles
+ * (judgesRoles, formatRules.ts). Servono solo ai problemi e ai punteggi dei candidati. Sui 128 team certi di Gen 9 Doubles
  * OU nessun ruolo distingueva abbastanza: Attaccante 100% e Muro 98% come nei team peggiorati, mossa a più bersagli 100%
  * contro 96–98%, due Protect 97% contro 94–95%, Fake Out mancava al 29%. Senza ruoli il voto distingue uguale (76,9 → 76,6%).
  */

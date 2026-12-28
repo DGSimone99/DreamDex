@@ -1,0 +1,224 @@
+/* La barra Problemi sopra la lista: sempre la stessa altezza, con e senza un problema scelto */
+.prob-bar { display: flex; align-items: center; gap: var(--sp-6); flex: none; height: 40px; border: 1px solid var(--line-soft); background: var(--panel); }
+.prob-bar.has { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-soft)); }
+.prob-pick { position: relative; flex: 0 0 300px; align-self: stretch; }
+.prob-pick .tt-trigger { border: 0; border-right: 1px solid var(--line-soft); border-radius: 0; background: var(--raised); }
+.prob-pick .tt-trigger:disabled { background: none; color: var(--muted); opacity: 1; cursor: default; }
+.prob-bar.has .tt-trigger { background: var(--accent-soft); }
+.prob-why { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-section); color: var(--muted); }
+.prob-bar.has .prob-why { color: var(--text); }
+.prob-clear, .tips-all { flex: none; padding: var(--sp-2) var(--sp-3); border: 0; background: none; color: var(--accent-ink); font: 600 var(--fs-small)/1.2 var(--ui); }
+.prob-clear { margin-right: var(--sp-5); }
+.prob-clear:hover, .tips-all:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tt-menu.prob-menu { left: 0; right: auto; z-index: 60; width: 372px; max-height: min(440px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
+.prob-menu .tt-option { flex: none; }
+.prob-ico { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
+.prob-ico .ti-sq { width: 22px; height: 22px; border-radius: 3px; }
+.prob-ico .sprite { flex: none; margin: -8px; }
+.prob-sign { display: grid; place-items: center; color: var(--warn); }
+.prob-sign .icon { width: 18px; height: 18px; }
+.prob-n { margin-left: auto; padding-left: var(--sp-5); font: 600 var(--fs-small)/1 var(--ui); font-variant-numeric: tabular-nums; color: var(--muted); }
+.prob-n.zero { color: var(--faint); }
+/* Gli altri problemi che un cambio risolve */
+.also-solves { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; max-width: 100%; white-space: nowrap; }
+.also-group { flex: none; display: inline-flex; align-items: center; gap: 3px; }
+.also-group .icon { width: 12px; height: 12px; color: var(--muted); }
+.also-solves .ti-sq { width: var(--ti-chip); height: var(--ti-chip); border-radius: 3px; }
+.also-mons { flex: none; display: inline-flex; gap: 2px; }
+.also-mons .mon-icon { zoom: 0.75; margin: -5px -3px -3px; }
+.also-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.also-solves .more-n { flex: none; }
+/* I tipi che aiutano */
+.prob-help { flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.prob-help .type-icons { display: inline-flex; gap: 3px; }
+.prob-help .ti-sq { width: var(--ti-tip); height: var(--ti-tip); margin: 0; border-radius: 3px; }
+@media (max-width: 759px) {
+  .prob-bar .prob-help { display: none; }
+  .tt-menu.prob-menu { left: var(--sp-6); right: var(--sp-6); width: auto; max-height: 65vh; }
+  .prob-bar { height: 44px; gap: 0; }
+  .prob-pick { flex: 1 1 auto; min-width: 0; }
+  .prob-bar .prob-pick .tt-trigger { border-right: 0; }
+  /* Spazio stretto: la spiegazione resta ai lettori di schermo e nella tendina */
+  .prob-why { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .prob-clear { min-height: 44px; margin-right: 0; }
+  .prob-menu .tt-option { min-height: 52px; }
+}
+
+/* La sottoscheda Consigli (Offesa, Difesa, Meta): i problemi a sinistra, come si risolve quello scelto a destra */
+.area-panel:has(> .tips) { padding: 0; overflow: hidden; }
+.tips { --tips-pad: var(--sp-10); display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100%; min-height: 0; }
+/* La colonna come quella di Matchup: stessa fascia, stesse righe, nel Meta la stessa testata che dice cos'è il numero */
+.tips-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-soft); background: var(--band); }
+.tips-side .ma-list-head { flex: none; }
+.tips-probs { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.tips-probs button { flex: none; display: flex; align-items: center; gap: var(--sp-5); min-height: 48px; padding: var(--sp-2) var(--sp-6); border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; color: var(--text); text-align: left; }
+.tips-probs button:hover { background: var(--raised); }
+.tips-probs button[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.tips-probs .prob-ico { width: 28px; height: 28px; }
+.tips-probs .ti-sq { width: var(--ti-head); height: var(--ti-head); }
+.tips-prob-text { min-width: 0; }
+.tips-prob-text strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-body)/1.25 var(--ui); }
+.tips-prob-text small { display: block; font-size: var(--fs-caption); color: var(--muted); }
+.tips-probs button[aria-selected="true"] small { color: var(--text); }
+/* Meta: le righe e il banner di Matchup (meta-area.css, meta-routes.css), qui solo il posto */
+.tips-probs .ma-item { display: grid; gap: var(--sp-4); min-height: 44px; padding: 0 var(--sp-6) 0 var(--sp-4); font: inherit; }
+.tips-probs .ma-item:has(.ma-duo) { min-height: 56px; }
+/* Il banner sta dove sta in Matchup, con le stesse misure: si passa dall'una all'altra e non si muove */
+.tips-main:has(> .tips-now > .tips-threat) { --tips-pad: var(--sp-9); }
+.tips-threat { margin: var(--sp-6) 0; }
+.ad-panel .tips-threat p.rc-name { margin: 0; font: 800 italic var(--fs-heading)/1.05 var(--display); color: var(--text); }
+@container tips (max-width: 599px) { .ad-panel .tips-threat p.rc-name { font-size: var(--fs-title); } }
+/* Computer stretto: la frase del banner va sotto (dentro non ci sta) */
+.ad-panel .tips-cost { display: none; margin: 0; font: 700 var(--fs-body)/1.25 var(--ui); color: var(--text); }
+@container rcb (max-width: 740px) { .ad-panel .tips-cost { display: block; } }
+.ma-item-note { display: block; font: 500 var(--fs-caption)/1.2 var(--ui); color: var(--muted); }
+.tips-threat .rc-sum b { white-space: normal; text-wrap: balance; }
+.rc-banner .ma-stop, .rc-pline .ma-stop { justify-content: center; min-width: 128px; }
+@media (pointer: coarse) { .rc-banner .ma-stop { height: 44px; } }
+.tips-main { container: tips / inline-size; min-width: 0; min-height: 0; padding: 0 var(--tips-pad) var(--sp-5); overflow-y: auto; overscroll-behavior: contain; }
+.tips-head { display: flex; align-items: center; gap: var(--sp-6); margin: 0 calc(-1 * var(--tips-pad)) var(--sp-5); padding: 9px var(--tips-pad); border-bottom: 1px solid var(--line-soft); background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.025) 0 8px, transparent 8px 16px), linear-gradient(100deg, color-mix(in srgb, var(--c) 34%, var(--panel)), color-mix(in srgb, var(--c) 8%, var(--panel)) 70%); }
+.tips-head .prob-ico { width: 40px; height: 40px; }
+.tips-head > .prob-ico .ti-sq { width: var(--ti-banner); height: var(--ti-banner); border-radius: 5px; }
+.tips-head > div { flex: 1; min-width: 0; }
+.tips-head h5 { margin: 0; font: italic 800 var(--fs-headline)/1.1 var(--display); color: var(--text); }
+.ad-panel .tips-head p { margin: 3px 0 0; font-size: var(--fs-section); line-height: 1.3; color: color-mix(in srgb, var(--text) 85%, var(--c)); text-wrap: pretty; }
+.tips-head .prob-help { flex-direction: column; align-items: flex-end; gap: 5px; color: var(--text); }
+.tips-main h6 { margin: 0 0 var(--sp-3); font: 700 var(--fs-section)/1.2 var(--display); color: var(--text); }
+.tips-title { display: flex; align-items: baseline; gap: var(--sp-5); }
+.tips-title .tips-all { margin-left: auto; }
+/* Finita la ricerca dei set migliori qualche riga può cambiare: finché dura lo si dice */
+.tips-more { font-size: var(--fs-caption); color: var(--muted); white-space: nowrap; }
+.tips-moves, .tips-mons { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tips-moves > li, .tips-mons > li { margin: 0; }
+.tips-moves { margin-bottom: var(--sp-6); }
+.tips-moves > li:not(.tips-bone) { display: flex; align-items: center; gap: var(--sp-5); min-height: 46px; padding: 0 var(--sp-4) 0 var(--sp-2); border: 1px solid var(--line-soft); border-radius: var(--alt-r); background: var(--field); }
+.tips-moves .sprite { flex: none; }
+.tips-who { flex: none; font: italic 700 var(--fs-body)/1 var(--display); }
+.tips-swaps { flex: none; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); max-width: 60%; }
+.tips-swap { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-small); }
+.tips-swap s { color: var(--muted); }
+.tips-swap .icon { width: 13px; height: 13px; color: var(--good); }
+.tips-moves .tips-also { flex: 1; }
+.tips-moves .tips-gain { margin-left: auto; }
+.tips-moves button { flex: none; height: 30px; padding: 0 var(--sp-6); font: 600 var(--fs-small)/1 var(--ui); }
+.tips-gain { font: italic 800 var(--fs-plate)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--good); }
+.tips-also { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; overflow-x: clip; white-space: nowrap; font-size: var(--fs-caption); color: var(--muted); }
+.tips-also-word { flex: none; }
+/* Quello che non ci sta va nel "+N" (useFitCount): qui niente si stringe */
+.tips-also .also-solves { flex: none; max-width: none; color: var(--text); }
+.tips-also .also-names { flex: none; overflow: visible; }
+.tips-also .also-group .icon { width: var(--ti-inline); height: var(--ti-inline); color: var(--text); }
+.tips-also.is-cost { color: var(--warn); text-overflow: ellipsis; }
+.tips-mons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tips-mons button { position: relative; display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; width: 100%; height: 60px; padding: 0; overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--alt-r); background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 30%, var(--panel)), var(--panel) 58%); color: var(--text); text-align: left; }
+.tips-mons button::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, var(--t1) 50%, var(--t2) 50%); }
+.tips-mons button:hover { border-color: var(--accent); }
+.tips-stage { position: relative; display: grid; place-items: center; height: 58px; }
+.tips-stage i { position: absolute; bottom: 5px; width: 60px; height: 14px; border: 1px solid color-mix(in srgb, var(--t1) 70%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--t1) 26%, transparent); }
+.tips-stage .sprite { position: relative; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tips-mons button:hover .sprite { transform: translateY(-3px); }
+.tips-mon { display: grid; gap: 4px; min-width: 0; }
+.tips-name { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; white-space: nowrap; font: italic 700 var(--fs-body)/1.15 var(--display); }
+.tips-name > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tips-name .type-icons { flex: none; display: inline-flex; gap: 3px; }
+.tips-name .ti-sq { width: var(--ti-chip); height: var(--ti-chip); margin: 0; border-radius: 3px; }
+.tips-name .pick-name b { font: inherit; }
+.tips-score { display: grid; justify-items: end; gap: var(--sp-2); align-content: center; align-self: stretch; min-width: 74px; padding: 0 var(--sp-4) 0 22px; background: rgb(0 0 0 / 0.24); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
+/* Chi lascia il posto, a parole: due righe se il nome è lungo */
+.tips-out { max-width: 100px; font: 500 var(--fs-caption)/1.1 var(--ui); text-align: right; text-wrap: balance; color: var(--muted); }
+.tips-bone { height: 60px; background: var(--raised); opacity: 0.55; }
+.tips-moves .tips-bone { height: 46px; }
+.ad-panel .tips-empty { margin: 0; }
+.tips button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Il pulsante largo in fondo (tutti nella lista) e quello verso il prossimo problema che si risolve */
+.tips-wide { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); width: 100%; min-height: 44px; margin-top: var(--sp-5); font-weight: 600; }
+.tips-wide .icon { width: 16px; height: 16px; color: var(--accent-ink); }
+.tips-gain.flat { font: 600 var(--fs-caption)/1.2 var(--ui); white-space: nowrap; color: var(--muted); }
+.tips-gain.down { color: var(--bad); }
+/* Risolto con Applica: resta in cima finché si resta nei Consigli */
+.tips-done { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-5) 0; padding: 0 var(--sp-3) 0 var(--sp-6); min-height: 44px; border-radius: var(--alt-r); background: var(--good-bg); color: var(--good); font-size: var(--fs-body); font-weight: 600; }
+.tips-done .icon { flex: none; width: 16px; height: 16px; }
+.tips-done > span { flex: 1; min-width: 0; }
+.tips-done small { display: block; font-size: var(--fs-caption); font-weight: 500; color: var(--text); }
+/* Qui l'Annulla c'è già: l'avviso in basso direbbe la stessa cosa */
+body:has(.tips-done) .undo-toast.is-move { display: none; }
+.tips-done button { flex: none; height: 32px; padding: 0 var(--sp-6); font: 600 var(--fs-small)/1 var(--ui); }
+.tips-done:focus:not(:focus-visible), .tips-main:focus:not(:focus-visible) { outline: none; }
+.tips-done:focus-visible, .tips-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Le soluzioni guardano il loro spazio, non lo schermo: strette i Pokémon in una colonna e la mossa su due righe */
+@container tips (max-width: 740px) { .tips-head h5 { font-size: var(--fs-heading); } }
+@container tips (max-width: 599px) { .tips-head h5 { font-size: var(--fs-title); } }
+@container tips (max-width: 720px) {
+  .tips-mons { grid-template-columns: minmax(0, 1fr); }
+  .tips-moves > li:not(.tips-bone) { display: grid; grid-template: 'mon who gain apply' auto 'mon swap swap swap' auto 'mon also also also' auto / 44px minmax(0, 1fr) auto auto; gap: var(--sp-2) var(--sp-5); padding: var(--sp-4); }
+  .tips-moves .sprite { grid-area: mon; }
+  .tips-who { grid-area: who; }
+  .tips-moves .tips-gain { grid-area: gain; }
+  .tips-moves button { grid-area: apply; }
+  .tips-swaps { grid-area: swap; max-width: none; }
+  .tips-swap { flex-wrap: wrap; max-width: 100%; }
+  .tips-moves .tips-also { grid-area: also; }
+}
+/* Doppio: la colonna larga come in Matchup, così il banner sta nello stesso punto */
+.tips:not(.single):has(.tips-probs .ma-duo) { grid-template-columns: minmax(250px, 290px) minmax(0, 1fr); }
+/* Un problema solo: è già nel banner, le soluzioni prendono tutta la larghezza */
+.tips.single { grid-template-columns: minmax(0, 1fr); }
+/* Telefoni stretti (320-360): lo sprite e il guadagno si stringono (chi esce su due righe), così il nome resta intero */
+@container tips (max-width: 359px) {
+  .tips-mons button { grid-template-columns: 58px minmax(0, 1fr) auto; }
+  .tips-stage i { width: 50px; }
+  .tips-stage .sprite { width: 54px; height: 54px; }
+  .tips-score { min-width: 0; padding-left: var(--sp-7); }
+  .tips-out { max-width: 62px; }
+  .tips-name { gap: var(--sp-2); }
+}
+@media (max-width: 1279px) {
+  .tips:not(.single) { grid-template-columns: 220px minmax(0, 1fr); }
+  /* I nomi delle minacce sempre interi, come in Matchup: vanno a capo; le coppie del doppio in una colonna più larga */
+  .tips-probs .ma-item-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; padding-block: var(--sp-2); }
+  .tips:not(.single):has(.tips-probs .ma-duo) { grid-template-columns: 250px minmax(0, 1fr); }
+  .tips-probs .ma-duo-names .ma-item-name { padding-block: 0; font-size: var(--fs-small); }
+}
+/* Il problema è già nel riquadro e nell'elenco: le pillole sopra lo ripeterebbero (nel Meta sul computer sono un conto) */
+.area-view:not(.area-view-meta):has(.area-panel > .tips) .area-probs { visibility: hidden; }
+@media (max-width: 1099px) {
+  .area-view:has(.area-panel > .tips) .area-probs { display: none; }
+  .tips-moves button { height: 44px; }
+  .tips.single { --tips-pad: var(--sp-10); }
+  .tips-moves > li:not(.tips-bone) { min-height: 54px; }
+}
+@media (pointer: coarse) { .tips-title .tips-all { margin-block: -10px; } .tips-moves button, .tips-all, .tips-done button { height: auto; min-height: 44px; } .tips-moves > li:not(.tips-bone) { min-height: 54px; } .tips-done { min-height: 52px; } }
+/* Fino al tablet in piedi scorre la pagina */
+@media (max-width: 899px) {
+  .area-panel:has(> .tips) { overflow: visible; }
+  .tips { height: auto; }
+  .tips-probs, .tips-main { overflow: visible; }
+  .tips-probs button { min-height: 52px; }
+  .tips-probs .ma-item { min-height: 48px; }
+}
+/* Telefono: gli stessi margini delle altre sottoschede; il problema in un riquadro solo, con la riga per cambiarlo */
+@media (max-width: 599px) {
+  .area-view .area-panel:has(> .tips) { padding: var(--sp-6) 0 var(--sp-8); }
+  .tips { display: block; }
+  .tips-main { padding: 0; }
+  .tips-now { margin-bottom: var(--sp-8); overflow: hidden; border: 1px solid var(--line); border-radius: var(--alt-r); background: var(--panel); }
+  .tips-now .tips-head { min-height: 72px; margin: 0; padding: var(--sp-4) var(--sp-6); border: 0; gap: var(--sp-5); }
+  .tips-now .prob-help { font-size: var(--fs-caption); }
+  .tips-now .prob-help .type-icons { flex-wrap: wrap; justify-content: flex-end; max-width: 81px; }
+  .tips-now .prob-help .ti-sq { width: var(--ti-chip); height: var(--ti-chip); }
+  .tips-now .tips-threat { margin: 0; }
+  .tips-now .rc-board.in-sheet { gap: 0; }
+  .tips-now .rc-banner { border-radius: 0; box-shadow: none; }
+  .tips-now .rc-pline { min-height: 44px; padding: 0 var(--sp-6); border-top: 1px solid var(--line-soft); }
+  .tips-nav { display: flex; align-items: center; gap: var(--sp-4); height: 52px; padding: 0 var(--sp-2); border-top: 1px solid var(--line-soft); }
+  .tips-pick { flex: 1; display: flex; align-items: center; gap: var(--sp-3); min-width: 0; height: 44px; padding: 0 var(--sp-4); border: 0; border-radius: var(--alt-r-sm); background: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tips-pick .icon { width: 16px; height: 16px; color: var(--accent-ink); }
+  .tips-main section + section { margin-top: var(--sp-8); }
+  .tips-moves { margin-bottom: 0; }
+  .tips-sheet .an-sheet-body { padding-inline: 0; padding-top: 0; }
+  .tips-sheet .ma-item { padding-inline: var(--sp-6); }
+  .tips-sheet li > button:not(.ma-item) { display: flex; align-items: center; gap: var(--sp-5); width: 100%; min-height: 52px; padding: var(--sp-2) var(--sp-6); border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; text-align: left; }
+  .tips-sheet .prob-ico, .tips-sheet .prob-ico .ti-sq { width: var(--ti-head); height: var(--ti-head); }
+  .tips-sheet .ma-item.on, .tips-sheet button[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+}
+@media (prefers-reduced-motion: reduce) { .tips-stage .sprite { transition: none; } }

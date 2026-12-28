@@ -103,24 +103,23 @@ export function MemberKit({ set, was }: { set: TeamSet; was?: TeamSet }) {
 
 /**
  * Le statistiche finali a esagono e le quattro mosse come pillole (le mosse nuove rispetto a `was` col punto azzurro).
- * `movesLabel`: fuori dal tooltip (nel dettaglio) le mosse sono una lista con quel nome, per i lettori di schermo.
  */
-function MemberStatsMoves({ set, was, movesLabel }: { set: TeamSet; was?: TeamSet; movesLabel?: string }) {
+function MemberStatsMoves({ set, was }: { set: TeamSet; was?: TeamSet }) {
   return (
     <div className="mcard-body">
       <StatHex set={set} />
-      <MemberMoves set={set} was={was} movesLabel={movesLabel} />
+      <MemberMoves set={set} was={was} />
     </div>
   );
 }
 
 /** Le quattro mosse come pillole (le nuove rispetto a `was` col punto azzurro); `movesLabel`: una lista con quel nome. */
-export function MemberMoves({ set, was, movesLabel, className = '' }: { set: TeamSet; was?: TeamSet; movesLabel?: string; className?: string }) {
+export function MemberMoves({ set, was, movesLabel }: { set: TeamSet; was?: TeamSet; movesLabel?: string }) {
   const t = useT();
   const moves = set.moves.filter(Boolean);
   const oldMoves = new Set((was?.moves ?? []).filter(Boolean));
   return (
-    <div className={`mcard-moves${className ? ` ${className}` : ''}`} {...(movesLabel ? { role: 'list', 'aria-label': movesLabel } : {})}>
+    <div className="mcard-moves" {...(movesLabel ? { role: 'list', 'aria-label': movesLabel } : {})}>
       {moves.length ? moves.map((move, i) => <MovePlate key={`${move}#${i}`} name={move} fresh={!!was && !oldMoves.has(move)} item={!!movesLabel} />) : <span className="mcard-none">{t('mcard.noMoves')}</span>}
     </div>
   );
@@ -130,7 +129,7 @@ export function MemberMoves({ set, was, movesLabel, className = '' }: { set: Tea
  * La carta di un Pokémon del team, per i tooltip DreamDex: testata nei colori dei suoi tipi con la sprite grande, il
  * nome e (`why`) una lastra col perché è lì; strumento, abilità, natura ed EV; le statistiche a esagono e le quattro
  * mosse. Solo a vista: chi la apre ha già il nome in parole. `was`: il set di prima (un set cambiato da Completa team o
- * dal Coaching): le parti diverse (strumento, abilità, natura, EV, mosse nuove) si accendono in azzurro.
+ * dai Consigli): le parti diverse (strumento, abilità, natura, EV, mosse nuove) si accendono in azzurro.
  */
 /** Un problema del membro (rosso non legale, giallo da controllare), detto nella carta: nel team compresso non c'è il triangolo. */
 interface MemberAlert { level: 'danger' | 'warn'; text: string }
@@ -190,7 +189,7 @@ export function MemberCard({ set, was, alerts }: { set: TeamSet; was?: TeamSet; 
 }
 
 /**
- * La carta del Pokémon come tooltip DreamDex dove serve (Completa team, carte del team, candidati, Coaching, minacce):
+ * La carta del Pokémon come tooltip DreamDex dove serve (Completa team, carte del team, candidati, minacce):
  * `bind(set)` dà i gestori da mettere sull'elemento (mouse e fuoco), `tip` è il tooltip da rendere una volta.
  * `delay`: quanto aspetta prima di aprirsi (più lungo dove il mouse passa spesso); `near`: il selettore dell'antenato
  * sotto cui aprirsi (la carta del team: sotto la carta intera, non sotto la sprite); `side`: di lato (le tabelle di
