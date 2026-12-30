@@ -10,10 +10,13 @@ export default defineConfig({
     // Senza la parte dopo il ? dell'indirizzo, che può contenere i codici dei link delle email
     observability: { enabled: true, redactQueryString: true },
     // Sullo stesso dominio del sito: dreamdex.dev/api/... va al server, il resto resta alle Pages (cookie dello stesso sito)
-    // e dreamdex.dev/trainer/... passa dal server solo per l'anteprima del link (la pagina resta quella delle Pages)
+    // e dreamdex.dev/trainer/... e /team/... passano dal server solo per l'anteprima del link (la pagina resta quella delle Pages)
     triggers: [
       triggers.fetch({ pattern: 'dreamdex.dev/api/*', zone: 'dreamdex.dev' }),
       triggers.fetch({ pattern: 'dreamdex.dev/trainer/*', zone: 'dreamdex.dev' }),
+      triggers.fetch({ pattern: 'dreamdex.dev/team/*', zone: 'dreamdex.dev' }),
+      // Community: rifare voti vecchi e immagini che mancano (src/community/jobs.ts)
+      triggers.scheduled({ schedule: '*/10 * * * *' }),
     ],
     env: {
       // Il database D1: nel codice si legge come env.DB (come un DataSource iniettato da Spring)
@@ -33,6 +36,8 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       DISCORD_CLIENT_ID: bindings.secret(),
       DISCORD_CLIENT_SECRET: bindings.secret(),
+      // Chi gestisce la Community: id utente separati da virgola
+      ADMIN_IDS: bindings.secret(),
     },
   },
 })

@@ -4,6 +4,7 @@ import { PICK_SHEET_QUERY, supportsPopover, useAnchoredPop } from './useAnchored
 import { useMediaQuery } from './useMediaQuery';
 import { FloatTip } from './FloatTip';
 import { Icon } from './icons';
+import { plainText } from './plainText';
 import { useT } from '../i18n/react';
 
 export interface ComboOption {
@@ -39,7 +40,7 @@ const searchCache = new Map<string, string>();
 const searchID = (text: string): string => {
   let id = searchCache.get(text);
   if (id === undefined) {
-    id = toID(text.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    id = toID(plainText(text));
     searchCache.set(text, id);
   }
   return id;
@@ -81,13 +82,16 @@ interface Props {
   descriptionFooter?: boolean;
   /** Valore non valido (mossa vietata, non legale…): il motivo, detto ai lettori di schermo prima della descrizione. */
   invalid?: string;
+  /** Una voce fatta con quello che si scrive (es. cercare il nome di un team), la più vicina al campo: resta attiva la voce più
+   *  adatta della lista, se c'è. */
+  typedOption?: (text: string) => ComboOption;
   /** Il tooltip ricco della voce attiva (sotto il mouse o raggiunta con le frecce), di lato al menu, al posto della riga
    *  in fondo e del title: `tone` il colore dell'alone, `content` il contenuto (es. la scheda della mossa). Non sul telefono. */
   optionTip?: (option: ComboOption) => { tone: string; content: ReactNode; className?: string } | null;
 }
 
 /** Campo con menu a tendina: cerca mentre scrivi, frecce e Invio per scegliere, ogni voce con la sua descrizione. */
-export function Combobox({ label, value, options, onChange, restricted = false, searchable = false, description, display, valueLabel, placeholder, disabled, leading, trailing, className, commonLabel, menuMinWidth, menuJoined, descriptionFooter = false, optionTip, invalid }: Props) {
+export function Combobox({ label, value, options, onChange, restricted = false, searchable = false, description, display, valueLabel, placeholder, disabled, leading, trailing, className, commonLabel, menuMinWidth, menuJoined, descriptionFooter = false, typedOption, optionTip, invalid }: Props) {
   const t = useT();
   const listId = useId();
   // Si scrive nel campo: sempre senza `restricted`, e con `restricted` se è `searchable`
@@ -173,7 +177,9 @@ export function Combobox({ label, value, options, onChange, restricted = false, 
     // Aperto sopra: la più adatta in fondo, vicino a quello che scrivi
     return up ? best.reverse() : best;
   }, [listed, ordered, query, up]);
-  const shown = up ? matches.slice(-MAX_SHOWN) : matches.slice(0, MAX_SHOWN);
+  const listShown = up ? matches.slice(-MAX_SHOWN) : matches.slice(0, MAX_SHOWN);
+  const typed = typedOption && query?.trim() ? typedOption(query.trim()) : null;
+  const shown = !typed ? listShown : up ? [...listShown, typed] : [typed, ...listShown];
   // Il campo mostra l'etichetta del valore (es. il nome italiano); il valore salvato resta quello della voce
   const shownValue = options.find(o => o.value === value)?.label ?? valueLabel ?? value;
   useLayoutEffect(() => {
@@ -203,7 +209,8 @@ export function Combobox({ label, value, options, onChange, restricted = false, 
   // Scrivendo, la voce attiva è la più adatta: la prima, o l'ultima se il menu è sopra il campo
   useLayoutEffect(() => {
     if (query === null) return;
-    const best = up ? shown.length - 1 : 0;
+    const skip = typed && listShown.length ? 1 : 0;
+    const best = up ? shown.length - 1 - skip : skip;
     setActive(Math.max(0, best));
     reveal(Math.max(0, best), up);
   }, [query, up]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -40,9 +40,10 @@
 @keyframes undo-timer { to { transform: scaleX(0); } }
 /* Team copiato per Showdown (DoneToast): lo stesso avviso, senza Annulla. La spunta verde, la frase e il voto del team in
    corsivo grande nel colore della lettera (come nella testata delle aree) */
-.done-toast { padding: var(--sp-9) 44px var(--sp-9) 28px; }
+.done-toast { width: max-content; padding: var(--sp-9) 44px var(--sp-9) 28px; }
 .done-toast .undo-text { flex-wrap: nowrap; gap: var(--sp-4); white-space: nowrap; }
-.done-toast .done-more { display: block; margin-top: 2px; font: 400 var(--fs-small)/1.35 var(--ui); color: var(--muted); }
+.done-toast .undo-text strong { min-width: 0; white-space: normal; text-wrap: balance; }
+.undo-toast .done-more { display: block; margin-top: 2px; font: 400 var(--fs-small)/1.35 var(--ui); color: var(--muted); }
 .done-toast .undo-text > .icon { width: 20px; height: 20px; color: var(--good); }
 /* Aggiunta che non passa (specie già nel team, team pieno): lo stesso avviso col segno d'attenzione giallo */
 .done-toast.skipped .undo-text > .icon { color: var(--warn); }

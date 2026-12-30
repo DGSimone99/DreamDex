@@ -3,7 +3,7 @@ import { useT } from '../i18n/react';
 import { Icon, type IconName } from './icons';
 import { tabStep } from './tabStep';
 
-export type TabId = 'pokemon' | 'analysis' | 'meta' | 'lists';
+export type TabId = 'pokemon' | 'analysis' | 'meta' | 'lists' | 'community';
 
 export interface TabInfo {
   id: TabId | 'compare';

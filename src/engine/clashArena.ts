@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { ownConditions } from './coverage';
 import { bestHit, freshHit, SPREAD_SHARE, FIRST_HIT_ABILITIES, hasZMove, orbStatus, setKey, setNumbering, SPREAD_TARGETS, type ClashCondition } from './damage';
 import { ONE_USE_SHARE } from './offense';
@@ -493,6 +494,7 @@ interface PairInfo { type: string; superEffective: boolean }
 /** Quello che si condivide per attaccante → bersaglio: i danni e i tipi dei colpi. */
 interface SharedPair { table: Float64Array; infos: PairInfo[] }
 const TABLE_LIMIT = 200_000;
+onForget(() => { fighterParts.clear(); twins.clear(); sharedTables.clear(); });
 /** Ogni set col suo numero (dal contenuto): le chiavi delle tabelle restano corte. */
 export const setNum = setNumbering(50_000);
 /** I quattro in campo, per le chiavi dei piani e delle partite salvate. */

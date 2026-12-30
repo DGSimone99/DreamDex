@@ -50,3 +50,51 @@ export async function newSocialUser(name: string) {
   const cookie = `${ctx.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${sig}`)}`
   return { userId: user.id, cookie, email, user: user as typeof user & { username: string; displayUsername: string } }
 }
+
+/** L'email dell'utente come se avesse aperto il link di conferma. */
+export const verifyEmail = (userId: string) => env.DB.prepare('UPDATE user SET emailVerified = 1 WHERE id = ?').bind(userId).run()
+
+/** Un Trainer che può pubblicare (email confermata). */
+export async function newTrainer() {
+  const user = await newUser()
+  await verifyEmail(user.userId)
+  return user
+}
+
+/** Sei Pokémon legali in tutti i formati della Community, una mossa ciascuno. */
+export const SIX: [string, string][] = [
+  ['Great Tusk', 'Earthquake'], ['Gholdengo', 'Shadow Ball'], ['Kingambit', 'Sucker Punch'],
+  ['Corviknight', 'Brave Bird'], ['Toxapex', 'Recover'], ['Zapdos', 'Hurricane'],
+]
+export const teamText = (mons: [string, string][] = SIX) => mons.map(([name, move]) => `${name}\n${move ? `- ${move}` : ''}`).join('\n\n')
+export const publishBody = (changes: Record<string, unknown> = {}) => ({ savedId: 's1', name: 'Prova', note: '', format: 'gen9ou', text: teamText(), ...changes })
+
+let seeded = 0
+/** Un team già pubblicato, scritto direttamente nel database (i voti e le date che servono al test). */
+export async function seedTeam(userId: string, row: { format?: string; mons?: string[]; overall?: number | null; likes?: number; at?: number; hidden?: number; text?: string; version?: string | null } = {}) {
+  const code = `t${String(++seeded).padStart(7, '0')}`
+  const overall = row.overall === undefined ? 80 : row.overall
+  const vote = overall === null ? null : JSON.stringify({ overall, grade: 'A', areas: { strength: 1, defense: 2, speed: 3, meta: 4 }, teamType: 'balance', styles: [] })
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO community_team (code, user_id, saved_id, name, format, text, overall, vote, vote_version, likes, hidden, created_at, updated_at)
+      VALUES (?, ?, 'salvato', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(code, userId, code, row.format ?? 'gen9ou', row.text ?? teamText(), overall, vote, row.version ?? null, row.likes ?? 0, row.hidden ?? 0, row.at ?? seeded, row.at ?? seeded),
+    ...(row.mons ?? ['greattusk']).map((mon) => env.DB.prepare('INSERT INTO community_mon (code, mon) VALUES (?, ?)').bind(code, mon)),
+  ])
+  return code
+}
+
+/** L'id di chi gestisce il sito nei test (vitest.config.ts lo mette in ADMIN_IDS). */
+export const ADMIN_ID = 'admin-dei-test'
+
+/** Chi gestisce il sito: un utente col codice che i test mettono in ADMIN_IDS. */
+export async function admin() {
+  const user = await newTrainer()
+  await env.DB.batch([
+    env.DB.prepare('PRAGMA defer_foreign_keys = on'),
+    env.DB.prepare('UPDATE session SET userId = ? WHERE userId = ?').bind(ADMIN_ID, user.userId),
+    env.DB.prepare('UPDATE account SET userId = ? WHERE userId = ?').bind(ADMIN_ID, user.userId),
+    env.DB.prepare('UPDATE user SET id = ? WHERE id = ?').bind(ADMIN_ID, user.userId),
+  ])
+  return user
+}

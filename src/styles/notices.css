@@ -1,0 +1,37 @@
+/* ── Campanella e finestra delle notifiche ─────────────────────── */
+.rail-bell { margin-left: auto; }
+.rail-bell-count { position: absolute; top: 0; left: 15px; min-width: 15px; padding: 2px 3px; border-radius: 8px; background: var(--accent-2); color: var(--on-accent-2); font: 700 var(--fs-label)/1.1 var(--ui); text-align: center; pointer-events: none; }
+.help-dialog.notices-dialog { width: min(520px, 100%); height: min(560px, calc(100dvh - 48px)); }
+.notices-tabs { flex: none; margin: var(--sp-7) var(--sp-9) 0; }
+.notices-tabs button { display: inline-flex; align-items: center; gap: var(--sp-4); min-height: 36px; font-size: var(--fs-body); }
+.notices-tabs button[aria-selected='true'] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.notices-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-6) var(--sp-9) var(--sp-9); }
+.notices-body .tr-empty { border: 0; background: none; padding: var(--sp-10) 0; }
+.notices-list { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.notices-row { display: flex; align-items: flex-start; gap: var(--sp-6); width: 100%; padding: var(--sp-6); border: 1px solid var(--line-soft); border-radius: var(--alt-r-sm); background: var(--panel); color: var(--text); font: 400 var(--fs-body)/1.4 var(--ui); text-align: left; }
+button.notices-row:hover { border-color: var(--accent); }
+.notices-row > .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent-ink); }
+.notices-like .notices-row > .icon { color: var(--accent-2-ink); }
+.notices-hidden .notices-row > .icon { color: var(--warn); }
+.notices-restored .notices-row > .icon { color: var(--good); }
+.notices-removed .notices-row > .icon { color: var(--bad); }
+.notices-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notices-text small { display: block; margin-top: var(--sp-2); color: var(--muted); font-size: var(--fs-small); }
+.notices-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--accent-2); }
+.notices-news { display: grid; gap: var(--sp-9); }
+.notices-news h4 { display: flex; align-items: center; gap: var(--sp-4); margin: 0; font-size: var(--fs-title); }
+.notices-news h4 .notices-dot { margin-top: 0; }
+.notices-news time { color: var(--muted); font-size: var(--fs-small); }
+.notices-news ul { display: grid; gap: var(--sp-4); margin: var(--sp-5) 0 0; padding-left: 18px; line-height: 1.5; }
+@media (max-width: 1099px) {
+  .rail-bell { margin-left: 0; }
+  .rail-bell-count { top: 4px; left: auto; right: 3px; }
+}
+@media (pointer: coarse) and (max-width: 1099px) {
+  .notices-tabs button { min-height: 44px; }
+}
+/* Telefoni molto stretti: con tre pulsanti in alto la targa del formato tiene solo il nome */
+@media (max-width: 359px) {
+  .rail-format-plate { grid-template-columns: minmax(0, 1fr); }
+  .rail-format-plate .icon { display: none; }
+}

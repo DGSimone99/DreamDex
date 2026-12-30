@@ -200,7 +200,7 @@ describe('doppio: le guide di Velocità, Offesa e Difesa', () => {
 
 describe('doppio: Completa team', () => {
   const panel = (formatId: 'natdexdoubles' | 'ou') =>
-    renderIt(<FillPanel team={full.slice(0, 3)} format={{ ...DEFAULT_FORMAT, formatId }} data={{ ...fillData, formatId }} onApply={vi.fn()} onClose={vi.fn()} onLoadTeam={vi.fn()} />);
+    renderIt(<FillPanel team={full.slice(0, 3)} format={{ ...DEFAULT_FORMAT, formatId }} data={{ ...fillData, formatId }} onApply={vi.fn()} onClose={vi.fn()} />);
 
   it('in doppio non c\'è la scelta del tipo di team; la condizione resta', () => {
     panel('natdexdoubles');

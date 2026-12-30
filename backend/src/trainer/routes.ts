@@ -3,7 +3,8 @@ import * as z from 'zod'
 import { TRAINER_LIMITS as L } from '../../../shared/trainer'
 import { allow } from '../limit'
 import type { AppEnv } from '../session'
-import { CONTENT_TYPE, imageType, removeImage, storeImage, type ImageType } from './images'
+import { CONTENT_TYPE, imageType, type ImageType } from '../files'
+import { removeImage, storeImage } from './images'
 import { addShowcase, deleteShowcase, patchProfile, publicProfile, putShowcase, usernameOf } from './profile'
 
 /** /api/trainer/:name: la scheda pubblica di un Trainer, anche senza account. */
@@ -14,7 +15,7 @@ export const trainerRoutes = new Hono<AppEnv>().get('/:name', async (c) => {
   return c.json(profile)
 })
 
-/** /api/img/:file: le immagini dei Trainer, con un nome nuovo a ogni cambio (quindi cache lunghissima). */
+/** /api/img/:file: le immagini dei Trainer e dei team pubblicati, con un nome nuovo a ogni cambio (quindi cache lunghissima). */
 export const imageRoutes = new Hono<AppEnv>().get('/:file', async (c) => {
   const file = c.req.param('file')
   const type = file.split('.').pop() as ImageType

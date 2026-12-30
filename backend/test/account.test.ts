@@ -210,6 +210,7 @@ describe('pagina account', () => {
       emailVerified: false,
       providers: ['credential'],
       hasPassword: true,
+      admin: false,
     })
   })
 
@@ -222,6 +223,7 @@ describe('pagina account', () => {
       emailVerified: true,
       providers: ['google'],
       hasPassword: false,
+      admin: false,
     })
   })
 })

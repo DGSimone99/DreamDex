@@ -1,9 +1,11 @@
 import { Hono } from 'hono'
 import { auth } from './auth'
+import { refreshTeams } from './community/jobs'
+import { communityRoutes } from './community/routes'
 import { feedbackRoutes } from './feedback'
 import { meRoutes } from './me'
+import { hasPreview, previewPage } from './preview'
 import { syncRoutes } from './sync/routes'
-import { previewPage } from './trainer/preview'
 import { imageRoutes, trainerRoutes } from './trainer/routes'
 
 // L'applicazione: come la classe con @SpringBootApplication, ma è solo un oggetto a cui si attaccano gli indirizzi
@@ -24,15 +26,20 @@ app.route('/me', meRoutes)
 // /api/trainer/:name: la scheda pubblica di un Trainer
 app.route('/trainer', trainerRoutes)
 
-// /api/img/:file: le immagini dei Trainer
+// /api/community: i team pubblicati dai Trainer
+app.route('/community', communityRoutes)
+
+// /api/img/:file: le immagini dei Trainer e dei team pubblicati
 app.route('/img', imageRoutes)
 
 // /api/feedback: Segnala o suggerisci, per email
 app.route('/feedback', feedbackRoutes)
 
 // Cloudflare chiama questo oggetto: fetch a ogni richiesta (niente main() né server da avviare).
-// /trainer/<nome> è una pagina del sito: il server la prende solo per metterci l'anteprima del Trainer (titolo, immagine)
+// /trainer/<nome> e /team/<codice> sono pagine del sito: il server le prende solo per metterci l'anteprima (titolo, immagine)
 export default {
   fetch: (req: Request, env: Env, ctx: ExecutionContext) =>
-    new URL(req.url).pathname.startsWith('/trainer/') ? previewPage(req, env) : app.fetch(req, env, ctx),
+    hasPreview(new URL(req.url).pathname) ? previewPage(req, env) : app.fetch(req, env, ctx),
+  // Ogni 10 minuti (cloudflare.config.ts): voti da rifare dopo un cambio di regole o dati, immagini che mancano
+  scheduled: async (_event, env) => { await refreshTeams(env) },
 } satisfies ExportedHandler<Env>

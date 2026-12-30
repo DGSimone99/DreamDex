@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import type { TargetPlan, AllyHitPlan, SidePlan, ClashSetup } from './clashTypes';
 import { type Fighter, lastIn, fourKey, arenaFor } from './clashArena';
 
@@ -22,6 +23,7 @@ export function plansOf(setup: ClashSetup, side: 0 | 1): SidePlan[] {
  */
 const planShare = new Map<string, SidePlan[]>();
 const PLAN_SHARE_LIMIT = 50_000;
+onForget(() => planShare.clear());
 function sharedPlans(setup: ClashSetup, side: 0 | 1): SidePlan[] {
   const key = `${side}|${setup.helps ? 1 : 0}|${lastIn(setup)}|${setup.tera ? 1 : 0}|${fourKey(setup)}|${side === 0 ? setup.bench?.length ?? 0 : ''}|${setup.duo ? 1 : 0}`;
   let plans = planShare.get(key);

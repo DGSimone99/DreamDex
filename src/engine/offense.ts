@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { usesMeta } from './analysis';
 import { teamFieldSources, type FieldSource } from './partner';
 import { coverageTargets } from './coverage';
@@ -357,6 +358,7 @@ function measureSet(set: TeamSet, team: TeamSet[], data: EngineData, measure: Me
 
 /** Per misura, contenuto del set, formato, meta e condizioni del team: le proposte rifanno set uguali con oggetti nuovi. */
 const raws = new Map<string, Raw | null>();
+onForget(() => raws.clear());
 /** Le condizioni del team, segnando con * quelle che arrivano solo da una mossa (valgono un quarto, non metà). */
 const conditionKey = ({ all, moveOnly }: ReturnType<typeof conditionsOf>) => all.map(c => (moveOnly.includes(c) ? `${c}*` : c)).join(',');
 const RAW_LIMIT = 5000;

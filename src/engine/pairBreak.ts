@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { metaThreats } from './attackers';
 import { breakScore, LOST_FOR_ZERO, type BreakRoute, type BreakRow, type BreakStep, type TeamBreakthrough } from './breakthrough';
 import { setNumbering } from './damage';
@@ -111,7 +112,8 @@ export function pairRoutes(pair: PairRow, names: string[]): BreakRoute[] {
 const CLASH_LIMIT = 50_000;
 /** Ogni set col suo numero: le chiavi degli scontri restano corte. */
 const setId = setNumbering(20_000);
-const clashCache = new WeakMap<object, Map<string, Played>>();
+let clashCache = new WeakMap<object, Map<string, Played>>();
+onForget(() => { clashCache = new WeakMap(); });
 /** Di uno scontro si tiene solo quello che le righe leggono: lo stato finale della minaccia e del campo occuperebbe memoria per niente. */
 type Played = Pick<ClashResult, 'lost' | 'shownLost' | 'closer' | 'hp' | 'enter'>;
 const playedOf = ({ lost, shownLost, closer, hp, enter }: ClashResult): Played => ({ lost, shownLost, closer, hp, ...(enter ? { enter } : {}) });

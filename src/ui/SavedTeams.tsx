@@ -30,8 +30,12 @@ const writeCurrent = (value: Current | null) => {
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 /** Il nome del team salvato in uso (null se nessuno): per dare un nome al team attivo salvato da fuori (scheda Trainer). */
 export const currentSavedName = (): string | null => parseCurrent(readRaw())?.name ?? null;
-/** Il team attivo non è più un team salvato (caricato da fuori, es. il team preferito di un Trainer). */
-export const clearCurrentSaved = (): void => writeCurrent(null);
+/** Il team attivo non è più un team salvato (caricato da fuori, es. il team preferito di un Trainer). Restituisce come rimetterlo (Annulla). */
+export const clearCurrentSaved = (): (() => void) => {
+  const before = parseCurrent(readRaw());
+  writeCurrent(null);
+  return () => writeCurrent(before);
+};
 /** Il team salvato in uso (null se nessuno). */
 function useCurrent(): Current | null {
   const raw = useSyncExternalStore(subscribe, readRaw, readRaw);
@@ -72,6 +76,8 @@ export function SavedTeams({ team, choice, onLoad }: {
   const [failed, setFailed] = useState(false);
   // Un nome già usato: prima di sostituire quel team si chiede
   const [overwrite, setOverwrite] = useState<string | null>(null);
+  // Il pulsante ⟳ di una riga: quel team salvato diventa il team attuale (si chiede prima); poi il fuoco torna lì
+  const [replace, setReplace] = useState<{ name: string; button: HTMLElement } | null>(null);
   // Team eliminato: si può rimettere con Annulla
   const [undo, setUndo] = useState<(UndoAction & { entry: SavedTeam; index: number }) | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -102,19 +108,20 @@ export function SavedTeams({ team, choice, onLoad }: {
   const store = (trimmed: string) => {
     const favorites = team.flatMap((set, i) => (set.favorite ? [i] : []));
     const custom = team.flatMap((set, i) => (set.customSkillset ? [i] : []));
-    if (update([...saved.filter(t => t.name !== trimmed), { name: trimmed, text, favorites, custom, choice }])) {
+    // Un team già salvato resta al suo posto nella lista
+    const entry = { name: trimmed, text, favorites, custom, choice };
+    if (update(saved.some(t => t.name === trimmed) ? saved.map(t => (t.name === trimmed ? entry : t)) : [...saved, entry])) {
       setCurrent({ name: trimmed, text });
       setDone(Date.now());
       clearTimeout(doneTimer.current);
       doneTimer.current = setTimeout(() => setDone(0), 1800);
     }
-    setName('');
   };
   const save = () => {
     const trimmed = name.trim();
     if (!trimmed || team.length === 0) return;
     if (saved.some(entry => entry.name === trimmed)) setOverwrite(trimmed);
-    else store(trimmed);
+    else { store(trimmed); setName(''); }
   };
   const remove = (entry: SavedTeam) => {
     const index = saved.indexOf(entry);
@@ -131,6 +138,7 @@ export function SavedTeams({ team, choice, onLoad }: {
     const more = document.querySelector<HTMLElement>('.team-more-button');
     (more?.getClientRects().length ? more : menu.querySelector<HTMLElement>(':scope > summary'))?.focus();
   };
+  const closeReplace = () => { replace?.button.focus(); setReplace(null); };
   const closeOverwrite = () => { setOverwrite(null); nameRef.current?.focus(); };
 
   return (
@@ -197,6 +205,9 @@ export function SavedTeams({ team, choice, onLoad }: {
                       </span>
                     </span>
                   </button>
+                  {/* Sul team in uso e non cambiato non c'è niente da sostituire */}
+                  <button type="button" className="saved-replace" aria-label={t('saved.replace', { name: entry.name })} {...hint(t('saved.replaceHint'))}
+                    disabled={team.length === 0 || entry.text === text} onClick={e => setReplace({ name: entry.name, button: e.currentTarget })}><Icon name="save" /></button>
                   <button type="button" className="saved-delete" aria-label={t('saved.delete', { name: entry.name })} title={t('saved.delete', { name: entry.name })}
                     onClick={() => remove(entry)}><Icon name="close" /></button>
                 </li>
@@ -207,7 +218,11 @@ export function SavedTeams({ team, choice, onLoad }: {
       </details>
       {overwrite !== null && (
         <ConfirmDialog title={t('saved.overwriteTitle')} text={t('saved.overwriteText', { name: overwrite })} confirm={t('saved.overwrite')}
-          onConfirm={() => { store(overwrite); closeOverwrite(); }} onCancel={closeOverwrite} />
+          onConfirm={() => { store(overwrite); setName(''); closeOverwrite(); }} onCancel={closeOverwrite} />
+      )}
+      {replace && (
+        <ConfirmDialog title={t('saved.overwriteTitle')} text={t('saved.replaceText', { name: replace.name })} confirm={t('saved.overwrite')}
+          onConfirm={() => { store(replace.name); closeReplace(); }} onCancel={closeReplace} />
       )}
       {undo && (
         <UndoToast action={undo} onClose={() => setUndo(null)}

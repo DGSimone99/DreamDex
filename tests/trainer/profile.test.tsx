@@ -20,6 +20,7 @@ function open(name: string, profile: ReturnType<typeof profileOf>, own = false, 
   const calls = fakeServer({
     '/api/auth/get-session': () => [200, own ? { user: USER } : null],
     [`/api/trainer/${name}`]: () => [200, profile],
+    'GET /api/community': () => [200, { teams: [], next: null, total: 0 }],
     'PATCH /api/me/profile': body => [200, { ...profile, ...body }],
     ...SYNC,
   });
@@ -33,10 +34,10 @@ describe('scheda Profilo', () => {
     open('Marta_92', profileOf('Marta_92', { mons: ['Gengar'] }));
     const mons = await screen.findByRole('region', { name: 'Pokémon preferiti' });
     expect(within(mons).getByText('Gengar')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Formato preferito' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Mi piace/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Team preferiti' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Modifica/ })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /Impostazioni/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^Account/ })).toBeNull();
     expect(screen.getByRole('tab', { name: /Profilo/ })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -50,10 +51,9 @@ describe('scheda Profilo', () => {
     // (il team builder, nascosto dal CSS che i test non caricano, ha il suo "Aggiungi un Pokémon")
     const mons = await screen.findByRole('region', { name: 'Pokémon preferiti' });
     expect(within(mons).getByRole('button', { name: 'Aggiungi un Pokémon' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Scegli il formato' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Scegli un team dai tuoi Team salvati' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aggiungi una descrizione' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Impostazioni/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Account/ })).toBeInTheDocument();
   });
 
   it('descrizione con HTML e link: solo testo', async () => {
@@ -70,6 +70,29 @@ describe('scheda Profilo', () => {
     await user.click(await screen.findByRole('option', { name: 'Garchomp' }));
     await user.click(screen.getByRole('button', { name: 'Fatto' }));
     await waitFor(() => expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ mons: ['Gengar', 'Garchomp'] }));
+  });
+
+  it('preferiti in modifica: i pulsanti spostano, Annulla butta via e il fuoco torna sulla matita', async () => {
+    const user = userEvent.setup();
+    const calls = open('Rosso', profileOf('Rosso', { mons: ['Gengar', 'Garchomp'] }), true);
+    const names = () => [...document.querySelectorAll('.tr-mon .nm')].map(el => el.textContent);
+    await user.click(await screen.findByRole('button', { name: 'Modifica i Pokémon preferiti' }));
+    expect(document.querySelector('.tr-mon')).toHaveFocus();
+    await user.click(screen.getAllByRole('button', { name: 'Sposta a destra' })[0]);
+    expect(names()).toEqual(['Garchomp', 'Gengar']);
+    await user.click(screen.getByRole('button', { name: 'Annulla' }));
+    expect(names()).toEqual(['Gengar', 'Garchomp']);
+    expect(screen.getByRole('button', { name: 'Modifica i Pokémon preferiti' })).toHaveFocus();
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false);
+  });
+
+  it('descrizione: Esc annulla e il fuoco torna sul pulsante', async () => {
+    const user = userEvent.setup();
+    open('Rosso', profileOf('Rosso'), true);
+    await user.click(await screen.findByRole('button', { name: 'Aggiungi una descrizione' }));
+    await user.keyboard('ciao{Escape}');
+    expect(screen.queryByRole('textbox', { name: 'Descrizione' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Aggiungi una descrizione' })).toHaveFocus();
   });
 
   it('con 6 preferiti la ricerca non c\'è', async () => {
@@ -111,32 +134,42 @@ describe('colore dell\'iniziale', () => {
 });
 
 describe('Team pubblicati', () => {
-  it('propria pagina: presto nella Community', async () => {
+  it('propria pagina: come pubblicarne uno', async () => {
     const user = userEvent.setup();
     open('Rosso', profileOf('Rosso'), true);
     await user.click(await screen.findByRole('tab', { name: /Team pubblicati/ }));
-    expect(screen.getByRole('heading', { name: 'Nessun team pubblicato' })).toBeInTheDocument();
-    expect(screen.getByText(/^Presto potrai pubblicare i tuoi team nella Community/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Nessun team pubblicato' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pubblica un team' })).toBeInTheDocument();
   });
 
   it('pagina di un altro: quando pubblicherà', async () => {
     const user = userEvent.setup();
     open('Marta_92', profileOf('Marta_92'));
     await user.click(await screen.findByRole('tab', { name: /Team pubblicati/ }));
-    expect(screen.getByText('Quando Marta_92 pubblicherà un team nella Community lo troverai qui.')).toBeInTheDocument();
+    expect(await screen.findByText('Quando Marta_92 pubblicherà un team nella Community lo troverai qui.')).toBeInTheDocument();
   });
 });
 
 describe('in inglese', () => {
-  it('sezioni, schede e follower', async () => {
-    open('Rosso', profileOf('Rosso', { mons: ['Gengar'], format: { family: 'free', genLimit: 9, multipleMegas: false } }), true, 'en');
+  it('sezioni e schede; niente follower', async () => {
+    open('Rosso', profileOf('Rosso', { mons: ['Gengar'] }), true, 'en');
     expect(await screen.findByRole('region', { name: 'Favourite Pokémon' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Favourite format' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Favourite teams' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Published teams/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Settings/ })).toBeInTheDocument();
-    const follow = screen.getByText('Coming with the Community').closest('p')!;
-    expect(follow.textContent).toMatch(/0followers.*0following/);
+    expect(screen.getByRole('tab', { name: /Liked/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Account/ })).toBeInTheDocument();
+    expect(screen.queryByText(/follower|following|coming soon/i)).toBeNull();
+  });
+});
+
+describe('Privacy: la Community', () => {
+  it.each(['it', 'en'] as const)('%s: team pubblicati, mi piace e segnalazioni', lang => {
+    render(<PrivacyPage initialLang={lang} />);
+    const rows = screen.getAllByRole('row').map(row => row.textContent ?? '');
+    const row = (name: string) => rows.find(text => text.startsWith(name)) ?? '';
+    expect(row(lang === 'it' ? 'Team pubblicati' : 'Published teams')).toMatch(lang === 'it' ? /chiunque.*Togli/ : /anyone.*Remove/);
+    expect(row(lang === 'it' ? 'Mi piace' : 'Likes')).toMatch(lang === 'it' ? /numero/ : /number/);
+    expect(row(lang === 'it' ? 'Segnalazioni di un team' : 'Reports on a team')).toMatch(lang === 'it' ? /chi ha pubblicato/ : /whoever published/);
   });
 });
 
@@ -152,7 +185,7 @@ describe('Privacy: il profilo pubblico', () => {
       expect(text).toMatch(/preferiti/i);
       expect(text).toMatch(/iscri/i);
       expect(text).toMatch(/Google o Discord/);
-      expect(text).toMatch(/Impostazioni/);
+      expect(text).toMatch(/scheda Trainer › Account/);
     } else {
       expect(text).toMatch(/username/i);
       expect(text).toMatch(/image/i);
@@ -160,7 +193,7 @@ describe('Privacy: il profilo pubblico', () => {
       expect(text).toMatch(/favourite/i);
       expect(text).toMatch(/joined/i);
       expect(text).toMatch(/Google or Discord/);
-      expect(text).toMatch(/Settings/);
+      expect(text).toMatch(/Trainer page › Account/);
     }
   });
 });

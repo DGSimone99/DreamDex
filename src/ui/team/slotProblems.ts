@@ -1,4 +1,4 @@
-import { bannedTexts } from '../../engine/coach';
+import { bannedTexts } from '../../engine/rulesIssues';
 import { battleSpecies, getSpecies, isSelectable, withinGen } from '../../engine/dex';
 import { formatLabel, illegalReason } from '../../engine/formats';
 import type { Format } from '../../engine/format';

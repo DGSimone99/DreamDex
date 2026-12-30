@@ -2,27 +2,17 @@ import { useEffect, useState } from 'react';
 import google from '../assets/social/google.svg?raw';
 import discord from '../assets/social/discord.svg?raw';
 import { SYNC_LIMITS } from '../../shared/sync';
+import { ago } from '../i18n/ago';
 import { useLang, useT } from '../i18n/react';
 import { loadSavedTeams } from '../storage';
 import { Icon } from '../ui/icons';
 import { api, AuthFailure, shownName, type AccountInfo } from './api';
 import { Avatar, SAVE_CLASS } from './AccountButton';
+import { ConfirmEmail, useUnconfirmed } from './ConfirmEmail';
 import { saveNow, signOut, useAccount } from './store';
 
 /** Le finestre piccole che si aprono dalle righe dell'account. */
 export type AccountEdit = 'username' | 'email' | 'password' | 'setPassword' | 'delete';
-
-/** "2 minuti fa", "adesso". */
-function ago(lang: string, at: number, now = Date.now()): string {
-  const seconds = Math.round((at - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
-  if (Math.abs(seconds) < 60) return format.format(0, 'second');
-  const minutes = Math.round(seconds / 60);
-  if (Math.abs(minutes) < 60) return format.format(minutes, 'minute');
-  const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return format.format(hours, 'hour');
-  return format.format(Math.round(hours / 24), 'day');
-}
 
 /** Con cosa si è entrati (per la riga sotto il nome): prima Google o Discord, se collegati. */
 export const socialOf = (info: AccountInfo | null) => info?.providers.find(p => p === 'google' || p === 'discord') as 'google' | 'discord' | undefined;
@@ -43,6 +33,8 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
   const lang = useLang();
   const { phase, user, save, overLimit, syncedAt } = useAccount();
   const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
+  const unconfirmed = useUnconfirmed();
   // Il server non risponde: le righe che gli chiedono qualcosa si spengono e lo dicono
   const [down, setDown] = useState(false);
   useEffect(() => {
@@ -56,7 +48,7 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
   if (phase !== 'in' || !user) {
     return (
       <fieldset className="acc-sec">
-        <legend>{t('account.title')}</legend>
+        <legend><h2>{t('account.title')}</h2></legend>
         <div className="acc-out">
           <p>{t('account.lead')}</p>
           <button type="button" onClick={onSignIn}>{t('account.outButton')}</button>
@@ -68,7 +60,9 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
   const social = socialOf(info);
   const teams = loadSavedTeams().length;
   const download = async () => {
+    if (exporting) return;
     setExporting(true);
+    setExportFailed(false);
     try {
       const blob = await api.exportData();
       const url = URL.createObjectURL(blob);
@@ -77,7 +71,7 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
       a.download = 'dreamdex-data.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch { /* il server non risponde: si riprova col clic */ } finally {
+    } catch { setExportFailed(true); } finally {
       setExporting(false);
     }
   };
@@ -86,7 +80,7 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
   const err = <span className="err"><Icon name="cloudOff" />{t('account.serverDown')}</span>;
   return (
     <fieldset className="acc-sec">
-      <legend>{t('account.title')}</legend>
+      <legend><h2>{t('account.title')}</h2></legend>
       <div className="acc-card">
         <div className="acc-who">
           <Avatar name={name} save={save} />
@@ -102,7 +96,7 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
         <div className={`acc-sync ${SAVE_CLASS[save]}`}>
           <span className="what" role="status">
             <b><i className="sync-dot" />{t(`account.save.${save}`)}</b>
-            <small>{t('account.teams', { n: Math.min(teams, SYNC_LIMITS.teams) })}{syncedAt ? ` · ${ago(lang, syncedAt)}` : ''}</small>
+            <small>{t(teams === 1 ? 'account.teamsOne' : 'account.teams', { n: Math.min(teams, SYNC_LIMITS.teams) })}{syncedAt ? ` · ${ago(lang, syncedAt)}` : ''}</small>
           </span>
           {save !== 'ok' && save !== 'off' && <button type="button" onClick={() => void saveNow()}>{t('account.saveNow')}</button>}
         </div>
@@ -112,12 +106,13 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
             <span><b>{t('account.overLimitTitle', { n: overLimit })}</b> {t('account.overLimitText', { n: overLimit, max: SYNC_LIMITS.teams })}</span>
           </div>
         )}
+        <ConfirmEmail />
         <div className="acc-links">
           <button type="button" className={off} disabled={down} onClick={() => onEdit('username')}>{t('account.row.username')}{down ? err : <small>{name}</small>}<Icon name="next" /></button>
-          <button type="button" className={off} disabled={down} onClick={() => onEdit('email')}>{t('account.row.email')}{down ? err : <small>{info?.email ?? user.email}</small>}<Icon name="next" /></button>
+          <button type="button" className={off} disabled={down} onClick={() => onEdit('email')}>{t('account.row.email')}{down ? err : <small>{info?.email ?? user.email}{unconfirmed && <span className="tr-chip warn">{t('account.toConfirm')}</span>}</small>}<Icon name="next" /></button>
           <button type="button" className={off} disabled={down} onClick={() => onEdit(hasPassword ? 'password' : 'setPassword')}>{t('account.row.password')}
             {down ? err : <small>{t(hasPassword ? 'account.row.passwordChange' : 'account.row.passwordNone')}</small>}<Icon name="next" /></button>
-          <button type="button" className={off} disabled={exporting || down} aria-busy={exporting || undefined} onClick={() => void download()}>{t('account.row.export')}{down ? err : <small>{t('account.row.exportHint')}</small>}<Icon name="next" /></button>
+          <button type="button" className={off} disabled={down} aria-busy={exporting || undefined} onClick={() => void download()}>{t('account.row.export')}{down ? err : <small role="status" className={exportFailed ? 'bad' : undefined}>{t(exportFailed ? 'account.exportFailed' : 'account.row.exportHint')}</small>}<Icon name="next" /></button>
           <button type="button" className={`danger${down ? ' dim' : ''}`} disabled={down} onClick={() => onEdit('delete')}>{t('account.row.delete')}<Icon name="next" /></button>
         </div>
       </div>

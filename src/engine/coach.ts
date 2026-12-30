@@ -10,7 +10,6 @@ import type { Contribution, Diff } from './replace';
 import type { ReasonSymbol } from './explain';
 import { t, type Lang } from '../i18n';
 import { gameName, typeName } from '../i18n/game';
-import { illegalParts } from './learnsets';
 import { roleLabel } from './roles';
 import { keyRoles, needLabel } from './needs';
 import { LEVEL_KEYS } from './roleLevels';
@@ -24,8 +23,8 @@ import { teamOffense } from './offense';
 import { noAnswer } from './breakthrough';
 import { defensiveMultiplier, superEffectiveMove, type TypeName } from './types';
 import { lockedStatusMoves, withUsableMoves } from './lockedMoves';
-import { duplicateSpecies, missingFormeItem, voteTeam } from './legalTeam';
-import { EV_TOTAL, evTotal } from './statCalc';
+import { voteTeam } from './legalTeam';
+import { rulesIssues } from './rulesIssues';
 
 export const MIN_COVERAGE_WEIGHT = 0.05;
 const STRONG_COVERAGE = 15;
@@ -116,40 +115,7 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
     add('defense', !doubles, text, fixes, `defense:${row.type}`, 100 - row.level, [row.type], { counts: { held: row.heldBy.length } });
   }
 
-  const repeated = duplicateSpecies(team, format.formatId);
-  for (const [index, set] of team.entries()) {
-    const species = getSpecies(set.species);
-    if (!species) continue;
-    const forme = battleSpecies(set) ?? species;
-    // Problema di regole di questo membro
-    const rule = (kind: string, text: string, size?: number, moves?: string[]) => add('rules', true, text, [], `rules:${kind}:${battleName(set)}`, size, [battleName(set)], { moves });
-    // Cose che il voto non accetta così: EV oltre il massimo (voto bloccato), forma senza il suo strumento (contata base)
-    if (evTotal(set.evs) > EV_TOTAL) rule('ev', t(lang, 'coach.problem.evOver', { name: battleName(set), n: evTotal(set.evs) }));
-    if (repeated.includes(index)) rule('duplicate', t(lang, 'coach.problem.duplicateSpecies', { name: battleName(set) }));
-    const missing = missingFormeItem(set);
-    if (missing) rule('forme', t(lang, 'coach.problem.formeItem', { name: missing.forme.name, item: gameName('item', missing.item, lang), base: missing.base.name }));
-    if (!isSelectable(species) || !isLegalIn(forme, format)) {
-      // Col motivo, come sulla carta del membro: tier troppo alto, bannato per nome o fuori dal Pokédex del formato
-      const reason = isSelectable(species) ? illegalReason(forme, format) : null;
-      const key = reason?.kind === 'tier' ? 'coach.problem.illegalTier' : reason?.kind === 'banned' ? 'coach.problem.illegalBanned'
-        : reason?.kind === 'notInPokedex' ? 'coach.problem.illegalPokedex' : 'coach.problem.illegal';
-      rule('species', t(lang, key, { species: battleName(set), format: formatLabel(format, lang) }));
-    }
-    else if (!withinGen(species, format)) rule('gen', t(lang, 'coach.problem.gen', { species: battleName(set), gen: format.genLimit }));
-    // Mosse e abilità che il Pokémon non può avere (senza Custom Skillset)
-    const illegal = illegalParts(set, format.genLimit, pokedexOf(format));
-    if (illegal.moves.length) {
-      rule('moves', `${battleName(set)}: ${t(lang, 'team.illegalMoves', { list: illegal.moves.map(m => gameName('move', m, lang)).join(', ') })}`, illegal.moves.length, illegal.moves);
-    }
-    if (illegal.ability) rule('ability', `${battleName(set)}: ${t(lang, 'team.illegalAbility', { name: gameName('ability', illegal.ability, lang) })}`);
-    // Mosse, abilità e strumenti vietati dal formato (Shed Tail, Moody, King's Rock…)
-    for (const { kind, text, n } of bannedEntries(set, format, lang)) rule(kind, `${battleName(set)}: ${text}`, n, kind === 'bannedMoves' ? bannedParts(set, format).moves : undefined);
-  }
-
-  const megas = team.filter(set => !missingFormeItem(set) && isMega(set));
-  if (!format.allowMultipleMegas && megas.length > 1) {
-    add('rules', true, t(lang, 'coach.problem.megas', { list: list(megas.map(battleName)), first: battleName(megas[0]) }), [], 'rules:megas');
-  }
+  serious.push(...rulesIssues(team, format, lang));
 
   // Si chiedono solo le voci essenziali per l'archetipo del team (uno stall non ha bisogno di attaccanti)
   const missing = analysis.needs.essentialMissing;
@@ -229,18 +195,6 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   }
 
   return [...serious, ...minor];
-}
-
-/** Mosse, abilità e strumento del set vietati dal formato, come testi. */
-export const bannedTexts = (set: TeamSet, format: Format, lang: Lang = 'it'): string[] => bannedEntries(set, format, lang).map(x => x.text);
-function bannedEntries(set: TeamSet, format: Format, lang: Lang): { kind: string; text: string; n?: number }[] {
-  const banned = bannedParts(set, format);
-  const where = formatLabel(format, lang);
-  return [
-    banned.moves.length ? { kind: 'bannedMoves', n: banned.moves.length, text: t(lang, 'team.bannedMoves', { list: banned.moves.map(m => gameName('move', m, lang)).join(', '), format: where }) } : null,
-    banned.ability ? { kind: 'bannedAbility', text: t(lang, 'team.bannedAbility', { name: gameName('ability', banned.ability, lang), format: where }) } : null,
-    banned.item ? { kind: 'bannedItem', text: t(lang, 'team.bannedItem', { name: gameName('item', banned.item, lang), format: where }) } : null,
-  ].filter(x => x !== null);
 }
 
 /** Giudizio breve sul team, coerente col voto; un problema di regole lo porta sempre a "da rivedere". */

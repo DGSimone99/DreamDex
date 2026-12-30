@@ -1,19 +1,18 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMediaQuery } from './useMediaQuery';
 import { supportsPopover, useAnchoredPop } from './useAnchoredPop';
-import { teamArchetype, type Archetype, type SinglesArchetype } from '../engine/archetype';
+import { type Archetype, type SinglesArchetype } from '../engine/archetype';
 import type { Gap } from '../engine/coherence';
 import type { EngineData } from '../engine/data';
-import { slowIn } from '../engine/trickRoom';
 import { battleAbility, battleName, battleSpecies } from '../engine/dex';
 import { fillStylesFor, PROPOSALS_PER_ROUND, proposalOrder, type FavoriteMode, type FillChoice, type FillStyle, type Proposal } from '../engine/fillProposals';
 import type { Format } from '../engine/format';
 import { formatRules, isOneType } from '../engine/formatRules';
 import { isUserFavorite } from '../engine/lists';
 import { bannedInPool } from '../engine/scoring';
-import { STAT_IDS, type TeamSet } from '../engine/sets';
-import { rankTournamentTeams } from '../engine/tournamentTeams';
-import { gameName, natureName, statShort, typeName } from '../i18n/game';
+import type { TeamSet } from '../engine/sets';
+import { gameName, natureName, typeName } from '../i18n/game';
+import { evsText } from './evsText';
 import type { Lang } from '../i18n';
 import { useLang, useT } from '../i18n/react';
 import { useRatingLater } from '../app/usePairMeta';
@@ -27,7 +26,6 @@ import { EeveeMoment } from './EeveeMoment';
 import { useMemberTip } from './MemberCard';
 import { streamFill } from './useRanking';
 import { TipGlyph, TipHead } from './TipHead';
-import { tabStep } from './tabStep';
 import { useClickAway } from './useClickAway';
 
 const ARCHETYPES: SinglesArchetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'semiStall', 'stall'];
@@ -35,15 +33,14 @@ const ARCHETYPES: SinglesArchetype[] = ['hyperOffense', 'bulkyOffense', 'balance
 const TYPES: (SinglesArchetype | null)[] = [null, ...ARCHETYPES];
 const typeKey = (archetype: Archetype | null) => archetype ?? 'best';
 const FAVORITE_MODES: FavoriteMode[] = ['off', 'priority', 'only'];
-type Tab = 'proposals' | 'tournament';
 
 interface Props {
   team: TeamSet[];
   format: Format;
   data: EngineData;
   onApply: (proposal: Proposal) => void;
-  /** Team da torneo: prende il posto del team attuale. */
-  onLoadTeam: (team: TeamSet[]) => void;
+  /** Cerca team già fatti con questi Pokémon (la Community). */
+  onFindTeams?: () => void;
   onClose: () => void;
 }
 
@@ -53,20 +50,17 @@ function insertSorted(list: Proposal[], proposal: Proposal, mode: FavoriteMode):
   return at === -1 ? [...list, proposal] : [...list.slice(0, at), proposal, ...list.slice(at)];
 }
 
-const evsText = (set: TeamSet, lang: Lang) =>
-  STAT_IDS.filter(stat => (set.evs[stat] ?? 0) > 0).map(stat => `${set.evs[stat]} ${statShort(stat, lang)}`).join(' / ') || '—';
-
 /**
- * Completa team: due schede. Proposte: tipo di team, condizione (meteo / Trick Room) e preferiti a scelta, i set dei
+ * Completa team: tipo di team, condizione (meteo / Trick Room) e preferiti a scelta, i set dei
  * membri da tenere o lasciar cambiare, PROPOSALS_PER_ROUND completamenti per giro (nel primo nessun Pokémon nuovo in
  * comune; dopo i già mostrati possono tornare, ma ogni proposta cambia almeno metà dei nuovi rispetto a ognuna delle
  * precedenti); i giri già
  * calcolati si sfogliano con le frecce (‹ 1/3 ›) senza ricalcolarli. Le proposte arrivano una alla
  * volta dal calcolo in sottofondo e ognuna entra al suo posto; cambiando scelta il calcolo riparte. I tipi senza
  * proposte (per le altre scelte) si oscurano, e se quello scelto è vuoto si passa al primo che ne ha.
- * Team da torneo: i team della fonte per il formato, prima quelli con più Pokémon in comune.
+ * In testa il link ai team già fatti con questi Pokémon, nella Community.
  */
-export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: Props) {
+export function FillPanel({ team, format, data, onApply, onFindTeams, onClose }: Props) {
   // Telefono: le impostazioni in un foglio unico che si apre dal basso (sopra le proposte resta il loro riassunto)
   // Telefono e tablet: il pannello a tutto schermo con le proposte prima e le impostazioni in un foglio
   // (Col mouse da 900 px, a mezzo schermo accanto a Showdown, è la finestra centrata del computer)
@@ -77,12 +71,11 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
   useAnchoredPop(settingsButton, settingsSheet, phone && settingsOpen, { sheet: 'always', onDismiss: () => setSettingsOpen(false) });
   const t = useT();
   const lang = useLang();
-  // Passando su un Pokémon di una proposta o di un team da torneo: la sua carta (set, statistiche, mosse)
+  // Passando su un Pokémon di una proposta: la sua carta (set, statistiche, mosse)
   const memberTip = useMemberTip();
   const ids = useId();
   // Il tooltip DreamDex delle scelte con una spiegazione (tipi di team, Qualsiasi): nome e frase, col mouse e col fuoco
   const optionTip = useFloatAnchor<{ label: string; note: string; icon: IconName }>();
-  const [tab, setTab] = useState<Tab>('proposals');
   const [pickState, setPick] = useState<{ archetype: Archetype | null; style: FillStyle | null }>({ archetype: null, style: null });
   const [favorites, setFavorites] = useState<FavoriteMode>('priority');
   // Il lucchetto "fissa il set" per membro, legato a questo team: si parte liberi (le proposte possono migliorare il set),
@@ -129,20 +122,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
   // Il voto del team attuale (già calcolato qui per il +N delle proposte): in testa al pannello, che copre la carta del voto
   const current = useRatingLater(team.length ? team : null, data, lang);
   const before = current?.overall ?? null;
-  const tournament = useMemo(() => rankTournamentTeams(data.tournamentTeams ?? [], team), [data.tournamentTeams, team]);
   const root = useRef<HTMLDivElement>(null);
-  // Il tipo di ogni team da torneo: calcolato solo la prima volta che si apre la scheda (costa poco, ma sono 25 team)
-  const [tournamentSeen, setTournamentSeen] = useState(false);
-  if (tab === 'tournament' && !tournamentSeen) setTournamentSeen(true);
-  const tournamentKinds = useMemo(() => {
-    if (!tournamentSeen) return null;
-    const rules = formatRules(format.formatId);
-    return tournament.map(({ entry }) => {
-      const found = teamArchetype(entry.team, rules, slowIn(entry.team, data));
-      return found ? [t(`archetype.${found.archetype}`), ...found.styles.map(style => t(`teamStyle.${style}`))].join(' · ') : '';
-    });
-  }, [tournamentSeen, tournament, format.formatId, data, t]);
-
   // Le proposte del giro, dal calcolo in sottofondo: ognuna entra al suo posto nell'ordine finale
   useEffect(() => {
     if (lastReset.current !== resetKey) {
@@ -303,16 +283,6 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
     : proposals.length === 0 && round === 0 ? t('fill.none')
     : exhausted ? t('fill.noMore') : '';
 
-  // Schede: frecce e Home/Fine passano dall'una all'altra
-  const tabs: Tab[] = ['proposals', 'tournament'];
-  const tabKeys = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const step = tabStep(e.key, tabs.indexOf(tab), tabs.length);
-    if (step === null) return;
-    const next = tabs[step];
-    e.preventDefault();
-    setTab(next);
-    root.current?.querySelector<HTMLElement>(`#${CSS.escape(`${ids}-tab-${next}`)}`)?.focus();
-  };
   // Il riassunto delle scelte sul telefono: "The best · Any · Favourites first", e quanti dei tuoi hai fissato (se ce n'è)
   const locked = keep.filter(Boolean).length;
   const summary = [
@@ -322,24 +292,15 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
     t(`fill.fav.${favorites}`),
     ...(locked ? [t('fill.locked', { n: locked })] : []),
   ].join(' · ');
-  const tabButton = (id: Tab, label: string, count?: number) => (
-    <button type="button" role="tab" id={`${ids}-tab-${id}`} aria-selected={tab === id} aria-controls={`${ids}-panel-${id}`}
-      tabIndex={tab === id ? 0 : -1} className="fill-tab" onClick={() => setTab(id)} onKeyDown={tabKeys}>
-      {label}
-      {count !== undefined && <span className="fill-tab-count">{count}</span>}
-    </button>
-  );
-
   return (
     <div className="fill-panel" role="dialog" aria-modal="false" aria-label={t('fill.title')} ref={root}>
       <div className="fill-top">
         {/* Telefono: il titolo e la × in testa (a tutto schermo non c'è un "fuori" da toccare per chiudere) */}
         <p className="fill-title" aria-hidden="true">{t('fill.title')}</p>
         <button type="button" className="fill-close" aria-label={t('combobox.close')} onClick={onClose}><Icon name="close" /></button>
-        <div className="fill-tabs" role="tablist" aria-label={t('fill.title')}>
-          {tabButton('proposals', t('fill.tabProposals'))}
-          {tabButton('tournament', t('fill.tabTournament'), data.tournamentTeams?.length ?? 0)}
-        </div>
+        {onFindTeams && !!data.tournamentTeams?.length && (
+          <button type="button" className="link fill-find" onClick={onFindTeams}>{t(team.length ? 'fill.findTeams' : 'fill.findTeamsEmpty')}</button>
+        )}
         {/* Il pannello copre la carta del voto: il voto di adesso resta qui, da confrontare con quello delle proposte */}
         {current && (
           <p className="fill-now" title={t('fill.nowTitle', { grade: current.grade, n: current.overall })}>
@@ -349,8 +310,7 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
         )}
       </div>
 
-      {/* Le proposte restano montate (e il calcolo va avanti) anche guardando i team da torneo */}
-      <div className="fill-body" role="tabpanel" id={`${ids}-panel-proposals`} aria-labelledby={`${ids}-tab-proposals`} hidden={tab !== 'proposals'}>
+      <div className="fill-body">
         {/* Telefono: una riga che riassume le scelte e apre il foglio unico delle impostazioni (le proposte restano in vista) */}
         {phone && (
           <div className="fill-summary">
@@ -516,50 +476,6 @@ export function FillPanel({ team, format, data, onApply, onLoadTeam, onClose }: 
         </div>
       </div>
 
-      <div className="fill-tournament" role="tabpanel" id={`${ids}-panel-tournament`} aria-labelledby={`${ids}-tab-tournament`} hidden={tab !== 'tournament'}>
-        {tournament.length === 0 ? <p className="fill-empty">{t('fill.tournamentNone')}</p> : <>
-          <p className="fill-note">{t('fill.tournamentNote')}</p>
-          <ul className="fill-cards">
-            {tournament.map(({ entry, shared }, i) => {
-              const kind = tournamentKinds?.[i];
-              // Senza nome: quello dell'autore; senza nessuno dei due, un trattino
-              const title = entry.name || (entry.author ? t('fill.teamBy', { author: entry.author }) : '');
-              // Prima dei team senza Pokémon in comune, una riga che li separa da quelli che ne hanno
-              const others = i > 0 && shared.length === 0 && tournament[i - 1].shared.length > 0;
-              return [
-                others && <li key="others" className="fill-cards-sep" aria-hidden="true"><span>{t('fill.otherTeams')}</span></li>,
-                <li key={`${entry.name}#${i}`} className={`fill-card${shared.length ? ' has-shared' : ''}`}>
-                  <span className="fill-card-head">
-                    <strong className="fill-card-name" title={title}>{title || '—'}</strong>
-                    {shared.length
-                      ? <span className="fill-card-shared">{t('fill.shared', { n: shared.length })}</span>
-                      : <span className="fill-card-none">{t('fill.sharedNone')}</span>}
-                  </span>
-                  <span className="fill-card-mons">
-                    {entry.team.map((set, j) => {
-                      const name = battleName(set);
-                      const favorite = isUserFavorite(set, data.userLists);
-                      return (
-                        <span key={`${name}#${j}`} className={`fill-card-mon${shared.includes(j) ? ' is-shared' : ''}`} {...memberTip.bind(set)}
-                          role="img" aria-label={favorite ? t('fill.favorite', { name }) : name}>
-                          <Sprite species={set.species} item={set.item} size={48} />
-                          {favorite && <span className="fill-mon-mark is-fav"><Icon name="heart" /></span>}
-                        </span>
-                      );
-                    })}
-                  </span>
-                  <span className="fill-card-foot">
-                    {kind && <span className="fill-kind">{kind}</span>}
-                    {entry.author && <span className="fill-card-by">{t('fill.by', { author: entry.author })}</span>}
-                    <button type="button" className="fill-load" aria-label={title ? t('fill.loadN', { name: title }) : t('fill.load')}
-                      onClick={() => onLoadTeam(entry.team)}>{t('fill.load')}</button>
-                  </span>
-                </li>,
-              ];
-            })}
-          </ul>
-        </>}
-      </div>
       {memberTip.tip}
     </div>
   );

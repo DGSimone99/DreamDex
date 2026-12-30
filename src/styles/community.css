@@ -1,0 +1,285 @@
+/* Community: i team dei Trainer e da torneo. Qui solo quello che è suo (Sala d'Onore, carte, dettaglio); pulsanti, campi, schede,
+   voto e barre sono quelli del resto del sito. --t1 (typePair) è il colore di chi sta al centro. */
+.com-page { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.com-page h2, .com-page h3 { margin: 0; }
+
+/* Trainer / Torneo, e Pubblica a destra */
+.com-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); }
+.com-top .analysis-tabs { flex: 1; min-width: 0; margin: 0; }
+.com-relaxed { margin: 0; }
+
+/* ── Filtri: la barra delle Liste, coi nomi dei campi dentro ── */
+/* Se manca posto la ricerca sta su una riga sua, e i campi si dividono quella sotto */
+.com-bar { flex-wrap: wrap; }
+.com-bar .search-field { flex: 1 1 230px; min-width: 230px; }
+.com-bar .search-field .combobox { flex: 1; }
+.com-bar .search-field .icon { z-index: 1; }
+/* Nel foglio del telefono: il campo della ricerca non esce dal bordo */
+.com-bar .search-field .combo-sheet-search { flex: none; width: calc(100% - 2 * var(--sp-6)); padding-inline: var(--sp-6); }
+.com-field { display: flex; align-items: center; gap: var(--sp-4); height: 38px; padding-left: var(--sp-6); border: 1px solid var(--control-line); border-radius: 4px; background: var(--field); }
+.com-field:focus-within { border-color: var(--accent); }
+.com-field:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
+.com-field :focus-visible { outline: none; }
+.com-field .rail-label { white-space: nowrap; }
+.com-field .combobox { width: 158px; }
+.com-field.wide .combobox { width: 184px; }
+.com-field .combobox > input { height: 36px; padding-left: 0; border: 0; background: none; font-weight: 600; text-overflow: ellipsis; }
+/* La fessura qui sta dentro un campo dello stesso colore: più chiara, se no non si vede */
+.com-min { --ev-h: 6px; --ev-fill: var(--accent); padding-right: var(--sp-6); }
+.com-min .ev-slider { --field: var(--control-line); width: 110px; }
+.com-min .ev-slider::-webkit-slider-thumb { opacity: 1; }
+.com-min .ev-slider::-moz-range-thumb { opacity: 1; }
+.com-min output { min-width: 34px; font: 600 var(--fs-body)/1 var(--ui); font-variant-numeric: tabular-nums; }
+.com-cards { flex: none; height: 38px; }
+.com-cards button { display: grid; place-items: center; width: 38px; padding: 0; }
+.com-cards .icon { width: 18px; height: 18px; }
+
+/* ── Lista ── */
+.com-sheet.com-body { display: contents; }
+.com-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); align-items: start; }
+/* I team pubblicati nella pagina di un Trainer */
+.com-mine { display: grid; align-content: start; gap: var(--sp-7); min-width: 0; }
+.com-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); align-content: start; margin: 0; padding: 0; list-style: none; }
+.com-open { display: block; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: 800 var(--fs-headline)/1.15 var(--display); font-style: italic; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Tutta la carta apre il team: il pulsante del nome si allarga su di lei, gli altri pulsanti restano sopra */
+.com-open::after { content: ''; position: absolute; inset: 0; }
+.com-open:focus-visible { outline: none; }
+.com-open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.com-h { display: contents; }
+.com-title { display: grid; justify-items: start; gap: var(--sp-2); min-width: 0; }
+.com-by { display: flex; align-items: center; gap: var(--sp-4); max-width: 100%; min-width: 0; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.com-trainer { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; }
+.com-trainer b { overflow: hidden; text-overflow: ellipsis; }
+.com-by > span { flex: none; }
+/* Se lo spazio non basta si accorcia prima la data, poi il nome */
+.com-by > .com-date { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.com-trainer:hover b { color: var(--accent-ink); text-decoration: underline; }
+.com-trainer .acc-avatar { width: 22px; height: 22px; font-size: var(--fs-caption); }
+.com-kind { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.com-grade { align-items: center; }
+.com-grade .area-grade-word { color: var(--text); }
+.com-grade.waiting { color: var(--faint); font: 700 var(--fs-headline)/1 var(--display); }
+
+/* Mi piace: resta sopra al pulsante che copre la carta */
+.com-like { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 0; border-radius: 3px; background: none; color: var(--muted); font: 600 var(--fs-body)/1 var(--ui); font-variant-numeric: tabular-nums; }
+.com-like .icon { width: 16px; height: 16px; }
+.com-like[aria-pressed='true'] { background: none; }
+.com-like[aria-pressed='true'] .icon { color: var(--accent-ink); }
+button.com-like:hover { background: var(--raised); color: var(--text); }
+.com-tools { display: flex; align-items: center; gap: var(--sp-4); }
+.com-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-6); min-height: 56px; color: var(--muted); }
+/* I filtri sono cambiati e i team nuovi non sono ancora arrivati (se fa in fretta non si vede) */
+.com-list.stale { opacity: 0.55; transition: opacity 0.15s 0.35s; }
+
+/* ── Sala d'Onore: i posti (--x, --b, --s in frazioni della scena, --shade la luce) li dà HALL_PLACES ── */
+.hall { position: relative; height: 178px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(ellipse 44% 86% at 45% 62%, color-mix(in srgb, var(--t1) 46%, transparent), transparent 100%),
+    linear-gradient(180deg, var(--ground) 0 34%, color-mix(in srgb, var(--t1) 24%, var(--band)) 34%, color-mix(in srgb, var(--t1) 10%, var(--band)) 100%); }
+.hall::before { content: ''; position: absolute; left: 45%; bottom: 3%; width: 190px; height: 22%; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--t1) 65%, transparent), color-mix(in srgb, var(--t1) 18%, transparent) 72%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t1) 70%, var(--text)); }
+.hall-mon { position: absolute; left: calc(var(--x) * 100%); bottom: calc(var(--b) * 100%); height: calc(var(--s) * 100%); aspect-ratio: 1; translate: -50% 0; filter: brightness(var(--shade)); }
+.hall-mon::before { content: ''; position: absolute; left: 11%; right: 11%; bottom: 1%; height: 16%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent); }
+.hall-mon .sprite { position: relative; display: block; width: 100%; height: 100%; image-rendering: pixelated; translate: calc(var(--feet-dx, 0) * 100%) calc(var(--feet-dy, 0) * 100%); }
+/* Solo il team aperto gira: ognuno passa al posto accanto (SPIN_MS in useSpin.ts) */
+.com-card.on .hall-mon, .com-detail .hall-mon { transition: left 0.2s linear, bottom 0.2s linear, height 0.2s linear, filter 0.2s linear; }
+/* I Pokémon cercati: in piena luce, sulla pedana e sotto il cono delle carte Pedana (pedana.css), nel colore del loro tipo. Il posto
+   (.hall-spot) è grande come il Pokémon e sta dietro a tutti; cono e pedana sono larghi uguali e il cono finisce sulla curva davanti
+   della pedana (--ry: mezza altezza della pedana, in parti dell'altezza del cono), così sono un pezzo solo */
+.hall-mon.found { filter: brightness(1); }
+.hall-spot { position: absolute; z-index: 1; left: calc(var(--x) * 100%); bottom: calc(var(--b) * 100%); height: calc(var(--s) * 100%); aspect-ratio: 1; translate: -50% 0; pointer-events: none; }
+.hall-spot > .pedana-disc { bottom: -3%; width: 96%; height: 23%; }
+.hall-spot > .pedana-beam { --tall: calc((1 - var(--b)) / var(--s) + 0.03); --ry: calc(0.115 / var(--tall) * 100%); top: auto; bottom: -3%; width: 96%; height: calc(var(--tall) * 100%);
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--t1) 38%, transparent) 85%, color-mix(in srgb, var(--t1) 16%, transparent));
+  clip-path: polygon(38% 0, 62% 0, 100.0% calc(100% - 1.000 * var(--ry)), 98.3% calc(100% - 0.741 * var(--ry)), 93.3% calc(100% - 0.500 * var(--ry)), 85.4% calc(100% - 0.293 * var(--ry)), 75.0% calc(100% - 0.134 * var(--ry)), 62.9% calc(100% - 0.034 * var(--ry)), 50.0% calc(100% - 0.000 * var(--ry)), 37.1% calc(100% - 0.034 * var(--ry)), 25.0% calc(100% - 0.134 * var(--ry)), 14.6% calc(100% - 0.293 * var(--ry)), 6.7% calc(100% - 0.500 * var(--ry)), 1.7% calc(100% - 0.741 * var(--ry)), 0.0% calc(100% - 1.000 * var(--ry))); }
+/* Al centro la pedana c'è già (.hall::before, 190px, alta 22% a 3% dal fondo): il cono arriva su quella */
+.hall-spot[data-place='0'] { bottom: 3%; width: 190px; height: 97%; aspect-ratio: auto; }
+.hall-spot[data-place='0'] > .pedana-disc { display: none; }
+.hall-spot[data-place='0'] > .pedana-beam { --ry: 11.34%; bottom: 0; width: 100%; height: 100%; }
+:is(.com-card.on, .com-detail) .hall-spot { transition: left 0.2s linear, bottom 0.2s linear, height 0.2s linear; }
+
+/* ── Carta grande ── */
+.com-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-4) var(--sp-9); padding-bottom: var(--sp-4); border: 1px solid var(--line-soft); background: var(--panel); }
+.com-card > .hall { grid-column: 1 / -1; }
+.com-card > .com-title { padding-left: var(--sp-7); }
+.com-card > .com-grade { padding-right: var(--sp-7); }
+.com-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2) var(--sp-6); }
+.com-card:hover, .com-row:hover { border-color: var(--control-line); }
+:is(.com-card, .com-row).on { outline: 2px solid var(--accent); outline-offset: -1px; }
+.com-card.on { background: linear-gradient(90deg, var(--accent-wash), var(--panel) 70%); }
+
+/* ── Carta piccola (solo computer): prima il nome (e il voto), poi i sei Pokémon senza caselle, in fondo i pulsanti. Lo spazio fra le
+   carte è più grande di quello dentro, così ogni team si legge da solo; il colore del primo Pokémon è solo una luce nell'angolo ── */
+.com-list.small { gap: var(--sp-8); }
+:is(.com-row, .com-six > li) { margin: 0; }
+.com-row { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-soft); background: radial-gradient(ellipse 62% 90px at 0 0, color-mix(in srgb, var(--t1) 26%, transparent), transparent) var(--panel); }
+.com-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); padding: var(--sp-5) var(--sp-7) var(--sp-4); }
+.com-head .com-meta { gap: var(--sp-1) var(--sp-6); }
+.com-head .com-grade { flex: none; }
+.com-head .com-by, .com-title > .com-by { overflow: hidden; text-overflow: ellipsis; }
+.com-six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0 var(--sp-4) var(--sp-4); list-style: none; }
+.com-mon { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3); width: 100%; height: 32px; padding: 0 var(--sp-3); border: 0; border-radius: 0; background: none; overflow: hidden; text-align: left; }
+.com-mon .mon-icon { flex: none; image-rendering: pixelated; }
+.com-mon .nm { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; color: var(--text); font: 600 var(--fs-body)/1.2 var(--ui); white-space: nowrap; }
+.com-mon .nm small { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font: 600 var(--fs-caption)/1.2 var(--ui); }
+.com-mon:hover { background: var(--raised); }
+.com-mon.found { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.com-row > .com-card-note { margin: 0 var(--sp-7) var(--sp-4); }
+.com-row > .com-card-note:not(.open) span { -webkit-line-clamp: 1; }
+.com-row-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); margin-top: auto; padding: var(--sp-2) var(--sp-7); border-top: 1px solid var(--line-soft); }
+
+/* ── Computer: niente dettaglio, tutto sta sulla carta. I Pokémon sono pulsanti (il set nel fumetto, il clic lo salva) ── */
+.com-open.still { margin: 0; }
+.com-open.still::after { content: none; }
+button.hall-mon { padding: 0; border: 0; border-radius: 0; background: none; }
+button.hall-mon:is(:hover, :focus-visible) { filter: brightness(1.12) drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 80%, transparent)); }
+.com-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+.com-acts .tr-btn { height: 32px; }
+.com-acts .tr-btn:disabled { opacity: 0.45; cursor: default; }
+.com-acts .tr-pen { width: 32px; height: 32px; }
+.com-acts .tr-pen svg { width: 16px; height: 16px; }
+.com-acts [aria-haspopup='menu'] svg { width: 20px; height: 20px; stroke-width: 3.4; color: var(--text); }
+.cards .com-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto 1fr; gap: var(--sp-4) var(--sp-7); padding-bottom: var(--sp-5); }
+.cards .com-card > .com-grade { grid-area: 2 / 2; justify-self: end; }
+.cards .com-card > .com-card-note { grid-area: 3 / 1 / auto / -1; margin: 0 var(--sp-7); }
+.cards .com-card > .com-acts { grid-area: 4 / 1; align-self: end; padding-left: var(--sp-7); }
+.cards .com-card > .com-side { grid-area: 4 / 2; align-self: end; min-height: 32px; padding-right: var(--sp-7); }
+.com-card-note { min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font: 400 var(--fs-small)/1.45 var(--ui); text-align: left; }
+.com-card-note span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: pre-line; }
+.com-card-note.open span { display: block; }
+button.com-card-note:hover { color: var(--text); }
+.com-card-note.why { margin-block: 0; color: var(--warn); }
+/* Magenta solo sulla carta sotto il mouse (o col fuoco): una sola azione principale alla volta, non una per carta */
+.cards :is(.com-card, .com-row):not(:hover, :focus-within) .tr-btn.pri { border-color: var(--line); background: var(--raised); color: var(--text); }
+.com-side > .com-like:only-child { margin-left: auto; }
+.ftip-go.com-save { gap: var(--sp-3); }
+.ftip-go.com-save .icon { width: 14px; height: 14px; }
+.ftip-go.com-save.done { color: var(--good); }
+.com-vote-tip { width: 230px; }
+.com-vote-tip .com-areas { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; }
+
+/* ── Dettaglio (telefono e tablet) ── */
+.com-detail { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line-soft); background: var(--panel); }
+.com-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-7); padding: var(--sp-5) var(--sp-8); border-bottom: 1px solid var(--line); background: var(--stripes), var(--band); }
+.com-detail-head h2 { font: 800 var(--fs-headline)/1.1 var(--display); font-style: italic; overflow-wrap: anywhere; }
+.com-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-6); }
+.com-scroll { flex: 1 0 auto; display: grid; align-content: start; gap: var(--sp-6); padding: var(--sp-4) var(--sp-8) var(--sp-7); }
+.com-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.com-pick [role='tab'] { --sprite-w: 64px; position: relative; display: grid; place-items: end center; height: 72px; padding: 0 0 var(--sp-2); border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
+.com-pick .sprite { position: relative; width: 64px; height: 64px; image-rendering: pixelated; translate: calc(var(--feet-dx, 0) * 100%) calc(var(--feet-dy, 0) * 100%); }
+.com-pick .pedana-disc { bottom: var(--sp-1); }
+.com-pick [role='tab']:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.com-pick [role='tab'][aria-selected='true'] { border-bottom-color: var(--accent); background: var(--accent-wash); }
+.com-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-4) var(--sp-9); }
+.com-info { display: grid; justify-items: start; align-content: start; gap: var(--sp-2); font-size: var(--fs-section); line-height: 1.35; }
+.com-info h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); font: 800 var(--fs-title-l)/1.15 var(--display); font-style: italic; }
+.com-info .type-icons { display: inline-flex; gap: var(--sp-1); }
+.com-info .type-icons img { width: var(--ti-chip); height: var(--ti-chip); }
+.com-item { display: inline-flex; align-items: center; gap: var(--sp-3); }
+.com-evs { color: var(--muted); font-size: var(--fs-small); }
+.com-save-set { justify-self: start; }
+.com-save-set:disabled { color: var(--good); opacity: 1; }
+.com-moves { grid-row: 1 / span 2; grid-column: 2; display: grid; align-content: start; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+/* Tutte larghe uguali, qualunque sia il nome (sul telefono mai più della colonna) */
+.com-moves .mvp { display: flex; width: 240px; max-width: 100%; }
+.com-note { margin: 0; padding-top: var(--sp-6); border-top: 1px solid var(--line-soft); max-width: 68ch; font-size: var(--fs-body); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; text-wrap: pretty; }
+.com-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-9); padding-top: var(--sp-6); border-top: 1px solid var(--line-soft); }
+.com-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-8); border-top: 1px solid var(--line); }
+.com-empty { align-self: start; }
+
+/* ── Pubblica un team: a sinistra nome e note, a destra anteprima e ordine ── */
+.com-why { grid-row: 1 / span 2; grid-column: 2; max-width: 210px; color: var(--muted); font-size: var(--fs-small); line-height: 1.35; text-align: right; }
+.tr-dlg.com-publishing { width: min(1040px, calc(100vw - 32px)); }
+.confirm-email { align-items: center; }
+.confirm-email > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.confirm-email small { display: block; margin-top: var(--sp-2); font-size: var(--fs-small); color: var(--good); }
+.confirm-email small.bad { color: var(--bad); }
+.confirm-email .tr-btn { flex: none; }
+.com-form > .confirm-email { grid-column: 1 / -1; }
+.com-draft { grid-column: 1 / -1; margin: 0; }
+.com-publishing form { display: flex; flex-direction: column; min-height: 0; }
+.com-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
+.com-column { display: grid; align-content: start; gap: var(--sp-6); min-width: 0; }
+.com-preview { padding: 0; overflow: visible; }
+.com-preview .com-side { padding-right: var(--sp-7); }
+.com-order { margin: 0; padding: 0; list-style: none; }
+.com-pick.com-order button { --sprite-w: 64px; position: relative; display: grid; place-items: end center; width: 100%; height: 72px; padding: 0 0 var(--sp-2); border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; cursor: grab; }
+.com-order button[aria-pressed='true'] { border-bottom-color: var(--accent); background: var(--accent-wash); }
+.com-order .dragging { opacity: 0.45; }
+.com-error { margin: 0; padding: var(--sp-5) var(--sp-9); }
+.com-copy { margin: 0; color: var(--muted); font-size: var(--fs-small); line-height: 1.45; }
+
+/* Computer: la pagina non scorre, scorre la lista */
+@media (min-width: 1100px) {
+  .com-page { height: 100%; min-height: 0; }
+  .com-page > * { flex: none; }
+  .com-page > .com-body { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; padding-bottom: var(--sp-8); }
+  .com-list { overflow: auto; overscroll-behavior: contain; padding: 3px var(--sp-3) 3px 3px; scrollbar-color: var(--line) transparent; }
+  .cards .com-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Schermi larghi: tre carte grandi per riga; le piccole restano due */
+@media (min-width: 1800px) { .cards .com-list.big { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Telefono e tablet: una colonna di carte; il team si apre sopra (phone.css, col dettaglio della lista Pokémon) */
+@media (max-width: 1099px) {
+  .com-detail > .hall { flex: none; }
+  .com-foot .tr-btn { justify-content: center; min-width: 0; }
+  .com-foot .tr-btn.pri { font: 700 var(--fs-body) var(--display); letter-spacing: 0.04em; }
+  .com-title > .com-by { padding-block: 11px; margin-block: -11px; }
+  .com-like, .com-tools .tr-pen { min-width: 44px; min-height: 44px; justify-content: center; }
+  .com-bar .com-field { height: 44px; }
+  .com-bar .com-field .combobox > input { height: 42px; }
+  .com-min .ev-slider { height: 42px; }
+  .com-trainer { min-height: 44px; margin-block: -11px; }
+  /* Il nome si accorcia da sé: di lato si taglia ancora, sopra e sotto no (se no il dito prende solo 22px) */
+  .com-title > .com-by { overflow: clip visible; }
+  .com-publishing input, .tr-dlg .com-acts .tr-btn, .com-bar .filters-trigger { height: 44px; }
+  .tr-dlg .com-acts .tr-btn { min-width: 44px; justify-content: center; }
+  /* Nome e autore a tutta larghezza col voto accanto; tipo di team e mi piace sotto */
+  .com-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .com-card > .com-side { grid-area: 3 / 1 / auto / -1; justify-content: space-between; padding: 0 var(--sp-4) 0 var(--sp-7); }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  .com-list.big { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* La ricerca su una riga sua, i tre campi in quella sotto */
+  .com-bar .search-field { flex-basis: 100%; }
+  .com-list.big .hall { height: 146px; }
+}
+/* Fino a 1439px la barra resta su una riga: formato e ordine si capiscono dalla scelta, il nome del campo resta ai lettori di schermo */
+@media (max-width: 1439px) {
+  .com-bar .com-field:not(.com-min) .rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 760px) and (max-width: 1439px) {
+  .com-bar .com-field { flex: 1 1 150px; min-width: 0; }
+  .com-bar .com-field .combobox, .com-min .ev-slider { flex: 1; width: auto; min-width: 0; }
+  .com-bar .com-field.com-min { flex-basis: 200px; }
+}
+@media (max-width: 759px) {
+  .com-top { gap: var(--sp-4); }
+  .confirm-email { flex-wrap: wrap; }
+  .confirm-email > span { flex-basis: calc(100% - 40px); }
+  .confirm-email .tr-btn { margin-left: calc(16px + var(--sp-4)); }
+  .com-publish { padding: 0 var(--sp-6); }
+  .com-bar .search-field { flex: 1 1 0; min-width: 0; }
+  .com-body.sheet-open > .com-detail .com-foot { grid-template-columns: auto minmax(0, 1fr); }
+  .com-foot .tr-btn:is(:first-child, :nth-child(4)) { grid-column: 1 / -1; }
+  .com-set, .com-form { grid-template-columns: minmax(0, 1fr); }
+  .com-moves { grid-area: auto; }
+  /* La finestra Filtri: un campo per riga, col nome davanti */
+  .com-filters .com-field { flex: none; height: 48px; }
+  .com-filters .com-field .rail-label { flex: 0 0 96px; }
+  .com-filters :is(.combobox, .ev-slider) { flex: 1; width: auto; min-width: 0; }
+  .com-filters .com-field .combobox > input { height: 46px; }
+  .filters-dialog:has(.com-filters) .filters-head-reset { min-height: 44px; }
+  .com-filters .com-min .ev-slider { height: 46px; }
+  .com-pick .sprite { width: 48px; height: 48px; }
+  .com-why { grid-row: auto; grid-column: 1 / -1; max-width: none; text-align: left; }
+}
+/* Telefono girato: scena bassa e mi piace accanto al nome, così si arriva subito ai Pokémon e al set */
+@media (max-width: 1099px) and (max-height: 500px) {
+  .com-body.sheet-open .com-detail > .hall { height: 84px; }
+  .com-detail-head > .com-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .com-card.on .hall-mon, .com-detail .hall-mon { transition: none; }
+}
+@media (max-width: 379px) { .com-foot .tr-btn:not(.pri) { padding: 0 var(--sp-4); gap: var(--sp-3); font-size: var(--fs-small); } }

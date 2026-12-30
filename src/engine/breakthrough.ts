@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { metaThreats } from './attackers';
 import { setKey, type ClashCondition, type Hit } from './damage';
 import type { EngineData } from './data';
@@ -158,6 +159,7 @@ const SINGLE_TEAM_LIMIT = 30;
 /** `light`: messo insieme da pezzi arrivati da altri calcoli (primeMeta): vale per il voto, ma senza le partite da rivedere. */
 interface TeamEntry { threats: ReturnType<typeof metaThreats>; result: TeamBreakthrough; light?: true }
 const teamCache = new Map<string, TeamEntry>();
+onForget(() => { teamCache.clear(); roleCache.clear(); });
 /** Mette (o rimette) in coda il team appena usato e lascia i più vecchi. */
 function keepTeam(key: string, entry: TeamEntry, data: EngineData): TeamBreakthrough {
   teamCache.delete(key);

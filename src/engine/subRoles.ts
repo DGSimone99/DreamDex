@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { PROTECT_MOVES, REDIRECT_MOVES } from './clashRules';
 import { battleAbility, battleSpecies, dex, getMove, getSpecies, hasPriorityAttack, isDefined, STAT_ABILITIES, toID } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
@@ -537,6 +538,7 @@ const CACHE_LIMIT = 500;
 /** I ruoli misurati di un membro nel suo team, coi motivi. */
 export interface MeasuredSubRoles { values: SubRoleValues; reasons: SubRoleReason[] }
 const cache = new Map<string, MeasuredSubRoles>();
+onForget(() => cache.clear());
 
 function measured(input: TeamSet, inputTeam: TeamSet[], data: EngineData, given?: MeasuredSubRoles): MeasuredSubRoles {
   // Le mosse di stato che la Choice o l'Assault Vest non lasciano usare non danno ruoli (lockedMoves.ts)

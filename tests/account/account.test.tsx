@@ -99,7 +99,7 @@ describe('account: barra e finestra Accedi', () => {
     expect(await within(dialog).findByText('Nome già preso.')).toBeInTheDocument();
   });
 
-  it('troppi tentativi: il riquadro in cima e Accedi spento', async () => {
+  it('troppi tentativi: il riquadro in cima, e si può riprovare', async () => {
     const user = userEvent.setup();
     fakeServer({ '/api/auth/sign-in/username': () => [429, { message: 'Too many requests' }] });
     render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
@@ -109,7 +109,7 @@ describe('account: barra e finestra Accedi', () => {
     await user.type(within(dialog).getByLabelText('Password'), 'pikachu123');
     await user.click(submit(dialog));
     expect(await within(dialog).findByText('Troppi tentativi.')).toBeInTheDocument();
-    expect(submit(dialog)).toBeDisabled();
+    expect(submit(dialog)).toBeEnabled();
   });
 
   it('dati di un altro account: la domanda, e la scelta va al salvataggio', async () => {
@@ -143,7 +143,7 @@ describe('account: barra e finestra Accedi', () => {
 describe('account: link e codici', () => {
   it('link della nuova password: apre la finestra col token e pulisce l\'indirizzo', () => {
     history.replaceState(null, '', '/?account=reset&token=abc');
-    expect(takeAccountLink()).toEqual({ view: { kind: 'reset', token: 'abc' }, toast: null });
+    expect(takeAccountLink()).toEqual({ view: { kind: 'reset', token: 'abc' }, back: false, toast: null });
     expect(location.search).toBe('');
     history.replaceState(null, '', '/?account=verified&error=TOKEN_EXPIRED');
     expect(takeAccountLink()?.toast).toEqual({ text: 'account.err.expired', ok: false });

@@ -87,6 +87,9 @@ function sanitizeFree(r: Record<string, unknown>): FreeChoice | null {
   return { family: 'free', genLimit, multipleMegas: r.multipleMegas === true };
 }
 
+/** La scelta salvata con un team, se si legge (un oggetto con la famiglia); se no il team non ha un formato. */
+export const readChoice = (raw: unknown): FormatChoice | undefined => (obj(raw)?.family === undefined ? undefined : sanitizeChoice(raw));
+
 /** Una scelta salvata (sessione, team, link) resa valida; un gioco senza i suoi dati torna al formato di base. */
 export function sanitizeChoice(raw: unknown): FormatChoice {
   const r = obj(raw);

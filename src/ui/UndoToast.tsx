@@ -17,11 +17,16 @@ export interface UndoAction {
   /** Cambia a ogni nuova azione: riparte il tempo. */
   id: number;
   /** Membro rimosso o sostituito (`setChange`: il suo set cambiato per intero nell'editor), o team caricato da un link, importato o preso dai team salvati (`loadSaved`, il nome in `from`). */
-  kind: 'remove' | 'add' | 'replace' | 'paste' | 'setChange' | 'presets' | 'clear' | 'load' | 'import' | 'loadSaved' | ListUndo['kind'] | 'mySetDelete' | 'mySetOverwrite' | 'move' | 'savedDelete' | 'tournament';
+  kind: 'remove' | 'add' | 'replace' | 'paste' | 'setChange' | 'presets' | 'clear' | 'load' | 'import' | 'loadSaved' | ListUndo['kind'] | 'mySetDelete' | 'mySetOverwrite' | 'move' | 'savedDelete';
   from: string;
   to?: string;
   /** Completa team: Pokémon aggiunti negli slot vuoti. */
   added?: number;
+  /** Al posto della frase di `kind`, con `from` come nome (Usa questo team), e una riga sotto. */
+  say?: MessageKey;
+  more?: MessageKey;
+  /** Altro da rimettere a posto con Annulla. */
+  onUndo?: () => void;
   /** Completa team partito da un team vuoto. */
   created?: boolean;
 }
@@ -30,7 +35,7 @@ export interface UndoAction {
  *  intera). Sta al centro dello schermo: dura poco, e passandoci sopra si ferma (scelta dell'utente, 2026-11-14). */
 const UNDO_MS = 3000;
 const UNDO_BIG_MS = 6000;
-const BIG: UndoAction['kind'][] = ['clear', 'load', 'import', 'loadSaved', 'presets', 'tournament', 'clearList', 'listReplace', 'savedDelete'];
+const BIG: UndoAction['kind'][] = ['clear', 'load', 'import', 'loadSaved', 'presets', 'clearList', 'listReplace', 'savedDelete'];
 const undoDuration = (kind: UndoAction['kind']) => (BIG.includes(kind) ? UNDO_BIG_MS : UNDO_MS);
 
 /**
@@ -78,7 +83,7 @@ export type DoneNote =
   | { id: number; kind: 'exported'; grade?: { grade: string; overall: number } | null }
   | { id: number; kind: 'already' | 'full'; name: string }
   /** Dall'account (email confermata, link scaduto): ok = verde, altrimenti l'avviso giallo. */
-  | { id: number; kind: 'account'; text: MessageKey; ok: boolean; values?: Record<string, string | number>; more?: MessageKey };
+  | { id: number; kind: 'account'; text: MessageKey; ok: boolean; values?: Record<string, string | number>; more?: MessageKey; undo?: () => void; /** Cosa fare quando non è andata (rientrare, rimandare l'email). */ action?: { label: MessageKey; run: () => void } };
 
 /**
  * Il momento "team pronto": lo stesso avviso di Annulla (al centro, bordo ciano, la barra del tempo), con la spunta verde,
@@ -87,7 +92,10 @@ export type DoneNote =
  */
 export function DoneToast({ note, onClose }: { note: DoneNote; onClose: () => void }) {
   const t = useT();
-  const handlers = useToastTimer(note.id, UNDO_MS, onClose);
+  // Con qualcosa da premere resta di più
+  const action = note.kind === 'account' ? note.action : undefined;
+  const duration = action ? UNDO_BIG_MS : UNDO_MS;
+  const handlers = useToastTimer(note.id, duration, onClose);
   return (
     <div key={note.id} className={`undo-toast done-toast${note.kind === 'exported' || (note.kind === 'account' && note.ok) ? '' : ' skipped'}`} role="status" {...handlers}>
       <p className="undo-text">
@@ -100,8 +108,14 @@ export function DoneToast({ note, onClose }: { note: DoneNote; onClose: () => vo
           </b>
         )}
       </p>
+      {note.kind === 'account' && note.undo && <div className="undo-actions">
+        <button type="button" className="undo-button" onClick={() => { note.undo!(); onClose(); }}><Icon name="undo" /> {t('undo.undo')}</button>
+      </div>}
+      {action && <div className="undo-actions">
+        <button type="button" className="undo-button" onClick={() => { onClose(); action.run(); }}>{t(action.label)}</button>
+      </div>}
       <button type="button" className="undo-close" aria-label={t('undo.close')} onClick={onClose}><Icon name="close" /></button>
-      <span className="undo-timer" aria-hidden="true" style={{ animationDuration: `${UNDO_MS}ms` }} />
+      <span className="undo-timer" aria-hidden="true" style={{ animationDuration: `${duration}ms` }} />
     </div>
   );
 }
@@ -161,7 +175,8 @@ export function UndoToast({ action, onUndo, onClose, docked = false }: { action:
       {...handlers}
     >
       <p className="undo-text">
-        {action.kind === 'move' ? t('undo.move', { member: action.from, change: action.to ?? '' })
+        {action.say ? <strong>{t(action.say, { name: action.from })}{action.more && <small className="done-more">{t(action.more)}</small>}</strong>
+          : action.kind === 'move' ? t('undo.move', { member: action.from, change: action.to ?? '' })
           : action.kind === 'clearList' ? t('undo.listCleared', { list: action.from })
           : action.kind === 'listReplace' ? t('undo.listReplaced', { list: action.from })
           : action.kind === 'mySetDelete' ? t('undo.mySetDeleted', { name: action.from })
@@ -171,7 +186,6 @@ export function UndoToast({ action, onUndo, onClose, docked = false }: { action:
           : action.kind === 'import' ? t('undo.imported')
           : action.kind === 'loadSaved' ? t('undo.loadedSaved', { name: action.from })
           : action.kind === 'clear' ? t('undo.cleared')
-          : action.kind === 'tournament' ? t('undo.tournament')
           : action.kind === 'presets' && action.created ? t('undo.created', { to: action.to ?? '' })
           : action.kind === 'presets' ? (action.added
             ? t(action.added === 1 ? 'undo.filledOne' : 'undo.filledMany', { n: action.added, from: action.from, to: action.to ?? '' })

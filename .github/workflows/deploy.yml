@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   server:
+    # Dopo il sito: il voto dei team pubblicati usa gli stessi dati dei formati (cartella data/), che prepara il sito
+    needs: deploy
     runs-on: ubuntu-latest
     env:
       HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
@@ -33,7 +35,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      # Il voto dei team pubblicati usa il motore del sito (src/engine), con le sue librerie
+      - run: npm ci --ignore-scripts
+        working-directory: .
+      - name: Dati dei formati (gli stessi del sito)
+        uses: actions/download-artifact@v8
+        with:
+          name: calc-data
+          path: data
       - run: npm ci
       - run: npm test
       # Le tabelle nuove (migrations/) nel database online, prima del codice che le usa
@@ -55,6 +67,8 @@ jobs:
             value="${!key}"
             if [ -n "$value" ]; then printf '%s=%s\n' "$key" "$value" >> "$RUNNER_TEMP/secrets.env"; fi
           done
+          # Chi gestisce la Community: sempre presente (il server lo pretende), "nessuno" finché il segreto non c'è
+          printf 'ADMIN_IDS=%s\n' "${ADMIN_IDS:-nessuno}" >> "$RUNNER_TEMP/secrets.env"
         env:
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           EMAIL_API_KEY: ${{ secrets.EMAIL_API_KEY }}
@@ -62,6 +76,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
       - name: Pubblica il server
         if: env.HAS_CLOUDFLARE == 'true'
         run: npx cf deploy --secrets-file "$RUNNER_TEMP/secrets.env"
@@ -107,7 +122,15 @@ jobs:
         with:
           path: data
           key: ${{ steps.data-key.outputs.key }}-${{ github.run_id }}
+      # I voti dei team da torneo (Community): a ogni pubblicazione, perché possono cambiare anche solo le regole
+      - run: npm run team-votes
       - run: npm run build
+      - name: Passa i dati al server
+        uses: actions/upload-artifact@v7
+        with:
+          name: calc-data
+          path: data/*/*.json
+          retention-days: 1
       # Crea il progetto 'dreamdex' la prima volta; se esiste già il comando fallisce e si va avanti
       - name: Crea il progetto Cloudflare Pages (solo la prima volta)
         if: env.HAS_CLOUDFLARE == 'true'

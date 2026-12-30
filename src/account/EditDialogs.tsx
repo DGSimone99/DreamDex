@@ -45,7 +45,7 @@ function EditShell({ title, ok, danger, busy, done, error, onSubmit, onClose, ch
           </div>
           <div className="confirm-actions">
             <button type="button" onClick={onClose}>{t('account.cancel')}</button>
-            <button type="submit" className={danger ? 'kill' : 'apply'} disabled={busy} aria-busy={busy || undefined}>{ok}</button>
+            <button type="submit" className={danger ? 'kill' : 'apply'} aria-busy={busy || undefined}>{ok}</button>
           </div>
         </form>
       )}

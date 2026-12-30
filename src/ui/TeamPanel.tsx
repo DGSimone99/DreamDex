@@ -63,7 +63,9 @@ interface Props {
   /** Applica di un consiglio della Sfida: il set nuovo e il cambio in parole (per l'avviso Annulla). */
   onTipApply?: (index: number, set: TeamSet, change: string) => void;
   /** Azioni sull'intero team, annullabili: preset migliori per tutti, Completa team, team da torneo caricato, svuota team. */
-  onBulk?: (kind: 'presets' | 'fill' | 'clear' | 'tournament', team: TeamSet[]) => void;
+  onBulk?: (kind: 'presets' | 'fill' | 'clear', team: TeamSet[]) => void;
+  /** Da Completa team: cerca nella Community i team con questi Pokémon. */
+  onFindTeams?: () => void;
   /** Clic su uno slot vuoto: porta alla ricerca dei Pokémon. */
   onAddClick?: () => void;
   /** Importa / Esporta: a destra nella testata, prima di Svuota team. */
@@ -75,7 +77,7 @@ interface Props {
 }
 
 
-export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, onReplace, onRemove, onDropSet, onAllowMultipleMegas, onOpenChange, closeSignal, collapsed = false, onFillOpenChange, onPaste, onSetChange, onTipApply, onBulk, onAddClick, io, saved, plateName }: Props) {
+export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, onReplace, onRemove, onDropSet, onAllowMultipleMegas, onOpenChange, closeSignal, collapsed = false, onFillOpenChange, onPaste, onSetChange, onTipApply, onBulk, onAddClick, onFindTeams, io, saved, plateName }: Props) {
   const lang = useLang();
   // Un solo membro aperto alla volta: il suo editor scende sotto la fila del team
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -337,11 +339,7 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
                   setFilling(false);
                   setOpenIndex(null);
                   if (onBulk) onBulk('fill', proposal.team); else onChange(proposal.team);
-                }} onLoadTeam={next => {
-                  setFilling(false);
-                  setOpenIndex(null);
-                  if (onBulk) onBulk('tournament', next); else onChange(next);
-                }} />
+                }} onFindTeams={onFindTeams && (() => { setFilling(false); onFindTeams(); })} />
               )}
             </span>
           ) : team.length > 0 && (

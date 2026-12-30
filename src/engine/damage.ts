@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { calculate, Field, Generations, Move as CalcMove, Pokemon } from '@smogon/calc';
 import { battleAbility, battleSpecies, dex, getMove, toID } from './dex';
 import type { TeamSet } from './sets';
@@ -164,6 +165,7 @@ export const setKey = (set: Target): string => {
  */
 export function setNumbering(cap: number): (set: Target) => number {
   const ids = new Map<string, number>();
+  onForget(() => ids.clear());
   let next = 0;
   return set => {
     const key = setKey(set);
@@ -459,6 +461,7 @@ interface Damage { sums: ReturnType<typeof rollSums>; hits: number[] | null; typ
 const damages = new Map<number, Map<number, Damage | null>>();
 let damageCount = 0;
 const DAMAGE_LIMIT = 150_000;
+onForget(() => { for (const cache of [pokemon, moves, fields, hits, damages]) cache.clear(); damageCount = 0; });
 const partIds = new WeakMap<object, number>();
 let lastPart = 0;
 const partId = (part: object): number => {

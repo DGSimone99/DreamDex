@@ -481,7 +481,7 @@
    per un team nuovo; ogni team è una riga coi suoi sprite piccoli (solo i Pokémon che ha, niente caselle vuote), il nome,
    quanti sono ("1/6") e il formato, × a destra. Il team in
    uso ha il fondo azzurrino */
-@media (min-width: 1100px) { .team-quick .popover[open] > .saved-panel { width: 440px; } }
+@media (min-width: 1100px) { .team-quick .popover[open] > .saved-panel { width: 620px; } }
 .team-head .saved-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
 /* Il titolo con la ✕ è del foglio di telefono e tablet (phone.css): sul computer la tendina ha il suo pulsante */
 @media (min-width: 1100px) and (not (pointer: coarse)) { .saved-sheet-head { display: none; } }
@@ -509,7 +509,7 @@
 .saved-new button { height: 34px; white-space: nowrap; }
 .saved-new button:disabled { opacity: 0.55; }
 .saved-empty { margin: 0; font-size: var(--fs-small); color: var(--muted); }
-.saved-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); margin: 0; max-height: 300px; overflow-y: auto; }
+.saved-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); margin: 0; max-height: min(52vh, 460px); overflow-y: auto; }
 .saved-list li { display: flex; align-items: center; gap: var(--sp-2); border-radius: 4px; }
 .saved-list li.current { background: var(--accent-wash); }
 .saved-list .saved-load {
@@ -541,7 +541,9 @@
 .saved-size + .saved-format::before { content: '·'; margin-right: var(--sp-3); color: var(--faint); }
 .saved-list li.current .saved-name { color: var(--accent-ink); }
 .saved-list .saved-load:hover { background: var(--raised); border-color: var(--accent); }
-.saved-list .saved-delete { flex: none; width: 34px; height: 34px; padding: 0; justify-content: center; background: none; border-color: transparent; color: var(--muted); }
+.saved-list :is(.saved-delete, .saved-replace) { flex: none; width: 34px; height: 34px; padding: 0; justify-content: center; background: none; border-color: transparent; color: var(--muted); }
+.saved-list .saved-replace:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+.saved-list .saved-replace:disabled { opacity: 0.35; cursor: default; }
 .saved-list .saved-delete:hover { border-color: var(--bad); color: var(--bad); }
 
 /* Legame con le tabelle di Analisi: la carta del membro sotto il mouse nella tabella si accende (bordo e luce azzurri) */
@@ -613,7 +615,7 @@
 .team-head .clear-team { width: auto; }
 .team-head .clear-team:hover::before, .team-head .clear-team:focus-visible::before { background-color: var(--bad-bg); }
 /* Team salvati ora sta a sinistra: il suo menu si apre allineato a sinistra, sotto il pulsante */
-@media (min-width: 1100px) { .team-saved .popover[open] > .saved-panel { left: 0; right: auto; width: 440px; } }
+@media (min-width: 1100px) { .team-saved .popover[open] > .saved-panel { left: 0; right: auto; width: 620px; } }
 @media (prefers-reduced-motion: reduce) {
   .team-head :is(.team-saved .popover > summary, .team-guide, .team-io .popover > summary, .team-io .export-tab > button, .clear-team),
   .team-head :is(.team-saved .popover > summary, .team-guide, .team-io .popover > summary, .team-io .export-tab > button, .clear-team)::before { transition: none; }

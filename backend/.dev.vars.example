@@ -5,3 +5,5 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
+# Chi gestisce la Community: id utente separati da virgola
+ADMIN_IDS=

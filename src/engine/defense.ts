@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { distinctPool } from './coverage';
 import { FIRST_HIT_ABILITIES, hitRange, recordingHits, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target } from './damage';
 import type { EngineData } from './data';
@@ -93,6 +94,7 @@ const BAND_SHARE: Record<HoldBand, number> = { ohko: 0, two: 0, three: 0.5, four
  */
 interface TypedHits { held: number[]; credits: number[]; bands: HoldBand[]; ranges: (PctRange | null)[] }
 const typedCache = new Map<string, TypedHits>();
+onForget(() => typedCache.clear());
 const TYPED_LIMIT = 5000;
 
 /** I colpi di tipo sul membro nel team; in memoria per contenuto del set, formato e campo che il team gli porta. */

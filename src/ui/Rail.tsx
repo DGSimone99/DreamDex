@@ -36,6 +36,8 @@ interface Props {
   onSettings?: () => void;
   /** Apre Accedi | Registrati (l'account in fondo alla barra; dentro, il clic apre le impostazioni). */
   onSignIn?: () => void;
+  /** La campanella: quante notifiche non lette, e aprirle. */
+  notices?: { unread: number; onOpen: () => void };
   /** Apre Crediti e note legali. */
   onCredits?: () => void;
   /** Apre Segnala o suggerisci. */
@@ -55,7 +57,7 @@ function monthLabel(month: string): string {
  * (la lingua sta nelle impostazioni).
  * Importa/Esporta e Team salvati stanno sopra la squadra (TeamPanel).
  */
-export function Rail({ choice, memory, onPick, team, meta, lang, tabs, onSettings, onSignIn, onCredits, onFeedback }: Props) {
+export function Rail({ choice, memory, onPick, team, meta, lang, tabs, onSettings, onSignIn, notices, onCredits, onFeedback }: Props) {
   const t = useT();
   // Sotto i 1100 px la barra è in alto (phone.css): l'account è solo l'icona, accanto all'ingranaggio
   const topBar = useMediaQuery('(max-width: 1099px)');
@@ -114,6 +116,13 @@ export function Rail({ choice, memory, onPick, team, meta, lang, tabs, onSetting
             <button type="button" className="rail-settings" aria-label={t('settings.open')} {...hint(settingsIconOnly ? t('settings.open') : null)} onClick={onSettings}>
               <Icon name="gear" />
               <span className="rail-settings-text" aria-hidden="true">{t('settings.open')}</span>
+            </button>
+          )}
+          {notices && (
+            <button type="button" className="rail-settings rail-bell" {...hint(t('notices.title'))} onClick={notices.onOpen}
+              aria-label={notices.unread ? t(notices.unread === 1 ? 'notices.openOne' : 'notices.openMany', { n: notices.unread }) : t('notices.title')}>
+              <Icon name="bell" />
+              {notices.unread > 0 && <span className="rail-bell-count" aria-hidden="true">{notices.unread > 9 ? '9+' : notices.unread}</span>}
             </button>
           )}
         </div>

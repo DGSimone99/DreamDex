@@ -64,10 +64,13 @@ const paths = {
   cloud: 'M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 11.5 3.3 3.3 0 0 0 7 18z',
   // Legame tra due membri (Sinergie del Riassunto): due anelli di catena
   // Altre azioni (⋯), Espandi e Riduci le liste
+  flag: 'M6 21V4M6 4.5h11.5l-2.6 4 2.6 4H6',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
   // Account: la persona, l'occhio della password (aperto e sbarrato), la busta, il cerchio con "!" e la nuvola sbarrata
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z',
+  bell: 'M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4M12 5V3',
   eyeOff: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6zM3 3l18 18',
   mail: 'M3 5h18v14H3zM3 7l9 6 9-6',
   alert: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 7.5V13M12 16.5v.01',
@@ -79,6 +82,8 @@ const paths = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 1 0 0-6z',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   sync: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4',
+  cardsBig: 'M4 5h16v6H4zM4 13h16v6H4z',
+  cardsSmall: 'M4 5h16M4 10h16M4 15h16M4 20h16',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2 .6 3.5 2.6 3.5 6',
   upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
   home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',

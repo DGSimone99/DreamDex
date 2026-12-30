@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
-import { battleSpecies, getSpecies, toID } from '../engine/dex';
-import type { TypeName } from '../engine/types';
+import { battleSpecies } from '../engine/dex';
+import { spriteId, typeColor } from '../engine/spriteInfo';
 import { typeName } from '../i18n/game';
 import { hexToRgb, luminance } from './color';
 import { useLang } from '../i18n/react';
@@ -9,12 +9,7 @@ import { FEET_ROW, FEET_X, SPRITE_FEET } from './spriteFeet';
 import { typeIconUrl } from './typeIcons';
 import { reducedMotion } from './useMediaQuery';
 
-/** Colori classici dei tipi. */
-export const TYPE_COLORS: Record<TypeName, string> = {
-  Normal: '#A8A878', Fire: '#F08030', Water: '#6890F0', Electric: '#F8D030', Grass: '#78C850', Ice: '#98D8D8',
-  Fighting: '#C03028', Poison: '#A040A0', Ground: '#E0C068', Flying: '#A890F0', Psychic: '#F85888', Bug: '#A8B820',
-  Rock: '#B8A038', Ghost: '#705898', Dragon: '#7038F8', Dark: '#705848', Steel: '#B8B8D0', Fairy: '#EE99AC',
-};
+export { spriteId, TYPE_COLORS, typeColor } from '../engine/spriteInfo';
 
 const DARK_INK = '#10142b';
 /**
@@ -27,8 +22,6 @@ export function inkFor(hex: string): string {
   const onDark = (l + 0.05) / (luminance(hexToRgb(DARK_INK)) + 0.05);
   return onDark > onWhite ? DARK_INK : '#ffffff';
 }
-
-export const typeColor = (type: string): string => TYPE_COLORS[type as TypeName] ?? '#8890b0';
 
 /** I colori dei due tipi per lo sfondo delle carte (--t1, --t2; un tipo solo: lo stesso due volte). */
 export const typePair = (types: readonly string[] | undefined): CSSProperties =>
@@ -63,13 +56,6 @@ export function TypeChip({ type }: { type: string }) {
   );
 }
 
-/** Id degli sprite di Showdown: "landorus-therian", "charizard-megay". */
-export function spriteId(name: string): string | null {
-  const species = getSpecies(name);
-  if (!species) return null;
-  const base = toID(species.baseSpecies);
-  return species.forme ? `${base}-${toID(species.forme)}` : base;
-}
 
 
 /**

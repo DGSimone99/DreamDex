@@ -43,7 +43,7 @@ const checks = () => calls.filter(c => c.max === 1);
 describe('Completa team: ordine dei calcoli e proposta migliore', () => {
   it('i controlli "questo tipo ha proposte?" partono solo dopo la prima proposta del giro', async () => {
     calls.length = 0;
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     expect(main()).toHaveLength(1);
     expect(checks()).toHaveLength(0);
     await act(async () => { main()[0].push(proposal(0)); });
@@ -53,7 +53,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
   it('la migliore del primo giro: riga segnata e Usa magenta solo lì', async () => {
     calls.length = 0;
     const user = userEvent.setup();
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     await act(async () => {
       for (let i = 0; i < PROPOSALS_PER_ROUND; i++) main()[0].push(proposal(i));
       main()[0].end();
@@ -70,7 +70,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
 
   it('un giro corto fermato dai tentativi lascia attivo "Altre proposte", senza dire che sono finiti', async () => {
     calls.length = 0;
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     await act(async () => {
       for (let i = 0; i < 3; i++) main()[0].push(proposal(i));
       main()[0].end(false);
@@ -81,7 +81,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
 
   it('quando i Pokémon nuovi sono finiti "Altre proposte" si spegne e lo si dice', async () => {
     calls.length = 0;
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     await act(async () => {
       for (let i = 0; i < 3; i++) main()[0].push(proposal(i));
       main()[0].end(true);
@@ -94,7 +94,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
     calls.length = 0;
     const user = userEvent.setup();
     const onApply = vi.fn();
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={onApply} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={onApply} onClose={vi.fn()} />);
     const prev = () => screen.getByRole('button', { name: 'Proposte precedenti' });
     const next = () => screen.getByRole('button', { name: 'Proposte successive' });
     const pageText = () => screen.getByRole('navigation', { name: 'Giri di proposte' }).querySelector('[role="status"]')!;
@@ -138,7 +138,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
   it('Altre proposte passa la storia delle proposte già mostrate; cambiando scelta riparte vuota', async () => {
     calls.length = 0;
     const user = userEvent.setup();
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     expect(main()[0].shown).toEqual([]);
     await act(async () => { main()[0].push(proposal(0)); main()[0].push(proposal(1)); main()[0].end(); });
     await user.click(screen.getByRole('button', { name: 'Altre proposte' }));
@@ -155,7 +155,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
   it('cambiando scelta le pagine ripartono da 1', async () => {
     calls.length = 0;
     const user = userEvent.setup();
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     await act(async () => { main()[0].push(proposal(0)); main()[0].end(); });
     await user.click(screen.getByRole('button', { name: 'Altre proposte' }));
     await act(async () => { const c = main()[main().length - 1]; c.push(proposal(5)); c.end(); });
@@ -169,7 +169,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
 
   it('la condizione "Qualsiasi" (nessun requisito) è la prima e parte scelta', () => {
     calls.length = 0;
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     const any = within(screen.getByRole('radiogroup', { name: 'Condizione' })).getAllByRole('radio')[0];
     expect(any).toHaveAccessibleName('Qualsiasi');
     expect(any).toHaveAttribute('aria-checked', 'true');
@@ -180,7 +180,7 @@ describe('Completa team: ordine dei calcoli e proposta migliore', () => {
   it('tipo di team: solo il nome sotto gli occhi; la frase nel tooltip DreamDex (mouse e fuoco) e nella descrizione', async () => {
     calls.length = 0;
     const user = userEvent.setup();
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     const types = within(screen.getByRole('radiogroup', { name: 'Tipo di team' }));
     const balance = types.getByRole('radio', { name: 'Balance' });
     expect(balance).toHaveAccessibleDescription('Muri e attaccanti in equilibrio');
@@ -212,7 +212,7 @@ describe('Completa team: voto di adesso e perché delle proposte', () => {
 
   it('col team vuoto niente voto di adesso, e il perché dice le due aree più forti', async () => {
     calls.length = 0;
-    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={[]} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     await act(async () => { main()[0].push(withAreas(0, [['defense', 80], ['strength', 71], ['speed', 60]], 12)); });
     expect(document.querySelector('.fill-now')).toBeNull();
     const why = document.querySelector('.fill-proposal .fill-why')!;
@@ -224,7 +224,7 @@ describe('Completa team: voto di adesso e perché delle proposte', () => {
   it('col team il voto di adesso sta in testa e il perché dice il guadagno più grande e i Ruoli in più', async () => {
     calls.length = 0;
     const team = [{ ...emptySet('Garchomp'), moves: ['Earthquake', 'Dragon Claw', 'Swords Dance', 'Fire Fang'] }];
-    renderIt(<FillPanel team={team} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onLoadTeam={vi.fn()} onClose={vi.fn()} />);
+    renderIt(<FillPanel team={team} format={DEFAULT_FORMAT} data={fillData} onApply={vi.fn()} onClose={vi.fn()} />);
     // Per i lettori di schermo la frase intera, a vista "Ora D 25"
     expect(screen.getByText(/^Il voto del tuo team adesso: [SABCD] \d+$/)).toBeInTheDocument();
     expect(document.querySelector('.fill-now [aria-hidden="true"]')).toHaveTextContent(/^Ora [SABCD] \d+$/);

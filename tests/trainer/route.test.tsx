@@ -28,12 +28,12 @@ describe('indirizzo della scheda Trainer', () => {
     fakeServer({ '/api/trainer/Marta_92': () => [200, profileOf('Marta_92')] });
     history.replaceState(null, '', '/trainer/Marta_92');
     render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
-    expect(await screen.findByRole('heading', { level: 1, name: /Marta_92/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Marta_92' })).toBeInTheDocument();
     const rail = screen.getByRole('tablist', { name: 'Sezioni' });
     expect(within(rail).queryByRole('tab', { selected: true })).toBeNull();
     await user.click(within(rail).getByRole('tab', { name: /Pokémon/ }));
     expect(location.pathname).toBe('/');
-    expect(screen.queryByRole('heading', { level: 1, name: /Marta_92/ })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Marta_92' })).toBeNull();
   });
 
   it('Trainer che non esiste: "Trainer non trovato" e il ritorno al team builder', async () => {
@@ -53,7 +53,7 @@ describe('indirizzo della scheda Trainer', () => {
     render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
     await user.click(await screen.findByRole('button', { name: /^Account: Rosso/ }));
     expect(location.pathname).toBe('/trainer/Rosso');
-    expect(await screen.findByRole('heading', { level: 1, name: /Rosso/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /Rosso/ })).toBeInTheDocument();
   });
 
   it('Google: nella barra il nome utente, mai il nome vero del profilo', async () => {

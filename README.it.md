@@ -5,7 +5,7 @@
 
 DreamDex è un team builder per il Pokémon competitivo, in singolo e in doppio. Inserisci uno o più Pokémon e ti mostra in ordine quelli che completano meglio il team, gli dà un voto da S a D e spiega ogni numero, partendo dalle statistiche d'uso mensili di Smogon. L'interfaccia è in italiano o in inglese.
 
-Si usa su **[dreamdex.dev](https://dreamdex.dev)**, direttamente nel browser e senza account.
+Si usa su **[dreamdex.dev](https://dreamdex.dev)**, direttamente nel browser; l'account è facoltativo e serve a salvare i team online e a pubblicarli.
 
 [Read in English](README.md)
 
@@ -16,8 +16,9 @@ Si usa su **[dreamdex.dev](https://dreamdex.dev)**, direttamente nel browser e s
 - Mette in ordine i candidati per il team e dice perché: quali debolezze coprono, quali minacce del meta gestiscono e cosa perde il team a prenderli.
 - Dà al team un voto su 100, da S a D, diviso fra Offesa, Difesa, Velocità, Meta e Ruoli, con bonus e malus da aprire uno per uno.
 - Per ogni problema del team (un tipo che nessuno regge, una minaccia, un ruolo che manca) mostra i Pokémon e i cambi di mossa che lo risolvono, con quanto sale il voto.
-- Completa team costruisce team interi attorno ai Pokémon che hai già, per tipo di team (da Hyper Offense a Stall) o per condizione (pioggia, sole, sabbia, neve, Trick Room), e può caricare team veri da torneo.
+- Completa team costruisce team interi attorno ai Pokémon che hai già, per tipo di team (da Hyper Offense a Stall) o per condizione (pioggia, sole, sabbia, neve, Trick Room).
 - L'editor del set ha i preset di Smogon, EV, natura, Tera e mosse, più una prova dei matchup contro il meta.
+- La Community raccoglie team veri da torneo e quelli pubblicati dagli altri Trainer. Si cercano per Pokémon, formato e voto, e si può usare un team intero o salvare un solo set. Con un account pubblichi i tuoi, metti mi piace agli altri e condividi ogni team col suo link.
 - Import ed export per Showdown, team salvati e un link corto che contiene tutto il team.
 
 | Analisi | Consigli |
@@ -35,7 +36,7 @@ I ban di ogni formato vengono da Pokémon Showdown e compaiono come problemi di 
 
 ## Come è fatto
 
-React 19, TypeScript e Vite, con test in Vitest e Testing Library. La logica del team sta in `src/engine/`, senza codice dell'interfaccia; l'interfaccia è in `src/ui/` e i testi in italiano e inglese in `src/i18n/`.
+React 19, TypeScript e Vite, con test in Vitest e Testing Library. La logica del team sta in `src/engine/`, senza codice dell'interfaccia; l'interfaccia è in `src/ui/` e i testi in italiano e inglese in `src/i18n/`. Account, team salvati e Community usano un piccolo server in `backend/` (Cloudflare Workers), che dà il voto ai team pubblicati con lo stesso codice del sito.
 
 A ogni push su `master` partono i test, si costruisce il sito e si pubblica su Cloudflare Pages. Ogni lunedì il sito si ricostruisce coi dati appena scaricati. Se un test fallisce o un download non riesce non si pubblica niente e resta online la versione di prima.
 

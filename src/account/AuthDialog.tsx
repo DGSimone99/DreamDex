@@ -1,21 +1,26 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import google from '../assets/social/google.svg?raw';
 import discord from '../assets/social/discord.svg?raw';
+import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
 import { Icon } from '../ui/icons';
 import { ModalShell } from '../ui/ModalShell';
 import { useEscape } from '../ui/useEscape';
 import { api, AuthFailure, validUsername, type AuthError } from './api';
+import type { Wanted } from './back';
 import { Banner, errorKey, Field } from './fields';
 import { leavingForProvider, signedIn } from './store';
 
 /** Cosa mostra la finestra. */
 export type AuthView =
-  | { kind: 'signIn'; notice?: 'verified' | 'resetDone' | 'socialError' | 'emailChanged' }
-  | { kind: 'signUp' }
+  | { kind: 'signIn'; notice?: 'verified' | 'resetDone' | 'socialError' | 'emailChanged'; why?: Wanted['kind'] }
+  | { kind: 'signUp'; why?: Wanted['kind'] }
   | { kind: 'forgot' }
-  | { kind: 'sent'; why: 'verify' | 'reset'; email: string }
+  | { kind: 'sent'; why: 'verify' | 'reset'; email: string; back?: boolean }
   | { kind: 'reset'; token: string };
+
+/** Chiede l'accesso: `wanted` = a cosa serve (si dice in cima alla finestra e, una volta entrati, si riprende da lì). */
+export type SignIn = (wanted?: Wanted) => void;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -23,9 +28,13 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Accedi | Registrati: Google e Discord, poi nome utente (o email) e password. Dentro la stessa finestra anche
  * "Password dimenticata", "Controlla la posta" e la nuova password (dal link dell'email). Eevee sbircia come nelle guide.
  */
-export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }: {
+export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, onLeave, onPrivacy }: {
   initial?: AuthView;
   onClose: () => void;
+  /** Entrato con nome e password (non dopo la registrazione: prima si conferma l'email). */
+  onSignedIn?: () => void;
+  /** Si sta per lasciare il sito (Google, Discord, link nell'email): dove tornare. */
+  onLeave?: () => void;
   /** Apre la pagina della privacy. */
   onPrivacy: () => void;
 }) {
@@ -41,7 +50,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
   const first = useRef<HTMLInputElement>(null);
-  useEffect(() => { first.current?.focus(); }, [view.kind]);
+  useEffect(() => { first.current?.focus({ preventScroll: true }); }, [view.kind]);
 
   const go = (next: AuthView) => { setError(null); setPassword(''); setResent(false); setView(next); };
 
@@ -63,6 +72,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
     const { url } = await api.social(provider);
     if (!url) throw new AuthFailure('other');
     leavingForProvider();
+    onLeave?.();
     location.assign(url);
   });
 
@@ -75,6 +85,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
         const { user } = await api.signIn(login, password);
         signedIn(user);
         onClose();
+        onSignedIn?.();
       }, reason => (reason === 'wrong' ? 'password' : undefined));
     } else if (view.kind === 'signUp') {
       if (!validUsername(username)) { setError({ reason: 'badName', field: 'username' }); return; }
@@ -83,7 +94,8 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
       void attempt(async () => {
         const { user } = await api.signUp(username, email, password);
         signedIn(user);
-        go({ kind: 'sent', why: 'verify', email: email.trim() });
+        onLeave?.();
+        go({ kind: 'sent', why: 'verify', email: email.trim(), back: !!view.why });
       }, reason => (reason === 'nameTaken' || reason === 'badName' ? 'username' : reason === 'emailTaken' ? 'email' : reason === 'short' ? 'password' : undefined));
     } else if (view.kind === 'forgot') {
       if (!EMAIL.test(email.trim())) { setError({ reason: 'other', field: 'email' }); return; }
@@ -112,7 +124,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
   const loose = error && !banner && !error.field ? t(errorKey(error.reason)) : null;
 
   const primary = (label: string) => (
-    <button type="submit" className="auth-primary" disabled={busy || banner === 'limit'} aria-busy={busy || undefined}>{label}</button>
+    <button type="submit" className="auth-primary" aria-busy={busy || undefined}>{label}</button>
   );
 
   let body;
@@ -123,8 +135,9 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
           <span className="mail"><Icon name="mail" /></span>
           <h4>{t('account.sentTitle')}</h4>
           <p>{t(view.why === 'verify' ? 'account.sentVerify' : 'account.sentReset', { email: '\u0000' }).split('\u0000').flatMap((part, i) => (i ? [<b key={i}>{view.email}</b>, part] : [part]))}</p>
+          {view.back && <p>{t('account.sentBack')}</p>}
           <div className="auth-row">
-            <button type="button" disabled={busy || resent} onClick={() => void attempt(async () => {
+            <button type="button" disabled={resent} aria-busy={busy || undefined} onClick={() => !busy && void attempt(async () => {
               await (view.why === 'verify' ? api.sendVerification(view.email) : api.forgot(view.email));
               setResent(true);
             })}>{t(resent ? 'account.resent' : 'account.resend')}</button>
@@ -159,9 +172,10 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
     body = (
       <div className="auth-body">
         <div role="group" aria-label={t('account.tabs')} className="segmented auth-tabs">
-          <button type="button" aria-pressed={!signUp} onClick={() => signUp && go({ kind: 'signIn' })}>{t('account.tabSignIn')}</button>
-          <button type="button" aria-pressed={signUp} onClick={() => !signUp && go({ kind: 'signUp' })}>{t('account.tabSignUp')}</button>
+          <button type="button" aria-pressed={!signUp} onClick={() => signUp && go({ kind: 'signIn', why: view.why })}>{t('account.tabSignIn')}</button>
+          <button type="button" aria-pressed={signUp} onClick={() => !signUp && go({ kind: 'signUp', why: view.why })}>{t('account.tabSignUp')}</button>
         </div>
+        {view.why && <p className="auth-lead"><b>{t(`community.${view.kind}.${view.why}`)}</b></p>}
         {signUp && <p className="auth-lead">{t('account.lead')}</p>}
         {notice && (
           <p className={`auth-notice${notice === 'socialError' ? ' bad' : ''}`} role="status">
@@ -196,13 +210,13 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onPrivacy }:
           {loose && <span className="auth-err" role="alert"><Icon name="alert" /><span>{loose}</span></span>}
           {primary(t(signUp ? 'account.create' : 'account.submit'))}
         </form>
-        {signUp && <p className="auth-foot">{t('account.privacyFoot')} <button type="button" className="auth-link" onClick={onPrivacy}>{t('account.privacy')}</button></p>}
+        <p className="auth-foot">{t('account.privacyFoot')} <button type="button" className="auth-link" onClick={onPrivacy}>{t('account.privacy')}</button></p>
       </div>
     );
   }
 
   return (
-    <ModalShell className="auth-dialog" titleId={titleId} title={t('account.title')} closeLabel={t('account.close')} onClose={onClose} peek>
+    <ModalShell className={`auth-dialog${view.kind === 'signUp' ? ' sign-up' : ''}`} titleId={titleId} title={t('account.title')} closeLabel={t('account.close')} onClose={onClose} peek>
       {body}
     </ModalShell>
   );

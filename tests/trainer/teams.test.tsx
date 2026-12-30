@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -31,6 +31,8 @@ function openOwn(showcase: ReturnType<typeof show>[]) {
     '/api/auth/get-session': () => [200, { user: USER }],
     '/api/trainer/Rosso': () => [200, profile],
     'POST /api/me/showcase': body => [200, { ...profile, showcase: [{ slot: 1, ...body, copiedAt: 2 }] }],
+    'PUT /api/me/showcase/1': body => [200, { ...profile, showcase: [{ slot: 1, ...body, copiedAt: 2 }] }],
+    'PUT /api/me/showcase/2': body => [200, { ...profile, showcase: [{ slot: 2, ...body, copiedAt: 2 }] }],
     'DELETE /api/me/showcase/2': () => [200, profile],
     ...SYNC,
   });
@@ -44,6 +46,14 @@ describe('Team preferiti: i propri', () => {
     openOwn([show(1, 'A', HAZARD_OLD), show(2, 'B', HAZARD_OLD), show(3, 'C', HAZARD_OLD)]);
     const region = await screen.findByRole('region', { name: 'Team preferiti' });
     expect(within(region).queryByRole('button', { name: /Aggiungi un team preferito|Scegli un team/ })).toBeNull();
+  });
+
+  it('uscendo dall\'account la propria pagina resta in piedi, senza gli inviti a riempirla', async () => {
+    openOwn([show(1, 'A', HAZARD_OLD)]);
+    await screen.findByRole('region', { name: 'Pokémon preferiti' });
+    act(() => resetAccount());
+    expect(screen.getByRole('region', { name: 'Team preferiti' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Pokémon preferiti' })).toBeNull();
   });
 
   it('scegliere un team salvato: il server riceve nome, testo e formato', async () => {
@@ -72,22 +82,49 @@ describe('Team preferiti: i propri', () => {
   it('Togli sullo slot 2', async () => {
     const user = userEvent.setup();
     const calls = openOwn([show(2, 'Hazard', HAZARD_OLD)]);
-    await user.click(await screen.findByRole('button', { name: 'Togli Hazard dai preferiti' }));
+    await user.click(await screen.findByRole('button', { name: 'Altre azioni su Hazard' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Togli dai preferiti' }));
     await waitFor(() => expect(calls.some(c => c.method === 'DELETE' && c.path === '/api/me/showcase/2')).toBe(true));
+    // Annulla lo rimette allo stesso posto
+    const toast = (await screen.findByText('Hazard tolto dai preferiti.')).closest<HTMLElement>('[role=status]')!;
+    await user.click(within(toast).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(calls.find(c => c.method === 'PUT')).toMatchObject({ path: '/api/me/showcase/2', body: { name: 'Hazard', text: HAZARD_OLD } }));
   });
 
   it('Aggiorna: il testo nuovo del team salvato con lo stesso nome', async () => {
     const user = userEvent.setup();
     saved({ name: 'Hazard Stack con Pex', text: HAZARD_NEW });
     const calls = openOwn([show(1, 'Hazard Stack con Pex', HAZARD_OLD)]);
-    await user.click(await screen.findByRole('button', { name: /Aggiorna/ }));
+    await user.click(await screen.findByRole('button', { name: /^Altre azioni su/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Aggiorna dal team salvato' }));
     await waitFor(() => expect(calls.find(c => c.method === 'PUT')?.body).toMatchObject({ name: 'Hazard Stack con Pex', text: HAZARD_NEW }));
+  });
+
+  it('Cambia l\'ordine: chi si mette al centro va per primo, e Aggiorna lo lascia lì', async () => {
+    const user = userEvent.setup();
+    saved({ name: 'Hazard', text: HAZARD_NEW });
+    const calls = openOwn([show(1, 'Hazard', HAZARD_NEW)]);
+    await user.click(await screen.findByRole('button', { name: 'Altre azioni su Hazard' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Cambia l\'ordine' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ordine dei Pokémon: Hazard' });
+    await user.click(within(dialog).getByRole('button', { name: 'Corviknight, posto 2' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Metti al centro' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    const sent = () => calls.filter(c => c.method === 'PUT').map(c => (c.body as { text: string }).text);
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toMatch(/^Corviknight[^]*Garchomp/);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Altre azioni su Hazard' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Aggiorna dal team salvato' }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]).toMatch(/^Corviknight[^]*Garchomp/);
   });
 
   it('Aggiorna senza più il team salvato: l\'avviso e nessuna chiamata', async () => {
     const user = userEvent.setup();
     const calls = openOwn([show(1, 'Sparito', HAZARD_OLD)]);
-    await user.click(await screen.findByRole('button', { name: /Aggiorna/ }));
+    await user.click(await screen.findByRole('button', { name: /^Altre azioni su/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Aggiorna dal team salvato' }));
     expect(await screen.findByText("Nei tuoi Team salvati non c'è più un team con questo nome.")).toBeInTheDocument();
     expect(calls.some(c => c.method === 'PUT')).toBe(false);
   });

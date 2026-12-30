@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import { metaThreats } from './attackers';
 import { fieldTurns, REGENERATOR, STALL_COST, wonderOf } from './clashRules';
 import { PIVOT_MOVES as PIVOTS } from './roles';
@@ -174,6 +175,7 @@ const SETUP_LIMIT = 5000;
 /** Due giri: pieno quello di adesso diventa il vecchio, e chi si usa ancora torna in quello nuovo (2026-12-17, memoria). */
 let setupCount = 0;
 let setupStore = new WeakMap<object, Map<string, ClashSetup>>(), setupOld = new WeakMap<object, Map<string, ClashSetup>>();
+onForget(() => { setupStore = new WeakMap(); setupOld = new WeakMap(); setupCount = 0; });
 /** Per scontro, per stato della minaccia e del campo, per piano e vita all'ingresso: il risultato. */
 const exchanges = new WeakMap<ClashSetup, Map<string, Map<number, { outcome: Outcome; cost: number }>>>();
 /** Un numero per piano della minaccia, per contenuto (la chiave delle memorie resta corta). */

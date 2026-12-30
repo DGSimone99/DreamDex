@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { isAPIError } from 'better-auth/api'
 import * as z from 'zod'
 import { auth } from './auth'
+import { exportCommunity } from './community/moderation'
+import { communityMeRoutes } from './community/routes'
 import { pull } from './sync/pull'
 import { requireUser, type AppEnv } from './session'
 import { exportTrainer } from './trainer/profile'
@@ -27,6 +29,7 @@ export const meRoutes = new Hono<AppEnv>()
       email: user!.email,
       emailVerified: user!.emailVerified === 1,
       providers: [...new Set(results.map((a) => a.providerId))],
+      admin: c.get('viewer').admin,
       hasPassword: results.some((a) => a.providerId === 'credential' && a.password),
     })
   })
@@ -52,8 +55,11 @@ export const meRoutes = new Hono<AppEnv>()
     const user = await c.env.DB.prepare('SELECT username, displayUsername, email, createdAt FROM user WHERE id = ?').bind(userId).first()
     const { teams, docs } = await pull(c.env.DB, userId, 0)
     const trainer = await exportTrainer(c.env.DB, userId)
+    const community = await exportCommunity(c.env.DB, userId)
     c.header('content-disposition', 'attachment; filename="dreamdex-dati.json"')
-    return c.json({ user, teams, docs, ...trainer })
+    return c.json({ user, teams, docs, ...trainer, community })
   })
   // PATCH /api/me/profile, PUT e DELETE /api/me/showcase/:slot: la propria scheda Trainer
   .route('/', trainerMeRoutes)
+  // POST /api/me/teams, PUT e DELETE /api/me/teams/:code: i team pubblicati nella Community
+  .route('/', communityMeRoutes)

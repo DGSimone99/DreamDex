@@ -27,12 +27,17 @@ export function useTeamLayout(storage: Storage | undefined, shownTab: TabId, edi
   // Lo stesso sul tablet in verticale (768-1099 px, team in alto a tutta larghezza): le tabelle partono in cima allo schermo
   const tabletTall = useMediaQuery(FLIP_TABLES_QUERY) && !autoBand && !tabletSide;
   const analysisShort = (short || tabletTall) && shownTab === 'analysis' && !editingOpen && !tabletSide;
+  // Community (computer): i team degli altri hanno bisogno di spazio, il tuo parte ridotto; riaperto, resta così per la sessione
+  const [communityExpanded, setCommunityExpanded] = useState(false);
+  const computer = !useMediaQuery('(max-width: 1099px)');
+  const community = computer && shownTab === 'community' && !editingOpen;
   // Con l'editor aperto il team non si riduce e non si riapre a mano: aperto sugli schermi normali (l'editor ha la sua
   // altezza giusta), compresso su quelli bassi (se no l'editor non ci sta); chiuso l'editor torna la scelta salvata
-  const collapsed = tabletSide ? false : editingOpen ? short : analysisShort ? !analysisExpanded : savedCollapsed;
+  const collapsed = tabletSide ? false : editingOpen ? short : analysisShort ? !analysisExpanded : community ? !communityExpanded : savedCollapsed;
   const toggleCollapsed = () => {
     if (editingOpen) return;
     if (analysisShort) { setAnalysisExpanded(e => !e); return; }
+    if (community) { setCommunityExpanded(e => !e); return; }
     setCollapsed(c => {
       if (storage) saveTeamCollapsed(!c, storage);
       return !c;

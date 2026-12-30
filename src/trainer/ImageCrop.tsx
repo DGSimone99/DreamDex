@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
+import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
 import { Icon } from '../ui/icons';
 import { ModalShell } from '../ui/ModalShell';
@@ -38,7 +39,7 @@ function Preview({ src, view, w, h, side, className }: { src: string; view: View
  */
 export function ImageCrop({ file, onDone, onOther, onClose }: {
   file: File;
-  onDone: (blobs: { site: Blob; preview: Blob }) => Promise<void> | void;
+  onDone: (blobs: { site: Blob; preview: Blob }) => Promise<MessageKey | null>;
   /** "Un'altra": si sceglie un altro file. */
   onOther: () => void;
   onClose: () => void;
@@ -48,14 +49,20 @@ export function ImageCrop({ file, onDone, onOther, onClose }: {
   const img = useRef<HTMLImageElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const isImage = file.type.startsWith('image/');
-  const src = useMemo(() => (isImage ? URL.createObjectURL(file) : ''), [file, isImage]);
-  useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!isImage) return;
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, isImage]);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
   const [broken, setBroken] = useState(!isImage);
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ id: number; x: number; y: number; view: View; k: number } | null>(null);
   useEscape(onClose);
+  useEffect(() => { stage.current?.focus({ preventScroll: true }); }, []);
 
   const onLoad = () => {
     const el = img.current;
@@ -94,11 +101,13 @@ export function ImageCrop({ file, onDone, onOther, onClose }: {
     if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(view.scale * 1.1); }
     if (e.key === '-') { e.preventDefault(); zoomTo(view.scale / 1.1); }
   };
+  const [error, setError] = useState<MessageKey | null>(null);
   const use = async () => {
-    if (!img.current || !size) return;
+    if (!img.current || !size || busy) return;
     setBusy(true);
+    setError(null);
     try {
-      await onDone(await cropToBlobs(img.current, boxOf(view)));
+      setError(await onDone(await cropToBlobs(img.current, boxOf(view))));
     } catch {
       setBroken(true);
     } finally {
@@ -116,7 +125,7 @@ export function ImageCrop({ file, onDone, onOther, onClose }: {
             <div ref={stage} className="crop-stage" tabIndex={0} role="group" aria-label={t('trainer.cropArea')} aria-describedby={`${titleId}-hint`}
               onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
               onWheel={onWheel} onKeyDown={onKey}>
-              <img ref={img} src={src} alt="" draggable={false} onLoad={onLoad} onError={() => setBroken(true)}
+              <img ref={img} src={src || undefined} alt="" draggable={false} onLoad={onLoad} onError={() => setBroken(true)}
                 style={size ? { width: size.w * view.scale, height: size.h * view.scale, left: view.x, top: view.y } : { visibility: 'hidden' }} />
               <div className="crop-box" aria-hidden="true"><i /><i /><i /><i /></div>
             </div>
@@ -141,9 +150,10 @@ export function ImageCrop({ file, onDone, onOther, onClose }: {
         <p className="crop-file"><Icon name="upload" /><span className="nm">{file.name}</span>
           <button type="button" className="tr-btn ghost" onClick={onOther}>{t('trainer.cropOther')}</button></p>
       </div>
+      {error && <p className="feedback-error com-error" role="alert">{t(error)}</p>}
       <div className="confirm-actions">
         <button type="button" className="tr-btn" onClick={onClose}>{t('trainer.cancel')}</button>
-        <button type="button" className="tr-btn pri" disabled={broken || !size || busy} aria-busy={busy || undefined} onClick={() => void use()}>{t('trainer.cropUse')}</button>
+        <button type="button" className="tr-btn pri" disabled={broken || !size} aria-busy={busy || undefined} onClick={() => void use()}>{t('trainer.cropUse')}</button>
       </div>
     </ModalShell>
   );

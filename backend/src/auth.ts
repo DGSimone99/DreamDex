@@ -2,6 +2,8 @@ import { env } from 'cloudflare:workers'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { username } from 'better-auth/plugins'
+import { dropLikesOf } from './community/moderation'
+import { dropImagesOf } from './community/store'
 import { sendEmailChange, sendPasswordReset, sendVerification } from './email'
 import { canLinkAccount } from './linking'
 import { copySocialImage, linkCopyWanted, removeImage } from './trainer/images'
@@ -135,8 +137,8 @@ export const auth = betterAuth({
           if (user.image) await copySocialImage(env, user.id, user.image)
         },
       },
-      // Account cancellato: anche l'immagine (profilo e team preferiti spariscono da soli con la cascata del database)
-      delete: { before: async (user) => { await removeImage(env, user.id) } },
+      // Account cancellato: anche le immagini (sua e dei suoi team) e i suoi mi piace dal conto (il resto sparisce con la cascata del database)
+      delete: { before: async (user) => { await removeImage(env, user.id); await dropImagesOf(env, user.id); await dropLikesOf(env.DB, user.id) } },
     },
     // Collegamento a un account con la stessa email solo se l'email è confermata da tutte e due le parti
     account: { create: { before: async (account) => ((await canLinkAccount(env.DB, account)) ? undefined : false) } },

@@ -233,7 +233,8 @@ async function main() {
   }
 }
 
-main().catch(error => {
+// I voti dei team da torneo coi dati nuovi (nella pubblicazione li fa il passo dopo, a ogni giro)
+main().then(async () => { if (!STRICT) await import('./team-votes'); }).catch(error => {
   console.error(error);
   process.exit(1);
 });

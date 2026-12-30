@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import type { EngineData } from './data';
 import { battleAbility, battleSpecies, getMove, movePriority, toID } from './dex';
 import { mean } from './depth';
@@ -147,6 +148,7 @@ export function speedOptions(set: TeamSet, team: TeamSet[]): SpeedOption[] {
 }
 
 const members = new Map<string, MemberSpeed | null>();
+onForget(() => members.clear());
 const MEMBER_LIMIT = 5000;
 
 /**

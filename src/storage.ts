@@ -130,6 +130,13 @@ export function saveTeams(teams: SavedTeam[], storage: Storage | undefined = def
   }
 }
 
+/** Un nome non ancora usato fra i team salvati: "Pioggia", se c'è già "Pioggia 2"… */
+export function freeName(base: string, teams: SavedTeam[]): string {
+  let name = base;
+  for (let n = 2; teams.some(team => team.name === name); n++) name = `${base} ${n}`;
+  return name;
+}
+
 /** Quando un documento (liste, set) è cambiato l'ultima volta: 0 = mai. */
 function readUpdatedAt(storage: Storage | undefined, key: string): number {
   try {
@@ -276,7 +283,7 @@ export function saveLang(lang: Lang, storage: Storage | undefined = defaultStora
 }
 
 const TAB_KEY = 'dreamdex.tab';
-const TABS = ['pokemon', 'analysis', 'meta', 'lists'] as const;
+const TABS = ['pokemon', 'analysis', 'meta', 'lists', 'community'] as const;
 type SavedTab = typeof TABS[number];
 
 /** Ultima scheda aperta (Pokémon, Analisi, Meta), o null. */
@@ -335,6 +342,40 @@ export function loadTeamCollapsed(storage: Storage | undefined = defaultStorage(
 export function saveTeamCollapsed(collapsed: boolean, storage: Storage | undefined = defaultStorage()): void {
   try {
     storage?.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
+  } catch {
+    // Archivio non disponibile: la scelta vale solo per questa sessione
+  }
+}
+
+const TEAM_CARDS_KEY = 'dreamdex.teamCards';
+/** Community: carte grandi (la Sala d'Onore) o piccole (i sei Pokémon coi nomi). */
+export type TeamCards = 'big' | 'small';
+
+/** Dove si scelgono le carte: la Community e la pagina di un Trainer ricordano ognuna la sua. */
+export type CardsPlace = 'community' | 'trainer';
+const cardsKey = (place: CardsPlace) => (place === 'community' ? TEAM_CARDS_KEY : `${TEAM_CARDS_KEY}.${place}`);
+
+const BORROWED_KEY = 'dreamdex.borrowedTeam';
+/** Il testo dell'ultimo team preso dalla Community o da un Trainer (null se nessuno): finché il team attivo è uguale non è lavoro proprio. */
+export function loadBorrowedTeam(storage: Storage | undefined = defaultStorage()): string | null {
+  try { return storage?.getItem(BORROWED_KEY) ?? null; } catch { return null; }
+}
+export function saveBorrowedTeam(text: string | null, storage: Storage | undefined = defaultStorage()): void {
+  try { if (text === null) storage?.removeItem(BORROWED_KEY); else storage?.setItem(BORROWED_KEY, text); } catch { /* senza archivio si salva una copia in più */ }
+}
+
+/** Le carte scelte; grandi se mai scelte. */
+export function loadTeamCards(place: CardsPlace = 'community', storage: Storage | undefined = defaultStorage()): TeamCards {
+  try {
+    return storage?.getItem(cardsKey(place)) === 'small' ? 'small' : 'big';
+  } catch {
+    return 'big';
+  }
+}
+
+export function saveTeamCards(cards: TeamCards, place: CardsPlace = 'community', storage: Storage | undefined = defaultStorage()): void {
+  try {
+    storage?.setItem(cardsKey(place), cards);
   } catch {
     // Archivio non disponibile: la scelta vale solo per questa sessione
   }

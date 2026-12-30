@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { mailer } from './email'
+import { escape, mailer } from './email'
 import { allow } from './limit'
 
 /** Al massimo 5 segnalazioni ogni 10 minuti per indirizzo IP. */
@@ -20,8 +20,6 @@ const feedbackSchema = z.object({
   // Campo nascosto nel modulo: lo riempiono solo i programmi che mandano spam
   website: z.string().max(0).optional(),
 })
-
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** POST /api/feedback: Segnala o suggerisci. Arriva per email a FEEDBACK_TO; si risponde direttamente a chi scrive. */
 export const feedbackRoutes = new Hono<{ Bindings: Env }>()

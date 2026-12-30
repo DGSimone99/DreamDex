@@ -18,8 +18,8 @@ vi.setConfig({ testTimeout: 60000 });
 // 30 s (erano 20, al limite sotto il carico della suite): col Meta nel voto ogni proposta costa di più (circa un terzo di tempo in più, da riprendere al controllo finale)
 const WAIT = { timeout: 30000 };
 const attackers = () => ['Dragapult', 'Weavile', 'Cinderace', 'Iron Valiant', 'Gholdengo'].map(name => ({ ...emptySet(name), moves: ['Protect'] }));
-const panel = (team: TeamSet[] = [], onApply = vi.fn(), onClose = vi.fn(), data: EngineData = fillData, onLoadTeam = vi.fn()) =>
-  renderIt(<FillPanel team={team} format={DEFAULT_FORMAT} data={data} onApply={onApply} onClose={onClose} onLoadTeam={onLoadTeam} />);
+const panel = (team: TeamSet[] = [], onApply = vi.fn(), onClose = vi.fn(), data: EngineData = fillData, onFindTeams = vi.fn()) =>
+  renderIt(<FillPanel team={team} format={DEFAULT_FORMAT} data={data} onApply={onApply} onClose={onClose} onFindTeams={onFindTeams} />);
 const addButtons = () => screen.findAllByRole('button', { name: /^Usa la proposta \d$/ }, WAIT);
 // Solo i Pokémon nuovi delle proposte (quelli del team sono spenti, si ripetono in ogni riga)
 const shownNames = () => [...document.querySelectorAll('.fill-proposal .fill-mon.is-new .fill-mon-name')].map(n => n.textContent);
@@ -85,7 +85,7 @@ describe('pannello Completa team', () => {
     const { rerender } = panel([], onApply);
     await addButtons();
     const team = [{ ...emptySet('Garchomp'), moves: ['Earthquake'] }];
-    rerender(<LangProvider lang="it"><FillPanel team={team} format={DEFAULT_FORMAT} data={fillData} onApply={onApply} onClose={() => undefined} onLoadTeam={vi.fn()} /></LangProvider>);
+    rerender(<LangProvider lang="it"><FillPanel team={team} format={DEFAULT_FORMAT} data={fillData} onApply={onApply} onClose={() => undefined} /></LangProvider>);
     await vi.waitFor(idle, WAIT);
     await user.click((await addButtons())[0]);
     expect((onApply.mock.calls[0][0] as Proposal).team[0]).toBe(team[0]);
@@ -224,56 +224,23 @@ describe('Completa team: Tieni il set e preferiti', () => {
   });
 });
 
-const tournament = (name: string, species: string[]): TournamentTeam =>
-  ({ name, author: 'Lameflame', team: species.map(s => ({ ...emptySet(s), moves: ['Protect'] })) });
+describe('Completa team: il link alla Community', () => {
+  const teams: TournamentTeam[] = [{ name: 'Rain Offense', author: 'Lameflame', team: [emptySet('Pelipper')] }];
 
-describe('Completa team: Team da torneo', () => {
-  const teams = [
-    tournament('Rain Offense', ['Pelipper', 'Barraskewda', 'Kingdra', 'Great Tusk', 'Gholdengo', 'Dragapult']),
-    tournament('Kingambit Balance', ['Kingambit', 'Toxapex', 'Corviknight', 'Garchomp', 'Blissey', 'Iron Valiant']),
-  ];
-
-  it('le schede si cambiano; Carica passa quel team a onLoadTeam', async () => {
-    const onLoadTeam = vi.fn();
+  it('cerca team coi Pokémon del team; a team vuoto dice che sono da torneo', async () => {
+    const onFindTeams = vi.fn();
     const user = userEvent.setup();
-    panel([{ ...emptySet('Garchomp'), moves: ['Earthquake'] }], vi.fn(), vi.fn(), { ...fillData, tournamentTeams: teams }, onLoadTeam);
-    const tab = screen.getByRole('tab', { name: /Team da torneo/ });
-    expect(tab).toHaveTextContent('2');
-    expect(screen.getByRole('tab', { name: /Proposte/ })).toHaveAttribute('aria-selected', 'true');
-    await user.click(tab);
-    expect(tab).toHaveAttribute('aria-selected', 'true');
-    const load = screen.getAllByRole('button', { name: /^Carica/ });
-    expect(load).toHaveLength(2);
-    // Prima quello con Garchomp, il Pokémon in comune
-    expect(screen.getByText('1 dei tuoi Pokémon')).toBeInTheDocument();
-    expect(screen.getByText('nessuno in comune')).toBeInTheDocument();
-    await user.click(load[0]);
-    expect(onLoadTeam).toHaveBeenCalledWith(teams[1].team);
+    const { unmount } = panel([{ ...emptySet('Garchomp'), moves: ['Earthquake'] }], vi.fn(), vi.fn(), { ...fillData, tournamentTeams: teams }, onFindTeams);
+    expect(screen.queryByRole('tab')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cerca team con questi Pokémon nella Community' }));
+    expect(onFindTeams).toHaveBeenCalledTimes(1);
+    unmount();
+    panel([], vi.fn(), vi.fn(), { ...fillData, tournamentTeams: teams });
+    expect(screen.getByRole('button', { name: 'Guarda i team da torneo nella Community' })).toBeInTheDocument();
   });
 
-  it('ogni scheda dice il tipo del team; un preferito ha il cuore', async () => {
-    const user = userEvent.setup();
-    panel([], vi.fn(), vi.fn(), { ...favorites(['Garchomp']), tournamentTeams: teams });
-    await user.click(screen.getByRole('tab', { name: /Team da torneo/ }));
-    const cards = document.querySelectorAll<HTMLElement>('.fill-card');
-    expect(cards).toHaveLength(2);
-    for (const card of cards) expect(within(card).getByText(/^(Hyper Offense|Bulky Offense|Balance|Semi-stall|Stall)( · .+)?$/)).toBeInTheDocument();
-    expect(within(cards[1]).getByRole('img', { name: 'Garchomp, nei tuoi preferiti' })).toBeInTheDocument();
-    expect(within(cards[0]).getByRole('img', { name: 'Pelipper' })).toBeInTheDocument();
-  });
-
-  it('un team senza nome prende quello del suo autore', async () => {
-    const user = userEvent.setup();
-    panel([], vi.fn(), vi.fn(), { ...fillData, tournamentTeams: [tournament('', ['Kingambit', 'Toxapex'])] });
-    await user.click(screen.getByRole('tab', { name: /Team da torneo/ }));
-    expect(screen.getByText('Team di Lameflame')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Carica Team di Lameflame' })).toBeInTheDocument();
-  });
-
-  it('senza team da torneo per il formato lo dice', async () => {
-    const user = userEvent.setup();
+  it('senza team da torneo per il formato non c\'è', () => {
     panel([], vi.fn(), vi.fn(), { ...fillData, tournamentTeams: null });
-    await user.click(screen.getByRole('tab', { name: /Team da torneo/ }));
-    expect(screen.getByText('Nessun team da torneo per questo formato')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Community/ })).toBeNull();
   });
 });

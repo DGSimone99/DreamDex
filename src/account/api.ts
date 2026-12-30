@@ -20,6 +20,8 @@ export interface AccountInfo {
   emailVerified: boolean;
   providers: string[];
   hasPassword: boolean;
+  /** Gestisce il sito (può rimettere o togliere i team della Community). */
+  admin?: boolean;
 }
 
 /** Perché una richiesta non è andata. */
@@ -36,7 +38,11 @@ export type AuthError =
   | 'expired' // link scaduto o già usato
   | 'notFound' // la cosa chiesta non c'è (un Trainer con quel nome)
   | 'tooBig' // file troppo grande (l'immagine del Trainer)
-  | 'full' // i 3 team preferiti ci sono già (aggiunto da un'altra scheda)
+  | 'full' // i 3 team preferiti (o i 50 pubblicati) ci sono già
+  | 'unverified' // serve l'email confermata (Community)
+  | 'refused' // il team non va bene per il formato (Community)
+  | 'own' // non si può sul proprio team (mi piace, segnalazione)
+  | 'signedOut' // la sessione è finita: bisogna rientrare
   | 'other';
 
 export class AuthFailure extends Error {
@@ -47,9 +53,12 @@ export class AuthFailure extends Error {
 export function reasonOf(status: number, code: string | undefined, path = ''): AuthError {
   if (status === 429) return 'limit';
   if (status >= 500 || status === 0) return 'down';
-  if (status === 404 && path.startsWith('/api/trainer/')) return 'notFound';
+  if (status === 404 && /^\/api\/(trainer|community|me\/(teams|likes|reports|moderate))\//.test(path)) return 'notFound';
+  if (status === 401 && path.startsWith('/api/me/')) return 'signedOut';
   if (status === 413) return 'tooBig';
-  if (status === 409 && path.startsWith('/api/me/showcase')) return 'full';
+  if (status === 409 && /^\/api\/me\/(showcase|teams)/.test(path)) return 'full';
+  if (status === 403 && (code === 'unverified' || code === 'own')) return code;
+  if (status === 400 && (code === 'rules' || code === 'size' || code === 'moves') && path.startsWith('/api/me/teams')) return 'refused';
   const c = (code ?? '').toUpperCase();
   if (c.includes('USERNAME') && (c.includes('TAKEN') || c.includes('EXISTS'))) return 'nameTaken';
   if (c.includes('USERNAME')) return c.includes('PASSWORD') ? 'wrong' : 'badName';
@@ -61,6 +70,16 @@ export function reasonOf(status: number, code: string | undefined, path = ''): A
   if (c.includes('SESSION') && (c.includes('FRESH') || c.includes('EXPIRED'))) return 'fresh';
   if (c.includes('TOKEN')) return 'expired';
   return 'other';
+}
+
+/** Chi va avvisato quando il server dice che la sessione è finita (store.ts). */
+let onSignedOut: () => void = () => undefined;
+export const whenSignedOut = (run: () => void): void => { onSignedOut = run; };
+/** L'errore di una risposta, avvisando se la sessione è finita. */
+function failure(status: number, code: string | undefined, path: string): AuthFailure {
+  const reason = reasonOf(status, code, path);
+  if (reason === 'signedOut') onSignedOut();
+  return new AuthFailure(reason);
 }
 
 /** Una chiamata al server (JSON, o FormData così com'è). Gli errori diventano AuthFailure con un motivo semplice. */
@@ -80,10 +99,10 @@ export async function call<T>(path: string, body?: unknown, method = body === un
   const type = response.headers.get('content-type') ?? '';
   if (!type.includes('json')) {
     if (response.ok && response.status === 204) return null as T;
-    throw new AuthFailure(response.ok ? 'down' : reasonOf(response.status, undefined, path));
+    throw response.ok ? new AuthFailure('down') : failure(response.status, undefined, path);
   }
   const data = await response.json().catch(() => null) as (T & { code?: string; error?: string }) | null;
-  if (!response.ok) throw new AuthFailure(reasonOf(response.status, data?.code ?? data?.error, path));
+  if (!response.ok) throw failure(response.status, data?.code ?? data?.error, path);
   return data as T;
 }
 
@@ -119,7 +138,7 @@ export const api = {
   async exportData(): Promise<Blob> {
     let response: Response;
     try { response = await fetch('/api/me/export', { credentials: 'include' }); } catch { throw new AuthFailure('down'); }
-    if (!response.ok) throw new AuthFailure(reasonOf(response.status, undefined));
+    if (!response.ok) throw failure(response.status, undefined, '/api/me/export');
     return response.blob();
   },
 };

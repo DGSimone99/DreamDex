@@ -1,3 +1,4 @@
+import { onForget } from './memory';
 import type { ClashCondition } from './damage';
 import type { ClashSetup } from './clashTypes';
 import { type Fighter, type Arena, fourKey, wonderId, arenaFor } from './clashArena';
@@ -91,6 +92,7 @@ function sceneAt(P: Float64Array, at: number): EntryScene {
  */
 let gamesNow = new Map<string, SavedGames | null>(), gamesOld = new Map<string, SavedGames | null>();
 const GAMES_LIMIT = 1800;
+onForget(() => { gamesNow = new Map(); gamesOld = new Map(); });
 export function savedGames(setup: ClashSetup): SavedGames | null {
   const key = `${fourKey(setup)}|${setup.bench!.length}|${setup.helps ? 1 : 0}${setup.tera ? 1 : 0}${setup.entry ? 1 : 0}${setup.free ? 1 : 0}${setup.rocks ? 1 : 0}|${setup.duo ? 1 : 0}|${setup.turns ?? ''}|${setup.remover ?? ''}|${wonderId(setup.wonder)}`;
   let games = gamesNow.get(key);

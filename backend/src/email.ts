@@ -26,7 +26,7 @@ export const mailer = {
   },
 }
 
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+export const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 // Il server non sa la lingua del sito: ogni email è in italiano e in inglese
 function bilingual(subject: string, it: string, en: string, url: string): Omit<EmailMessage, 'to'> {
@@ -68,3 +68,15 @@ export const sendEmailChange = (to: string, url: string) =>
     'Open this link to use this address on your DreamDex account. If you did not ask for it, ignore this email.',
     url,
   ))
+
+/** A chi gestisce il sito: un team della Community nascosto dalle segnalazioni. */
+export const sendHiddenTeam = (to: string, team: { code: string; name: string; note: string; username: string; reports: { reason: string; text: string }[] }) => {
+  const lines = [
+    `Il team "${team.name}" di ${team.username} è nascosto: ${team.reports.length} segnalazioni.`,
+    `https://dreamdex.dev/team/${team.code}`,
+    ...(team.note ? [`Nota: ${team.note}`] : []),
+    ...team.reports.map((r) => `- ${r.reason}${r.text ? `: ${r.text}` : ''}`),
+    'Apri il link col tuo account per rimetterlo o toglierlo.',
+  ]
+  return deliver(to, { subject: `DreamDex · Team nascosto: ${team.name}`, text: lines.join('\n'), html: lines.map((l) => escape(l)).join('<br>') })
+}

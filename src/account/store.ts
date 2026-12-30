@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { startSync, type SyncHandle } from '../sync/client';
 import { resetOwnImage } from '../trainer/ownImage';
-import { api, type AccountUser } from './api';
+import { forgetDrafts } from '../community/drafts';
+import { api, whenSignedOut, type AccountUser } from './api';
 
 /**
  * Lo stato dell'account per tutto il sito: chi è entrato e come va il salvataggio online. Uno solo (come mySets):
@@ -39,8 +40,26 @@ function set(next: Partial<AccountState>) {
 }
 
 const hint = (on: boolean) => {
-  try { if (on) localStorage.setItem(HINT_KEY, '1'); else localStorage.removeItem(HINT_KEY); } catch { /* niente archivio */ }
+  try {
+    if (on) localStorage.setItem(HINT_KEY, '1');
+    else { localStorage.removeItem(HINT_KEY); localStorage.removeItem(WHO_KEY); }
+  } catch { /* niente archivio */ }
 };
+/** Chi è entrato qui (solo id e nome, niente email): se all'avvio il server non risponde si sa di chi è la pagina. */
+const WHO_KEY = 'dreamdex.account.who';
+function remember({ id, name, username, displayUsername }: AccountUser) {
+  try { localStorage.setItem(WHO_KEY, JSON.stringify({ id, name, username, displayUsername })); } catch { /* niente archivio */ }
+}
+function remembered(): AccountUser | null {
+  try {
+    const who = JSON.parse(localStorage.getItem(WHO_KEY) ?? 'null') as AccountUser | null;
+    return who?.id && who.name ? { ...who, email: '', emailVerified: false } : null;
+  } catch { return null; }
+}
+/** L'utente a schermo è quello ricordato: il server non ha ancora risposto. */
+let guessed = false;
+let guessedAt = 0;
+const enter = (user: AccountUser) => { hint(true); remember(user); guessed = false; set({ phase: 'in', user }); startSaving(); };
 const hinted = () => {
   try { return localStorage.getItem(HINT_KEY) === '1'; } catch { return false; }
 };
@@ -56,6 +75,8 @@ function readSync() {
   set({ save, overLimit, syncedAt: sync.syncedAt });
   // La sessione è finita (scaduta, uscito da un altro dispositivo): si torna fuori
   if (sync.status === 'off' && state.phase === 'in') void refresh();
+  // Il server è tornato: si chiede chi è entrato davvero
+  if (guessed && sync.status !== 'off' && save !== 'busy' && sync.syncedAt > guessedAt) { guessed = false; void refresh(); }
 }
 
 function startSaving() {
@@ -88,14 +109,14 @@ async function refresh(): Promise<void> {
   try {
     const session = await api.session();
     if (session?.user) {
-      hint(true);
-      set({ phase: 'in', user: session.user });
-      startSaving();
+      enter(session.user);
       return;
     }
     hint(false);
   } catch {
-    // Server spento: per ora si resta fuori, il sito funziona lo stesso
+    // Server spento: chi era entrato resta sé stesso, e il salvataggio riprova da solo; se no si resta fuori
+    const user = state.phase === 'in' ? state.user : hinted() ? remembered() : null;
+    if (user) { guessed = true; guessedAt = Date.now(); set({ phase: 'in', user }); startSaving(); return; }
   }
   stopSaving();
   set({ phase: 'out', user: null });
@@ -106,11 +127,15 @@ export function initAccount(fromLink: boolean): void {
   if (fromLink || hinted()) void refresh();
 }
 
+/** Chiede di nuovo chi è entrato (l'email può essere stata confermata in un'altra scheda, o la sessione finita). */
+export const recheckAccount = (): void => { if (state.phase === 'in') void refresh(); };
+whenSignedOut(recheckAccount);
+/** Rimanda l'email per confermare l'indirizzo. */
+export const resendEmail = async (): Promise<void> => { if (state.user) await api.sendVerification(state.user.email); };
+
 /** Appena entrato (o iscritto): si salva subito. */
 export function signedIn(user: AccountUser): void {
-  hint(true);
-  set({ phase: 'in', user });
-  startSaving();
+  enter(user);
 }
 
 /** Prima di andare da Google o Discord: al ritorno si chiede chi è entrato. */
@@ -120,6 +145,7 @@ export const leavingForProvider = () => hint(true);
 export async function signOut(): Promise<void> {
   try { await api.signOut(); } catch { /* fuori comunque */ }
   hint(false);
+  forgetDrafts();
   resetOwnImage();
   stopSaving();
   set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
@@ -135,6 +161,7 @@ export function onAccountDeleted(listener: () => void): () => void {
 
 export function accountDeleted(): void {
   hint(false);
+  forgetDrafts();
   resetOwnImage();
   deletedListeners.forEach(listener => listener());
   stopSaving();
@@ -143,7 +170,10 @@ export function accountDeleted(): void {
 
 /** Nome utente cambiato: lo si mostra subito. */
 export function renamed(username: string): void {
-  if (state.user) set({ user: { ...state.user, username: username.toLowerCase(), displayUsername: username } });
+  if (!state.user) return;
+  const user = { ...state.user, username: username.toLowerCase(), displayUsername: username };
+  remember(user);
+  set({ user });
 }
 
 /** Salva ora (Impostazioni). */

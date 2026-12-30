@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { previewPage } from '../src/trainer/preview'
+import { previewPage } from '../src/preview'
 import { api, newIp, newUser } from './helpers'
 
 /** La index.html del sito, ridotta alle parti che l'anteprima riscrive. */

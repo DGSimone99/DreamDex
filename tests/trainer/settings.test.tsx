@@ -22,7 +22,7 @@ const fakeServer = (routes: Record<string, Handler>) =>
 async function openSettings(user: ReturnType<typeof userEvent.setup>) {
   history.replaceState(null, '', '/trainer/Rosso');
   render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
-  await user.click(await screen.findByRole('tab', { name: /Impostazioni/ }));
+  await user.click(await screen.findByRole('tab', { name: /^Account/ }));
 }
 
 beforeEach(() => { localStorage.clear(); resetAccount(); history.replaceState(null, '', '/'); });
@@ -40,13 +40,13 @@ describe('Impostazioni della scheda Trainer: l\'account', () => {
       ...SYNC,
     });
     await openSettings(user);
-    const dialog = screen.getByRole('tabpanel', { name: /Impostazioni/ });
+    const dialog = screen.getByRole('tabpanel', { name: /^Account/ });
     expect(await within(dialog).findByText('Entrato con Google')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /Password\s*Non impostata/ })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Esci' }));
     // Fuori: la scheda non è più la propria (niente Impostazioni) e la barra torna ad Accedi
     expect(await screen.findByRole('button', { name: /^Accedi/ })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /Impostazioni/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^Account/ })).toBeNull();
     expect(localStorage.getItem('dreamdex.account.hint')).toBeNull();
   });
 
@@ -62,13 +62,13 @@ describe('Impostazioni della scheda Trainer: l\'account', () => {
       ...SYNC,
     });
     await openSettings(user);
-    const panel = screen.getByRole('tabpanel', { name: /Impostazioni/ });
+    const panel = screen.getByRole('tabpanel', { name: /^Account/ });
     await user.click(await within(panel).findByRole('button', { name: /Nome utente/ }));
     await user.type(await screen.findByLabelText('Nuovo nome utente'), 'Blu');
     await user.click(screen.getByRole('button', { name: 'Salva' }));
     await waitFor(() => expect(location.pathname).toBe('/trainer/Blu'));
-    expect(await screen.findByRole('heading', { level: 1, name: /Blu/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Impostazioni/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /Blu/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Account/ })).toBeInTheDocument();
   });
 
   it('elimina account: chiede la password e la manda', async () => {
@@ -137,11 +137,35 @@ describe('server giù sulla propria pagina', () => {
     expect(screen.getByRole('button', { name: /Riprova/ })).toBeInTheDocument();
     // Senza server la descrizione non si può salvare: niente invito a scriverla
     expect(screen.queryByRole('button', { name: /Aggiungi una descrizione/ })).toBeNull();
-    await user.click(await screen.findByRole('tab', { name: /Impostazioni/ }));
-    const panel = screen.getByRole('tabpanel', { name: /Impostazioni/ });
+    await user.click(await screen.findByRole('tab', { name: /^Account/ }));
+    const panel = screen.getByRole('tabpanel', { name: /^Account/ });
     expect(within(panel).getByRole('button', { name: 'Esci' })).toBeInTheDocument();
     expect(within(panel).getAllByRole('status').length).toBeGreaterThan(0);
     expect(await within(panel).findAllByText('Server non raggiungibile')).toHaveLength(4);
+  });
+});
+
+describe('server giù già all\'avvio', () => {
+  it('chi era entrato resta sé stesso, con la sua pagina; tornato il server si riparte da solo', async () => {
+    localStorage.setItem('dreamdex.account.hint', '1');
+    localStorage.setItem('dreamdex.account.who', JSON.stringify({ id: 'u1', name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' }));
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    history.replaceState(null, '', '/trainer/Rosso');
+    render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
+    expect(await screen.findByRole('button', { name: 'Account: Rosso, Non salvato' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Account/ })).toBeInTheDocument();
+    fakeServer({ '/api/auth/get-session': () => [200, { user: USER }], ...SYNC });
+    window.dispatchEvent(new Event('online'));
+    expect(await screen.findByRole('button', { name: 'Account: Rosso, Salvato' })).toBeInTheDocument();
+  });
+  it('uscendo il nome si dimentica', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('dreamdex.account.hint', '1');
+    fakeServer({ '/api/auth/get-session': () => [200, { user: USER }], '/api/auth/sign-out': () => [200, {}], ...SYNC });
+    await openSettings(user);
+    expect(localStorage.getItem('dreamdex.account.who')).not.toContain('@');
+    await user.click(screen.getByRole('button', { name: 'Esci' }));
+    await waitFor(() => expect(localStorage.getItem('dreamdex.account.who')).toBeNull());
   });
 });
 
@@ -183,8 +207,13 @@ describe('immagine del Trainer', () => {
     render(<App data={fixtureData} storage={localStorage} initialLang="it" />);
     await user.click(await screen.findByRole('button', { name: 'Cambia immagine' }));
     await user.click(screen.getByRole('menuitem', { name: 'Togli immagine' }));
+    // Prima si chiede, e il fuoco parte da Annulla: l'immagine non torna
+    const ask = screen.getByRole('alertdialog', { name: "Togliere l'immagine?" });
+    expect(within(ask).getByRole('button', { name: 'Annulla' })).toHaveFocus();
+    expect(calls.some(c => c.method === 'DELETE')).toBe(false);
+    await user.click(within(ask).getByRole('button', { name: 'Togli' }));
     await waitFor(() => expect(calls.some(c => c.method === 'DELETE' && c.path === '/api/me/image')).toBe(true));
-    const head = screen.getByRole('heading', { level: 1, name: /Rosso/ }).closest('header')!;
+    const head = screen.getByRole('heading', { level: 2, name: /Rosso/ }).closest('header')!;
     await waitFor(() => expect(head.querySelector('.tr-av.initial')?.textContent).toBe('R'));
   });
 
@@ -241,7 +270,8 @@ describe('immagine del Trainer', () => {
 
   it('troppi cambi in un\'ora: lo dice', async () => {
     await uploadAnswering(429);
-    expect(await screen.findByText("Hai cambiato immagine troppe volte. Riprova tra un'ora.")).toBeInTheDocument();
+    // Dentro la finestra: fuori resterebbe dietro
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent("Hai cambiato immagine troppe volte. Riprova tra un'ora.");
   });
 
   it('immagine troppo grande: lo dice', async () => {

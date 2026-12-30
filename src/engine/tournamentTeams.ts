@@ -1,8 +1,8 @@
-import { battleName, battleSpecies, getSpecies, toID } from './dex';
+import type { TeamVote } from '../../shared/community';
 import { emptySet, STAT_IDS, type StatID, type TeamSet } from './sets';
 
-/** Una squadra da torneo (fonte pkmn): nome, autore e i suoi Pokémon. */
-export interface TournamentTeam { name: string; author: string; team: TeamSet[] }
+/** Una squadra da torneo (fonte pkmn): nome, autore, i suoi Pokémon e il voto già pronto (scripts/team-votes.ts), se c'è. */
+export interface TournamentTeam { name: string; author: string; team: TeamSet[]; vote?: TeamVote | null }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
@@ -47,31 +47,6 @@ export function normalizeTeams(raw: unknown): TournamentTeam[] {
   return teams;
 }
 
-/**
- * La forma in battaglia e, solo per chi cambia forma in battaglia (Mega, Primal, forme da pietra o da lotta), la
- * specie da cui parte: Charizard combacia con Charizard-Mega-Y, ma Rotom-Wash non con Rotom-Heat né Ninetales con
- * Ninetales-Alola.
- */
-function identity(set: TeamSet): { exact: string; base: string | null } {
-  const battle = battleSpecies(set);
-  const exact = toID(battleName(set));
-  const changes = !!battle && (!!battle.battleOnly || battle.name !== getSpecies(set.species)?.name);
-  const from = battle && (typeof battle.battleOnly === 'string' ? battle.battleOnly : battle.baseSpecies);
-  return { exact, base: changes && from ? toID(from) : null };
-}
-
-/** Lo stesso Pokémon: stessa forma, oppure uno dei due cambia forma in battaglia e parte dall'altro (o dalla stessa specie). */
-const samePokemon = (a: { exact: string; base: string | null }, b: { exact: string; base: string | null }) =>
-  a.exact === b.exact || (!!a.base && (a.base === b.exact || a.base === b.base)) || (!!b.base && b.base === a.exact);
-
-/** Le squadre con gli indici dei loro Pokémon in comune col team attuale, da quelle con più in comune; a parità, ordine della fonte. */
-export function rankTournamentTeams(teams: TournamentTeam[], current: TeamSet[]): { entry: TournamentTeam; shared: number[] }[] {
-  const mine = current.map(identity);
-  return teams
-    .map((entry, order) => ({ entry, order, shared: entry.team.flatMap((set, i) => {
-      const theirs = identity(set);
-      return mine.some(other => samePokemon(theirs, other)) ? [i] : [];
-    }) }))
-    .sort((a, b) => b.shared.length - a.shared.length || a.order - b.order)
-    .map(({ entry, shared }) => ({ entry, shared }));
-}
+/** Le squadre coi voti già pronti; se il file dei voti manca o non è di queste squadre restano senza. */
+export const withVotes = (teams: TournamentTeam[], votes: unknown): TournamentTeam[] =>
+  Array.isArray(votes) && votes.length === teams.length ? teams.map((team, i) => ({ ...team, vote: votes[i] as TeamVote | null })) : teams;

@@ -115,20 +115,6 @@ describe('ordine del team e editor', () => {
     expect(workspace()).not.toHaveClass('fill-open');
   });
 
-  it('un team da torneo caricato prende il posto del team e si annulla', async () => {
-    const user = userEvent.setup();
-    const tournamentTeams = [{ name: 'Rain Offense', author: 'Lameflame', team: ['Pelipper', 'Greninja'].map(species => ({ ...emptySet(species), moves: ['Protect'] })) }];
-    render(<App data={{ ...fixtureData, tournamentTeams }} initialLang="it" />);
-    const team = screen.getByRole('region', { name: 'Team' });
-    await user.click(within(team).getByRole('button', { name: 'Completa team' }));
-    await user.click(screen.getByRole('tab', { name: /Team da torneo/ }));
-    await user.click(screen.getByRole('button', { name: 'Carica Rain Offense' }));
-    expect(names(team)).toEqual(['Pelipper', 'Greninja']);
-    expect(screen.getByText('Team da torneo caricato')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Annulla/ }));
-    expect(names(team)).toEqual([]);
-  });
-
   it('con un team incompleto la proposta aggiunge in fondo, i membri restano', async () => {
     const user = userEvent.setup();
     const team = await importTeam(user, 'Garchomp\n- Earthquake');

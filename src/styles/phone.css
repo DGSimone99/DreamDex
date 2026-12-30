@@ -382,9 +382,9 @@
       Telefono: sale a tutto schermo. Tablet (da 760 px): entra da destra larga 620 px, la lista resta sotto il velo ── */
 .sheet-back, .sheet-scrim { display: none; }
 @media (max-width: 1099px) {
-  .picker.has-detail > .detail { display: none; }
-  html:has(.picker.sheet-open) { overflow: hidden; }
-  .picker.sheet-open > .detail {
+  :is(.picker.has-detail > .detail, .com-body > .com-detail) { display: none; }
+  html:has(:is(.picker, .com-body).sheet-open) { overflow: hidden; }
+  :is(.picker, .com-body).sheet-open > :is(.detail, .com-detail) {
     position: fixed;
     inset: 0;
     z-index: 55;
@@ -399,8 +399,8 @@
     animation: sheet-up 0.24s var(--ease);
   }
   /* Il fuoco entra nella scheda aperta: niente anello attorno a tutto lo schermo */
-  .picker.sheet-open > .detail:focus { outline: none; }
-  .picker.sheet-open > .sheet-back {
+  :is(.picker, .com-body).sheet-open > :is(.detail, .com-detail):focus { outline: none; }
+  :is(.picker, .com-body).sheet-open > .sheet-back {
     position: fixed;
     z-index: 56;
     top: 0;
@@ -419,8 +419,8 @@
     font: 600 var(--fs-body) var(--ui);
     text-align: left;
   }
-  .picker.sheet-open > .sheet-back .icon { width: 20px; height: 20px; }
-  .picker.sheet-open > .detail .detail-actions {
+  :is(.picker, .com-body).sheet-open > .sheet-back .icon { width: 20px; height: 20px; }
+  :is(.picker.sheet-open > .detail .detail-actions, .com-body.sheet-open > .com-detail .com-foot) {
     position: sticky;
     bottom: 0;
     margin-top: auto;
@@ -436,9 +436,9 @@
   /* Filtri sul tablet: come la scheda del candidato, un pannello che entra da destra largo 620 px, la pagina sotto il velo */
   .help-backdrop.filters-backdrop { place-items: stretch end; }
   .help-dialog.filters-dialog { width: min(620px, 100vw) !important; border-left: 1px solid var(--line); box-shadow: -18px 0 44px rgb(0 0 0 / 0.5); animation: sheet-left 0.24s var(--ease); }
-  .picker.sheet-open > .detail { left: auto; width: min(620px, 100vw); box-shadow: -18px 0 44px rgb(0 0 0 / 0.5); animation: sheet-left 0.24s var(--ease); }
-  .picker.sheet-open > .sheet-back { left: auto; width: min(620px, 100vw); animation: sheet-left 0.24s var(--ease); }
-  .picker.sheet-open > .sheet-scrim { position: fixed; inset: 0; z-index: 54; display: block; background: rgb(6 7 12 / 0.6); animation: scrim-in 0.2s ease-out; }
+  :is(.picker, .com-body).sheet-open > :is(.detail, .com-detail) { left: auto; width: min(620px, 100vw); box-shadow: -18px 0 44px rgb(0 0 0 / 0.5); animation: sheet-left 0.24s var(--ease); }
+  :is(.picker, .com-body).sheet-open > .sheet-back { left: auto; width: min(620px, 100vw); animation: sheet-left 0.24s var(--ease); }
+  :is(.picker, .com-body).sheet-open > .sheet-scrim { position: fixed; inset: 0; z-index: 54; display: block; background: rgb(6 7 12 / 0.6); animation: scrim-in 0.2s ease-out; }
 }
 @keyframes sheet-left { from { transform: translateX(100%); } }
 @keyframes scrim-in { from { opacity: 0; } }
@@ -447,16 +447,16 @@
 @keyframes scrim-out { to { opacity: 0; } }
 /* Chiudendo, la scheda del candidato esce com'è entrata: verso il basso sul telefono, verso destra sul tablet */
 @media (max-width: 759px) {
-  .picker.sheet-closing > :is(.detail, .sheet-back) { animation: sheet-down-out 0.22s ease-in both; }
+  :is(.picker, .com-body).sheet-closing > :is(.detail, .com-detail, .sheet-back) { animation: sheet-down-out 0.22s ease-in both; }
 }
 @media (min-width: 760px) and (max-width: 1099px) {
-  .picker.sheet-closing > :is(.detail, .sheet-back) { animation: sheet-right-out 0.22s ease-in both; }
-  .picker.sheet-closing > .sheet-scrim { animation: scrim-out 0.22s ease-in both; }
+  :is(.picker, .com-body).sheet-closing > :is(.detail, .com-detail, .sheet-back) { animation: sheet-right-out 0.22s ease-in both; }
+  :is(.picker, .com-body).sheet-closing > .sheet-scrim { animation: scrim-out 0.22s ease-in both; }
   /* Filtri: anche loro escono verso destra (al posto dello schermo che si spegne delle altre finestre) */
   .help-backdrop.filters-backdrop.closing { animation: scrim-out 0.22s ease-in both; }
   .help-backdrop.filters-backdrop.closing .filters-dialog { animation: sheet-right-out 0.22s ease-in both; }
 }
-@media (prefers-reduced-motion: reduce) { .picker.sheet-open > :is(.detail, .sheet-back, .sheet-scrim) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.picker, .com-body).sheet-open > :is(.detail, .com-detail, .sheet-back, .sheet-scrim) { animation: none; } }
 @media (max-width: 1099px) {
   .picker.sheet-open > .detail .detail-actions > * { min-height: 44px; margin: 0; white-space: nowrap; }
   .picker.sheet-open > .detail .detail-actions .go { font-size: var(--fs-body); background: var(--accent-2); border-color: var(--accent-2); color: var(--on-accent-2); }
@@ -530,7 +530,6 @@
   .fill-types { display: flex; overflow-x: auto; scrollbar-width: none; flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: var(--sp-3); }
   .fill-types .fill-option { flex: none; width: auto; max-width: none; }
   .fill-side { gap: var(--sp-6); }
-  .fill-cards { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1099px) {
   .spread-presets { min-width: 0; max-width: calc(100vw - 28px); }
@@ -653,11 +652,16 @@
    non un riquadro grande in mezzo allo schermo */
 @media (max-width: 1099px) {
   .undo-toast .undo-text { flex: 1; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .undo-toast .undo-text:has(.done-more) { white-space: normal; }
+  .undo-toast .undo-text strong:has(.done-more) { min-width: 0; }
   .undo-toast .undo-actions { margin-top: 0; flex: none; }
-  .undo-toast .undo-button { min-height: 40px; }
-  .undo-toast .undo-close { top: 50%; translate: 0 -50%; width: 40px; height: 40px; display: grid; place-items: center; right: 2px; }
+  .undo-toast .undo-button { min-height: 44px; }
+  .undo-toast .undo-close { top: 50%; translate: 0 -50%; width: 44px; height: 44px; display: grid; place-items: center; right: 0; }
   /* Applica il piano: la frase va a capo su due righe, così i voti ("B 70 → A 84") restano in vista anche a 360 px */
   .done-toast { padding: var(--sp-5) 44px var(--sp-5) var(--sp-6); }
+  .done-toast .undo-text { white-space: normal; }
+  /* Con un team della Community aperto sta in alto, sotto Indietro: in fondo coprirebbe "Usa questo team" */
+  body:has(.com-sheet) .undo-toast { top: 60px; bottom: auto; translate: none; }
 }
 /* Barra in alto sul telefono: il formato su una riga sola (il nome lungo finisce coi puntini, intero nella finestra) */
 @media (max-width: 599px) {
@@ -922,7 +926,7 @@ html.touch-tips .band .slot > .slot-card { -webkit-touch-callout: none; -webkit-
   .tabs.vertical { gap: 0; }
   .tabs.vertical [role='tab'], .tabs.vertical [role='tab'][aria-selected='true'] {
     position: relative; width: auto; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    padding: var(--sp-2) var(--sp-1); margin: 0; clip-path: none; background: none; color: var(--muted); }
+    padding: var(--sp-2) var(--sp-1); margin: 0; clip-path: none; animation: none; background: none; color: var(--muted); }
   .tabs.vertical .tab-icon, .tabs.vertical [role='tab'][aria-selected='true'] .tab-icon, .tabs.vertical [role='tab']:hover:not([aria-selected='true']) .tab-icon {
     position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 999px; background: none; color: var(--muted);
     transition: background 0.2s var(--ease), color 0.2s var(--ease); }
@@ -962,15 +966,14 @@ html.touch-tips .band .slot > .slot-card { -webkit-touch-callout: none; -webkit-
 /* ── Completa team e "Come funziona il voto" sul telefono (2026-11-19) ──────────────────────────────────── */
 /* (Titolo e × di Completa team: sul computer nella fascia della finestra, fill.css; su telefono e tablet qui sotto) */
 @media (max-width: 1099px) and (not ((min-width: 900px) and (pointer: fine))) {
-  /* A tutto schermo; in testa titolo, voto di adesso e ×; sotto le due schede, metà e metà */
+  /* A tutto schermo; in testa titolo, voto di adesso e ×; sotto il link alla Community */
   .fill-panel { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; width: auto; overflow: auto; overscroll-behavior: contain; padding-bottom: calc(var(--sp-7) + var(--safe-b)); box-shadow: 0 0 0 100vmax rgba(6, 7, 12, 0.6); animation: sheet-up 0.22s var(--ease); top: 0; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-top: 0; }
   .fill-top { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; row-gap: 0; column-gap: var(--sp-4); padding: var(--sp-3) var(--sp-3) 0 var(--sp-7); background: var(--panel); }
   .fill-title { display: block; order: 0; flex: 1; margin: 0; font: italic 800 var(--fs-heading)/1 var(--display); }
   .fill-now { order: 1; margin: 0; }
   .fill-close { display: inline-flex; order: 2; width: 44px; height: 44px; padding: 0; justify-content: center; border: 0; background: none; color: var(--muted); }
   .fill-close .icon { width: 20px; height: 20px; }
-  .fill-tabs { order: 3; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; margin: var(--sp-2) 0 0 calc(-1 * var(--sp-4)); }
-  .fill-tab { justify-content: center; align-items: center; padding: var(--sp-5) var(--sp-3) var(--sp-4); white-space: nowrap; font-size: var(--fs-section); }
+  .fill-find { order: 3; flex: 1 1 100%; min-height: 44px; }
   /* Usa col dito */
   .fill-panel .fill-add { min-height: 44px; min-width: 64px; }
 
@@ -1555,7 +1558,7 @@ html.touch-tips .ftip.member[data-tip-sheet] { overflow: visible; max-height: no
   /* Il campo vero (la tendina) è dentro il bordo: 46 fuori per averne 44 da toccare */
   .toolbar .team-type { height: 44px; }
   /* Completa team: schede, Impostazioni, Usa e Altre proposte da 44 */
-  .fill-panel .fill-tab, .fill-panel .fill-settings-button, .fill-panel .fill-more, .fill-panel .fill-add { min-height: 44px; }
+  .fill-panel .fill-settings-button, .fill-panel .fill-more, .fill-panel .fill-add { min-height: 44px; }
   /* Scegli il formato (centrata sul tablet, a tutto schermo sul telefono): famiglie, Lotta, Tier e i pulsanti in fondo da 44 */
   .fmt-families label { display: grid; place-items: center; min-height: 44px; }
   .format-dialog .format-chips label, .format-dialog .format-chips span.soon { display: grid; place-items: center; min-height: 44px; min-width: 44px; }
@@ -1737,7 +1740,16 @@ label.improve-col-head { cursor: pointer; }
   aside.detail .detail-hero:has(.stats-pop.has-side) .detail-id h3 .stats-badge { --hb: 12px; }
   /* Completa team: chiudi, schede, preferiti e Altre proposte da 44 */
   .fill-panel .fill-close { width: 44px; height: 44px; }
-  .fill-panel :is(.fill-tab, .fill-more, .fill-favorites) { min-height: 44px; }
+  .fill-panel :is(.fill-more, .fill-favorites) { min-height: 44px; }
 }
 /* Telefono e tablet: il numero dei problemi è un distintivo piccolo sull'icona, senza il triangolo (lo dice la riga di stato) */
 @media (max-width: 1099px) { .tabs.vertical .tab-count .icon { display: none; } }
+/* Schermi strettissimi: "Community" non esce dalla sua casella */
+@media (max-width: 339px) { .tabs.vertical .tab-name { font-size: var(--fs-label); letter-spacing: 0; } }
+
+/* Team salvati sul telefono: il nome sopra i suoi Pokémon, a tutta larghezza */
+@media (max-width: 599px) {
+  .saved-list .saved-load { flex-direction: column-reverse; align-items: flex-start; gap: var(--sp-1); }
+  .saved-list .saved-text { width: 100%; }
+  .saved-list :is(.saved-delete, .saved-replace) { width: 44px; height: 44px; }
+}

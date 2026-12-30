@@ -5,7 +5,7 @@
 
 DreamDex is a team builder for competitive Pokémon, singles and doubles. Add one or more Pokémon and it ranks the ones that complete your team best, rates the team from S to D and explains every number, using the monthly Smogon usage statistics. The interface is in English or Italian.
 
-Try it at **[dreamdex.dev](https://dreamdex.dev)**. It runs in the browser and needs no account.
+Try it at **[dreamdex.dev](https://dreamdex.dev)**. It runs in the browser; an account is optional, for saving your teams online and publishing them.
 
 [Leggi in italiano](README.it.md)
 
@@ -16,8 +16,9 @@ Try it at **[dreamdex.dev](https://dreamdex.dev)**. It runs in the browser and n
 - Ranks the candidates for your team and gives the reasons behind each one: the weaknesses it fixes, the meta threats it checks and what the team loses by taking it.
 - Grades the team out of 100, from S to D, across Offense, Defense, Speed, Meta and Roles, with bonuses and penalties you can open one by one.
 - For every problem of the team (a type nobody withstands, a threat, a missing role) it shows the Pokémon and the move changes that solve it, and how much the grade rises.
-- Fill team builds complete teams around the Pokémon you already have, by team type (from Hyper Offense to Stall) or condition (rain, sun, sand, snow, Trick Room), and can load real tournament teams.
+- Fill team builds complete teams around the Pokémon you already have, by team type (from Hyper Offense to Stall) or condition (rain, sun, sand, snow, Trick Room).
 - The set editor has Smogon presets, EVs, natures, Tera and moves, plus a matchup tester against the meta.
+- The Community has real tournament teams and the ones published by other Trainers. Search them by Pokémon, format and grade, use one as it is or save a single set. With an account you can publish yours, like the others' and share each team with its own link.
 - Showdown import and export, saved teams and a short link that holds the whole team.
 
 | Analysis | Tips |
@@ -35,7 +36,7 @@ The bans for each format come from Pokémon Showdown and appear as rule problems
 
 ## How it is built
 
-React 19, TypeScript and Vite, tested with Vitest and Testing Library. The team logic lives in `src/engine/` with no UI code in it; the interface is in `src/ui/` and the English and Italian texts in `src/i18n/`.
+React 19, TypeScript and Vite, tested with Vitest and Testing Library. The team logic lives in `src/engine/` with no UI code in it; the interface is in `src/ui/` and the English and Italian texts in `src/i18n/`. Accounts, saved teams and the Community run on a small server in `backend/` (Cloudflare Workers), which grades published teams with the same code as the site.
 
 Every push to `master` runs the tests, builds the site and deploys it to Cloudflare Pages. Every Monday the site is rebuilt with freshly downloaded data. If a test fails or a download breaks, nothing is published and the previous version stays online.
 

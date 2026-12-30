@@ -14,10 +14,17 @@ export function trainerFromPath(pathname: string): string | null {
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(listener => listener());
+/** L'indirizzo è cambiato, o si vuole saperlo: vale anche per i team della Community (community/route.ts). */
+export const notifyRoute = notify;
+export function onRoute(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 if (typeof window !== 'undefined') window.addEventListener('popstate', notify);
 
 /** Apre la scheda di un Trainer (l'indirizzo cambia, Indietro torna dov'eri). */
 export function openTrainer(name: string): void {
+  if (trainerFromPath(location.pathname)?.toLowerCase() === name.toLowerCase()) return; // ci sei già
   history.pushState(null, '', `/trainer/${encodeURIComponent(name)}`);
   notify();
 }
@@ -38,7 +45,7 @@ export function closeTrainer(): void {
 /** Il Trainer aperto ora (segue l'indirizzo, anche con Indietro e Avanti); `/trainer/` con un nome non valido = ''. */
 export function useTrainerRoute(): string | null {
   return useSyncExternalStore(
-    listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    onRoute,
     () => (location.pathname.startsWith('/trainer/') ? trainerFromPath(location.pathname) ?? '' : null),
     () => null,
   );

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
@@ -62,5 +62,42 @@ describe('salvare le modifiche al team caricato', () => {
     expect(loadSavedTeams().map(t => t.name)).toEqual(['Prova']);
     expect(loadSavedTeams()[0].text).toContain('Gholdengo');
     expect(document.querySelector('.plate-dot')).toBeNull();
+  });
+
+  it('Sovrascrivi su una riga: chiede conferma, Annulla non tocca niente, poi quel team diventa quello attuale e resta al suo posto', async () => {
+    const user = userEvent.setup();
+    render(<App initialLang="it" data={fixtureData} />);
+    const { loadSavedTeams } = await import('../../src/storage');
+    await user.type(screen.getByLabelText('Aggiungi Pokémon'), 'Great Tusk{Enter}');
+    await user.type(screen.getByLabelText('Nome team'), 'Primo{Enter}');
+    await user.type(screen.getByLabelText('Nome team'), 'Secondo{Enter}');
+    await user.click(savedButton());
+    const menu = savedButton().closest('details');
+    const button = () => screen.getByRole('button', { name: 'Sovrascrivi Primo col team attuale' });
+    // Uguale al team attuale: niente da sostituire
+    expect(button()).toBeDisabled();
+    await user.type(screen.getByLabelText('Aggiungi Pokémon'), 'Gholdengo{Enter}');
+    if (!menu!.open) await user.click(savedButton());
+    const before = loadSavedTeams();
+    await user.click(button());
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annulla' }));
+    expect(loadSavedTeams()).toEqual(before);
+    expect(button()).toHaveFocus();
+    // La finestra sta sopra il menu: né il clic né Esc lo chiudono
+    expect(menu).toHaveAttribute('open');
+    await user.click(button());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(menu).toHaveAttribute('open');
+    await user.click(button());
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sovrascrivi' }));
+    expect(menu).toHaveAttribute('open');
+    expect(screen.getByText('Team salvato')).toBeInTheDocument();
+    const after = loadSavedTeams();
+    expect(after.map(t => t.name)).toEqual(['Primo', 'Secondo']);
+    expect(after[0].text).toContain('Gholdengo');
+    expect(after[0].id).toBe(before[0].id);
+    expect(after[1]).toEqual(before[1]);
+    expect(plate().querySelector('.plate-name')).toHaveTextContent('Primo');
   });
 });

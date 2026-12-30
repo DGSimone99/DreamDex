@@ -102,12 +102,10 @@ export function teamEdits(state: TeamState, { format, data, lang, rating, choice
     const after = changeTeam(withCandidate(team, set, index));
     if (before) remember({ kind: 'setChange', from: battleName(before) }, after);
   };
-  // Migliora i set (il preset migliore per ogni membro), Completa team, team da torneo caricato o team svuotato
-  const bulk = (kind: 'presets' | 'fill' | 'clear' | 'tournament', next: TeamSet[]) => {
+  // Migliora i set (il preset migliore per ogni membro), Completa team o team svuotato
+  const bulk = (kind: 'presets' | 'fill' | 'clear', next: TeamSet[]) => {
     const after = changeTeam(next);
-    if (kind === 'tournament') setTeamLoad(n => n + 1);
     remember(kind === 'clear' ? { kind: 'clear', from: '' }
-      : kind === 'tournament' ? { kind: 'tournament', from: '' }
       : { kind: 'presets', from: String(rating?.overall ?? '—'), to: String(rateTeam(after, data, lang)?.overall ?? ''),
         added: after.length - team.length, created: team.length === 0 }, after);
   };
@@ -130,6 +128,7 @@ export function teamEdits(state: TeamState, { format, data, lang, rating, choice
   };
   const undoTeam = () => {
     if (!undo) return;
+    undo.onUndo?.();
     changeTeam(undo.before);
     if (undo.choice) setChoice(undo.choice);
     setUndo(null);

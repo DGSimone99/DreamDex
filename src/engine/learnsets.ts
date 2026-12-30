@@ -18,7 +18,8 @@ const resolved = new Map<string, Map<string, number>>();
 /** Carica una volta i learnset di tutte le specie: una tabella compatta preparata da Vite (vite.config.ts). */
 export async function initLearnsets(): Promise<void> {
   if (raw) return;
-  const { default: table } = await import('virtual:learnsets');
+  const { default: json } = await import('virtual:learnsets');
+  const table = JSON.parse(json) as Record<string, Record<string, number>>;
   raw = new Map(Object.entries(table).map(([id, moves]) => [id, new Map(Object.entries(moves))]));
   resolved.clear();
 }
