@@ -1,11 +1,10 @@
-import { useEffect, useId, useState, type FocusEvent } from 'react';
-import { GRID_CELLS, useRoving } from '../useRoving';
+import { useEffect, useId, useState } from 'react';
 import { battleSpecies } from '../../engine/dex';
 import type { TargetHit, TeamOffense } from '../../engine/offense';
 import { STRONG_CREDIT } from '../../engine/offense';
 import { typeAverage } from '../../engine/coverage';
 import { DEFAULT_FORMAT } from '../../engine/format';
-import { moveAttackMultiplier, teamField, TYPES } from '../../engine/types';
+import { moveAttackMultiplier, teamField, TYPES, type TypeName } from '../../engine/types';
 import { EffLegend, EffTag, effClass, effLabel } from '../effTag';
 import { useLang, useT } from '../../i18n/react';
 import { gameName, typeName } from '../../i18n/game';
@@ -13,29 +12,25 @@ import type { AreaContext } from '../AreaDetail';
 import { MemberMon } from '../defense/MemberMon';
 import { TypeIcons } from '../typeIcons';
 import { TypeStatsTip } from '../TypeStatsTip';
-import { FloatTip, keyboardFocus, useFloatAnchor } from '../FloatTip';
-import { Sprite, typeColor } from '../Sprite';
-import { useMemberTip } from '../MemberCard';
+import { FloatTip } from '../FloatTip';
+import { typeColor } from '../Sprite';
 import { FocusNote, inBand, koRank } from './KoBadges';
 import { TypeHitTip } from './TypeHitTip';
 import { LOW_PCT } from './lowPct';
 import { onceName } from './onceName';
 import { offenseSlots } from './slots';
-import { PokemonIcon } from '../PokemonName';
 import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
 import { AnalysisSheet } from '../AnalysisSheet';
 import { SheetTipsLink } from '../problems/TipsLink';
 import { countClass } from '../CardsLegend';
-import type { CSSProperties } from 'react';
+import type {  } from 'react';
 import { AreaHero, HeroCount } from '../AreaHero';
 import { SheetRow } from '../analysisRows';
+import { TypeHead, TypeSumRows, TypeTiles, useTypeGrid, type TypeLevel } from '../typeGrid';
 
 /** La fascia di una casella: KO in un colpo, forte, media, nessun KO in due colpi (grigia), vuota (''). */
 const tierOf = (hit: TargetHit | undefined): string => (!hit ? ''
   : hit.ko.vote ? (hit.ko.vote === 'ohko' ? 'ok-full ok-ohko' : hit.credit >= STRONG_CREDIT ? 'ok-full' : 'ok-half') : hit.pct >= LOW_PCT ? 'ok-low' : '');
-
-/** Colore della riga Copertura: verde se almeno uno lo manda KO in due colpi, altrimenti rosso (scoperto). */
-const coverTone = (hole: boolean) => (hole ? 'bad' : 'good');
 
 /**
  * Il pacchetto dei tipi dell'Offesa: stessa griglia della Difesa (un membro per riga, 18 tipi in colonna) con, per ogni tipo,
@@ -55,21 +50,19 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
   const roomy = !!ctx.roomy;
   // Telefono e tablet: 18 tessere, una per tipo (la coverage del team e chi colpisce più forte); toccandone una il foglio coi 6 membri
   const tiles = useMediaQuery(FLIP_TABLES_QUERY);
-  const [sheetType, setSheetType] = useState<(typeof TYPES)[number] | null>(null);
+  const [sheetType, setSheetType] = useState<TypeName | null>(null);
   // Da una pillola della testata: la colonna (o la tessera) di quel tipo accesa, le altre spente; sulle carte anche il foglio
-  const typeFocus = ctx.focus?.kind === 'type' && ctx.focus.side === 'offense' ? ctx.focus.type as (typeof TYPES)[number] : null;
+  const typeFocus = ctx.focus?.kind === 'type' && ctx.focus.side === 'offense' ? ctx.focus.type as TypeName : null;
   useEffect(() => {
-    if (tiles && ctx.focus?.kind === 'type' && ctx.focus.side === 'offense' && ctx.focus.open && TYPES.includes(ctx.focus.type as (typeof TYPES)[number])) setSheetType(ctx.focus.type as (typeof TYPES)[number]);
+    if (tiles && ctx.focus?.kind === 'type' && ctx.focus.side === 'offense' && ctx.focus.open && TYPES.includes(ctx.focus.type as TypeName)) setSheetType(ctx.focus.type as TypeName);
   }, [ctx.focus]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [hover, setHover] = useState<{ row: number; col: number } | null>(null);
   const { rows, holes } = offense.types;
   const byType = new Map(rows.map(row => [row.label, row]));
   const slots = offenseSlots(team, offense.members);
   const field = teamField(team);
-  const colClass = (col: number, extra = '') => [extra, hover?.col === col && 'x-col', holes.includes(TYPES[col]) && 'ct-hole'].filter(Boolean).join(' ') || undefined;
-  const tip = useFloatAnchor<{ slot: number; type: string }>();
-  // Sulla sprite del migliore la carta del Pokémon col suo set
-  const card = useMemberTip(400, undefined, true);
+  const grid = useTypeGrid(col => holes.includes(TYPES[col]) && 'ct-hole');
+  const { colClass } = grid;
+  const names = team.map(set => battleSpecies(set)?.name ?? set.species);
   const memberAt = (slot: number) => (slots[slot] === null ? null : offense.members[slots[slot]!]);
   // Chi colpisce meglio ogni tipo per il voto (a parità chi fa più danno); niente sui tipi scoperti
   const best = TYPES.map(type => {
@@ -80,43 +73,24 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
     });
     return top as { slot: number; hit: TargetHit } | null;
   });
-  // slot -1: il tooltip del tipo in testata (le statistiche medie del bersaglio)
-  const open = tip.anchor && tip.anchor.key.slot >= 0 ? { ...tip.anchor.key, member: memberAt(tip.anchor.key.slot) } : null;
-  const headType = tip.anchor && tip.anchor.key.slot < 0 ? tip.anchor.key.type : null;
+  const types = TYPES.map((type, i): TypeLevel => ({ type, level: byType.get(type)?.level ?? 0, hole: holes.includes(type), best: best[i]?.slot ?? null }));
+  // Riga -1: il tooltip del tipo in testata (le statistiche medie del bersaglio)
+  const { anchor } = grid;
+  const openType = anchor ? TYPES[anchor.key.col] : null;
+  const openMember = anchor && anchor.key.row >= 0 ? memberAt(anchor.key.row) : null;
   const formatId = ctx.formatId ?? DEFAULT_FORMAT.formatId;
-  const averageOf = (type: string) => typeAverage(type as (typeof TYPES)[number], { stats: null, sets: null, formatId });
+  const averageOf = (type: TypeName) => typeAverage(type, { stats: null, sets: null, formatId });
   const statsLabel = (a: { hp: number; def: number; spd: number }) => `${t('stat.hp')} ${a.hp}, ${t('stat.def')} ${a.def}, ${t('stat.spd')} ${a.spd}`;
-  const openHit = open?.member?.hits.find(h => h.label === open.type);
-  // Tastiera: la griglia è un posto solo nel giro del Tab, le frecce vanno di casella in casella; col fuoco la casella
-  // accende riga e colonna come il puntatore e apre il suo tooltip (se ce l'ha)
-  const nav = useRoving<HTMLTableElement>(GRID_CELLS);
-  const focusAt = (row: number, col: number, key?: { slot: number; type: string }) => ({
-    onFocus: (e: FocusEvent<HTMLElement>) => { setHover({ row, col }); if (key && keyboardFocus(e.currentTarget)) tip.open(key, e.currentTarget); },
-    onBlur: tip.close,
-  });
-  const leaveGrid = (e: FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(null); };
+  const openHit = openMember?.hits.find(h => h.label === openType);
   // Per i lettori di schermo, prima della griglia: i tipi che nessuno manda KO in due colpi (i fili rossi in testata)
   const summaryId = useId();
   const holeNames = TYPES.filter(type => holes.includes(type)).map(type => typeName(type, lang));
 
-  /** La testata di un tipo: in colonna sul computer, in riga sul telefono (tabella girata). */
-  const typeHead = (type: (typeof TYPES)[number], i: number) => {
-    const hole = holes.includes(type);
-    return (
-      <th key={type} scope="col" className={colClass(i, hole ? 'sev-serious' : '')}
-        onMouseEnter={e => { setHover({ row: -1, col: i }); tip.open({ slot: -1, type }, e.currentTarget); }} onMouseLeave={tip.close}
-        {...focusAt(-1, i, { slot: -1, type })}>
-        <TypeIcons types={[type]} />
-        <span className="ct-flag" aria-hidden="true" />
-        <span className="visually-hidden">{typeName(type, lang)}{hole && ` ${t('odetail.types.hole')}`}{` · ${statsLabel(averageOf(type))}`}</span>
-      </th>
-    );
-  };
   /** La casella di un membro su un tipo: il danno del colpo migliore, colorato per soglia. */
-  const hitCell = (slot: number, type: (typeof TYPES)[number], i: number) => {
+  const hitCell = (slot: number, type: TypeName, i: number) => {
     const set = team[slot];
     const member = memberAt(slot);
-    if (slots[slot] === null) return <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${ctx.effOnly ? ' eff-dim' : ''}${focus || typeFocus ? ' kf-dim' : ''}`)} onMouseEnter={() => setHover({ row: slot, col: i })} {...focusAt(slot, i)}>—</td>;
+    if (slots[slot] === null) return <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${ctx.effOnly ? ' eff-dim' : ''}${focus || typeFocus ? ' kf-dim' : ''}`)} {...grid.cellAt(slot, i, false)}>—</td>;
     // ×2 / ×4 solo se è superefficace la mossa che fa il danno della casella (Pixilate & co. compresi)
     const found = member?.hits.find(h => h.label === type);
     const tag = effLabel(found?.move ? moveAttackMultiplier(set, found.move, [type], '', field) : null, 'offense');
@@ -133,8 +107,7 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
     const bothUp = !!found && !lifted && !teamUp && koRank(found.ko.combo) > koRank(found.ko.base);
     return (
       <td key={`${slot}-${type}`} className={colClass(i, `ct-cell${tier && ` ${tier}`}${lifted || bothUp ? ' has-setup' : ''}${teamUp || bothUp ? ' has-team' : ''}${effClass(tag, ctx.effOnly)}${focus ? (slot === focus.slot && found && inBand(found.ko.base, focus.band) ? ' kf-hit' : ' kf-dim') : typeFocus ? (type === typeFocus ? ' kf-hit' : ' kf-dim') : ''}`)}
-        onMouseEnter={e => { setHover({ row: slot, col: i }); if (hit || low) tip.open({ slot, type }, e.currentTarget); else tip.leave(); }} onMouseLeave={tip.close}
-        {...focusAt(slot, i, hit || low ? { slot, type } : undefined)}>
+        {...grid.cellAt(slot, i, !!(hit || low))}>
         {hit && <>
           <span className="ct-num">{hit.pct}<i>%</i></span>
           <span className="visually-hidden"> {hit.ko.vote === 'ohko' ? 'OHKO' : t(tier === 'ok-full' ? 'odetail.types.covers' : 'odetail.types.half')}</span>
@@ -144,24 +117,17 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
       </td>
     );
   };
-  /** La casella Team Coverage di un tipo: la pillola col livello. */
-  const levelCell = (type: (typeof TYPES)[number], i: number) => {
-    const level = byType.get(type)?.level ?? 0;
-    return <td key={`lv-${type}`} className={colClass(i, 'ct-level')} onMouseEnter={() => setHover({ row: -1, col: i })} {...focusAt(-1, i)}><span className={`ct-pill ${coverTone(holes.includes(type))}`}>{level}%</span></td>;
-  };
-  const nameOf = (slot: number) => battleSpecies(team[slot])?.name ?? team[slot].species;
-
   /** Il piede della griglia e delle tessere: da dove si è arrivati (con la ✕), se no la legenda. */
   const foot = (
     <div className="rob-legend ht-foot">{focus
-      ? <FocusNote name={battleSpecies(ctx.team[focus.slot])?.name ?? ctx.team[focus.slot]?.species ?? ''} band={focus.band} onClear={ctx.clearFocus} />
+      ? <FocusNote name={names[focus.slot] ?? ''} band={focus.band} onClear={ctx.clearFocus} />
       : typeFocus ? <FocusNote name={typeFocus} band="two" text={t('kob.focusThreat', { name: typeName(typeFocus, lang) })} onClear={ctx.clearFocus} />
       : <span className="area-legend" aria-hidden="true"><OffenseTypesLegend /></span>}</div>
   );
 
   if (tiles) {
     /** Il colpo di un membro su un tipo come nella casella del computer: la fascia, il danno, la mossa, l'efficacia. */
-    const hitOf = (slot: number, type: (typeof TYPES)[number]) => {
+    const hitOf = (slot: number, type: TypeName) => {
       const member = memberAt(slot);
       const found = member?.hits.find(h => h.label === type);
       if (!found || slots[slot] === null) return null;
@@ -171,48 +137,33 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
     const covered = TYPES.length - holes.length;
     const ohkos = best.filter(b => b?.hit.ko.vote === 'ohko').length;
     // Aperta da una barra della Generale: si accendono i tipi che quel membro manda KO in quella fascia
-    const lit = (type: (typeof TYPES)[number]) => {
+    const lit = (i: number) => {
+      const type = TYPES[i];
       if (typeFocus) return type === typeFocus;
       if (!focus) return null;
       const ko = memberAt(focus.slot)?.hits.find(h => h.label === type)?.ko.base;
       return ko !== undefined && inBand(ko, focus.band);
     };
     const open = sheetType;
-    const openIndex = open ? TYPES.indexOf(open) : -1;
+    const openLevel = open ? types[TYPES.indexOf(open)] : null;
     return (
       <div className="off-frame def-types ct-tiles-frame">
         <AreaHero label={t('detail.level')}>
           <HeroCount n={covered} of={TYPES.length} tone={countClass(covered, TYPES.length)}>{t('odetail.tiles.covered')} · <b>{ohkos}</b> {t('odetail.tiles.ohko')}</HeroCount>
         </AreaHero>
-        <ul className="ct-tiles" aria-label={t('detail.coverageTypes')}>
-          {TYPES.map((type, i) => {
-            const level = byType.get(type)?.level ?? 0;
-            const top = best[i];
-            const on = lit(type);
-            return (
-              <li key={type} className={`ct-tile ${coverTone(holes.includes(type))}${on === null ? '' : on ? ' kf-hit' : ' kf-dim'}`} style={{ '--tc': typeColor(type) } as CSSProperties}>
-                <button type="button" className="ct-tile-open" onClick={() => setSheetType(type)}
-                  aria-label={`${typeName(type, lang)}: ${t('detail.level')} ${level}%${top ? `, ${t('odetail.types.best')} ${nameOf(top.slot)}` : `, ${t('odetail.types.hole')}`}`}>
-                  <span className="ct-tile-type" aria-hidden="true"><TypeIcons types={[type]} />{typeName(type, lang)}</span>
-                  <span className="ct-tile-pct" aria-hidden="true">{level}<i>%</i></span>
-                  {top && <span className="ct-tile-best" aria-hidden="true"><PokemonIcon name={nameOf(top.slot)} /></span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <TypeTiles types={types} names={names} lit={lit} onOpen={i => setSheetType(TYPES[i])} bestLabel={t('odetail.types.best')} holeLabel={t('odetail.types.hole')} />
         {foot}
-        {open && (
+        {open && openLevel && (
           <AnalysisSheet title={typeName(open, lang)} lead={<TypeIcons types={[open]} />} onClose={() => setSheetType(null)} className="ct-sheet"
             foot={<SheetTipsLink ctx={ctx} subject={open} onClose={() => setSheetType(null)} />}
-            sub={`${t('detail.level')} ${byType.get(open)?.level ?? 0}%${best[openIndex] ? ` · ${t('odetail.types.best')}: ${nameOf(best[openIndex]!.slot)}` : ''}`}>
+            sub={`${t('detail.level')} ${openLevel.level}%${openLevel.best !== null ? ` · ${t('odetail.types.best')}: ${names[openLevel.best]}` : ''}`}>
             <ul className="ct-sheet-rows">
               {team.map((_, slot) => {
                 const h = hitOf(slot, open);
                 const show = !!h?.cls;
                 const dim = ctx.effOnly && !h?.tag;
                 return (
-                  <SheetRow key={`${nameOf(slot)}-${slot}`} className={show ? h!.cls : 'ok-none'} dim={dim} name={nameOf(slot)}>
+                  <SheetRow key={`${names[slot]}-${slot}`} className={show ? h!.cls : 'ok-none'} dim={dim} name={names[slot]}>
                     {show ? <>
                       <span className="ct-sheet-move">{h!.found.move ? gameName('move', h!.found.move, lang) : ''}</span>
                       <EffTag label={h!.tag} side="offense" />
@@ -233,59 +184,36 @@ export function OffenseTypes({ offense, ctx }: { offense: TeamOffense; ctx: Area
     <div className={`def-frame off-frame def-types${roomy ? ' roomy' : ''}`}>
       <div className="ad-scroll">
         <p id={summaryId} hidden>{holeNames.length ? t('sr.types.offense', { list: holeNames.join(', ') }) : t('sr.types.offenseNone')}</p>
-        <table ref={nav.ref} aria-label={`${t('area.strength')}: ${t('detail.coverageTypes')}`} aria-describedby={summaryId} className="def-grid spaced ct-table"
-          onMouseLeave={e => { setHover(null); tip.close(e); }} onKeyDown={nav.onKeyDown} onFocus={nav.onFocus} onBlur={leaveGrid}>
+        <table aria-label={`${t('area.strength')}: ${t('detail.coverageTypes')}`} aria-describedby={summaryId} className="def-grid spaced ct-table" {...grid.table}>
           <colgroup><col className="def-col-mon" /></colgroup>
           <thead>
             <tr>
               <th scope="col" className="def-mon-h">{t('detail.member')}</th>
-              {TYPES.map((type, i) => typeHead(type, i))}
+              {types.map(({ type, hole }, i) => (
+                <TypeHead key={type} type={type} hole={hole} holeLabel={t('odetail.types.hole')} stats={statsLabel(averageOf(type))} className={colClass(i, hole ? 'sev-serious' : '')} {...grid.cellAt(-1, i)} />
+              ))}
             </tr>
           </thead>
           <tbody>
-            {team.map((set, slot) => {
-              const name = nameOf(slot);
-              return (
-                <tr key={`${name}-${slot}`} className={[hover?.row === slot && 'x-row', focus && (slot === focus.slot ? 'kf-row' : 'kf-off')].filter(Boolean).join(' ') || undefined}>
-                  <th scope="row" onMouseEnter={() => { setHover({ row: slot, col: -1 }); tip.close(); }} {...focusAt(slot, -1)}><MemberMon name={name} set={set} stats="offense" /></th>
-                  {TYPES.map((type, i) => hitCell(slot, type, i))}
-                </tr>
-              );
-            })}
-            <tr className="ct-sum ct-sum-first">
-              <th scope="row" onMouseEnter={() => setHover(null)} onFocus={() => setHover(null)}><span className="row-plate"><span className="plate-long">{t('detail.level')}</span><span className="plate-short" aria-hidden="true">{t('flip.team')}</span></span></th>
-              {TYPES.map((type, i) => levelCell(type, i))}
-            </tr>
-            <tr className="ct-sum ct-best">
-              <th scope="row" onMouseEnter={() => setHover(null)} onFocus={() => setHover(null)}><span className="row-plate"><span className="plate-long">{t('odetail.types.best')}</span><span className="plate-short" aria-hidden="true">{t('flip.best')}</span></span></th>
-              {TYPES.map((type, i) => {
-                const top = best[i];
-                const who = top === null ? null : nameOf(top.slot);
-                // Col fuoco sulla casella la carta del migliore (col mouse si apre sulla sprite)
-                const cardFocus = top ? card.bind(team[top.slot]) : null;
-                return (
-                  <td key={type} className={colClass(i)} onMouseEnter={() => setHover({ row: -1, col: i })}
-                    onFocus={e => { setHover({ row: -1, col: i }); if (cardFocus && keyboardFocus(e.currentTarget)) cardFocus.onFocus(e); }} onBlur={cardFocus?.onBlur}>
-                    {who
-                      ? <span className="ct-best-mon" {...card.bind(team[top!.slot])}><Sprite species={who} size={34} /><span className="visually-hidden">{who}</span></span>
-                      : <span className="ct-best-none" aria-label={t('odetail.types.hole')}>—</span>}
-                  </td>
-                );
-              })}
-            </tr>
+            {team.map((set, slot) => (
+              <tr key={`${names[slot]}-${slot}`} className={grid.rowClass(slot, focus?.slot)}>
+                <th scope="row" {...grid.cellAt(slot, -1, false)}><MemberMon name={names[slot]} set={set} stats="offense" /></th>
+                {TYPES.map((type, i) => hitCell(slot, type, i))}
+              </tr>
+            ))}
+            <TypeSumRows types={types} team={team} names={names} grid={grid} levelLabel={t('detail.level')} bestLabel={t('odetail.types.best')} holeLabel={t('odetail.types.hole')} />
           </tbody>
         </table>
       </div>
-      {card.tip}
-      {headType && tip.anchor && (
-        <FloatTip rect={tip.anchor.rect} tone={typeColor(headType)} className="tip-w-s tst">
-          <TypeStatsTip type={headType} sub={t('guide.off.targets.tip')}
-            stats={[[t('stat.hp'), averageOf(headType).hp], [t('stat.def'), averageOf(headType).def], [t('stat.spd'), averageOf(headType).spd]]} />
+      {anchor && openType && anchor.key.row < 0 && (
+        <FloatTip rect={anchor.rect} tone={typeColor(openType)} className="tip-w-s tst">
+          <TypeStatsTip type={openType} sub={t('guide.off.targets.tip')}
+            stats={[[t('stat.hp'), averageOf(openType).hp], [t('stat.def'), averageOf(openType).def], [t('stat.spd'), averageOf(openType).spd]]} />
         </FloatTip>
       )}
-      {open?.member && openHit && tip.anchor && (
-        <FloatTip rect={tip.anchor.rect} tone={typeColor(open.type)} className="tht">
-          <TypeHitTip species={open.member.species} set={team[open.slot]} type={open.type} hit={openHit} setupMove={open.member.setupMove} onceName={onceName(open.member, t, lang)} onceIdle={open.member.oneUse?.kind === 'z' && !openHit.zCounts} />
+      {anchor && openType && openMember && openHit && (
+        <FloatTip rect={anchor.rect} tone={typeColor(openType)} className="tht">
+          <TypeHitTip species={openMember.species} set={team[anchor.key.row]} type={openType} hit={openHit} setupMove={openMember.setupMove} onceName={onceName(openMember, t, lang)} onceIdle={openMember.oneUse?.kind === 'z' && !openHit.zCounts} />
         </FloatTip>
       )}
       {foot}

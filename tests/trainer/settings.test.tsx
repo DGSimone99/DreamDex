@@ -9,10 +9,8 @@ import { cropToBlobs } from '../../src/trainer/crop';
 import { ImageCrop } from '../../src/trainer/ImageCrop';
 import { LangProvider } from '../../src/i18n/react';
 import { fixtureData } from '../fixtures/data';
-import { fakeServer as baseServer, profileOf, type Handler } from '../helpers/fakeServer';
+import { fakeServer as baseServer, profileOf, SYNC, USER, type Handler } from '../helpers/fakeServer';
 
-const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
-const SYNC = { '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }] as [number, unknown] };
 
 /** Il server finto con la propria scheda (Rosso). */
 const fakeServer = (routes: Record<string, Handler>) =>

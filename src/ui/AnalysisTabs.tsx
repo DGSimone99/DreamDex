@@ -1,5 +1,5 @@
 import { hint } from './MoveTip';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useT } from '../i18n/react';
 import { gradeFor } from '../engine/rating';
 import type { AnalysisView, TabView } from './analysisView';
@@ -16,17 +16,17 @@ export const ANALYSIS_VIEWS: TabView[] = ['overview', 'strength', 'defense', 'sp
 /** Telefono: le schede sono una barra a icone con la parola corta sotto (le aree col voto accanto all'icona). */
 const TAB_ICON: Record<TabView, IconName> = { overview: 'roles', strength: 'sword', defense: 'shield', speed: 'speed', meta: 'globe', bonusMalus: 'star' };
 
-/** Il nome della scheda: le aree col nome dell'area, Bonus/Malus (che tiene anche i Ruoli) col suo, "Ruoli e Bonus". */
-/** `noRoles`: in doppio i Ruoli non ci sono, la scheda "Ruoli e Bonus" si chiama Bonus/Malus. */
+/**
+ * Il nome della scheda: le aree col nome dell'area, Bonus/Malus (che tiene anche i Ruoli) col suo, "Ruoli e Bonus".
+ * `noRoles`: in doppio i Ruoli non ci sono, la scheda "Ruoli e Bonus" si chiama Bonus/Malus.
+ */
 export const viewLabelKey = (view: TabView, noRoles = false) => (noRoles && view === 'bonusMalus' ? 'area.bonusMalus' : view === 'overview' || view === 'bonusMalus' ? `analysis.view.${view}` : `area.${view}`) as 'analysis.view.overview';
 
 /** Un "?" che apre un riquadro di aiuto: un titolo e il contenuto. `label`: il nome del pulsante, se diverso dal titolo. */
 export function HelpButton({ title, label = title, className, children }: { title: string; label?: string; className?: string; children: ReactNode }) {
-  const t = useT();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const titleId = useId();
   const close = () => { setOpen(false); button.current?.focus(); };
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function HelpButton({ title, label = title, className, children }: { titl
       </button>
       {open && (
         // Eevee sbircia da dietro la finestra, come in "Come funziona il voto"
-        <ModalShell className={`view-help${className ? ` ${className}` : ''}`} titleId={titleId} title={title} closeLabel={t('help.close')} onClose={close}
+        <ModalShell className={`view-help${className ? ` ${className}` : ''}`} title={title} onClose={close}
           closeRef={closeButton} peek>
             <div className="help-panel">
               {children}
@@ -59,9 +59,11 @@ export function HelpButton({ title, label = title, className, children }: { titl
   );
 }
 
-/** Le schede interne: tablist orizzontale (frecce, Home/End). Il "?" di Bonus/Malus sta nella testata dell'area (AreaView). */
-/** `areasDisabled`: senza voto (team vuoto) le aree non hanno niente da mostrare: restano visibili ma spente. */
-/** `scores`: il voto di ogni area, scritto nella sua scheda (la Panoramica e Ruoli e Bonus non ne hanno). */
+/**
+ * Le schede interne: tablist orizzontale (frecce, Home/End). Il "?" di Bonus/Malus sta nella testata dell'area (AreaView).
+ * `areasDisabled`: senza voto (team vuoto) le aree non hanno niente da mostrare: restano visibili ma spente.
+ * `scores`: il voto di ogni area, scritto nella sua scheda (la Panoramica e Ruoli e Bonus non ne hanno).
+ */
 export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, scores = {}, noOverview = false, noMeta = false, noRoles = false, aside = null }: { view: TabView; onView: (view: AnalysisView) => void; panelId: string; areasDisabled?: boolean; scores?: Partial<Record<TabView, number | string | null>>;
   /** Telefono: niente scheda Panoramica (l'Analisi si apre sull'Offesa). `aside`: in fondo a destra, fuori dalle schede (il voto del team). */
   noOverview?: boolean;
@@ -70,7 +72,6 @@ export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, sco
   /** In doppio i Ruoli non sono giudicati: la scheda è solo Bonus/Malus. */
   noRoles?: boolean; aside?: ReactNode }) {
 
-  const t = useT();
   const VIEWS = ANALYSIS_VIEWS.filter(item => !(noOverview && item === 'overview') && !(noMeta && item === 'meta'));
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   // Telefono: la fila delle schede scorre col dito; la scheda aperta si porta in vista (sul desktop non scorre: niente)
@@ -95,6 +96,7 @@ export function AnalysisTabs({ view, onView, panelId, areasDisabled = false, sco
     e.preventDefault();
     go(next);
   };
+  const t = useT();
   return (
     <div className="analysis-tabs">
       <div role="tablist" aria-label={t('analysis.views')}>

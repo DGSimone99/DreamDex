@@ -5,7 +5,6 @@ import { getSpecies, initTiers, natDexTier } from '../../src/engine/dex';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { isLegalIn } from '../../src/engine/formats';
 import { formatRules, NATDEX_OU_RULES, UU_RULES } from '../../src/engine/formatRules';
-import { memberPower } from '../../src/engine/power';
 import { rateTeam } from '../../src/engine/rating';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { unusedEnablers } from '../../src/engine/synergy';
@@ -83,10 +82,6 @@ describe('regole di UU', () => {
     expect(rateTeam(team, uuData)!.roles.rows.find(r => r.key === 'hazards')).toMatchObject({ level: 'essential', value: 0 });
   });
 
-  it('le statistiche si confrontano coi Pokémon legali in UU: un Pokémon di UU vale di più che contro tutti', () => {
-    const scizor = team[4];
-    expect(memberPower(scizor, 'uu')!.power).toBeGreaterThan(memberPower(scizor)!.power);
-  });
 });
 
 describe('campi portati da un\'abilità', () => {

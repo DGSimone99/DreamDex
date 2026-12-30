@@ -5,7 +5,7 @@
 # - a mano dalla scheda Actions ("Run workflow"), anche qui coi dati appena scaricati.
 # Se un test fallisce o un dato non si scarica (--strict), non si pubblica niente: resta online la versione di prima.
 # Il server va per conto suo (job "server"): test, tabelle nuove del database, poi il caricamento. Se il server non va,
-# il sito si pubblica lo stesso (senza server funziona tutto tranne account e segnalazioni).
+# il sito si pubblica lo stesso (senza server funziona tutto tranne account, Trainer, Community, notifiche e segnalazioni).
 name: Pubblica
 
 on:
@@ -104,7 +104,7 @@ jobs:
       # se quello cambia, i dati messi da parte non valgono più e si riscaricano.
       - name: Chiave dei dati
         id: data-key
-        run: echo "key=data-${{ hashFiles('scripts/fetch-data.ts', 'scripts/sources.ts', 'scripts/pokeapi.ts', 'scripts/gameDex.ts', 'scripts/showdown-*.ts', 'src/engine/dex.ts', 'src/engine/sets.ts', 'src/engine/stats.ts', 'src/engine/tournamentTeams.ts', 'package-lock.json') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=data-${{ hashFiles('scripts/fetch-data.ts', 'scripts/download.ts', 'scripts/sources.ts', 'scripts/pokeapi.ts', 'scripts/gameDex.ts', 'scripts/showdown-*.ts', 'src/engine/dex.ts', 'src/engine/sets.ts', 'src/engine/stats.ts', 'src/engine/tournamentTeams.ts', 'package-lock.json') }}" >> "$GITHUB_OUTPUT"
       - name: Recupera i dati già scaricati
         id: data-cache
         if: github.event_name == 'push'

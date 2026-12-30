@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamNeeds } from '../../src/engine/needs';
 import { ARCHETYPE_WEIGHTS, gradeFor, memberIssues, rateTeam, withMetaWeight } from '../../src/engine/rating';
-import { typeSafety } from '../../src/engine/typeSafety';
+import { typeBalance } from '../../src/engine/typeSafety';
 import { teamOffense } from '../../src/engine/offense';
 import { teamDefense } from '../../src/engine/defense';
 import type { EngineData } from '../../src/engine/data';
@@ -55,21 +55,23 @@ describe('pesi delle aree', () => {
   });
 });
 
-describe('typeSafety', () => {
+describe('typeBalance', () => {
+  /** Il saldo da 0 (scoperto, −2) a 1 (sicuro, +2). */
+  const safety = (multipliers: number[]) => Math.min(1, Math.max(0, 0.5 + typeBalance(multipliers) / 4));
   it('metà quanto pesano resistenze e debolezze, metà quanti membri resistono o sono deboli', () => {
     // Saldo = (pesato + membri) / 2. Pesato: immunità +2, ×¼ +1,5, ×½ +1, ×2 −1, ×4 −2; membri: ±1. Sicuro a +2, scoperto a −2
-    expect(typeSafety([0.5, 0.5])).toBe(1);
-    expect(typeSafety([0, 1, 1])).toBe(0.875); // un'immunità sola: un membro, non due
-    expect(typeSafety([0.5, 1])).toBe(0.75);
-    expect(typeSafety([1, 1])).toBe(0.5);
-    expect(typeSafety([2, 0.5])).toBe(0.5);
-    expect(typeSafety([2, 1])).toBe(0.25);
-    expect(typeSafety([4, 0.5])).toBe(0.375);
-    expect(typeSafety([4, 1])).toBe(0.125);
-    expect(typeSafety([2, 2])).toBe(0);
+    expect(safety([0.5, 0.5])).toBe(1);
+    expect(safety([0, 1, 1])).toBe(0.875); // un'immunità sola: un membro, non due
+    expect(safety([0.5, 1])).toBe(0.75);
+    expect(safety([1, 1])).toBe(0.5);
+    expect(safety([2, 0.5])).toBe(0.5);
+    expect(safety([2, 1])).toBe(0.25);
+    expect(safety([4, 0.5])).toBe(0.375);
+    expect(safety([4, 1])).toBe(0.125);
+    expect(safety([2, 2])).toBe(0);
     // Tre che resistono contro tre deboli, uno ×4: in difetto (sotto il 50%) ma meglio di un debole scoperto
-    expect(typeSafety([0.5, 0.5, 0.5, 2, 2, 4])).toBe(0.375);
-    expect(typeSafety([0.5, 0.5, 0.5, 2, 2, 4])).toBeGreaterThan(typeSafety([2, 1, 1]));
+    expect(safety([0.5, 0.5, 0.5, 2, 2, 4])).toBe(0.375);
+    expect(safety([0.5, 0.5, 0.5, 2, 2, 4])).toBeGreaterThan(safety([2, 1, 1]));
   });
 });
 

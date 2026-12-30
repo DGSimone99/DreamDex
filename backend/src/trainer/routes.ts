@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import * as z from 'zod'
 import { TRAINER_LIMITS as L } from '../../../shared/trainer'
+import { jsonBody } from '../body'
 import { allow } from '../limit'
 import type { AppEnv } from '../session'
 import { CONTENT_TYPE, imageType, type ImageType } from '../files'
 import { removeImage, storeImage } from './images'
-import { addShowcase, deleteShowcase, patchProfile, publicProfile, putShowcase, usernameOf } from './profile'
+import { addShowcase, deleteShowcase, ownProfile, patchProfile, publicProfile, putShowcase } from './profile'
 
 /** /api/trainer/:name: la scheda pubblica di un Trainer, anche senza account. */
 export const trainerRoutes = new Hono<AppEnv>().get('/:name', async (c) => {
@@ -69,28 +70,23 @@ const slotOf = (value: string) => {
 
 /** /api/me/...: modifiche alla propria scheda (montate in me.ts, dopo il controllo della sessione). */
 export const trainerMeRoutes = new Hono<AppEnv>()
-  .patch('/profile', async (c) => {
-    const body = profileSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
+  .patch('/profile', jsonBody(profileSchema), async (c) => {
     const userId = c.get('userId')
-    await patchProfile(c.env.DB, userId, body.data)
-    return c.json(await publicProfile(c.env.DB, await usernameOf(c.env.DB, userId)))
+    await patchProfile(c.env.DB, userId, c.get('body'))
+    return c.json(await ownProfile(c.env.DB, userId))
   })
   // POST /api/me/showcase: nuovo team preferito nel primo posto libero (409 se i 3 posti sono pieni)
-  .post('/showcase', async (c) => {
-    const body = showcaseSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
+  .post('/showcase', jsonBody(showcaseSchema), async (c) => {
     const userId = c.get('userId')
-    if (!(await addShowcase(c.env.DB, userId, body.data))) return c.json({ error: 'full' }, 409)
-    return c.json(await publicProfile(c.env.DB, await usernameOf(c.env.DB, userId)))
+    if (!(await addShowcase(c.env.DB, userId, c.get('body')))) return c.json({ error: 'full' }, 409)
+    return c.json(await ownProfile(c.env.DB, userId))
   })
-  .put('/showcase/:slot', async (c) => {
+  .put('/showcase/:slot', jsonBody(showcaseSchema), async (c) => {
     const slot = slotOf(c.req.param('slot'))
-    const body = showcaseSchema.safeParse(await c.req.json().catch(() => null))
-    if (slot === null || !body.success) return c.json({ error: 'badRequest' }, 400)
+    if (slot === null) return c.json({ error: 'badRequest' }, 400)
     const userId = c.get('userId')
-    await putShowcase(c.env.DB, userId, slot, body.data)
-    return c.json(await publicProfile(c.env.DB, await usernameOf(c.env.DB, userId)))
+    await putShowcase(c.env.DB, userId, slot, c.get('body'))
+    return c.json(await ownProfile(c.env.DB, userId))
   })
   // PUT /api/me/image: campi `image` (per il sito) e `preview` (facoltativo, per le anteprime dei link)
   .put('/image', async (c) => {
@@ -105,17 +101,17 @@ export const trainerMeRoutes = new Hono<AppEnv>()
     const userId = c.get('userId')
     if (!(await allow(c.env.DB, `image:${userId}`, L.imageChangesPerHour, 3600))) return c.json({ error: 'limit' }, 429)
     await storeImage(c.env, userId, site, preview)
-    return c.json(await publicProfile(c.env.DB, await usernameOf(c.env.DB, userId)))
+    return c.json(await ownProfile(c.env.DB, userId))
   })
   .delete('/image', async (c) => {
     const userId = c.get('userId')
     await removeImage(c.env, userId)
-    return c.json(await publicProfile(c.env.DB, await usernameOf(c.env.DB, userId)))
+    return c.json(await ownProfile(c.env.DB, userId))
   })
   .delete('/showcase/:slot', async (c) => {
     const slot = slotOf(c.req.param('slot'))
     if (slot === null) return c.json({ error: 'badRequest' }, 400)
     const userId = c.get('userId')
     await deleteShowcase(c.env.DB, userId, slot)
-    return c.json(await publicProfile(c.env.DB, await usernameOf(c.env.DB, userId)))
+    return c.json(await ownProfile(c.env.DB, userId))
   })

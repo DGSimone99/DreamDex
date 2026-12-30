@@ -1,7 +1,7 @@
 import type { Lang } from '../i18n';
 
 /** Una pubblicazione del sito: data (AAAA-MM-GG, fa anche da codice), titolo e punti, in ogni lingua. */
-export interface News { date: string; title: Record<Lang, string>; points: Record<Lang, readonly string[]> }
+interface News { date: string; title: Record<Lang, string>; points: Record<Lang, readonly string[]> }
 
 /** Le note di aggiornamento, dalla più nuova. A ogni pubblicazione con novità da raccontare se ne aggiunge una in cima. */
 export const NEWS: readonly News[] = [

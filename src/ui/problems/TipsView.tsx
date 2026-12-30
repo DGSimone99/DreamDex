@@ -291,7 +291,7 @@ function MoveRow({ fix, team, also, looks, meta, onMove }: { meta: boolean; fix:
       </span>
       {brings.length > 0 ? <span className="tips-also is-cost">{t('tips.brings', { list: brings.join(', ') })}</span> : <Also ids={also} looks={looks} meta={meta} />}
       {fix.gain === 0 ? <span className="tips-gain flat">{t('tips.same')}</span> : <span className={`tips-gain${fix.gain > 0 ? '' : ' down'}`}>{gainText(fix.gain)}</span>}
-      <button type="button" aria-label={fix.gain === 0 ? t('tips.applySame', { member: name, to }) : t('tips.applyAria', { member: name, to, gain: gainText(fix.gain) })} onClick={() => onMove(fix)}>{t('tips.apply')}</button>
+      <button type="button" aria-label={fix.gain === 0 ? t('tips.applySame', { member: name, to }) : t('tips.applyAria', { member: name, to, gain: gainText(fix.gain) })} onClick={() => onMove(fix)}>{t('common.apply')}</button>
     </li>
   );
 }

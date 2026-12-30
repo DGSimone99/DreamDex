@@ -97,12 +97,12 @@ export type PctRange = readonly [number, number];
 
 /**
  * La forbice dei tiri di un colpo in % dei PS, arrotondata come la carta della Sfida e senza tetto a 100 (oltre è un KO).
- * `cut` è il fattore già applicato al numero mostrato (gli schermi del team). Null senza colpo o se non fa danno.
+ * Null senza colpo o se non fa danno.
  */
-export function pctRange(hit: { min: number; max: number } | null | undefined, cut = 1): PctRange | null {
+export function pctRange(hit: { min: number; max: number } | null | undefined): PctRange | null {
   if (!hit || hit.max <= 0) return null;
   // In basso come i numeri dei tooltip (Math.floor): un danno fra il minimo e il massimo resta dentro la forbice
-  return [Math.floor(100 * hit.min * cut + 1e-9), Math.floor(100 * hit.max * cut + 1e-9)];
+  return [Math.floor(100 * hit.min + 1e-9), Math.floor(100 * hit.max + 1e-9)];
 }
 
 /**

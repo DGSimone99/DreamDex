@@ -20,8 +20,6 @@
   /* Accento 2 (magenta): l'azione migliore (#1, pulsanti principali) e le testate delle sezioni */
   --accent-2: #ff2d8a;
   --accent-2-ink: #ff5ca3;
-  --accent-2-soft: #4a1430;
-  --accent-2-wash: #3a1030;
   --on-accent-2: #22000f;
   /* La targa del formato in cima alla barra: sfumatura dell'accento, più chiara a sinistra e più chiara ancora al
      passaggio; il testo è --on-accent */
@@ -148,8 +146,6 @@
   --on-accent: #1f0b00;
   --accent-2: #a35cff;
   --accent-2-ink: #c09aff;
-  --accent-2-soft: #2f1d52;
-  --accent-2-wash: #241640;
   --on-accent-2: #12002a;
   --format-plate: linear-gradient(100deg, #ffa860, var(--accent) 50%, #d9600a);
   --format-plate-hover: linear-gradient(100deg, #ffc48f, #ff9440 50%, var(--accent));

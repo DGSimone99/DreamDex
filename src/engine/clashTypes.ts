@@ -113,8 +113,6 @@ export interface ClashStart {
    * nostro al posto 0 e della minaccia), col campo e le velocità al turno 1.
    */
   log?: DuelLog;
-  /** I roll del danno rispetto alla media (per rollRisk): i colpi dei nostri per `me`, quelli della minaccia per `foe`. */
-  roll?: { me: number; foe: number };
   /** Solo per la scheda Meta del doppio (2026-12-14), mai nel voto: il diario a quattro, riempito qui. */
   pairLog?: PairLog;
 }

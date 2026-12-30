@@ -163,8 +163,8 @@ const teamConditions = (team: TeamSet[]): FieldCondition[] => [...new Set(team.f
  * Recupero arriva a 50 (si cura e torna a PS pieni), altrimenti un quarto.
  */
 const FIRST_HIT_SUSTAIN = 50;
-export function firstHitShare(set: TeamSet, team: TeamSet[] = [set]): number {
-  const parts = sustainParts(set, hazardRemover(team), teamConditions(team));
+export function firstHitShare(set: TeamSet): number {
+  const parts = sustainParts(set, hazardRemover([set]), teamConditions([set]));
   const sustain = softScore(Math.max(0, parts.recovery - parts.rocks - parts.itemLoss) / SUSTAIN_FULL);
   return sustain >= FIRST_HIT_SUSTAIN ? FIRST_HIT_SHARE_RECOVERY : FIRST_HIT_SHARE;
 }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createListeners } from '../listeners';
 
 /** Nomi utente validi (come sul server): da 3 a 20 caratteri, lettere, numeri e _. */
 const VALID_NAME = /^[A-Za-z0-9_]{3,20}$/;
@@ -12,34 +13,28 @@ export function trainerFromPath(pathname: string): string | null {
   return VALID_NAME.test(name) ? name : null;
 }
 
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach(listener => listener());
 /** L'indirizzo è cambiato, o si vuole saperlo: vale anche per i team della Community (community/route.ts). */
-export const notifyRoute = notify;
-export function onRoute(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-if (typeof window !== 'undefined') window.addEventListener('popstate', notify);
+export const { subscribe: onRoute, notify: notifyRoute } = createListeners();
+if (typeof window !== 'undefined') window.addEventListener('popstate', notifyRoute);
 
 /** Apre la scheda di un Trainer (l'indirizzo cambia, Indietro torna dov'eri). */
 export function openTrainer(name: string): void {
   if (trainerFromPath(location.pathname)?.toLowerCase() === name.toLowerCase()) return; // ci sei già
   history.pushState(null, '', `/trainer/${encodeURIComponent(name)}`);
-  notify();
+  notifyRoute();
 }
 
 /** Nome utente cambiato: se è aperta la propria scheda col nome vecchio, la si riapre col nome nuovo (al posto della vecchia, che non esiste più). */
 export function renameOpenTrainer(oldName: string, newName: string): void {
   if (trainerFromPath(location.pathname)?.toLowerCase() !== oldName.toLowerCase()) return;
   history.replaceState(null, '', `/trainer/${encodeURIComponent(newName)}`);
-  notify();
+  notifyRoute();
 }
 
 /** Chiude la scheda: si torna al team builder (stesso indirizzo di base). */
 export function closeTrainer(): void {
   history.pushState(null, '', '/' + location.search + location.hash);
-  notify();
+  notifyRoute();
 }
 
 /** Il Trainer aperto ora (segue l'indirizzo, anche con Indietro e Avanti); `/trainer/` con un nome non valido = ''. */

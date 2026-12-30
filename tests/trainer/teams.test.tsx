@@ -1,24 +1,22 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
 import { resetAccount } from '../../src/account/store';
 import { DEFAULT_CHOICE } from '../../src/engine/formatChoice';
 import { loadSavedTeams } from '../../src/storage';
 import { fixtureData } from '../fixtures/data';
+import { freshApp } from '../helpers/app';
 import { spyClipboard } from '../helpers/clipboard';
-import { fakeServer, profileOf } from '../helpers/fakeServer';
+import { fakeServer, profileOf, SYNC, USER } from '../helpers/fakeServer';
 
-const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
-const SYNC = { '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }] as [number, unknown] };
 const LANDO = 'Landorus-Therian @ Choice Scarf\nAbility: Intimidate\n- Earthquake\n\nGarchomp @ Life Orb\nAbility: Rough Skin\n- Earthquake';
 const HAZARD_OLD = 'Garchomp @ Rocky Helmet\nAbility: Rough Skin\n- Stealth Rock';
 const HAZARD_NEW = 'Garchomp @ Rocky Helmet\nAbility: Rough Skin\n- Stealth Rock\n\nCorviknight @ Leftovers\nAbility: Pressure\n- Roost';
 const MARTA_TEAM = 'Gengar @ Life Orb\nAbility: Cursed Body\n- Shadow Ball\n\nPikachu @ Light Ball\nAbility: Static\n- Thunderbolt';
 const show = (slot: number, name: string, text: string) => ({ slot, name, text, choice: DEFAULT_CHOICE, copiedAt: Date.UTC(2026, 11, 10) });
 
-beforeEach(() => { localStorage.clear(); resetAccount(); history.replaceState(null, '', '/'); });
-afterEach(() => { resetAccount(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
+freshApp();
 
 function saved(...teams: { name: string; text: string }[]) {
   localStorage.setItem('dreamdex.savedTeams', JSON.stringify(teams.map((t, i) => ({ ...t, choice: DEFAULT_CHOICE, id: `s${i}`, updatedAt: 1 }))));

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { jsonBody } from './body'
 import { escape, mailer } from './email'
 import { allow } from './limit'
 
@@ -23,12 +24,10 @@ const feedbackSchema = z.object({
 
 /** POST /api/feedback: Segnala o suggerisci. Arriva per email a FEEDBACK_TO; si risponde direttamente a chi scrive. */
 export const feedbackRoutes = new Hono<{ Bindings: Env }>()
-  .post('/', async (c) => {
-    const body = feedbackSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
+  .post('/', jsonBody(feedbackSchema), async (c) => {
     const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
     if (!(await allow(c.env.DB, `feedback:${ip}`, LIMIT.max, LIMIT.window))) return c.json({ error: 'tooMany' }, 429)
-    const f = body.data
+    const f = c.get('body')
     const lines = [
       f.message,
       '',

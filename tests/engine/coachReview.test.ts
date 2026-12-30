@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { coachTeam, describeDiff } from '../../src/engine/coach';
+import { coachTeam } from '../../src/engine/coach';
 import { rateTeam } from '../../src/engine/rating';
 import type { EngineData } from '../../src/engine/data';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { scoreCandidates } from '../../src/engine/scoring';
 import { emptySet, mostCommonSet, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
+import { changeTexts } from '../helpers/changes';
 
 const entry = (usage: number, item: string, moves: string[], teammates: Record<string, number> = {}): SpeciesStats => ({
   usage, count: 100, abilities: {}, items: { [item]: 1 }, teraTypes: {}, spreads: {},
@@ -63,12 +64,12 @@ describe('difesa retta poco ma qualcuno regge in parte: non è un problema del C
 describe('vantaggi e svantaggi', () => {
   it('separa guadagni e perdite', () => {
     const diff = { gains: { roles: ['pivot' as const], covers: [], resists: ['Ground' as const] }, losses: { roles: [], covers: ['Fire' as const], resists: [] }, lostResists: [] };
-    expect(describeDiff(diff)).toEqual({ pros: ['Pivot', 'Resistente a Ground'], cons: ['Non più forte contro Fire'] });
+    expect(changeTexts(diff)).toEqual({ pros: ['Pivot', 'Resistente a Ground'], cons: ['Non più forte contro Fire'] });
   });
 
   it('raggruppa copre/resiste e le perdite', () => {
     const diff = { gains: { roles: ['removal' as const], covers: ['Normal' as const, 'Grass' as const, 'Ice' as const], resists: [] }, losses: { roles: ['hazards' as const], covers: [], resists: ['Dark' as const] }, lostResists: [] };
-    expect(describeDiff(diff)).toEqual({
+    expect(changeTexts(diff)).toEqual({
       pros: ['Controllo Hazard', 'Forte contro Normal, Grass, Ice'],
       cons: ['Hazard', 'Non più resistente a Dark'],
     });

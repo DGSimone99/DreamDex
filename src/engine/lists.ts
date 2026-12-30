@@ -306,14 +306,14 @@ export const isUserFavorite = (set: { species: string; item: string }, lists: Ef
 
 /**
  * Ordine già deciso, con i preferiti un po' più avanti: ognuno passa davanti ai non preferiti subito prima
- * che lo superano al massimo di `margin`. Non aggiunge né toglie nessuno.
+ * che lo superano al massimo di FAVORITE_MARGIN. Non aggiunge né toglie nessuno.
  */
-export function applyFavorites<T>(items: T[], isFavorite: (item: T) => boolean, value: (item: T) => number, margin = FAVORITE_MARGIN): T[] {
+export function applyFavorites<T>(items: T[], isFavorite: (item: T) => boolean, value: (item: T) => number): T[] {
   const result: T[] = [];
   for (const item of items) {
     let at = result.length;
     if (isFavorite(item)) {
-      while (at > 0 && !isFavorite(result[at - 1]) && value(result[at - 1]) - value(item) <= margin) at--;
+      while (at > 0 && !isFavorite(result[at - 1]) && value(result[at - 1]) - value(item) <= FAVORITE_MARGIN) at--;
     }
     result.splice(at, 0, item);
   }

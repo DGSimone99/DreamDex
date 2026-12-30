@@ -32,6 +32,7 @@ import { SlotGhost } from './team/SlotGhost';
 import { EmptySlot } from './team/EmptySlot';
 import { TeamSlot } from './team/TeamSlot';
 import { shortcutBlocked } from './shortcutGuard';
+import { useStable } from './useStable';
 
 
 interface Props {
@@ -229,11 +230,10 @@ export function TeamPanel({ team, format, data, grade = null, onChange, onAdd, o
   const canFill = team.length < 6 && !!data.stats;
   // Team pieno o senza statistiche: il pannello si chiude (e non si riapre da solo dopo)
   useEffect(() => { if (!canFill) setFilling(false); }, [canFill]);
-  const fillOpenChange = useRef(onFillOpenChange);
-  fillOpenChange.current = onFillOpenChange;
-  useEffect(() => { fillOpenChange.current?.(filling); }, [filling]);
+  const fillOpenChange = useStable((open: boolean) => onFillOpenChange?.(open));
+  useEffect(() => { fillOpenChange(filling); }, [filling, fillOpenChange]);
   // Smontando il team col pannello aperto la pagina non resta spenta
-  useEffect(() => () => fillOpenChange.current?.(false), []);
+  useEffect(() => () => fillOpenChange(false), [fillOpenChange]);
   // Chiave stabile per specie (e occorrenza): riordinando, le card non si ricreano
   const keys = team.map((set, i) => `${set.species}#${team.slice(0, i).filter(s => s.species === set.species).length}`);
   // Una forma senza il suo strumento non è Mega (legalTeam.ts)

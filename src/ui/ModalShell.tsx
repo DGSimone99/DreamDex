@@ -1,5 +1,6 @@
-import { useRef, type ReactNode, type Ref } from 'react';
+import { useId, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import { useT } from '../i18n/react';
 import { EeveePeek } from './EeveePeek';
 import { Icon } from './icons';
 import { ModalLock } from './ModalLock';
@@ -10,15 +11,12 @@ import { DETAIL_SHEET, useBackClose } from './useBackClose';
  * (ModalLock), la testata col titolo e la × di chiusura. Il contenuto va dopo la testata. Esc e il primo fuoco li decide
  * ogni finestra (cambiano da una all'altra).
  */
-export function ModalShell({ className, titleId, title, heading = 'h3', closeLabel, onClose, closeRef, dialogRef, role = 'dialog', describedBy, peek = false, closable = true, backdropClassName, headClassName, headExtra, contained = false, children }: {
+export function ModalShell({ className, title, heading = 'h3', onClose, closeRef, dialogRef, role = 'dialog', describedBy, peek = false, closable = true, backdropClassName, headClassName, headExtra, contained = false, children }: {
   /** Le classi della finestra dopo `help-dialog` (es. "settings-dialog"). */
   className: string;
-  titleId: string;
   title: ReactNode;
   /** Il livello del titolo: h3, h2 per le guide grandi. */
   heading?: 'h2' | 'h3';
-  /** Il nome della × per i lettori di schermo. */
-  closeLabel: string;
   onClose: () => void;
   closeRef?: Ref<HTMLButtonElement>;
   dialogRef?: Ref<HTMLDivElement>;
@@ -40,6 +38,8 @@ export function ModalShell({ className, titleId, title, heading = 'h3', closeLab
   contained?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
+  const titleId = useId();
   const Heading = heading;
   // Telefono e tablet: "indietro" chiude la finestra, non la pagina sotto
   useBackClose(closable, onClose, DETAIL_SHEET);
@@ -52,7 +52,7 @@ export function ModalShell({ className, titleId, title, heading = 'h3', closeLab
       <header className={`help-head${headClassName ? ` ${headClassName}` : ''}`}>
         <Heading id={titleId}>{title}</Heading>
         {headExtra}
-        {closable && <button ref={closeRef} type="button" className="help-close" aria-label={closeLabel} onClick={onClose}><Icon name="close" /></button>}
+        {closable && <button ref={closeRef} type="button" className="help-close" aria-label={t('help.close')} onClick={onClose}><Icon name="close" /></button>}
       </header>
       {children}
     </div>

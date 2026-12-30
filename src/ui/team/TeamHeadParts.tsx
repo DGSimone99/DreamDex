@@ -52,7 +52,7 @@ export function TeamMoreMenu({ headRef, saved, io, canClear }: {
           {saved && <button type="button" role="menuitem" data-saved onClick={() => pressReal('.team-saved .popover > summary')}><Icon name="box" />{tr('saved.label')}</button>}
           {io && <button type="button" role="menuitem" onClick={() => pressReal('.team-io .popover > summary')}><Icon name="paste" />{tr('showdown.import')}</button>}
           {io && <button type="button" role="menuitem" onClick={() => pressReal('.team-io .export-main')}><Icon name="copy" />{tr('showdown.quickCopy')}</button>}
-          {io && <button type="button" role="menuitem" onClick={() => pressReal('.team-io .export-link')}><Icon name="link" />{tr('showdown.copyLink')}</button>}
+          {io && <button type="button" role="menuitem" onClick={() => pressReal('.team-io .export-link')}><Icon name="link" />{tr('common.copyLink')}</button>}
           {canClear && <button type="button" role="menuitem" className="danger" onClick={() => pressReal('.clear-team')}><Icon name="trash" />{tr('team.clear')}</button>}
         </div>
       )}

@@ -8,7 +8,7 @@ import { initBans } from './engine/formats';
 import { initGameNames } from './i18n/game';
 import { initTiers } from './engine/dex';
 import { initLearnsets } from './engine/learnsets';
-import { browserStorage, loadLang } from './storage';
+import { defaultStorage, loadLang } from './storage';
 import '@fontsource/kanit/400.css';
 import '@fontsource/kanit/500.css';
 import '@fontsource/kanit/600.css';
@@ -22,7 +22,7 @@ import './styles.css';
 const rootElement = document.getElementById('root')!;
 const root = createRoot(rootElement);
 
-const storage = browserStorage();
+const storage = defaultStorage();
 // I nomi italiani solo se si parte in italiano; altrimenti al primo passaggio a IT
 const loadNames = () => loadItalianNames().then(initGameNames);
 const names = storage && loadLang(storage) === 'it' ? loadNames() : Promise.resolve();

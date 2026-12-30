@@ -6,8 +6,10 @@ import { typeName } from '../i18n/game';
 import { useLang, useT } from '../i18n/react';
 import { Icon } from './icons';
 
-/** Un chip per ogni filtro attivo, sotto la barra: si vede cosa restringe la lista e lo si toglie senza aprire i filtri. */
-/** Il numero di risultati non sta qui: lo dice già la fascia "Candidati (N)" sopra la lista. */
+/**
+ * Un chip per ogni filtro attivo, sotto la barra: si vede cosa restringe la lista e lo si toglie senza aprire i filtri.
+ * Il numero di risultati non sta qui: lo dice già la fascia "Candidati (N)" sopra la lista.
+ */
 export function ActiveFilters({ filters, onChange }: { filters: CandidateFilters; onChange: (filters: CandidateFilters) => void }) {
   const t = useT();
   const lang = useLang();

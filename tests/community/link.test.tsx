@@ -1,19 +1,18 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
-import { resetAccount } from '../../src/account/store';
 import { takeBack } from '../../src/account/back';
 import { teamFromPath } from '../../src/community/route';
 import type { PublishedTeam } from '../../shared/community';
 import { DEFAULT_CHOICE } from '../../src/engine/formatChoice';
 import { exportShowdown } from '../../src/engine/sets';
+import { freshApp } from '../helpers/app';
 import { spyClipboard } from '../helpers/clipboard';
 import { cardOf, codeOf, communityData, communityServer, fromMenu, many, openMenu, published, six, SOLE } from '../helpers/community';
 import type { Handler } from '../helpers/fakeServer';
 
-beforeEach(() => { localStorage.clear(); resetAccount(); history.replaceState(null, '', '/'); });
-afterEach(() => { resetAccount(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
+freshApp();
 
 const FAR = published('lontanoa', { name: 'Lontano', format: 'natdexdoubles', text: exportShowdown(SOLE) });
 function openAt(path: string, { teams = many(20), extra = [] as PublishedTeam[], routes = {} as Record<string, Handler>, login = false, admin = false } = {}) {

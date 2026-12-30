@@ -1,8 +1,7 @@
 import { env, exports } from 'cloudflare:workers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mailer, type EmailMessage } from '../src/email'
 import { usernameBase } from '../src/username'
-import { api, cookieOf, newIp, newSocialUser, newUser, postJson } from './helpers'
+import { api, catchEmails, cookieOf, newIp, newSocialUser, newUser, PNG, postJson, uploadImage } from './helpers'
 
 type ErrorBody = { code?: string; error?: string }
 const signUp = (body: Record<string, unknown>) => postJson('/auth/sign-up/email', '', { password: 'password1', ...body })
@@ -144,9 +143,8 @@ describe('password', () => {
 
 describe('cambio email', () => {
   it('il link va alla nuova email; cambia solo quando lo si apre, poi torna al sito', async () => {
-    const sent: EmailMessage[] = []
     const { userId, cookie, email, password } = await newUser()
-    vi.spyOn(mailer, 'send').mockImplementation(async (message) => void sent.push(message))
+    const sent = catchEmails()
 
     const response = await postJson('/auth/change-email', cookie, { newEmail: 'Nuova@B.it', password, callbackURL: 'https://dreamdex.dev/account' })
     expect(response.status).toBe(200)
@@ -168,9 +166,8 @@ describe('cambio email', () => {
   })
 
   it('serve la password: senza o sbagliata, rifiutato e nessuna email', async () => {
-    const sent: EmailMessage[] = []
     const { userId, cookie, email } = await newUser()
-    vi.spyOn(mailer, 'send').mockImplementation(async (message) => void sent.push(message))
+    const sent = catchEmails()
     const without = await postJson('/auth/change-email', cookie, { newEmail: 'senza@b.it' })
     expect(without.status).toBe(400)
     expect(((await without.json()) as ErrorBody).code).toBe('PASSWORD_REQUIRED')
@@ -241,12 +238,7 @@ describe('cancellare l\'account: anche la scheda Trainer', () => {
     const { userId, cookie, password } = await newUser()
     await api('/me/profile', cookie, { method: 'PATCH', body: JSON.stringify({ bio: 'ciao', mons: ['Gengar'] }) })
     await api('/me/showcase/1', cookie, { method: 'PUT', body: JSON.stringify({ name: 'T', text: 'Gengar', choice: null }) })
-    const png = new Uint8Array(64); png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-    const form = new FormData(); form.append('image', new Blob([png]), 'a.png')
-    const up = await exports.default.fetch('https://dreamdex.dev/api/me/image', {
-      method: 'PUT', body: form, headers: { origin: 'https://dreamdex.dev', 'cf-connecting-ip': newIp(), cookie },
-    })
-    expect(up.status).toBe(200)
+    expect((await uploadImage(cookie, { image: PNG() })).status).toBe(200)
     expect((await env.IMAGES.list({ prefix: userId })).objects).toHaveLength(1)
     expect((await postJson('/auth/delete-user', cookie, { password })).status).toBe(200)
     expect(await count('trainer_profile', userId)).toBe(0)

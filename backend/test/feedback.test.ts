@@ -1,20 +1,8 @@
-import { exports } from 'cloudflare:workers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mailer, type EmailMessage } from '../src/email'
-import { newIp } from './helpers'
+import { mailer } from '../src/email'
+import { catchEmails, newIp, postJson } from './helpers'
 
-const send = (body: unknown, ip = newIp()) =>
-  exports.default.fetch('https://dreamdex.dev/api/feedback', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://dreamdex.dev', 'cf-connecting-ip': ip },
-    body: JSON.stringify(body),
-  })
-
-function catchEmails() {
-  const sent: EmailMessage[] = []
-  vi.spyOn(mailer, 'send').mockImplementation(async (message) => void sent.push(message))
-  return sent
-}
+const send = (body: unknown, ip = newIp()) => postJson('/feedback', '', body, { 'cf-connecting-ip': ip })
 
 afterEach(() => vi.restoreAllMocks())
 

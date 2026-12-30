@@ -1,42 +1,21 @@
-import { chipHelps, duelLog, type BreakStep, type DuelLog, type MemberRole, type MemberRoleRow, type RouteOption } from '../../engine/breakthrough';
+import { chipHelps, type BreakStep, type DuelLog, type MemberRole, type MemberRoleRow, type RouteOption } from '../../engine/breakthrough';
 import type { T } from '../AreaDetail';
 import { elide, roleIn } from './roleText';
 
 /**
  * "Chi c'è prima" di chi la chiude (2026-12-01, utente, mockup chiarezza A): le carte delle alternative per farlo entrare
- * (pivot, chip damage, un membro qualsiasi, chi porta il campo, nessuno), la frase "Cosa fare" della carta scelta e la
- * frase d'uso delle tessere. I numeri vengono dalle strade del motore (route.options) e dai diari (duelLog).
+ * (pivot, chip damage, un membro qualsiasi, chi porta il campo, nessuno) e la frase d'uso di ogni membro. I numeri vengono dalle strade del motore (route.options) e dai diari (duelLog).
  */
 export type ShownKind = 'pivot' | 'chip' | 'any' | 'field' | 'direct';
-interface ShownOption {
-  kind: ShownKind; option: RouteOption;
-  /** La più economica fra quelle vere (il membro qualsiasi non conta nel voto): scelta all'apertura. */
-  best: boolean;
-  /** Chi c'è prima (null: nessuno, o un membro qualsiasi) e chi la chiude. */
-  by: string | null; closer: string;
-  /** Quanti membri vanno KO; la vita che resta a chi la chiude. */
-  kos: number; hp: number;
-  /** La mossa di chi c'è prima (il pivot, o l'attacco del chip) e quanta vita le toglie. */
-  move: string | null; dealt: number;
-}
+interface ShownOption { kind: ShownKind; option: RouteOption }
 type LogOf = (step: BreakStep) => DuelLog | null;
 const pct = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
-/** La mossa e il danno di chi c'è prima: il pivot (la mossa con cui esce) o i suoi attacchi. */
-function moveOf(step: BreakStep, log: DuelLog | null): { move: string | null; dealt: number } {
-  const events = log?.events ?? [];
-  const mine = events.filter(e => e.kind === 'move' && e.side === 'me' && e.damage > 0);
-  const dealt = mine.reduce((n, e) => n + (e.kind === 'move' ? e.damage : 0), 0);
-  if (step.result === 'pivot') {
-    const out = [...events].reverse().find(e => e.kind === 'field' && e.side === 'me');
-    return { move: out && out.kind === 'field' ? out.move || null : null, dealt };
-  }
-  const last = mine[mine.length - 1];
-  return { move: last && last.kind === 'move' ? last.move : null, dealt };
-}
+/** Quanta vita le toglie il membro coi suoi attacchi nel passo. */
+const dealtIn = (log: DuelLog | null) => (log?.events ?? []).reduce((n, e) => n + (e.kind === 'move' && e.side === 'me' && e.damage > 0 ? e.damage : 0), 0);
 
 /** Le carte, dalla più economica: un sacrificio il cui danno non serve è un membro qualsiasi (una carta sola). */
-export function shownOptions(options: RouteOption[], roles: MemberRoleRow[], logOf: LogOf = duelLog): ShownOption[] {
+export function shownOptions(options: RouteOption[], roles: MemberRoleRow[]): ShownOption[] {
   const shown: ShownOption[] = [];
   for (const option of [...options].sort((a, b) => a.lost - b.lost)) {
     const steps = option.steps;
@@ -45,12 +24,8 @@ export function shownOptions(options: RouteOption[], roles: MemberRoleRow[], log
     const kind: ShownKind = option.kind === 'sacrifice'
       ? (chipHelps(prev, closer, roles.find(r => r.species === closer.species)) ? 'chip' : 'any') : option.kind;
     if (shown.some(o => o.kind === kind)) continue;
-    const named = kind !== 'any' && kind !== 'direct' && !!prev;
-    const { move, dealt } = named ? moveOf(prev, logOf(prev)) : { move: null, dealt: 0 };
-    shown.push({ kind, option, best: false, by: named ? prev.species : null, closer: closer.species, kos: steps.filter(s => s.result === 'ko').length, hp: closer.hp, move, dealt });
+    shown.push({ kind, option });
   }
-  const best = shown.find(o => o.kind !== 'any');
-  if (best) best.best = true;
   return shown;
 }
 
@@ -72,7 +47,7 @@ export function useLine(member: MemberRoleRow, steps: BreakStep[], roles: Member
   if (step?.result === 'pivot') return { role: 'pivot', text: t('meta.use.pivot') };
   const role = roleIn(member, steps, roles);
   // Chi cade nel piano: quanto le toglie lì (non da solo, dove magari entrava gratis e la batteva)
-  const fell = step?.result === 'ko' ? moveOf(step, logOf(step)).dealt : null;
+  const fell = step?.result === 'ko' ? dealtIn(logOf(step)) : null;
   if (role === 'chip' && step) {
     const dealt = fell ?? Math.max(member.facts.onHit.dealt, member.facts.free.dealt);
     return { role, text: elide(t('meta.use.chip', { dealt: pct(dealt) })) };

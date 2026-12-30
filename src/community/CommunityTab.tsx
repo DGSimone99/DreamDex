@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { COMMUNITY_LIMITS, type CommunityFormat, type CommunitySort, type PublishedTeam } from '../../shared/community';
 import type { SignIn } from '../account/AuthDialog';
 import type { Wanted } from '../account/back';
@@ -13,7 +13,6 @@ import type { ComboOption } from '../ui/Combobox';
 import { useTrainerRoute } from '../trainer/route';
 import { EmptyState } from '../ui/EmptyState';
 import { Icon } from '../ui/icons';
-import { tabStep } from '../ui/tabStep';
 import { DETAIL_SHEET, useBackClose } from '../ui/useBackClose';
 import { useMediaQuery } from '../ui/useMediaQuery';
 import { useLeavingSheet } from '../ui/useSheet';
@@ -32,6 +31,8 @@ import { useSpin } from './useSpin';
 import { useTeamCards } from './useTeamCards';
 import { useTeamDialogs, type DialogSource } from './useTeamDialogs';
 import { useWanted } from './useWanted';
+import { PageTabs } from '../ui/PageTabs';
+import { RetryButton } from '../ui/RetryButton';
 
 type Section = 'trainer' | 'cup';
 /** Aprire la Community da un'altra parte del sito (Completa team): la sezione e i Pokémon da cercare. */
@@ -211,7 +212,7 @@ export function CommunityTab({ active, team, format: siteFormat, data, loadSourc
   }, [user?.id]);
   const signedIn = phase === 'in';
   // Fuori dall'account si chiede l'accesso dicendo perché; una volta entrati riparte quello che si voleva fare (useWanted)
-  const like = useLike({ patch, drop, onSignIn: ({ code }) => onSignIn({ kind: 'like', code }), onNote });
+  const like = useLike({ patch, drop, onSignIn, onNote });
   const dialogs = useTeamDialogs({
     data, loadSource, inUse, onBuild, onNote, onPatch: patch, onSignIn,
     onSaved: (next, added) => {
@@ -228,26 +229,15 @@ export function CommunityTab({ active, team, format: siteFormat, data, loadSourc
     },
     onDrop: (code, removed) => { drop(code); published.tellOthers(); if (removed) closeTeamLink(); },
   });
-  useWanted({
-    wanted, onTaken: onWanted, onNote, onPublish: () => dialogs.open({ kind: 'publish' }), onLike: like, onReport: team => dialogs.open({ kind: 'report', team }), onEdit: team => dialogs.open({ kind: 'edit', team }),
-  });
+  useWanted({ wanted, onTaken: onWanted, open: dialogs.open, onLike: like, onNote });
   const publish = () => (signedIn ? dialogs.open({ kind: 'publish' }) : onSignIn({ kind: 'publish' }));
   const more = useMore(section === 'trainer' ? published : null);
 
   const changeSection = (next: Section) => { closeTeamLink(); setSection(next); setRelaxed(false); setKept(null); };
-  const onTabKey = (e: KeyboardEvent) => {
-    const next = tabStep(e.key, SECTIONS.findIndex(s => s.id === section), SECTIONS.length);
-    if (next === null) return;
-    e.preventDefault();
-    changeSection(SECTIONS[next].id);
-    document.getElementById(`com-tab-${SECTIONS[next].id}`)?.focus();
-  };
-
   // Su computer cercare altro lascia il team del link (sul telefono è un foglio, si chiude da sé)
   const search = (nextMons: SearchMon[], nextName: string) => { if (!small) closeTeamLink(); setSearch(nextMons, nextName); };
   const clear = () => { search([], ''); setMin(0); };
   const reset = <button type="button" className="tr-btn soft" onClick={clear}>{t('filters.reset')}</button>;
-  const retry = (again: () => void) => <button type="button" className="tr-btn" onClick={again}><Icon name="sync" />{t('trainer.retry')}</button>;
   const publishButton = <button type="button" className="tr-btn soft com-publish" aria-label={phone ? t('community.publish') : undefined} onClick={publish}><Icon name="upload" />{t(phone ? 'community.publishDo' : 'community.publish')}</button>;
   const seeCup = <button type="button" className="tr-btn soft" onClick={() => changeSection('cup')}><Icon name="trophy" />{t('community.seeCup')}</button>;
   const cards = useTeamCards({
@@ -261,9 +251,9 @@ export function CommunityTab({ active, team, format: siteFormat, data, loadSourc
   const others = <button type="button" className="tr-btn soft" onClick={closeTeamLink}>{t('community.seeOthers')}</button>;
   let list: ReactNode;
   if (linked.kind === 'notFound') list = empty('community.notFound', 'community.notFoundText', others);
-  else if (linked.kind === 'down') list = empty('community.down', 'community.downText', <>{retry(linked.reload)}{others}</>);
+  else if (linked.kind === 'down') list = empty('community.down', 'community.downText', <><RetryButton onClick={linked.reload} />{others}</>);
   else if (waiting) list = <p className="tr-loading">{t('community.loading')}</p>;
-  else if (section === 'trainer' && published.state === 'down' && !pinned) list = empty('community.down', 'community.downText', <>{retry(published.reload)}{seeCup}</>);
+  else if (section === 'trainer' && published.state === 'down' && !pinned) list = empty('community.down', 'community.downText', <><RetryButton onClick={published.reload} />{seeCup}</>);
   else if (!rows.length) {
     list = mons.length || name || min ? empty('community.noMatch', 'community.noMatchText', reset)
       : section === 'cup' ? empty('fill.tournamentNone')
@@ -287,22 +277,10 @@ export function CommunityTab({ active, team, format: siteFormat, data, loadSourc
     <section className="com-page" aria-label={t('tabs.community')}>
       <h2 className="visually-hidden">{t('tabs.community')}</h2>
       <div className="com-top">
-        <div className="analysis-tabs tr-tabs" style={{ '--n': SECTIONS.length } as CSSProperties}>
-          <div role="tablist" aria-label={t('community.sections')} onKeyDown={onTabKey}>
-            {SECTIONS.map(({ id, icon }) => {
-              const count = id === 'cup' ? (cupLoading ? null : cupFound.length) : published.state === 'ready' ? published.total : null;
-              return (
-                <button key={id} type="button" role="tab" id={`com-tab-${id}`} aria-controls="com-panel" aria-selected={section === id}
-                  tabIndex={section === id || (!section && id === 'trainer') ? 0 : -1} onClick={() => changeSection(id)}>
-                  <span className="tab-icon" aria-hidden="true"><Icon name={icon} /></span>
-                  <span className="tab-name">{t(`community.section.${id}`)}</span>
-                  <span className="tab-short" aria-hidden="true">{t(`community.section.${id}`)}</span>
-                  {count !== null && <span className="tab-count">{count}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <PageTabs prefix="com" label={t('community.sections')} active={section} onChange={changeSection} tabs={SECTIONS.map(({ id, icon }) => {
+          const count = id === 'cup' ? (cupLoading ? null : cupFound.length) : published.state === 'ready' ? published.total : null;
+          return { id, icon, label: t(`community.section.${id}`), extra: count !== null && <span className="tab-count">{count}</span> };
+        })} />
         {publishButton}
       </div>
       <CommunityBar mons={mons} onMons={next => search(next, name)} name={name} onName={next => search(mons, next)} onReset={clear} options={options}

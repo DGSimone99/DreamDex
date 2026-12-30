@@ -23,9 +23,8 @@ import { menuStep } from './tabStep';
 
 const isDetailArea = (key: string): key is DetailArea => key === 'strength' || key === 'defense' || key === 'speed' || key === 'meta' || key === 'roles' || key === 'bonusMalus';
 
-
-/** Voto grande accanto alla fila del team: lettera, punteggio, le tre aree, i Ruoli e Bonus/Malus, che portano alle schede di Analisi. */
 /**
+ * Voto grande accanto alla fila del team: lettera, punteggio, le tre aree, i Ruoli e Bonus/Malus, che portano alle schede di Analisi.
  * `onOpen`: le righe delle aree e di Bonus/Malus portano alla scheda di quell'area in Analisi; la riga dei Ruoli a
  * Bonus/Malus, sottoscheda Ruoli.
  * `teamType`: il tipo di team del Riassunto (null finché il team non ha 6 membri: "Incompleto · 5/6" coi `members`; a
@@ -229,14 +228,14 @@ const HelpOf = ({ rating, incomplete }: { rating: TeamRating; incomplete: boolea
 
 /** L'ordine delle aree nella carta: quello delle schede dell'Analisi; un'area senza scheda (il Meta) in fondo. */
 const areaOrder = (key: string): number => { const i = ANALYSIS_VIEWS.indexOf(key as TabView); return i < 0 ? ANALYSIS_VIEWS.length : i; };
+const sortedAreas = (rating: TeamRating) => [...rating.areas].sort((a, b) => areaOrder(a.key) - areaOrder(b.key));
 
 /** Le aree (Offesa, Difesa, Velocità, Meta) come barrette impilate, per il voto del team ridotto. Solo disegno. */
 function GradeMini({ rating }: { rating: TeamRating }) {
   const t = useT();
-  const areas = [...rating.areas].sort((a, b) => areaOrder(a.key) - areaOrder(b.key));
   return (
     <span className="grade-mini" aria-hidden="true">
-      {areas.map(area => (
+      {sortedAreas(rating).map(area => (
         <span key={area.key} className={`grade-mini-row band-${GRADES.find(g => area.value >= g.min)!.grade}`}>
           <span className="grade-mini-label">{t(`area.${area.key}Short` as 'area.strengthShort')}</span>
           <span className="meter"><span style={{ width: `${area.value}%` }} /></span>
@@ -256,7 +255,7 @@ function GradeAreaRows({ rating, onOpen }: { rating: TeamRating; onOpen?: (area:
   return (
     <span className="grade-areas">
       {/* Ogni barra nel colore della lettera che varrebbe da sola: si vede subito l'area debole */}
-      {[...rating.areas].sort((a, b) => areaOrder(a.key) - areaOrder(b.key)).map(area => (
+      {sortedAreas(rating).map(area => (
           <button key={area.key} type="button"
             className={`grade-area band-${GRADES.find(g => area.value >= g.min)!.grade}`}
             aria-label={t('rating.openArea', { area: area.label, value: area.value })}

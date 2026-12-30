@@ -11,9 +11,6 @@ function resistPoints(multiplier: number): number {
   return multiplier > 1 ? -1 : 0;
 }
 
-/** Saldo che separa un tipo scoperto (0) da uno sicuro (1); a saldo 0 il tipo vale 0,5. */
-const BALANCE_SPAN = 2;
-
 /** Punti di un membro contro un tipo contando solo chi: +1 se resiste o è immune, −1 se è debole, a qualunque moltiplicatore. */
 function memberPoints(multiplier: number): number {
   return multiplier < 1 ? 1 : multiplier > 1 ? -1 : 0;
@@ -27,12 +24,4 @@ export function typeBalance(multipliers: number[]): number {
   const weighted = multipliers.reduce((acc, m) => acc + resistPoints(m), 0);
   const members = multipliers.reduce((acc, m) => acc + memberPoints(m), 0);
   return (weighted + members) / 2;
-}
-
-/**
- * Quanto il team è al sicuro da un tipo, dal saldo (`typeBalance`): +2 lo rende sicuro (100%), 0 vale 50%, −2 lo lascia
- * scoperto (0%). La stessa misura decide i tipi in difetto: sotto il 50% sono un problema (`pressure` in `weaknessTable`).
- */
-export function typeSafety(multipliers: number[]): number {
-  return Math.min(1, Math.max(0, 0.5 + typeBalance(multipliers) / (2 * BALANCE_SPAN)));
 }

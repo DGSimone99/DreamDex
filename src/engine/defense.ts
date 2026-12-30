@@ -1,3 +1,4 @@
+import { PARADOX } from './synergy';
 import { onForget } from './memory';
 import { distinctPool } from './coverage';
 import { FIRST_HIT_ABILITIES, hitRange, recordingHits, setKey, standardHit, type FieldCondition, type Hit, type PctRange, type Target } from './damage';
@@ -113,8 +114,6 @@ export function typedHits(member: TeamSet, data: EngineData, team: TeamSet[] = [
 /** Quanto cura la bacca sotto metà PS: Sitrus un quarto, quelle da un terzo solo con Gluttony (senza, scattano a un quarto). */
 const berryOf = (item: string, ability: string): number =>
   (item === 'sitrusberry' ? 0.25 : PINCH_HEAL_BERRIES.has(item) && ability === 'gluttony' ? 1 / 3 : 0);
-/** Alzano la statistica più alta contando gli aumenti: una danza su una difesa può spostarle sull'altra. */
-const HIGHEST_STAT = new Set(['protosynthesis', 'quarkdrive']);
 
 /**
  * Ogni colpo si gioca su tre turni (defensePlan.ts), sul campo di ogni turno (turnFields) e con gli schermi del team
@@ -157,7 +156,8 @@ function playHits(member: TeamSet, data: EngineData, fields: FieldPlan[], screen
         return hit;
       };
       // La danza si prova solo dal lato che alza
-      const hasDance = !!dance && (dance[physical ? 'def' : 'spd'] > 0 || HIGHEST_STAT.has(ability));
+      // PARADOX: alza la statistica più alta contando gli aumenti, una danza su una difesa può spostarla sull'altra
+      const hasDance = !!dance && (dance[physical ? 'def' : 'spd'] > 0 || PARADOX.has(ability));
       const damageOf: HoldInput['hit'] = (now, dances, full, first) => hitOn(now, dances, full, first)?.expected ?? 0;
       const plays = plans.map(turns => ({
         turns, ...holdPlay({ turns, hasDance, berry, healUses, wish, regen, hit: damageOf }),

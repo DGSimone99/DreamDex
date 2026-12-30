@@ -8,10 +8,9 @@ import { MoreBelow } from '../MoreBelow';
 import { hint } from '../MoveTip';
 import { Sprite } from '../Sprite';
 import { useEscape } from '../useEscape';
-import type { Change } from './BattleScreen';
 import { TurnsStory } from './TurnsStory';
 import type { ShownKind } from './openings';
-import { cap } from './roleText';
+import { cap, low } from './roleText';
 import { ThreatBanner } from './ThreatBanner';
 import { TurnsDialog } from './TurnsDialog';
 import { watchSize } from '../watchSize';
@@ -23,8 +22,8 @@ interface RoutePlan { steps: BreakStep[]; anon: boolean; lost: number }
 export interface RouteVariant extends RoutePlan { kind: ShownKind | null }
 /** Una scheda: chi la chiude (il posto nel team, null la giocata migliore) e la sua via di base. */
 export interface RouteEntry { key: string; pick: number | null; species: string; best: boolean }
-/** Il ruolo e la frase d'uso del passo k di un piano (come sulle carte del piano di prima). */
-export type Chapter = (k: number) => { use?: string; role?: string; tag?: (change: Change | null) => ReactNode; note?: ReactNode };
+/** Il ruolo e la frase d'uso del passo k di un piano (l'etichetta). */
+export type Chapter = (k: number) => { use?: string; tag?: ReactNode };
 
 /**
  * Misure delle schede, uguali al CSS (.rc: --rc-h, .rc-list gap): servono a contare quante schede stanno nello spazio.
@@ -38,8 +37,6 @@ const PAGER_H = 32;
 const TRAY_HEAD = 30;
 const TRAY_PAD = 14;
 const FAN_GAP = 10;
-
-const low = (text: string) => (text ? text[0].toLocaleLowerCase() + text.slice(1) : text);
 
 /**
  * La scheda Matchup del computer (2026-12-05, utente, mockup strade-lista 3/6/12): in alto il banner della minaccia (lastra
@@ -103,6 +100,10 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
 
   const pick = (key: string, kind: ShownKind | null) => { setKinds(k => ({ ...k, [key]: kind })); setOpen(null); };
   const opened = plans.find(p => p.entry.key === open);
+  const variantsProps = ({ entry }: (typeof plans)[number]): VariantsProps => ({
+    closer: entry.species, variants: variantsOf(entry.pick), current: kinds[entry.key] ?? null, chapterOf, setOf, best: entry.best,
+    onPick: kind => pick(entry.key, kind), onClose: () => setOpen(null),
+  });
   const lines = useRef<HTMLUListElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const sumBox = (cls: string) => (
@@ -140,17 +141,10 @@ export function RouteBoard({ row, entries, planOf, variantsOf, chapterOf, setOf,
           </div>
         )}
       </div>
-      {opened && sheet && (
-        <RouteSheet closer={opened.entry.species} variants={variantsOf(opened.entry.pick)} current={kinds[opened.entry.key] ?? null}
-          chapterOf={chapterOf} setOf={setOf} best={opened.entry.best}
-          onPick={kind => pick(opened.entry.key, kind)} onClose={() => setOpen(null)} />
-      )}
+      {opened && sheet && <RouteSheet {...variantsProps(opened)} />}
       {opened && !sheet && (
-        <RouteFan closer={opened.entry.species} variants={variantsOf(opened.entry.pick)} current={kinds[opened.entry.key] ?? null}
-          chapterOf={chapterOf} setOf={setOf} best={opened.entry.best}
-          top={(lines.current?.querySelectorAll<HTMLElement>(':scope > li')[shown.indexOf(opened)]?.offsetTop ?? 0) + (wrap.current?.offsetTop ?? 0)}
-          boardH={board.current?.clientHeight ?? 0}
-          onPick={kind => pick(opened.entry.key, kind)} onClose={() => setOpen(null)} />
+        <RouteFan {...variantsProps(opened)} boardH={board.current?.clientHeight ?? 0}
+          top={(lines.current?.querySelectorAll<HTMLElement>(':scope > li')[shown.indexOf(opened)]?.offsetTop ?? 0) + (wrap.current?.offsetTop ?? 0)} />
       )}
       {turns && (
         <TurnsModal threat={row.set} threatName={name} species={turns.species} plan={turns.plan} chapter={chapterOf(turns.plan.steps, turns.plan.anon)}
@@ -223,7 +217,7 @@ function RouteCard({ plan, chapter, setOf, best, alts, closer, expanded = false,
             ))}
         </span>
         <span className="rc-who">
-          <span className="rc-top"><b className="rc-nm">{firstName}</b>{pre.length > 0 && !nameless(lead) && chapter(lead).tag?.(null)}</span>
+          <span className="rc-top"><b className="rc-nm">{firstName}</b>{pre.length > 0 && !nameless(lead) && chapter(lead).tag}</span>
           <span className="rc-say">{firstSay}</span>
         </span>
       </span>
@@ -233,7 +227,7 @@ function RouteCard({ plan, chapter, setOf, best, alts, closer, expanded = false,
       <span className="rc-closer">
         <span className="rc-mon rc-mon-end">{end && mon(end.species, 56)}</span>
         <span className="rc-who">
-          <span className="rc-top"><b className="rc-nm">{closer}</b>{endChapter.tag?.(null)}</span>
+          <span className="rc-top"><b className="rc-nm">{closer}</b>{endChapter.tag}</span>
           {end && (
             <span className="rc-end">
               <span className={`rc-res r-${end.result}`}>{cap(t(`meta.result.${end.result}`))}</span>
@@ -263,16 +257,29 @@ function RouteCard({ plan, chapter, setOf, best, alts, closer, expanded = false,
   );
 }
 
+/** Le altre strade di chi la chiude: quelle da scegliere e quella in uso (tendina sul computer, foglio su telefono e tablet). */
+interface VariantsProps {
+  closer: string; variants: RouteVariant[]; current: ShownKind | null; chapterOf: (steps: BreakStep[], anon: boolean) => Chapter;
+  setOf: (species: string) => TeamSet | undefined; best: boolean; onPick: (kind: ShownKind | null) => void; onClose: () => void;
+}
+
+/** Una strada fra le altre: "In uso" (`on`, un clic chiude) o "Altra via" (un clic la sceglie). */
+function VariantCard({ closer, chapterOf, setOf, best, onPick, onClose, variant: v, on, nodeOpen }: VariantsProps & { variant: RouteVariant; on: boolean; nodeOpen?: boolean }) {
+  const t = useT();
+  return (
+    <RouteCard plan={v} chapter={chapterOf(v.steps, v.anon)} setOf={setOf} best={best && on} alts={0} closer={closer} nodeOpen={nodeOpen}
+      tag={t(on ? 'meta.card.inUse' : 'meta.card.other')} current={on} onChoose={() => (on ? onClose() : onPick(v.kind))} />
+  );
+}
+
 /**
  * La tendina di una scheda (mockup v6, poi 2026-12-05 utente: "la differenza fra aperta e chiusa è così piccola che sembra
  * si spostino"): la scheda cliccata resta ferma al suo posto (In uso, nodo aperto) e le si apre attaccato un vassoio di
  * un'altra materia, con la freccia che parte dal nodo, il titolo e le altre vie complete. Sotto se c'è spazio, se no sopra.
  * Il resto si scurisce. Un clic sceglie e chiude; Esc o un clic fuori chiudono.
  */
-function RouteFan({ closer, variants, current, chapterOf, setOf, best, top, boardH, onPick, onClose }: {
-  closer: string; variants: RouteVariant[]; current: ShownKind | null; chapterOf: (steps: BreakStep[], anon: boolean) => Chapter;
-  setOf: (species: string) => TeamSet | undefined; best: boolean; top: number; boardH: number; onPick: (kind: ShownKind | null) => void; onClose: () => void;
-}) {
+function RouteFan({ top, boardH, ...props }: VariantsProps & { top: number; boardH: number }) {
+  const { closer, variants, current, onClose } = props;
   const t = useT();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -291,18 +298,14 @@ function RouteFan({ closer, variants, current, chapterOf, setOf, best, top, boar
   const fitsBelow = !boardH || top + CARD_H + FAN_GAP + trayH <= boardH;
   const up = !fitsBelow && top - FAN_GAP - trayH >= 0;
   const at = fitsBelow || up ? top : Math.max(0, boardH - CARD_H - FAN_GAP - trayH);
-  const card = (v: RouteVariant, on: boolean) => (
-    <RouteCard plan={v} chapter={chapterOf(v.steps, v.anon)} setOf={setOf} best={best && on} alts={0} closer={closer} nodeOpen={on}
-      tag={on ? t('meta.card.inUse') : t('meta.card.other')} current={on} onChoose={() => (on ? onClose() : onPick(v.kind))} />
-  );
   return (
     <>
       <div className="rc-dim" onClick={onClose} aria-hidden="true" />
       <div ref={box} className={`rc-fan${up ? ' up' : ''}`} style={up ? { bottom: boardH - top - CARD_H } : { top: at }} role="dialog" aria-labelledby={`${id}-t`}>
-        <div className="rc-fan-now">{card(now, true)}</div>
+        <div className="rc-fan-now"><VariantCard {...props} variant={now} on nodeOpen /></div>
         <div className="rc-tray">
           <p id={`${id}-t`} className="rc-fan-t">{t(others.length === 1 ? 'meta.card.alt1' : 'meta.card.alts', { n: others.length, name: closer })}</p>
-          <ul className="rc-list">{others.map(v => <li key={v.kind ?? 'base'}>{card(v, false)}</li>)}</ul>
+          <ul className="rc-list">{others.map(v => <li key={v.kind ?? 'base'}><VariantCard {...props} variant={v} on={false} /></li>)}</ul>
         </div>
       </div>
     </>
@@ -313,25 +316,15 @@ function RouteFan({ closer, variants, current, chapterOf, setOf, best, top, boar
  * "Altre strade" su telefono e tablet (mockup strade-telefono, B alta): un foglio dal basso sopra quello della minaccia,
  * con la strada in uso in cima e le altre vie sotto. Un tocco sceglie e chiude.
  */
-function RouteSheet({ closer, variants, current, chapterOf, setOf, best, onPick, onClose }: {
-  closer: string; variants: RouteVariant[]; current: ShownKind | null; chapterOf: (steps: BreakStep[], anon: boolean) => Chapter;
-  setOf: (species: string) => TeamSet | undefined; best: boolean; onPick: (kind: ShownKind | null) => void; onClose: () => void;
-}) {
+function RouteSheet(props: VariantsProps) {
+  const { closer, variants, current, onClose } = props;
   const t = useT();
   const now = variants.find(v => v.kind === current) ?? variants[0];
   const ordered = [now, ...variants.filter(v => v !== now)];
   return (
     <AnalysisSheet title={t(ordered.length - 1 === 1 ? 'meta.card.alt1' : 'meta.card.alts', { n: ordered.length - 1, name: closer })} className="rc-sheet" nested onClose={onClose}>
       <ul className="rc-list rc-zone">
-        {ordered.map(v => {
-          const on = v === now;
-          return (
-            <li key={v.kind ?? 'base'}>
-              <RouteCard plan={v} chapter={chapterOf(v.steps, v.anon)} setOf={setOf} best={best && on} alts={0} closer={closer}
-                tag={on ? t('meta.card.inUse') : t('meta.card.other')} current={on} onChoose={() => (on ? onClose() : onPick(v.kind))} />
-            </li>
-          );
-        })}
+        {ordered.map(v => <li key={v.kind ?? 'base'}><VariantCard {...props} variant={v} on={v === now} /></li>)}
       </ul>
     </AnalysisSheet>
   );

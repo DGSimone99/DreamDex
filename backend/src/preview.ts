@@ -81,22 +81,23 @@ export async function previewPage(req: Request, env: Env, origin: (url: string) 
     return new Response(notFound.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } })
   }
   const { title, description, image } = card
-  const swap = (html: string) => ({ element: (el: Element) => { el.replace(html, { html: true }) } })
-  let rewriter = new HTMLRewriter()
-    .on('title', { element: (el) => { el.setInnerContent(title) } })
-    .on('meta[name="description"]', swap(metaTag('name="description"', description)))
-    .on('meta[property="og:title"]', swap(metaTag('property="og:title"', title)))
-    .on('meta[property="og:description"]', swap(metaTag('property="og:description"', description)))
-    .on('meta[property="og:url"]', swap(metaTag('property="og:url"', `${SITE}${card.path}`)))
-  if (image) {
-    rewriter = rewriter
-      .on('meta[property="og:image"]', swap(metaTag('property="og:image"', `${SITE}${image.src}`)))
-      .on('meta[property="og:image:width"]', swap(metaTag('property="og:image:width"', String(image.width))))
-      .on('meta[property="og:image:height"]', swap(metaTag('property="og:image:height"', String(image.height))))
-      .on('meta[property="og:image:alt"]', swap(metaTag('property="og:image:alt"', image.alt)))
+  // I meta da cambiare, con l'attributo che li riconosce
+  const metas: [string, string][] = [
+    ['name="description"', description],
+    ['property="og:title"', title],
+    ['property="og:description"', description],
+    ['property="og:url"', `${SITE}${card.path}`],
+    ...(image ? [
+      ['property="og:image"', `${SITE}${image.src}`],
+      ['property="og:image:width"', String(image.width)],
+      ['property="og:image:height"', String(image.height)],
+      ['property="og:image:alt"', image.alt],
       // Immagine larga quella dei team, quadrata piccola quella dei Trainer
-      .on('meta[name="twitter:card"]', swap(metaTag('name="twitter:card"', image.width > image.height ? 'summary_large_image' : 'summary')))
-  }
+      ['name="twitter:card"', image.width > image.height ? 'summary_large_image' : 'summary'],
+    ] satisfies [string, string][] : []),
+  ]
+  const rewriter = new HTMLRewriter().on('title', { element: (el) => { el.setInnerContent(title) } })
+  for (const [attr, value] of metas) rewriter.on(`meta[${attr}]`, { element: (el) => { el.replace(metaTag(attr, value), { html: true }) } })
   const rewritten = rewriter.transform(page)
   return new Response(rewritten.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'Accept-Language' } })
 }

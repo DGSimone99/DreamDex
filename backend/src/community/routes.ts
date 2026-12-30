@@ -1,8 +1,9 @@
 import { Hono, type Context } from 'hono'
 import * as z from 'zod'
-import { COMMUNITY_FORMATS, COMMUNITY_LIMITS as L, REPORT_REASONS, type CommunityFormat } from '../../../shared/community'
+import { COMMUNITY_FORMATS, COMMUNITY_LIMITS as L, REPORT_REASONS, type CommunityFormat, type PublishBody } from '../../../shared/community'
+import { jsonBody } from '../body'
 import { allow } from '../limit'
-import { optionalUser, requireVerified, type AppEnv } from '../session'
+import { optionalUser, requireAdmin, requireVerified, type AppEnv } from '../session'
 import type { CheckedTeam, TeamProblem } from './check'
 import { reportTeam, restoreTeam, setLike } from './moderation'
 import { listNotices, markSeen } from './notices'
@@ -57,27 +58,40 @@ export const communityRoutes = new Hono<AppEnv>()
     return team ? c.json(team) : c.json({ error: 'notFound' }, 404)
   })
 
-const bodySchema = z.object({
+const teamBody = jsonBody(z.object({
   savedId: z.string().max(100).nullable(),
   name: z.string().trim().min(1).max(L.name),
   note: z.string().trim().max(L.note),
   format: z.enum(COMMUNITY_FORMATS),
   text: z.string().min(1).max(L.teamText),
-})
+}))
 
 /** Il controllo del team porta con sé il motore: si carica solo quando si pubblica o si modifica. */
 const checkTeam = async (text: string, format: CommunityFormat): Promise<CheckedTeam | TeamProblem> => (await import('./check')).checkTeam(text, format)
 
-/** L'immagine del link si disegna dopo la risposta: chi pubblica non aspetta. */
-const drawLater = (c: Context<AppEnv>, code: string) =>
+/** Il contesto delle richieste, con o senza corpo (jsonBody). */
+type AppContext = Omit<Context<AppEnv>, 'set'>
+
+/** Il team da pubblicare o modificare, se è valido e non se ne sono mandati troppi nell'ultima ora. Altrimenti la risposta d'errore. */
+async function allowedTeam(c: AppContext, input: PublishBody, action: 'publish' | 'edit', perHour: number): Promise<CheckedTeam | Response> {
+  const team = await checkTeam(input.text, input.format)
+  if ('error' in team) return c.json(team, 400)
+  return (await allow(c.env.DB, `${action}:${c.get('userId')}`, perHour, 3600)) ? team : c.json({ error: 'limit' }, 429)
+}
+
+/** Dopo aver salvato il team: il voto, poi la risposta. L'immagine del link si disegna dopo: chi pubblica non aspetta. */
+async function savedTeam(c: AppContext, code: string, status: 200 | 201) {
+  await refreshVote(c.env.DB, code)
   c.executionCtx.waitUntil(import('./picture').then(({ drawTeam }) => drawTeam(c.env, code)))
+  return c.json(await readTeam(c.env.DB, code, c.get('viewer')), status)
+}
 
 const reportSchema = z.object({ reason: z.enum(REPORT_REASONS), text: z.string().trim().max(L.reportText).default('') })
 const seenSchema = z.object({ at: z.number().int().min(0) })
 const moderateSchema = z.object({ action: z.enum(['restore', 'remove']) })
 
 /** Il team di un altro che si può vedere: per mi piace e segnalazioni. Altrimenti la risposta d'errore. */
-async function othersTeam(c: Context<AppEnv>, code: string) {
+async function othersTeam(c: AppContext, code: string) {
   const team = await readTeam(c.env.DB, code, c.get('viewer'))
   if (!team) return c.json({ error: 'notFound' }, 404)
   return team.mine ? c.json({ error: 'own' }, 403) : null
@@ -85,30 +99,17 @@ async function othersTeam(c: Context<AppEnv>, code: string) {
 
 /** /api/me/teams..., likes, reports, notices, moderate: quello che si fa nella Community col proprio account (montate in me.ts, dopo il controllo della sessione). */
 export const communityMeRoutes = new Hono<AppEnv>()
-  .post('/teams', requireVerified, async (c) => {
-    const body = bodySchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
-    const team = await checkTeam(body.data.text, body.data.format)
-    if ('error' in team) return c.json(team, 400)
-    const userId = c.get('userId')
-    if (!(await allow(c.env.DB, `publish:${userId}`, L.publishPerHour, 3600))) return c.json({ error: 'limit' }, 429)
-    const code = await addTeam(c.env.DB, userId, body.data, team)
-    if (!code) return c.json({ error: 'full' }, 409)
-    await refreshVote(c.env.DB, code)
-    drawLater(c, code)
-    return c.json(await readTeam(c.env.DB, code, c.get('viewer')), 201)
+  .post('/teams', requireVerified, teamBody, async (c) => {
+    const team = await allowedTeam(c, c.get('body'), 'publish', L.publishPerHour)
+    if (team instanceof Response) return team
+    const code = await addTeam(c.env.DB, c.get('userId'), c.get('body'), team)
+    return code ? savedTeam(c, code, 201) : c.json({ error: 'full' }, 409)
   })
-  .put('/teams/:code', requireVerified, async (c) => {
-    const body = bodySchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
-    const team = await checkTeam(body.data.text, body.data.format)
-    if ('error' in team) return c.json(team, 400)
-    const userId = c.get('userId'), code = c.req.param('code')
-    if (!(await allow(c.env.DB, `edit:${userId}`, L.editsPerHour, 3600))) return c.json({ error: 'limit' }, 429)
-    if (!(await editTeam(c.env, userId, code, body.data, team))) return c.json({ error: 'notFound' }, 404)
-    await refreshVote(c.env.DB, code)
-    drawLater(c, code)
-    return c.json(await readTeam(c.env.DB, code, c.get('viewer')))
+  .put('/teams/:code', requireVerified, teamBody, async (c) => {
+    const team = await allowedTeam(c, c.get('body'), 'edit', L.editsPerHour)
+    if (team instanceof Response) return team
+    const code = c.req.param('code')
+    return (await editTeam(c.env, c.get('userId'), code, c.get('body'), team)) ? savedTeam(c, code, 200) : c.json({ error: 'notFound' }, 404)
   })
   .delete('/teams/:code', async (c) =>
     (await removeTeam(c.env, c.get('userId'), c.req.param('code'))) ? c.body(null, 204) : c.json({ error: 'notFound' }, 404))
@@ -117,13 +118,11 @@ export const communityMeRoutes = new Hono<AppEnv>()
     const code = c.req.param('code'), liked = c.req.method === 'PUT'
     return (await othersTeam(c, code)) ?? c.json({ likes: await setLike(c.env.DB, c.get('userId'), code, liked), liked })
   })
-  .post('/reports/:code', requireVerified, async (c) => {
-    const body = reportSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
+  .post('/reports/:code', requireVerified, jsonBody(reportSchema), async (c) => {
     const code = c.req.param('code')
     const refused = await othersTeam(c, code)
     if (refused) return refused
-    await reportTeam(c.env, c.get('userId'), code, body.data.reason, body.data.text)
+    await reportTeam(c.env, c.get('userId'), code, c.get('body').reason, c.get('body').text)
     return c.body(null, 204)
   })
   // Le notifiche "Per te", e fin dove si sono lette
@@ -131,18 +130,13 @@ export const communityMeRoutes = new Hono<AppEnv>()
     c.header('cache-control', 'no-store')
     return c.json({ notices: await listNotices(c.env.DB, c.get('userId')) })
   })
-  .put('/notices/seen', async (c) => {
-    const body = seenSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
-    await markSeen(c.env.DB, c.get('userId'), body.data.at)
+  .put('/notices/seen', jsonBody(seenSchema), async (c) => {
+    await markSeen(c.env.DB, c.get('userId'), c.get('body').at)
     return c.body(null, 204)
   })
   // Solo chi gestisce il sito (ADMIN_IDS): rimettere o togliere un team segnalato
-  .post('/moderate/:code', async (c) => {
-    if (!c.get('viewer').admin) return c.json({ error: 'forbidden' }, 403)
-    const body = moderateSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
+  .post('/moderate/:code', requireAdmin, jsonBody(moderateSchema), async (c) => {
     const code = c.req.param('code')
-    const done = body.data.action === 'restore' ? await restoreTeam(c.env.DB, code) : await removeTeam(c.env, null, code)
+    const done = c.get('body').action === 'restore' ? await restoreTeam(c.env.DB, code) : await removeTeam(c.env, null, code)
     return done ? c.body(null, 204) : c.json({ error: 'notFound' }, 404)
   })

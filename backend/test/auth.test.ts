@@ -1,16 +1,10 @@
 import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
+import { cookieOf, postJson } from './helpers'
 
 const BASE = 'https://dreamdex.dev/api/auth'
 
-// Chiamata POST con corpo JSON, come farebbe il sito (Origin = il sito stesso)
-function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-  return exports.default.fetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://dreamdex.dev', ...headers },
-    body: JSON.stringify(body),
-  })
-}
+const post = (path: string, body: unknown, headers?: Record<string, string>) => postJson(`/auth${path}`, '', body, headers)
 
 describe('account con email e password', () => {
   it('iscrizione con email e password crea la sessione', async () => {
@@ -24,7 +18,7 @@ describe('account con email e password', () => {
     expect(cookie.toLowerCase()).toContain('samesite=lax')
 
     // Con quel cookie il server sa chi sei
-    const session = await exports.default.fetch(`${BASE}/get-session`, { headers: { cookie: cookie.split(';')[0] } })
+    const session = await exports.default.fetch(`${BASE}/get-session`, { headers: { cookie: cookieOf(signUp) } })
     expect(((await session.json()) as { user: { email: string } }).user.email).toBe('a@b.it')
   })
 

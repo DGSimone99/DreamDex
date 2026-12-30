@@ -200,6 +200,7 @@ export function getMove(name: string): Move | null {
 /** Le mosse d'attacco del set. */
 export const attacksOf = (set: { moves: string[] }): string[] => set.moves.filter(m => (getMove(m)?.category ?? 'Status') !== 'Status');
 
+/** Esiste nel National Dex (niente Gigantamax). */
 export function isSelectable(species: Species): boolean {
   // Le forme Gigantamax risultano "Past" ma non esistono in National Dex
   return !excluded(species.isNonstandard) && !species.forme.endsWith('Gmax');
@@ -243,7 +244,6 @@ export function gen9Tier(species: Species): string {
   return (library ? tierOverrides?.gen9[species.id] ?? library : '').replace(/[()]/g, '');
 }
 
-/** Scegliibile nel teambuilder: niente forme che esistono solo in battaglia (tranne Mega e Primal). */
 /**
  * Forma solo estetica (Greninja-Bond, Vivillon, Pikachu col cappello…): stesse statistiche e tipi della specie base
  * e abilità che la base ha già. Nei suggerimenti e nella ricerca sarebbe un doppione della base.
@@ -258,6 +258,7 @@ export function isCosmeticForme(species: Species): boolean {
     && Object.values(species.abilities).every(a => abilities.includes(a));
 }
 
+/** Scegliibile nel teambuilder: niente forme che esistono solo in battaglia (tranne Mega e Primal). */
 export function isTeambuildable(species: Species): boolean {
   return species.exists && isSelectable(species) && (!species.battleOnly || !!species.isMega || !!species.isPrimal);
 }
@@ -285,3 +286,6 @@ export function itemNames(): string[] {
 export function natureNames(): string[] {
   return dex.natures.all().map(n => n.name).sort();
 }
+
+/** Il nome inglese di una mossa dal suo id. */
+export const moveName = (id: string) => getMove(id)?.name ?? id;

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { validEmail } from '../account/api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { rulesOf, type FormatChoice } from '../engine/formatChoice';
 import type { TeamSet } from '../engine/sets';
 import { useLang, useT } from '../i18n/react';
@@ -18,8 +19,6 @@ type Status = 'idle' | 'sending' | 'sent' | 'error' | 'tooMany' | 'invalid';
 /** Come sul server: al massimo 5000 caratteri; il conto si vede da 4500. */
 const MAX = 5000;
 const COUNT_FROM = 4500;
-/** Email con il punto dopo la @ (il server rifiuta per esempio a@localhost, che il browser accetta). */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Segnala o suggerisci: tipo, messaggio, email facoltativa per la risposta e, se vuoi, il team (link condiviso, formato
@@ -34,7 +33,6 @@ export function FeedbackDialog({ team, choice, onClose, send = fetch }: {
 }) {
   const t = useT();
   const lang = useLang();
-  const titleId = useId();
   const first = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<Kind>('bug');
   const [message, setMessage] = useState('');
@@ -49,7 +47,7 @@ export function FeedbackDialog({ team, choice, onClose, send = fetch }: {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!message.trim() || status === 'sending') return;
-    if (email.trim() && !EMAIL.test(email.trim())) { setStatus('invalid'); return; }
+    if (email.trim() && !validEmail(email)) { setStatus('invalid'); return; }
     setStatus('sending');
     const link = attach && team.length ? shareUrl(team, choice) : '';
     try {
@@ -75,7 +73,7 @@ export function FeedbackDialog({ team, choice, onClose, send = fetch }: {
   const github = <a href={ISSUES_URL} target="_blank" rel="noreferrer">{t('feedback.github')}</a>;
   const mail = <a href={`mailto:${FEEDBACK_MAIL}`}>{FEEDBACK_MAIL}</a>;
   return (
-    <ModalShell className="feedback-dialog" titleId={titleId} title={t('feedback.title')} closeLabel={t('settings.close')} onClose={onClose}>
+    <ModalShell className="feedback-dialog" title={t('feedback.title')} onClose={onClose}>
         {status === 'sent' ? (
           <div className="feedback-body feedback-done" role="status">
             <EeveeMoment pose="happy" />

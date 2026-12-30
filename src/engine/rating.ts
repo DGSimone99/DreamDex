@@ -1,3 +1,4 @@
+import { capitalize } from './text';
 import { usesMeta, type TeamAnalysis } from './analysis';
 import type { EngineData } from './data';
 import { battleAbility, battleName, battleSpecies, dex, getMove, isMega, toID } from './dex';
@@ -216,7 +217,6 @@ export interface TeamRating {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // Niente tetti (2026-11-01, scelta dell'utente): penalità e bonus sono la somma delle loro voci.
 const totalled = (items: Redundancy[]): Redundancies => ({ total: sum(items.map(i => i.points)), items });

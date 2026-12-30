@@ -28,14 +28,13 @@ export function TypeTile({ type, className, ...rest }: { type: string; className
 
 /**
  * Le icone tonde dei tipi, decorative: una per un tipo solo, due sovrapposte per i doppi tipi (la seconda scivola
- * sotto la prima). Il nome dei tipi va nel testo vicino, nel tooltip (`title`) o, con `hints`, nel fumetto di ogni
+ * sotto la prima). Il nome dei tipi va nel testo vicino, nel fumetto del gruppo (`bubble`) o, con `hints`, nel fumetto di ogni
  * icona (dove le icone stanno da sole, senza il nome scritto).
  */
-export function TypeIcons({ types, title, className = '', hints = false, bubble }: { types: readonly string[]; title?: string; className?: string; hints?: boolean; bubble?: string }) {
+export function TypeIcons({ types, className = '', hints = false, bubble }: { types: readonly string[]; className?: string; hints?: boolean; bubble?: string }) {
   const lang = useLang();
-  // `bubble`: il nome dei tipi nel fumetto dell'app per tutto il gruppo (al posto del titolo del browser)
   return (
-    <span className={`type-icons${className ? ` ${className}` : ''}`} aria-hidden="true" title={hints || bubble ? undefined : title} {...(bubble ? hint(bubble) : {})}>
+    <span className={`type-icons${className ? ` ${className}` : ''}`} aria-hidden="true" {...(bubble ? hint(bubble) : {})}>
       {types.map(type => <TypeTile key={type} type={type} {...(hints ? hint(typeName(type as TypeName, lang)) : {})} />)}
     </span>
   );

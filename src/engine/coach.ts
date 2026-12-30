@@ -1,33 +1,29 @@
-import { slowIn, type SlowTest } from './trickRoom';
+import { slowIn } from './trickRoom';
 import { analyzeTeam, type TeamAnalysis } from './analysis';
 import { teamArchetype, type TeamArchetype } from './archetype';
 import type { EngineData } from './data';
 import { isOneType } from './formatRules';
-import { battleName, battleSpecies, getSpecies, isMega, isSelectable, withinGen } from './dex';
-import { bannedParts, formatLabel, illegalReason, isLegalIn, pokedexOf } from './formats';
+import { battleName } from './dex';
 import type { Format } from './format';
 import type { Contribution, Diff } from './replace';
 import type { ReasonSymbol } from './explain';
 import { t, type Lang } from '../i18n';
-import { gameName, typeName } from '../i18n/game';
+import { typeName } from '../i18n/game';
 import { roleLabel } from './roles';
-import { keyRoles, needLabel } from './needs';
-import { LEVEL_KEYS } from './roleLevels';
-import { scoreCandidates, type Suggestion } from './scoring';
+import { needLabel } from './needs';
 import { rateTeam, hazardDuplicates, weakenedMoveNotes, weatherClashes, type CatalogKey, type TeamRating } from './rating';
-import { conditionLabel, viaName, enables, suppliesMissing, teamSynergies, unmetBeneficiaries, usesCondition, wastedEnablers } from './synergy';
+import { conditionLabel, viaName, unmetBeneficiaries, wastedEnablers } from './synergy';
 import type { TeamSet } from './sets';
 import { PIVOT_POINTS } from './pivotBonus';
 import { type ScoredArea, type TeamGain, type TypeShift } from './teamGain';
 import { teamOffense } from './offense';
 import { noAnswer } from './breakthrough';
-import { defensiveMultiplier, superEffectiveMove, type TypeName } from './types';
+import { type TypeName } from './types';
 import { lockedStatusMoves, withUsableMoves } from './lockedMoves';
 import { voteTeam } from './legalTeam';
 import { rulesIssues } from './rulesIssues';
 
 export const MIN_COVERAGE_WEIGHT = 0.05;
-const STRONG_COVERAGE = 15;
 /** Categorie dei problemi, nell'ordine in cui si mostrano. */
 export const PROBLEM_CATEGORIES = ['rules', 'defense', 'coverage', 'roles', 'conditions', 'redundancy', 'meta'] as const;
 export type ProblemCategory = typeof PROBLEM_CATEGORIES[number];
@@ -36,7 +32,6 @@ export interface CoachProblem {
   severity: 'serious' | 'minor';
   category: ProblemCategory;
   text: string;
-  fixes: string[];
   /** Identifica il problema fra team diversi (niente conteggi): serve a vedere se uno scambio lo risolve */
   key: string;
   /** Quanto è grande (tipi scoperti, ruoli mancanti, pressione…): più basso con la stessa chiave = ridotto. */
@@ -60,49 +55,22 @@ export interface Coaching {
   verdict: string;
   /** Archetipo e stili del team completo (solo descrittivo: non cambia voto né consigli). */
   teamType: TeamArchetype | null;
-  strengths: string[];
   problems: CoachProblem[];
 }
 
 const list = (items: string[]) => items.join(', ');
 
-function fixesFor(candidates: Suggestion[], rank: (s: Suggestion) => number): string[] {
-  return candidates
-    .map(s => ({ s, hits: rank(s) }))
-    .filter(x => x.hits > 0)
-    .sort((a, b) => b.hits - a.hits)
-    .slice(0, 2)
-    .map(x => x.s.species);
-}
-
-function findStrengths(team: TeamSet[], analysis: TeamAnalysis, rating: TeamRating | null, slow: SlowTest, lang: Lang): string[] {
-  const strengths: string[] = [];
-  // Tipi retti da almeno due membri (Coverage tipi della Difesa)
-  const solid = (rating?.defense.coverageTypes.rows ?? []).filter(r => r.heldBy.length >= 2).map(r => r.type);
-  if (solid.length) strengths.push(t(lang, 'coach.strength.handles', { types: list(solid.map(type => typeName(type, lang))) }));
-  // Ruoli essenziali per l'archetipo del team, coperti
-  const { levels, essentialMissing } = analysis.needs;
-  const roles = LEVEL_KEYS.filter(key => levels[key] === 'essential' && !essentialMissing.includes(key)).map(need => needLabel(need, lang));
-  if (roles.length) strengths.push(t(lang, 'coach.strength.roles', { roles: list(roles) }));
-  const synergies = teamSynergies(team, slow, lang);
-  if (synergies.length) strengths.push(t(lang, 'coach.strength.synergies', { list: synergies.join('; ') }));
-  // Tipi coperti nel pacchetto dell'Offesa
-  const covered = rating ? rating.offense.types.rows.length - rating.offense.types.holes.length : 0;
-  if (covered >= STRONG_COVERAGE) strengths.push(t(lang, 'coach.strength.coverage', { n: covered }));
-  return strengths;
-}
-
 /** Il tipo è scoperto in difesa: su un lato nessuno resta in piedi dopo due colpi (`weak` della Coverage tipi del voto). */
 export const unheldType = (rating: TeamRating, type: string): boolean => rating.defense.coverageTypes.weak.includes(type);
 
 /** `rating`: il voto del team (null se non si può dare): difesa, minacce e Trick Room si leggono da lì. */
-export function findProblems(team: TeamSet[], format: Format, data: EngineData, analysis: TeamAnalysis, candidates: Suggestion[], lang: Lang, rating: TeamRating | null = rateTeam(team, data, lang)): CoachProblem[] {
+export function findProblems(team: TeamSet[], format: Format, data: EngineData, analysis: TeamAnalysis, lang: Lang, rating: TeamRating | null = rateTeam(team, data, lang)): CoachProblem[] {
   const serious: CoachProblem[] = [];
   const minor: CoachProblem[] = [];
   const doubles = isOneType(analysis.needs.rules);
   // La chiave non dipende dalla lingua né dai conteggi (2026-12-27): un cambio che sposta solo un numero non "risolve" il problema
-  const add = (category: ProblemCategory, isSerious: boolean, text: string, fixes: string[], key: string, size?: number, subjects?: string[], { counts, members, moves }: Pick<CoachProblem, 'counts' | 'members' | 'moves'> = {}) =>
-    (isSerious ? serious : minor).push({ severity: isSerious ? 'serious' : 'minor', category, text, fixes, key, ...(size === undefined ? {} : { size }), ...(subjects ? { subjects } : {}), ...(counts ? { counts } : {}), ...(members ? { members } : {}), ...(moves ? { moves } : {}) });
+  const add = (category: ProblemCategory, isSerious: boolean, text: string, key: string, size?: number, subjects?: string[], { counts, members, moves }: Pick<CoachProblem, 'counts' | 'members' | 'moves'> = {}) =>
+    (isSerious ? serious : minor).push({ severity: isSerious ? 'serious' : 'minor', category, text, key, ...(size === undefined ? {} : { size }), ...(subjects ? { subjects } : {}), ...(counts ? { counts } : {}), ...(members ? { members } : {}), ...(moves ? { moves } : {}) });
 
   // Difesa: la Coverage tipi del voto (chi regge il colpo più forte di quel tipo, coi danni veri). Solo i tipi che nessuno
   // regge: "coperto poco" (pochi lo reggono) non è più un problema (scelta di Simone, 2026-11-24: ne trovava
@@ -111,8 +79,7 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   for (const row of rating?.defense.coverageTypes.rows ?? []) {
     if (!unheldType(rating!, row.type)) continue;
     const text = t(lang, 'coach.problem.notHeld', { type: typeName(row.type, lang) });
-    const fixes = fixesFor(candidates, s => Number(defensiveMultiplier(row.type as TypeName, s.set) < 1));
-    add('defense', !doubles, text, fixes, `defense:${row.type}`, 100 - row.level, [row.type], { counts: { held: row.heldBy.length } });
+    add('defense', !doubles, text, `defense:${row.type}`, 100 - row.level, [row.type], { counts: { held: row.heldBy.length } });
   }
 
   serious.push(...rulesIssues(team, format, lang));
@@ -121,67 +88,62 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   const missing = analysis.needs.essentialMissing;
   if (missing.length) {
     add('roles', false, t(lang, 'coach.problem.missingRoles', { roles: list(missing.map(need => needLabel(need, lang))) }),
-      fixesFor(candidates, s => missing.filter(need => keyRoles(need).some(role => s.facts.roles.filled.includes(role))).length), 'roles:essential', missing.length, [...missing]);
+      'roles:essential', missing.length, [...missing]);
   }
   // Le voci importanti mancanti: una riga a parte, dopo quella degli essenziali (abbassano il voto, non sono un requisito)
   const important = analysis.needs.importantMissing;
   if (important.length) {
     add('roles', false, t(lang, 'coach.problem.missingImportantRoles', { roles: list(important.map(need => needLabel(need, lang))) }),
-      fixesFor(candidates, s => important.filter(need => keyRoles(need).some(role => s.facts.roles.filled.includes(role))).length), 'roles:important', important.length, [...important]);
+      'roles:important', important.length, [...important]);
   }
 
   // Lo stesso team del voto: le mosse che non si possono usare (Choice, Assault Vest) non contano (2026-11-08)
   /** Le voci di un malus del voto: i problemi ne riusano testo e punti. */
   const penalties = (key: CatalogKey) => rating?.penalty.items.filter(i => i.catalog === key) ?? [];
   const usable = voteTeam(team, data.allowMultipleMegas).map(withUsableMoves);
-  for (const item of penalties('weakMember')) add('roles', false, item.text, [], `roles:member:${item.parts?.member}`, undefined, undefined, { members: item.parts?.member ? [item.parts.member] : undefined });
+  for (const item of penalties('weakMember')) add('roles', false, item.text, `roles:member:${item.parts?.member}`, undefined, undefined, { members: item.parts?.member ? [item.parts.member] : undefined });
   // Choice o Assault Vest con mosse di stato, Cristalli Z in più: lo stesso testo e gli stessi punti del malus del voto
   for (const item of penalties('lockedStatus')) {
     const who = item.parts?.member;
     const set = team.find(s => battleName(s) === who);
-    add('redundancy', false, item.text, [], `redundancy:lockedStatus:${who}`, item.points, undefined, { members: who ? [who] : undefined, moves: set && lockedStatusMoves(set) });
+    add('redundancy', false, item.text, `redundancy:lockedStatus:${who}`, item.points, undefined, { members: who ? [who] : undefined, moves: set && lockedStatusMoves(set) });
   }
-  for (const item of penalties('extraZ')) add('redundancy', false, item.text, [], `redundancy:${item.key}`, item.points);
+  for (const item of penalties('extraZ')) add('redundancy', false, item.text, `redundancy:${item.key}`, item.points);
   // Debolezza comune (più membri deboli a un tipo che nessuno resiste, dalla tabella dei tipi): lo stesso testo e gli
   // stessi punti del malus del voto, anche quando coi danni veri qualcuno regge il tipo (2026-11-09, controllo 2 punto 3.9).
-  // Rimedi: i candidati che resistono al tipo
   for (const item of penalties('sharedWeak')) {
-    const type = item.key!.slice('sharedWeak:'.length) as TypeName;
-    add('redundancy', false, item.text, fixesFor(candidates, s => Number(defensiveMultiplier(type, s.set) < 1)), `redundancy:${item.key}`, item.points);
+    add('redundancy', false, item.text, `redundancy:${item.key}`, item.points);
   }
   // Squilibrio degli attaccanti: nel voto lo dicono le voci Attaccante fisico / speciale dei Ruoli, solo a team finito
   // I punti crescono col conteggio: meno doppioni, problema ridotto
-  for (const item of hazardDuplicates(usable, lang)) add('redundancy', false, item.text, [], `redundancy:${item.key}`, item.points, undefined, { members: item.members });
+  for (const item of hazardDuplicates(usable, lang)) add('redundancy', false, item.text, `redundancy:${item.key}`, item.points, undefined, { members: item.members });
   // Conflitti e mosse indebolite si riconoscono dalla condizione, non da chi la porta.
   // Doppio: il meteo contro è un malus del voto (weatherSabotage), solo col meteo di un'abilità: un problema per ogni
   // membro che il voto conta, con lo stesso testo e gli stessi punti, al posto della nota delle mosse indebolite.
   // Senza voto (bloccato, es. EV oltre il massimo) resta la nota di sempre
   const sabotage = doubles && !!rating;
-  for (const item of [...weatherClashes(usable, lang), ...(sabotage ? [] : weakenedMoveNotes(usable, lang))]) add('conditions', false, item.text, [], `conditions:${item.key}`, undefined, undefined, { members: item.members });
-  if (sabotage) for (const item of penalties('weatherSabotage')) add('conditions', false, item.text, [], `conditions:${item.key}`, item.points, undefined, { members: item.members });
+  for (const item of [...weatherClashes(usable, lang), ...(sabotage ? [] : weakenedMoveNotes(usable, lang))]) add('conditions', false, item.text, `conditions:${item.key}`, undefined, undefined, { members: item.members });
+  if (sabotage) for (const item of penalties('weatherSabotage')) add('conditions', false, item.text, `conditions:${item.key}`, item.points, undefined, { members: item.members });
 
   // Trick Room in un team veloce: lo stesso testo del malus del voto. In singolo la Trick Room la giudica solo lui, non è mai
   // "inutilizzata" (2026-12-24)
-  for (const item of penalties('trickRoomFast')) add('conditions', false, item.text, [], 'conditions:trickRoomFast', item.points, undefined, { members: item.members, moves: ['Trick Room'] });
+  for (const item of penalties('trickRoomFast')) add('conditions', false, item.text, 'conditions:trickRoomFast', item.points, undefined, { members: item.members, moves: ['Trick Room'] });
   for (const issue of wastedEnablers(usable)) {
     add('conditions', false, t(lang, 'coach.problem.unused', { via: viaName(issue.via, lang), member: issue.member }),
-      fixesFor(candidates, s => Number(usesCondition(s.set, issue.condition))),
       `conditions:unused:${issue.member}:${issue.via}`, undefined, undefined, { members: [issue.member] });
   }
   for (const issue of unmetBeneficiaries(usable)) {
     add('conditions', false, t(lang, 'coach.problem.unmet', { member: issue.member, via: viaName(issue.via, lang), condition: conditionLabel(issue.condition, lang) }),
-      fixesFor(candidates, s => Number(enables(s.set).some(e => suppliesMissing(e.condition, issue.condition)))),
       `conditions:unmet:${issue.member}:${issue.via}`, undefined, undefined, { members: [issue.member] });
   }
 
   // Coverage: un tipo è coperto se almeno uno lo manda KO in due colpi, altrimenti è scoperto (grave se il tipo pesa).
-  // Rimedi: i candidati col proprio set che ha una mossa super efficace contro il tipo (un'approssimazione, senza calcolo dei danni).
   // Cosa si risolve davvero lo dicono i voti dei cambi (problems.ts).
   const coverage = teamOffense(team.map(withUsableMoves), data).types;
   for (const type of coverage.holes) {
     const text = t(lang, 'coach.problem.uncovered', { type: typeName(type, lang) });
     add('coverage', analysis.typeWeights[type as TypeName] >= MIN_COVERAGE_WEIGHT, text,
-      fixesFor(candidates, s => Number(superEffectiveMove(s.set, type as TypeName) !== null)), `coverage:${type}`, 2, [type]);
+      `coverage:${type}`, 2, [type]);
   }
 
   // Col Meta a sé (prova di sfondamento, rating.breakthrough) vale la sua regola, una sola in tutta l'app (2026-12-04,
@@ -190,7 +152,7 @@ export function findProblems(team: TeamSet[], format: Format, data: EngineData, 
   if (rating?.breakthrough) {
     for (const row of rating.breakthrough.rows) {
       if (!noAnswer(row)) continue;
-      add('meta', true, t(lang, 'coach.problem.threatNone', { species: row.species }), [], `meta:${row.species}`, undefined, [row.species]);
+      add('meta', true, t(lang, 'coach.problem.threatNone', { species: row.species }), `meta:${row.species}`, undefined, [row.species]);
     }
   }
 
@@ -204,13 +166,13 @@ export function verdictFor(team: TeamSet[], problems: CoachProblem[], grade: str
   return t(lang, grade === 'S' || grade === 'A' ? 'coach.verdict.solid' : grade === 'B' ? 'coach.verdict.good' : 'coach.verdict.review');
 }
 
-/** Voci del diff raggruppate per tipo: ruoli, "Forte contro X, Y", "Resistente a X, Y". */
 /** I tipi in elenco; in italiano con la preposizione davanti ("a Fuoco", "ad Acqua"), in inglese senza. */
 function typeList(list: string[], lang: Lang): { types: string } {
   const types = list.map(type => typeName(type, lang)).join(', ');
   return { types: lang === 'it' ? `${/^[aeiouàèéìòù]/i.test(types) ? 'ad' : 'a'} ${types}` : types };
 }
 
+/** Voci del diff raggruppate per tipo: ruoli, "Forte contro X, Y", "Resistente a X, Y". */
 function groupChanges(change: Contribution, gain: boolean, lang: Lang): string[] {
   return [
     ...change.roles.map(role => roleLabel(role, lang)),
@@ -218,15 +180,6 @@ function groupChanges(change: Contribution, gain: boolean, lang: Lang): string[]
     change.resists.length ? t(lang, gain ? 'diff.resists' : 'diff.notResists', typeList(change.resists, lang)) : '',
   ].filter(Boolean);
 }
-
-/** Cosa porta il sostituto e cosa perde il team, raggruppato per tipo. */
-export const describeDiff = (diff: Diff, lang: Lang = 'it') => ({
-  pros: groupChanges(diff.gains, true, lang),
-  cons: [
-    ...groupChanges(diff.losses, false, lang),
-    ...(diff.lostResists.length ? [t(lang, 'diff.nobodyResists', typeList(diff.lostResists, lang))] : []),
-  ],
-});
 
 /** Un pro o un contro con i punti di voto che vale (negativi per i contro). */
 interface WeightedChange {
@@ -240,11 +193,6 @@ interface WeightedChange {
   bonus?: true;
 }
 
-/**
- * Pro e contro di un cambio, ognuno coi punti della sua area (ruoli → Ruoli, "Forte contro" → Offesa, resistenze → Difesa)
- * divisi fra le voci di quell'area dallo stesso lato; un pro in un'area che scende vale 0 (e un contro in una che sale).
- * Ordinati dal più pesante; a parità resta l'ordine di describeDiff.
- */
 /** Di quanto deve muoversi la riga di un tipo nel voto perché "Forte contro X" o "Resiste a X" restino fra pro e contro. */
 const TYPE_LINE_MIN = 5;
 
@@ -265,6 +213,11 @@ export function voteDiff(diff: Diff, shift: TypeShift | undefined): Diff {
   };
 }
 
+/**
+ * Pro e contro di un cambio, ognuno coi punti della sua area (ruoli → Ruoli, "Forte contro" → Offesa, resistenze → Difesa)
+ * divisi fra le voci di quell'area dallo stesso lato; un pro in un'area che scende vale 0 (e un contro in una che sale).
+ * Ordinati dal più pesante; a parità prima i ruoli, poi "Forte contro", poi le resistenze.
+ */
 export function rankedChanges(given: Diff, gain: TeamGain | undefined, lang: Lang = 'it'): { pros: WeightedChange[]; cons: WeightedChange[] } {
   const diff = voteDiff(given, gain?.typeShift);
   const areaPoints = gain?.areaPoints;
@@ -310,19 +263,16 @@ export function rankedChanges(given: Diff, gain: TeamGain | undefined, lang: Lan
 
 export function coachTeam(team: TeamSet[], format: Format, data: EngineData, lang: Lang = 'it'): Coaching {
   if (team.length < 2) {
-    return { verdict: t(lang, 'coach.addTwo'), teamType: null, strengths: [], problems: [] };
+    return { verdict: t(lang, 'coach.addTwo'), teamType: null, problems: [] };
   }
   // Le regole del formato vengono dai dati: allineati al formato scelto
   if (data.formatId !== format.formatId) data = { ...data, formatId: format.formatId };
   const analysis = analyzeTeam(team, data);
   const rating = rateTeam(team, data, lang);
-  const candidates = data.stats ? scoreCandidates(team, format, data) : [];
-  const problems = findProblems(team, format, data, analysis, candidates, lang, rating);
-  const slow = slowIn(team, data);
+  const problems = findProblems(team, format, data, analysis, lang, rating);
   return {
     verdict: verdictFor(team, problems.filter(p => p.category !== 'meta'), rating?.grade ?? 'D', lang),
-    teamType: teamArchetype(team, analysis.needs.rules, slow),
-    strengths: findStrengths(team, analysis, rating, slow, lang),
+    teamType: teamArchetype(team, analysis.needs.rules, slowIn(team, data)),
     problems,
   };
 }

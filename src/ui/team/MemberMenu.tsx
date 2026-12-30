@@ -33,8 +33,8 @@ export function MemberMenu({ set, name, index, total, menuRef, onEscape, run, on
       <button type="button" role="menuitem" onClick={() => run(onLock)}>
         <Icon name="lock" filled={!!set.favorite} /><span>{tr(set.favorite ? 'team.unlock' : 'team.lock')}<small>{tr('team.lockNote')}</small></span>
       </button>
-      <button type="button" role="menuitem" disabled={index === 0} onClick={() => run(() => onMove(-1))}><Icon name="prev" />{tr('team.moveLeft')}</button>
-      <button type="button" role="menuitem" disabled={index >= total - 1} onClick={() => run(() => onMove(1))}><Icon name="next" />{tr('team.moveRight')}</button>
+      <button type="button" role="menuitem" disabled={index === 0} onClick={() => run(() => onMove(-1))}><Icon name="prev" />{tr('common.moveLeft')}</button>
+      <button type="button" role="menuitem" disabled={index >= total - 1} onClick={() => run(() => onMove(1))}><Icon name="next" />{tr('common.moveRight')}</button>
       <button type="button" role="menuitem" onClick={() => run(onReplace)}><Icon name="swap" />{tr('team.replaceButton')}</button>
       <button type="button" role="menuitem" className="danger" onClick={() => run(onRemove)}><Icon name="close" />{tr('team.removeShort')}</button>
     </div>

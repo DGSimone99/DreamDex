@@ -1,12 +1,12 @@
 import { slowIn } from './trickRoom';
 import type { Lang } from '../i18n';
 import type { EngineData } from './data';
-import { battleName, battleSpecies, dex, getSpecies, isCosmeticForme, isDefined, isMega, isTeambuildable, toID, withinGen } from './dex';
+import { battleName, battleSpecies, dex, getSpecies, isCosmeticForme, isDefined, isMega, isTeambuildable, toID, withinGen, hasPriorityAttack } from './dex';
 import { gameOf, obtainableIn } from './games';
 import { isBannedIn, speciesInPokedex, tierIn } from './formats';
 import type { Format } from './format';
 import { formatRules, isOneType, type FormatRules } from './formatRules';
-import { detectRoles, hasPriority, hasSetup, hasSpeedControl, shownRoles } from './roles';
+import { detectRoles, hasSetup, hasSpeedControl, shownRoles } from './roles';
 import { FAMILIES, type SubRole } from './subRoles';
 import { scoreSets, uniqueFormes, type Suggestion } from './scoring';
 import { defaultSet, type TeamSet } from './sets';
@@ -36,7 +36,7 @@ export const filterRolesFor = (rules: FormatRules): FilterRole[] => (isOneType(r
  */
 export function hasFilterRole(set: TeamSet, role: FilterRole, rules: FormatRules): boolean {
   if (!filterRolesFor(rules).includes(role)) return true;
-  if (role === 'priority') return hasPriority(set);
+  if (role === 'priority') return hasPriorityAttack(set);
   if (role === 'speedControl') return hasSpeedControl(set);
   if (role === 'setup') return hasSetup(set);
   return (shownRoles(detectRoles(set, rules), rules) as FilterRole[]).includes(role);

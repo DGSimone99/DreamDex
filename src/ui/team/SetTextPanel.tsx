@@ -42,8 +42,8 @@ export function useSetText(set: TeamSet, format: Format, onPaste: (set: TeamSet,
       {paste.blocked && <ImportDialog review={paste.blocked} onYes={() => {}}
         onClose={() => { setPaste(p => (p ? { ...p, blocked: null } : p)); pasteArea.current?.focus(); }} />}
       <div className="paste-actions">
-        <button type="button" className="apply" disabled={!paste.text.trim()} onClick={applyPaste}>{tr('team.pasteApply')}</button>
-        <button type="button" onClick={() => setPaste(null)}>{tr('team.pasteCancel')}</button>
+        <button type="button" className="apply" disabled={!paste.text.trim()} onClick={applyPaste}>{tr('common.apply')}</button>
+        <button type="button" onClick={() => setPaste(null)}>{tr('common.cancel')}</button>
       </div>
     </div>
   );

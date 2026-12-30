@@ -50,8 +50,10 @@ export function measureEm(name: string, font = NAME_FONT, whole = false): number
   return em;
 }
 
-/** --name-em della carta: la misura vera quando il font è pronto (la carta si ridisegna appena il font arriva). */
-/** `whole`: la larghezza del nome intero (il nome su una riga sola, carte del team aperto), non della parte più lunga. */
+/**
+ * --name-em della carta: la misura vera quando il font è pronto (la carta si ridisegna appena il font arriva).
+ * `whole`: la larghezza del nome intero (il nome su una riga sola, carte del team aperto), non della parte più lunga.
+ */
 export function useNameEm(name: string, whole = false): number {
   const [, setReady] = useState(0);
   const em = measureEm(name, NAME_FONT, whole);

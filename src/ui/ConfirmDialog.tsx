@@ -27,12 +27,12 @@ export function ConfirmDialog({ title, text, confirm, danger = false, busy = fal
   useEffect(() => { first.current?.focus(); }, []);
   useEscape(onCancel, { capture: true });
   return (
-    <ModalShell className="confirm-dialog" role="alertdialog" titleId={`${id}-title`} describedBy={`${id}-text`} title={title}
-      closeLabel={t('help.close')} onClose={onCancel}>
+    <ModalShell className="confirm-dialog" role="alertdialog" describedBy={`${id}-text`} title={title}
+      onClose={onCancel}>
         <p id={`${id}-text`} className="confirm-text">{text}</p>
         {error && <p className="feedback-error confirm-text" role="alert">{error}</p>}
         <div className="confirm-actions">
-          <button type="button" ref={danger ? first : undefined} onClick={onCancel}>{t('confirm.cancel')}</button>
+          <button type="button" ref={danger ? first : undefined} onClick={onCancel}>{t('common.cancel')}</button>
           <button type="button" className={danger ? 'kill' : 'apply'} ref={danger ? undefined : first} aria-busy={busy || undefined} onClick={() => { if (!busy) onConfirm(); }}>{confirm}</button>
         </div>
     </ModalShell>

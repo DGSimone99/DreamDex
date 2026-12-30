@@ -1,5 +1,5 @@
 import type { EngineData } from './data';
-import { battleSpecies, dex, getMove, getSpecies, isDefined, toID } from './dex';
+import { battleSpecies, dex, getMove, getSpecies, isDefined, toID, moveName } from './dex';
 import { EMPTY_FILTERS, searchPool } from './filters';
 import type { FillStyle } from './fillProposals';
 import type { Format } from './format';
@@ -41,7 +41,6 @@ const abilityLocked = (set: TeamSet) => {
 };
 
 // Le tabelle delle condizioni usano gli id: nel set vanno i nomi
-const moveName = (id: string) => getMove(id)?.name ?? id;
 const abilityName = (id: string) => dex.abilities.get(id).name || id;
 
 /** La prima abilità della lista che la specie può avere (con Custom Skillset: qualunque). */

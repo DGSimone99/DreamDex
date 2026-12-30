@@ -2,11 +2,8 @@ import { env } from 'cloudflare:workers'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Notice } from '../../shared/notices'
 import { mailer } from '../src/email'
-import { admin, api, newTrainer, postJson, seedTeam } from './helpers'
+import { admin, api, like, moderate, newTrainer, postJson, report, seedTeam } from './helpers'
 
-const like = (code: string, cookie: string, method = 'PUT') => api(`/me/likes/${code}`, cookie, { method })
-const report = (code: string, cookie: string) => postJson(`/me/reports/${code}`, cookie, { reason: 'spam', text: 'segreto' })
-const moderate = (code: string, cookie: string, action: string) => postJson(`/me/moderate/${code}`, cookie, { action })
 const read = async (cookie: string) => ((await (await api('/me/notices', cookie)).json()) as { notices: Notice[] }).notices
 const seen = (cookie: string, at: unknown) => api('/me/notices/seen', cookie, { method: 'PUT', body: JSON.stringify({ at }) })
 /** La data di un mi piace, per avere un ordine sicuro. */

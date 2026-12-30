@@ -36,6 +36,11 @@ function segment(a: readonly number[], b: readonly number[]) {
 /** Un id per i marker dentro url(#…): senza i due punti di useId. */
 const useMarker = (name: string) => `${useId().replace(/[^\w-]/g, '')}-${name}`;
 
+/** La punta delle frecce. */
+const ArrowHead = ({ id }: { id: string }) => (
+  <marker id={id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" /></marker>
+);
+
 export function DefenseCoreArt({ core, sprite = 40 }: { core: Pick<DefensiveCore, 'kind' | 'members' | 'sides'>; sprite?: number }) {
   const marker = useMarker('def');
   const spots = core.kind === 'trio' ? TRIO : PAIR;
@@ -46,9 +51,7 @@ export function DefenseCoreArt({ core, sprite = 40 }: { core: Pick<DefensiveCore
     <span className={`sum-tri core-def ${core.kind}`} aria-hidden="true">
       <svg className="sum-tri-edges" viewBox={`0 0 ${W} ${H}`}>
         <defs>
-          <marker id={marker} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M0 0 10 5 0 10z" />
-          </marker>
+          <ArrowHead id={marker} />
         </defs>
         {pairs.map(([i, j]) => {
           const [a, b] = [core.members[i], core.members[j]];
@@ -102,9 +105,7 @@ function ArrowPair({ members, ways, marker: name, sprite, className = '', childr
     <span className={`core-off${className ? ` ${className}` : ''}`} aria-hidden="true">
       <svg className="core-off-edges" viewBox={`0 0 ${OW} ${OH}`}>
         <defs>
-          <marker id={marker} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M0 0 10 5 0 10z" />
-          </marker>
+          <ArrowHead id={marker} />
         </defs>
         {ways.map(d => <path key={d} className="core-off-way" d={d} markerEnd={`url(#${marker})`} />)}
       </svg>

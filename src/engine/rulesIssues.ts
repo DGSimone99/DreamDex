@@ -21,7 +21,7 @@ function bannedEntries(set: TeamSet, format: Format, lang: Lang): { kind: string
   ].filter(x => x !== null);
 }
 
-const issue = (key: string, text: string, more: Partial<CoachProblem> = {}): CoachProblem => ({ severity: 'serious', category: 'rules', text, fixes: [], key, ...more });
+const issue = (key: string, text: string, more: Partial<CoachProblem> = {}): CoachProblem => ({ severity: 'serious', category: 'rules', text, key, ...more });
 
 /** I problemi di regole di un team nel formato (specie, mosse, abilità, strumenti, EV, Mega): vuoto = si può giocare. */
 export function rulesIssues(team: TeamSet[], format: Format, lang: Lang): CoachProblem[] {

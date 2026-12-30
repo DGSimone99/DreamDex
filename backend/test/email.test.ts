@@ -1,21 +1,7 @@
-import { exports } from 'cloudflare:workers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mailer, type EmailMessage } from '../src/email'
+import { catchEmails, postJson } from './helpers'
 
-const BASE = 'https://dreamdex.dev/api/auth'
-const post = (path: string, body: unknown) =>
-  exports.default.fetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://dreamdex.dev' },
-    body: JSON.stringify(body),
-  })
-
-// Le email non partono davvero: si intercettano e si leggono
-function catchEmails() {
-  const sent: EmailMessage[] = []
-  vi.spyOn(mailer, 'send').mockImplementation(async (message) => void sent.push(message))
-  return sent
-}
+const post = (path: string, body: unknown) => postJson(`/auth${path}`, '', body)
 
 afterEach(() => vi.restoreAllMocks())
 

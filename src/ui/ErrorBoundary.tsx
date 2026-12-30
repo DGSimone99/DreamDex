@@ -26,7 +26,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         <div className="crash-card">
           <h1>{t(lang, 'crash.title')}</h1>
           <p>{t(lang, 'crash.text')}</p>
-          <button type="button" className="primary" onClick={() => window.location.reload()}>{t(lang, 'crash.reload')}</button>
+          <button type="button" className="primary" onClick={() => window.location.reload()}>{t(lang, 'common.reload')}</button>
         </div>
       </main>
     );

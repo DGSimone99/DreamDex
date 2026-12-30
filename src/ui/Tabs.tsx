@@ -6,10 +6,9 @@ import { tabStep } from './tabStep';
 export type TabId = 'pokemon' | 'analysis' | 'meta' | 'lists' | 'community';
 
 export interface TabInfo {
-  id: TabId | 'compare';
+  id: TabId;
   label: string;
-  /** Contatore accanto al nome; `level` ne dà il colore (stato). */
-  /** `icon`: il segno davanti al numero che dice cosa conta (il triangolo d'avviso per i problemi). */
+  /** Contatore accanto al nome; `level` ne dà il colore (stato), `icon` il segno davanti al numero che dice cosa conta (il triangolo d'avviso per i problemi). */
   count?: { text: string; level: 'serious' | 'minor' | 'warn' | 'info'; icon?: IconName } | null;
   disabled?: boolean;
   /** Perché la scheda è disattivata. */
@@ -35,7 +34,7 @@ export function Tabs({ tabs, active, onChange, orientation = 'horizontal' }: {
     const target = enabled[step];
     e.preventDefault();
     refs.current[target]?.focus();
-    onChange(tabs[target].id as TabId);
+    onChange(tabs[target].id);
   };
   return (
     <div className={`tabs ${orientation}`} role="tablist" aria-label={t('tabs.label')} aria-orientation={orientation}>
@@ -57,7 +56,7 @@ export function Tabs({ tabs, active, onChange, orientation = 'horizontal' }: {
             // Tessere: il nome della scheda è solo il nome, la riga di stato ne è la descrizione
             aria-labelledby={tab.icon ? `tab-${tab.id}-name` : undefined}
             aria-describedby={tab.icon && tab.status ? `tab-${tab.id}-status` : undefined}
-            onClick={() => { if (!tab.disabled) onChange(tab.id as TabId); }}
+            onClick={() => { if (!tab.disabled) onChange(tab.id); }}
             onKeyDown={e => onKey(e, i)}
           >
             {tab.icon ? <>

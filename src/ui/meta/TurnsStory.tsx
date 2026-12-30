@@ -208,7 +208,7 @@ export function TurnsStory({ steps, threat, threatName, setOf, anon, chapter }: 
           <span className="ts-ch-n">{page.k + 1}</span>
           <b>{nameOf(page.k)}</b>
           <span className={`ts-ch-out r-${steps[page.k].result}`}>{t(`meta.result.${steps[page.k].result}`)}</span>
-          {chapter(page.k).tag?.(null)}
+          {chapter(page.k).tag}
           <span className="ts-ch-rule" aria-hidden="true" />
           {endOf(page.k) && <span className="ts-ch-end">{endOf(page.k)}</span>}
         </div>

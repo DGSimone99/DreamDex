@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOUBLES_SOURCES, doublesToFetch, SOURCES } from '../../scripts/sources';
+import { DOUBLES_SOURCES, SOURCES } from '../../scripts/sources';
 import { readSource } from '../../src/data/load';
 
 describe('fonti dati', () => {
@@ -11,10 +11,6 @@ describe('fonti dati', () => {
     expect(SOURCES).not.toContain('gen9nationaldexdoubles');
     expect(SOURCES).not.toContain('gen9doublesou');
     expect(DOUBLES_SOURCES).toEqual(['gen9nationaldexdoubles', 'gen9doublesou']);
-  });
-
-  it('la pubblicazione (--strict) non scarica il doppio; lo scaricamento a mano sì', () => {
-    expect(doublesToFetch()).toEqual(['gen9nationaldexdoubles', 'gen9doublesou']);
   });
 
   it('una fonte assente dà statistiche nulle', async () => {

@@ -6,7 +6,6 @@ import { monKey } from '../engine/monKey';
 import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
 import { EmptyState } from '../ui/EmptyState';
-import { Icon } from '../ui/icons';
 import { DETAIL_SHEET } from '../ui/useBackClose';
 import { useMediaQuery } from '../ui/useMediaQuery';
 import type { CommunityQuery } from './api';
@@ -22,6 +21,7 @@ import { useLike } from './useLike';
 import { useMore } from './useMore';
 import { useTeamCards } from './useTeamCards';
 import type { useTeamDialogs } from './useTeamDialogs';
+import { RetryButton } from '../ui/RetryButton';
 
 interface PublishedFilters { mons: SearchMon[]; name: string; format: CommunityFormat | null; min: number; sort: CommunitySort }
 const NO_FILTERS: PublishedFilters = { mons: [], name: '', format: null, min: 0, sort: 'recent' };
@@ -67,7 +67,7 @@ export function PublishedTeams({ shelf: { list, filters, setFilters: onFilters }
   onUse: (entry: Entry) => void; onSignIn: SignIn; onNote: Note;
 }) {
   const t = useT();
-  const like = useLike({ ...list, onSignIn: ({ code }) => onSignIn({ kind: 'like', code }), onNote });
+  const like = useLike({ ...list, onSignIn, onNote });
   const more = useMore(list);
   const options = useMemo(() => monOptions(speciesNames().map(species => monKey({ species, item: '' }))), []);
   const set = (changes: Partial<PublishedFilters>) => onFilters(now => ({ ...now, ...changes }));
@@ -95,7 +95,7 @@ export function PublishedTeams({ shelf: { list, filters, setFilters: onFilters }
       {list.state === 'loading' ? <p className="tr-loading">{t('community.loading')}</p>
         : list.state === 'down' ? (
           <EmptyState species="Ditto" title={t('community.down')} text={t('community.downText')}>
-            <button type="button" className="tr-btn" onClick={list.reload}><Icon name="sync" />{t('trainer.retry')}</button>
+            <RetryButton onClick={list.reload} />
           </EmptyState>
         ) : !entries.length ? (
           <EmptyState species="Ditto" title={t('community.noMatch')} text={t('community.noMatchText')}>

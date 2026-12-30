@@ -224,14 +224,13 @@ button.com-card-note:hover { color: var(--text); }
   .com-detail > .hall { flex: none; }
   .com-foot .tr-btn { justify-content: center; min-width: 0; }
   .com-foot .tr-btn.pri { font: 700 var(--fs-body) var(--display); letter-spacing: 0.04em; }
-  .com-title > .com-by { padding-block: 11px; margin-block: -11px; }
+  .com-title > .com-by { padding-block: 11px; margin-block: -11px; overflow: clip visible; }
   .com-like, .com-tools .tr-pen { min-width: 44px; min-height: 44px; justify-content: center; }
   .com-bar .com-field { height: 44px; }
   .com-bar .com-field .combobox > input { height: 42px; }
   .com-min .ev-slider { height: 42px; }
   .com-trainer { min-height: 44px; margin-block: -11px; }
   /* Il nome si accorcia da sé: di lato si taglia ancora, sopra e sotto no (se no il dito prende solo 22px) */
-  .com-title > .com-by { overflow: clip visible; }
   .com-publishing input, .tr-dlg .com-acts .tr-btn, .com-bar .filters-trigger { height: 44px; }
   .tr-dlg .com-acts .tr-btn { min-width: 44px; justify-content: center; }
   /* Nome e autore a tutta larghezza col voto accanto; tipo di team e mi piace sotto */

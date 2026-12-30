@@ -3,7 +3,7 @@ import type { BreakStep, DuelEvent, DuelLog } from '../../src/engine/breakthroug
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { t as translate, type Lang, type MessageKey } from '../../src/i18n';
 import { gameName } from '../../src/i18n/game';
-import { entryText, shotsOf } from '../../src/ui/meta/battleText';
+import { shotsOf } from '../../src/ui/meta/battleText';
 
 const tt = (lang: Lang) => (key: MessageKey, values?: Record<string, string | number>) => translate(lang, key, values);
 const step = (over: Partial<BreakStep> = {}): BreakStep => ({ species: 'Great Tusk', result: 'ko', hp: 0, cost: 1, entry: 'hit', ...over });
@@ -171,17 +171,6 @@ describe('shotsOf: le frasi della cronaca', () => {
   it('chi porta il campo senza una mossa nota: la riga non resta senza nome', () => {
     const shots = shotsOf([step({ result: 'sets', hp: 0.5, entry: 'field', carrier: true })], [log([enter(), { kind: 'field', side: 'me', move: '' }])], names(['Pelipper']), it_().t, 'it');
     expect(shots[0].line).toBe('Pelipper prepara il campo');
-  });
-});
-
-describe('entryText: la riga col nome di chi entra', () => {
-  const t = tt('it');
-  it('"entra" e basta (2026-12-01, utente); il sacrificio già in campo lo dice', () => {
-    expect(entryText(step({ entry: 'hit' }), t)).toBe('entra');
-    expect(entryText(step({ entry: 'free' }), t)).toBe('entra');
-    expect(entryText(step({ entry: 'field' }), t)).toBe('entra');
-    expect(entryText(step({ entry: 'front' }), t)).toBe('è già in campo');
-    expect(entryText(step({ entry: 'hit' }), tt('en'))).toBe('switches in');
   });
 });
 

@@ -5,7 +5,7 @@ import { DEFAULT_FORMAT } from '../../src/engine/format';
 import { scoreCandidates } from '../../src/engine/scoring';
 import { emptySet, mostCommonSet, type TeamSet } from '../../src/engine/sets';
 import type { SpeciesStats } from '../../src/engine/stats';
-import { benefits, benefitsOf, conditionConflicts, enables, mechanicalLinks, teamSynergies, unmetBeneficiaries, unusedEnablers, weakenedMoves, weatherMitigations } from '../../src/engine/synergy';
+import { benefits, benefitsOf, conditionConflicts, enables, mechanicalLinks, unmetBeneficiaries, unusedEnablers, weakenedMoves, weatherMitigations } from '../../src/engine/synergy';
 
 const set = (species: string, ability: string, moves: string[] = [], item = ''): TeamSet =>
   ({ ...emptySet(species), ability, moves, item });
@@ -90,11 +90,6 @@ describe('legami nel team', () => {
     expect(unmetBeneficiaries([set('Venusaur', 'Overgrow', ['Solar Beam'])])).toEqual([{ member: 'Venusaur', condition: 'sun', via: 'Solar Beam' }]);
   });
 
-  it('Hurricane resta una sinergia con la pioggia', () => {
-    const team = [set('Pelipper', 'Drizzle', ['U-turn']), set('Tornadus-Therian', 'Regenerator', ['Hurricane'])];
-    expect(teamSynergies(team, noSlow)).toEqual(['Pelipper (Drizzle) → Tornadus-Therian (Hurricane)']);
-  });
-
   it('Weather Ball senza nessun meteo e Terrain Pulse senza nessun campo: contano, in singolo e in doppio (2026-12-24)', () => {
     const ball = set('Pelipper', 'Keen Eye', ['Weather Ball']);
     const pulse = set('Clawitzer', 'Mega Launcher', ['Terrain Pulse']);
@@ -114,25 +109,6 @@ describe('legami nel team', () => {
     expect(unmetBeneficiaries([garchomp])).toEqual([]);
     expect(unmetBeneficiaries([set('Excadrill', 'Sand Force', ['Earthquake'])])).toHaveLength(1);
     expect(unmetBeneficiaries([set('Swampert', 'Torrent', ['Waterfall'], 'Swampertite')])).toHaveLength(1);
-  });
-});
-
-describe('sinergie già presenti nel team', () => {
-  const leafeon = set('Leafeon', 'Chlorophyll', ['Swords Dance', 'Solar Blade', 'Knock Off', 'Weather Ball']);
-
-  it('elenca abilitatore → beneficiari, senza Weather Ball', () => {
-    expect(teamSynergies([ninetales, leafeon], noSlow)).toEqual(['Ninetales (Drought) → Leafeon (Chlorophyll)']);
-    expect(teamSynergies([ninetales, leafeon, tusk], noSlow))
-      .toEqual(['Ninetales (Drought) → Leafeon (Chlorophyll), Great Tusk (Protosynthesis)']);
-  });
-
-  it('nessuna sinergia: lista vuota', () => {
-    expect(teamSynergies([ninetales, set('Garchomp', 'Rough Skin', ['Earthquake'])], noSlow)).toEqual([]);
-  });
-
-  it('il coaching la mostra tra i punti di forza', () => {
-    const strengths = coachTeam([ninetales, leafeon], DEFAULT_FORMAT, { stats: null, sets: null }).strengths;
-    expect(strengths).toContain('Sinergie: Ninetales (Drought) → Leafeon (Chlorophyll)');
   });
 });
 
@@ -218,10 +194,9 @@ describe('effetti su suggerimenti e coaching', () => {
     sets: {},
   };
 
-  it('sinergia al massimo e tag per il candidato abilitato', () => {
+  it('sinergia al massimo e motivo per il candidato abilitato', () => {
     const venus = scoreCandidates([ninetales], DEFAULT_FORMAT, data).find(s => s.species === 'Venusaur')!;
     expect(venus.components.synergy).toBe(1);
-    expect(venus.tags).toContain('Abilitato da Ninetales (Drought): Chlorophyll');
     expect(venus.reasons.map(r => r.text)).toContain('Abilitato da Ninetales (Drought): Chlorophyll');
   });
 
@@ -230,16 +205,16 @@ describe('effetti su suggerimenti e coaching', () => {
     expect(coachTeam(team, DEFAULT_FORMAT, data).problems.map(p => p.text).join(' | ')).not.toMatch(/Drought/);
   });
 
-  it('coaching: Weather Ball senza nessun meteo, il rimedio è chi ne porta uno', () => {
+  it('coaching: Weather Ball senza nessun meteo', () => {
     const team = [set('Pelipper', 'Keen Eye', ['Weather Ball']), mostCommonSet(data.stats, 'Garchomp')!];
     expect(coachTeam(team, DEFAULT_FORMAT, data).problems)
-      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Pelipper ha Weather Ball ma il team non porta un meteo', fixes: ['Torkoal'], key: 'conditions:unmet:Pelipper:Weather Ball', members: ['Pelipper'] });
+      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Pelipper ha Weather Ball ma il team non porta un meteo', key: 'conditions:unmet:Pelipper:Weather Ball', members: ['Pelipper'] });
   });
 
-  it('coaching: Chlorophyll senza sole, con rimedi', () => {
+  it('coaching: Chlorophyll senza sole', () => {
     const team = [venusaur, mostCommonSet(data.stats, 'Garchomp')!];
     expect(coachTeam(team, DEFAULT_FORMAT, data).problems)
-      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Venusaur ha Chlorophyll ma il team non porta il sole', fixes: ['Torkoal'], key: 'conditions:unmet:Venusaur:Chlorophyll', members: ['Venusaur'] });
+      .toContainEqual({ severity: 'minor', category: 'conditions', text: 'Venusaur ha Chlorophyll ma il team non porta il sole', key: 'conditions:unmet:Venusaur:Chlorophyll', members: ['Venusaur'] });
   });
 });
 
@@ -247,9 +222,5 @@ describe('Misty Explosion senza campo', () => {
   const hatterene = set('Hatterene', 'Magic Bounce', ['Misty Explosion', 'Trick Room', 'Psychic Noise', 'Healing Wish']);
   it('senza il Campo Nebbioso non manca nulla: funziona anche senza', () => {
     expect(unmetBeneficiaries([hatterene, set('Cresselia', 'Levitate', ['Moonlight'])])).toEqual([]);
-  });
-  it('col Campo Nebbioso resta una sinergia', () => {
-    const lines = teamSynergies([hatterene, set('Tapu Fini', 'Misty Surge', ['Moonblast'])], noSlow);
-    expect(lines.some(l => l.includes('Hatterene'))).toBe(true);
   });
 });

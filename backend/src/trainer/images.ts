@@ -2,21 +2,10 @@ import { TRAINER_LIMITS } from '../../../shared/trainer'
 import { dropFiles, imageType, putFile } from '../files'
 import { imageFiles } from './profile'
 
-export { imageType }
-
 /** I file attuali dell'immagine di un utente (nomi in R2). */
-async function currentFiles(db: D1Database, userId: string): Promise<string[]> {
+async function currentFiles(db: D1Database, userId: string): Promise<(string | null)[]> {
   const row = await db.prepare('SELECT image_key FROM trainer_profile WHERE user_id = ?').bind(userId).first<{ image_key: string | null }>()
-  const { site, preview } = imageFiles(row?.image_key ?? null)
-  return [site, preview].filter((f): f is string => !!f)
-}
-
-async function setKey(db: D1Database, userId: string, key: string | null): Promise<void> {
-  const now = Date.now()
-  await db
-    .prepare('INSERT INTO trainer_profile (user_id, image_key, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET image_key = excluded.image_key, updated_at = excluded.updated_at')
-    .bind(userId, key, now)
-    .run()
+  return Object.values(imageFiles(row?.image_key ?? null))
 }
 
 /**
@@ -28,23 +17,20 @@ export async function storeImage(env: Env, userId: string, site: Uint8Array, pre
   const base = `${userId}-${crypto.randomUUID()}`
   const siteFile = await putFile(env, base, site)
   const key = preview ? `${siteFile} ${await putFile(env, `${base}-og`, preview)}` : siteFile
-  await setKey(env.DB, userId, key)
+  await env.DB
+    .prepare('INSERT INTO trainer_profile (user_id, image_key, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET image_key = excluded.image_key, updated_at = excluded.updated_at')
+    .bind(userId, key, Date.now())
+    .run()
   await dropFiles(env, old)
 }
 
 /** Togli immagine: si torna all'iniziale, i file spariscono. */
 export async function removeImage(env: Env, userId: string): Promise<void> {
-  const old = await currentFiles(env.DB, userId)
-  await dropFiles(env, old)
+  await dropFiles(env, await currentFiles(env.DB, userId))
   // '' = tolta apposta (niente immagine, ma Google o Discord collegati dopo non la rimettono)
   await env.DB.prepare("UPDATE trainer_profile SET image_key = '', updated_at = ? WHERE user_id = ?").bind(Date.now(), userId).run()
 }
 
-/**
- * Copia in R2 l'immagine del profilo Google o Discord (solo https, entro 5 secondi, un'immagine vera entro il limite).
- * Così chi guarda la pagina non chiede niente a Google o Discord, e l'immagine non si rompe se là cambia.
- * Ogni problema → false e nessuna immagine: non deve mai bloccare l'accesso.
- */
 /** Collegando Google o Discord più tardi, si copia la loro foto? Solo se l'utente non ha mai avuto un'immagine (né l'ha tolta apposta). */
 export async function linkCopyWanted(db: D1Database, userId: string): Promise<boolean> {
   return !(await db.prepare('SELECT 1 FROM trainer_profile WHERE user_id = ? AND image_key IS NOT NULL').bind(userId).first())
@@ -53,6 +39,11 @@ export async function linkCopyWanted(db: D1Database, userId: string): Promise<bo
 /** Da dove si copia la foto del profilo: solo i server delle immagini di Google e Discord. */
 const SOCIAL_HOSTS = new Set(['lh3.googleusercontent.com', 'cdn.discordapp.com'])
 
+/**
+ * Copia in R2 l'immagine del profilo Google o Discord (solo https, entro 5 secondi, un'immagine vera entro il limite).
+ * Così chi guarda la pagina non chiede niente a Google o Discord, e l'immagine non si rompe se là cambia.
+ * Ogni problema → false e nessuna immagine: non deve mai bloccare l'accesso.
+ */
 export async function copySocialImage(env: Env, userId: string, url: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     const target = new URL(url)

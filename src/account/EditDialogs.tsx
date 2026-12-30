@@ -1,15 +1,13 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useT } from '../i18n/react';
 import { ModalShell } from '../ui/ModalShell';
 import { useEscape } from '../ui/useEscape';
-import { api, AuthFailure, shownName, validUsername, type AccountInfo, type AuthError } from './api';
-import type { AccountEdit } from './AccountSection';
-import { socialOf } from './AccountSection';
+import { api, reasonFor, shownName, validEmail, validUsername, type AccountInfo, type AuthError } from './api';
+import { socialOf, type AccountEdit } from './AccountSection';
 import { Banner, errorKey, Field } from './fields';
 import { accountDeleted, renamed, useAccount } from './store';
 import { renameOpenTrainer } from '../trainer/route';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROVIDER = { google: 'Google', discord: 'Discord' } as const;
 
 /** La cornice delle finestre piccole: titolo, campi, Annulla e il pulsante dell'azione (rosso per eliminare). */
@@ -26,12 +24,11 @@ function EditShell({ title, ok, danger, busy, done, error, onSubmit, onClose, ch
   children: ReactNode;
 }) {
   const t = useT();
-  const titleId = useId();
   useEscape(onClose);
   const banner = error === 'limit' || error === 'down' ? error : null;
   const submit = (e: FormEvent) => { e.preventDefault(); if (!busy) onSubmit(); };
   return (
-    <ModalShell className="del-dialog edit-dialog" role={danger ? 'alertdialog' : 'dialog'} titleId={titleId} title={title} closeLabel={t('account.close')} onClose={onClose}>
+    <ModalShell className="del-dialog edit-dialog" role={danger ? 'alertdialog' : 'dialog'} title={title} onClose={onClose}>
       {done ? (
         <div>
           <div className="del-body"><p className="keep" role="status">{done}</p></div>
@@ -44,7 +41,7 @@ function EditShell({ title, ok, danger, busy, done, error, onSubmit, onClose, ch
             {children}
           </div>
           <div className="confirm-actions">
-            <button type="button" onClick={onClose}>{t('account.cancel')}</button>
+            <button type="button" onClick={onClose}>{t('common.cancel')}</button>
             <button type="submit" className={danger ? 'kill' : 'apply'} aria-busy={busy || undefined}>{ok}</button>
           </div>
         </form>
@@ -60,7 +57,7 @@ function useAttempt() {
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
-    try { await fn(); } catch (e) { setError(e instanceof AuthFailure ? e.reason : 'other'); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { setError(reasonFor(e)); } finally { setBusy(false); }
   };
   return { busy, error, setError, run };
 }
@@ -83,12 +80,20 @@ export function EditDialog({ edit, info, onInfo, onClose }: {
   useEffect(() => { first.current?.focus(); }, []);
   const name = user ? shownName(user) : '';
   const social = socialOf(info);
+  const provider = social ? PROVIDER[social] : 'Google';
+  // Finché non si sa, si chiede la password
+  const hasPassword = info?.hasPassword ?? true;
+  /** Chi non ha una password (Google, Discord) deve essere entrato da poco. */
+  const socialNote = (failed: string | null) => <>
+    <p className="edit-note">{t('account.del.social', { provider })}</p>
+    {failed && <p className="auth-err" role="alert">{failed}</p>}
+  </>;
   // Un errore che non riguarda i campi (limite, server) va nel riquadro; gli altri sotto il campo
   const shown = (when: (reason: AuthError) => boolean) => (error && error !== 'limit' && error !== 'down' && when(error) ? t(errorKey(error)) : null);
 
   if (edit === 'username') {
     return (
-      <EditShell title={t('account.editName.title')} ok={t('account.save')} busy={busy} error={error} onClose={onClose}
+      <EditShell title={t('account.editName.title')} ok={t('common.save')} busy={busy} error={error} onClose={onClose}
         onSubmit={() => {
           if (!validUsername(a)) { setError('badName'); return; }
           void run(async () => { await api.changeUsername(a); renamed(a.trim()); if (user?.username) renameOpenTrainer(user.username, a.trim()); onInfo(null); onClose(); });
@@ -100,31 +105,27 @@ export function EditDialog({ edit, info, onInfo, onClose }: {
   }
   // Cambia email: con la password; chi non ne ha (Google, Discord) deve essere entrato da poco
   if (edit === 'email') {
-    const withPassword = info ? info.hasPassword : true;
     return (
       <EditShell title={t('account.editEmail.title')} ok={t('account.editEmail.send')} busy={busy} error={error} onClose={onClose}
         done={done}
         onSubmit={() => {
-          if (!EMAIL.test(a.trim())) { setError('other'); return; }
-          void run(async () => { await api.changeEmail(a, withPassword ? b : undefined); setDone(t('account.editEmail.sent', { email: a.trim() })); });
+          if (!validEmail(a)) { setError('other'); return; }
+          void run(async () => { await api.changeEmail(a, hasPassword ? b : undefined); setDone(t('account.editEmail.sent', { email: a.trim() })); });
         }}>
         <Field inputRef={first} label={t('account.editEmail.field')} type="email" value={a} onChange={setA} autoComplete="email"
           placeholder={info?.email ?? user?.email}
-          error={error === 'other' && !EMAIL.test(a.trim()) ? t('account.err.badEmail') : shown(r => r !== 'wrongPassword' && r !== 'fresh')} />
-        {withPassword
+          error={error === 'other' && !validEmail(a) ? t('account.err.badEmail') : shown(r => r !== 'wrongPassword' && r !== 'fresh')} />
+        {hasPassword
           ? <Field label={t('account.del.password')} type="password" value={b} onChange={setB} autoComplete="current-password"
               error={shown(r => r === 'wrongPassword')} />
-          : <>
-              <p className="edit-note">{t('account.del.social', { provider: social ? PROVIDER[social] : 'Google' })}</p>
-              {shown(r => r === 'fresh') && <p className="auth-err" role="alert">{shown(r => r === 'fresh')}</p>}
-            </>}
+          : socialNote(shown(r => r === 'fresh'))}
         <p className="edit-note">{t('account.editEmail.note')}</p>
       </EditShell>
     );
   }
   if (edit === 'password') {
     return (
-      <EditShell title={t('account.editPass.title')} ok={t('account.save')} busy={busy} error={error} onClose={onClose} done={done}
+      <EditShell title={t('account.editPass.title')} ok={t('common.save')} busy={busy} error={error} onClose={onClose} done={done}
         onSubmit={() => {
           if (b.length < 8) { setError('short'); return; }
           void run(async () => { await api.changePassword(a, b, others); setDone(t('account.editPass.done')); });
@@ -139,19 +140,18 @@ export function EditDialog({ edit, info, onInfo, onClose }: {
   }
   if (edit === 'setPassword') {
     return (
-      <EditShell title={t('account.setPass.title')} ok={t('account.save')} busy={busy} error={error} onClose={onClose} done={done}
+      <EditShell title={t('account.setPass.title')} ok={t('common.save')} busy={busy} error={error} onClose={onClose} done={done}
         onSubmit={() => {
           if (a.length < 8) { setError('short'); return; }
           void run(async () => { await api.setPassword(a); onInfo(info ? { ...info, hasPassword: true } : null); setDone(t('account.editPass.done')); });
         }}>
-        <p>{t('account.setPass.text', { provider: social ? PROVIDER[social] : 'Google' })}</p>
+        <p>{t('account.setPass.text', { provider })}</p>
         <Field inputRef={first} label={t('account.password')} type="password" value={a} onChange={setA} autoComplete="new-password"
           hint={t('account.passwordHint')} error={shown(() => true)} />
       </EditShell>
     );
   }
   // Elimina: con la password; chi non ne ha (Google, Discord) conferma e basta, se è entrato da poco
-  const hasPassword = info ? info.hasPassword : true;
   const [before, after] = t('account.del.text', { name: '\u0000' }).split('\u0000');
   return (
     <EditShell title={t('account.del.title')} ok={t('account.del.confirm')} danger busy={busy} error={error} onClose={onClose}
@@ -161,10 +161,7 @@ export function EditDialog({ edit, info, onInfo, onClose }: {
       {hasPassword
         ? <Field inputRef={first} label={t('account.del.password')} type="password" value={a} onChange={setA} autoComplete="current-password"
             error={shown(() => true)} />
-        : <>
-            <p className="edit-note">{t('account.del.social', { provider: social ? PROVIDER[social] : 'Google' })}</p>
-            {shown(() => true) && <p className="auth-err" role="alert">{shown(() => true)}</p>}
-          </>}
+        : socialNote(shown(() => true))}
     </EditShell>
   );
 }

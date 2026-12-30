@@ -23,7 +23,7 @@ describe('rulesIssues', () => {
   it.each(Object.entries(TEAMS))('%s: gli stessi problemi di findProblems', (_name, [team, key]) => {
     const found = rulesIssues(team, format, 'it');
     expect(found.map(p => p.key)).toContain(key);
-    const all = findProblems(team, format, fixtureData, analyzeTeam(team, fixtureData), [], 'it');
+    const all = findProblems(team, format, fixtureData, analyzeTeam(team, fixtureData), 'it');
     expect(found).toEqual(all.filter(p => p.category === 'rules'));
   });
 });

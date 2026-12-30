@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ShowcaseTeam } from '../../shared/trainer';
 import { exportShowdown, importShowdown } from '../engine/sets';
 import { useT } from '../i18n/react';
@@ -20,14 +20,13 @@ const sameTeam = (a: string, b: string) => {
  */
 export function PickTeamDialog({ taken, onPick, onClose }: { taken: ShowcaseTeam[]; onPick: (team: SavedTeam) => void; onClose: () => void }) {
   const t = useT();
-  const titleId = useId();
   const close = useRef<HTMLButtonElement>(null);
   const teams = useMemo(() => loadSavedTeams(), []);
   useEscape(onClose);
   useEffect(() => { close.current?.focus(); }, []);
   const isTaken = (team: SavedTeam) => taken.some(x => x.name === team.name && sameTeam(x.text, team.text));
   return (
-    <ModalShell className="tr-dlg" titleId={titleId} title={t('trainer.teamsAdd')} closeLabel={t('settings.close')} onClose={onClose} closeRef={close}>
+    <ModalShell className="tr-dlg" title={t('trainer.teamsAdd')} onClose={onClose} closeRef={close}>
       <div className="body">
         <p className="pick-note"><Icon name="help" /><span>{t('trainer.pickNote')}</span></p>
         <SavedTeamList teams={teams} off={isTaken} action={team => (isTaken(team)

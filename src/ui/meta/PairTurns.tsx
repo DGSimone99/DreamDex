@@ -23,8 +23,10 @@ import { useStepList } from './useStepList';
 
 const MOVED = 0.005;
 
-/** Un'azione della lista: l'evento, il turno, chi c'è in campo e la vita dei quattro prima e dopo. */
-/** 'start': i quattro che partono in campo, solo se il diario è vuoto (2026-12-15, utente: niente riga "In campo", la prima azione lo mostra già). `pre`: prima del turno 1. */
+/**
+ * Un'azione della lista: l'evento, il turno, chi c'è in campo e la vita dei quattro prima e dopo.
+ * 'start': i quattro che partono in campo, solo se il diario è vuoto (2026-12-15, utente: niente riga "In campo", la prima azione lo mostra già). `pre`: prima del turno 1.
+ */
 interface Beat { turn: number; pre: boolean; ev: Exclude<PairEvent, { kind: 'turn' }> | { kind: 'start' }; seats: string[]; before: number[]; after: number[]; was?: string; n?: number; field: readonly string[]; speeds?: number[]; room?: boolean }
 
 export function beatsOf(log: PairLog): Beat[] {

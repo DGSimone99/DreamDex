@@ -1,5 +1,5 @@
 import { doublesStyles, fitsArchetype, teamArchetype, type Archetype, type FitArchetype, type TeamStyle } from './archetype';
-import { alignMoves, coherentSteps, type Choosing } from './bestPreset';
+import { alignMoves, coherentSteps, type Choosing, sameSet } from './bestPreset';
 import { coherenceGaps, contradictorySet, screensFit, type Gap } from './coherence';
 import type { EngineData } from './data';
 import { applyFavorites, isUserFavorite } from './lists';
@@ -195,7 +195,6 @@ const PASSIVE_QUOTA: Record<Archetype, number> = { stall: 6, semiStall: 4, balan
 export const formeId = (set: TeamSet) => toID(battleName(set));
 const sameGap = (a: Gap, b: Gap) => a.kind === b.kind && (a.kind !== 'weakness' || (b.kind === 'weakness' && a.type === b.type));
 const ROLE_GAPS = ['hazards', 'removal'] as const;
-const sameSet = (a: TeamSet, b: TeamSet) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Completamenti del team del tipo (e dello stile) chiesti, uno alla volta, al massimo PROPOSALS_PER_ROUND.

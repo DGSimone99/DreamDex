@@ -18,8 +18,10 @@ const ARCHETYPES: Archetype[] = ['hyperOffense', 'bulkyOffense', 'balance', 'sem
 const TOPICS: Topic[] = ['general', ...ARCHETYPES];
 /** In doppio c'è un tipo di team solo: gli argomenti sono due. */
 const DOUBLES_TOPICS: Topic[] = ['general', 'doubles'];
-/** Le aree col peso: i Ruoli non ne hanno, contano come malus e bonus (spiegati nel loro modale). */
-/** Offesa prima di Difesa, come nel riquadro del voto (scelta dell'utente, 2026-11-13). */
+/**
+ * Le aree col peso: i Ruoli non ne hanno, contano come malus e bonus (spiegati nel loro modale).
+ * Offesa prima di Difesa, come nel riquadro del voto (scelta dell'utente, 2026-11-13).
+ */
 const WEIGHT_AREAS = ['strength', 'defense', 'speed'] as const;
 const LEVELS: Exclude<Level, 'ignored' | 'minor'>[] = ['essential', 'important'];
 
@@ -30,10 +32,10 @@ const keyLabel = (key: LevelKey): MessageKey => (isGroupKey(key) ? `need.${key}`
 /**
  * Come funziona il voto: un piccolo modale con gli argomenti a sinistra (come funziona in generale e un tab per tipo
  * di team) e la spiegazione a destra. Le spiegazioni di ogni area stanno nel suo modale, di bonus e malus nel catalogo.
+ * `weights`: la tabella dei pesi del formato del team (rating.weightTable); senza, quella di sempre.
+ * `metaApart`: il Meta è un'area a sé (rating.breakthrough), la quarta del voto.
+ * `incomplete`: meno di sei membri, il tipo non è ancora deciso ("in analisi"): nessuna scheda è segnata come il tuo team.
  */
-/** `weights`: la tabella dei pesi del formato del team (rating.weightTable); senza, quella di sempre. */
-/** `metaApart`: il Meta è un'area a sé (rating.breakthrough), la quarta del voto. */
-/** `incomplete`: meno di sei membri, il tipo non è ancora deciso ("in analisi"): nessuna scheda è segnata come il tuo team. */
 export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYPE_WEIGHTS, typeRule, incomplete = false, metaApart = false }: { teamType: Archetype; incomplete?: boolean; metaApart?: boolean; weights?: AreaWeightTable; typeRule?: FormatRules['typeRule'] }) {
   const t = useT();
   // Col team incompleto il tipo è ancora "in analisi": nessuna scheda è "il tuo team"
@@ -81,7 +83,7 @@ export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYP
       {/* Nel body della pagina: sopra tutto, senza ereditare gli stili del pannello in cui sta il "?" */}
       {open && (
         // Eevee sbircia da dietro la finestra: testa e coda dietro, zampe davanti (EeveePeek)
-        <ModalShell className="rating-help" titleId={titleId} title={t('help.title')} closeLabel={t('help.close')} onClose={close} peek>
+        <ModalShell className="rating-help" title={t('help.title')} onClose={close} peek>
             {phone ? (
               // Una chiave per pagina: aprendone una (o tornando) si riparte dall'alto
               <div className="help-body help-phone" key={page ?? 'home'}>
@@ -90,7 +92,7 @@ export function RatingHelp({ teamType: judgedAs, weights: realWeights = ARCHETYP
                     {/* Indietro sulla riga del titolo, dalla parte opposta: non prende spazio in altezza */}
                     <div className="help-page-head">
                       <h4 id={`${titleId}-page`}>{t(topicLabel(page))}</h4>
-                      <button type="button" className="help-back" onClick={() => setPage(null)}><Icon name="prev" />{t('help.back')}</button>
+                      <button type="button" className="help-back" onClick={() => setPage(null)}><Icon name="prev" />{t('common.back')}</button>
                     </div>
                     {page === 'general' ? <GeneralTopic teamType={teamType} weights={weights} doubles={doubles} metaApart={metaApart} /> : <TypeTopic type={page} weights={weights} typeRule={typeRule} />}
                   </section>

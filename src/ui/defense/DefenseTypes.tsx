@@ -1,8 +1,7 @@
-import { useEffect, useId, useState, type CSSProperties, type FocusEvent } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AnalysisSheet } from '../AnalysisSheet';
 import { SheetTipsLink } from '../problems/TipsLink';
 import { countClass } from '../CardsLegend';
-import { GRID_CELLS, useRoving } from '../useRoving';
 import { dummyStats, stands, type HoldBand, type TypeCell } from '../../engine/defense';
 import { DEFAULT_FORMAT } from '../../engine/format';
 import { battleName, battleSpecies } from '../../engine/dex';
@@ -22,20 +21,17 @@ import type { AreaContext } from '../AreaDetail';
 import { MemberMon } from './MemberMon';
 import { Typed } from '../TypeText';
 import { TypeIcons } from '../typeIcons';
-import { FloatTip, keyboardFocus, useFloatAnchor } from '../FloatTip';
+import { FloatTip, useFloatAnchor } from '../FloatTip';
 import { Sprite, typeColor } from '../Sprite';
 import { SPRITE_TIP_ROW } from '../spriteSizes';
-import { useMemberTip } from '../MemberCard';
 import { TypeStatsTip } from '../TypeStatsTip';
 import { HOLD_BANDS, HOLD_ORDER } from './holds';
 import { FocusNote } from '../offense/KoBadges';
-import { PokemonIcon } from '../PokemonName';
 import { FLIP_TABLES_QUERY, useMediaQuery } from '../useMediaQuery';
 import { AreaHero, HeroCount } from '../AreaHero';
 import { SheetRow } from '../analysisRows';
+import { TypeHead, TypeSumRows, TypeTiles, useTypeGrid, type TypeLevel } from '../typeGrid';
 
-/** Colore della riga Copertura, come nell'Offesa: verde se da ogni lato almeno uno resta in piedi dopo due colpi, altrimenti rosso. */
-const levelTone = (hole: boolean) => (hole ? 'bad' : 'good');
 /**
  * Coverage tipi della Difesa: un membro per riga (nello stesso punto delle altre schede), i 18 tipi in colonna. In ogni
  * casella il danno di un colpo forte di quel tipo sul lato peggiore (fisico o speciale), colorato per i colpi che regge
@@ -54,7 +50,6 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
   const narrow = useMediaQuery(FLIP_TABLES_QUERY);
   // Telefono e tablet: 18 tessere come nell'Offesa (quanto il team regge il tipo, chi lo regge meglio); il foglio coi membri
   const [sheetCol, setSheetCol] = useState<number | null>(null);
-  const [hover, setHover] = useState<{ row: number; col: number } | null>(null);
   // Aperta da un pezzo della barra in Generale: la riga del membro e i tipi di quel pezzo accesi, il resto spento
   const focus = ctx.focus?.kind === 'dtypes' ? ctx.focus : null;
   const { rows, weak } = defense.coverageTypes;
@@ -72,81 +67,51 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
     if (!name || defense.typed[next]?.species !== name) return null;
     return next++;
   });
-  /** Classi di una cella della colonna `col`: il puntatore accende riga e colonna. */
-  const colClass = (col: number, extra = '') => [extra, hover?.col === col && 'x-col'].filter(Boolean).join(' ') || undefined;
+  const grid = useTypeGrid();
+  const { colClass } = grid;
+  const names = team.map(battleName);
   // Le note del meteo stanno sulla riga della legenda, dopo di lei; se non ci entrano si tagliano coi puntini e il testo intero è nel suggerimento
   const mitigations = weatherMitigations(team);
   const notes = mitigations.map(m => mitigationNote(m, lang));
-  // Il tooltip DreamDex: sulla casella (slot >= 0) il colpo sui due lati, sul tipo in testata (slot -1) l'attaccante
-  const tip = useFloatAnchor<{ slot: number; col: number }>();
-  const card = useMemberTip(400, undefined, true);
   const formatId = ctx.formatId ?? DEFAULT_FORMAT.formatId;
   const attackerLabel = (type: string) => { const a = dummyStats(formatId, type); return `${t('stat.atk')} ${a.atk}, ${t('stat.spa')} ${a.spa}`; };
   // Chi regge meglio ogni tipo (il credito più alto), solo se lo regge davvero (3HKO o meglio)
-  const best = rows.map((_, i) => {
-    let top: { slot: number; credit: number } | null = null;
-    team.forEach((__, slot) => {
-      const member = slots[slot] === null ? null : defense.typed[slots[slot]!];
-      const credit = member ? (member.credits[2 * i] + member.credits[2 * i + 1]) / 2 : 0;
-      if (member && stands(member.cells[i].band) && credit > (top?.credit ?? -1)) top = { slot, credit };
+  const types = rows.map((row, i): TypeLevel => {
+    let best: number | null = null, top = -1;
+    slots.forEach((at, slot) => {
+      if (at === null) return;
+      const { credits, cells } = defense.typed[at];
+      const credit = (credits[2 * i] + credits[2 * i + 1]) / 2;
+      if (stands(cells[i].band) && credit > top) { best = slot; top = credit; }
     });
-    return top as { slot: number; credit: number } | null;
+    return { type: row.type as TypeName, level: row.level, hole: weak.includes(row.type), best };
   });
-  const anchor = tip.anchor?.key ?? null;
-  const openCell = anchor && anchor.slot >= 0 && slots[anchor.slot] !== null ? { ...defense.typed[slots[anchor.slot]!].cells[anchor.col], ...defense.typed[slots[anchor.slot]!].ranges?.[anchor.col] } : null;
-  const openType = anchor ? rows[anchor.col].type : null;
-  // Tastiera: la griglia è un posto solo nel giro del Tab, le frecce vanno di casella in casella; col fuoco la casella
-  // accende riga e colonna come il puntatore e apre il suo tooltip
-  const nav = useRoving<HTMLTableElement>(GRID_CELLS);
-  const focusAt = (row: number, col: number, key?: { slot: number; col: number }) => ({
-    onFocus: (e: FocusEvent<HTMLElement>) => { setHover({ row, col }); if (key && keyboardFocus(e.currentTarget)) tip.open(key, e.currentTarget); },
-    onBlur: tip.close,
-  });
-  const leaveGrid = (e: FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(null); };
+  // Il tooltip: sulla casella di un membro il colpo sui due lati, sulla testata (riga -1) l'attaccante medio del tipo
+  const { anchor } = grid;
+  const at = anchor && anchor.key.row >= 0 ? slots[anchor.key.row] : null;
+  const openCell = anchor && at !== null ? { ...defense.typed[at].cells[anchor.key.col], ...defense.typed[at].ranges?.[anchor.key.col] } : null;
+  const openType = anchor ? types[anchor.key.col].type : null;
   const notesId = useId();
   // Per i lettori di schermo, prima della griglia: i tipi che nessuno regge (i fili rossi in testata), poi le note del meteo
   const summaryId = useId();
-  const weakNames = rows.filter(row => weak.includes(row.type)).map(row => typeName(row.type as TypeName, lang));
+  const weakNames = types.filter(row => row.hole).map(row => typeName(row.type, lang));
 
-  /** La testata di un tipo: in colonna sul computer, in riga sullo schermo stretto (tabella girata). */
-  const typeHead = (row: (typeof rows)[number], i: number) => {
-    const hole = weak.includes(row.type);
-    return (
-      <th key={row.type} scope="col" className={colClass(i, hole ? 'sev-serious' : '')}
-        onMouseEnter={e => { setHover({ row: -1, col: i }); tip.open({ slot: -1, col: i }, e.currentTarget); }} onMouseLeave={tip.close}
-        {...focusAt(-1, i, { slot: -1, col: i })}>
-        <TypeIcons types={[row.type]} />
-        <span className="ct-flag" aria-hidden="true" />
-        <span className="visually-hidden">{typeName(row.type as TypeName, lang)}{hole && ` ${t('analysis.shortfallSerious')}`}{` · ${attackerLabel(row.type)}`}</span>
-      </th>
-    );
-  };
   /** La casella di un membro su un tipo: il danno del colpo forte sul lato peggiore, colorato per quanto regge. */
   const hitCell = (member: number, row: (typeof rows)[number], i: number) => {
     const s = slots[member];
     const cell = s === null ? null : defense.typed[s].cells[i];
-    if (!cell) return <td key={`${member}-${row.type}`} className={colClass(i, `rob-cell ht-cell hold-none${ctx.effOnly ? ' eff-dim' : ''}${focus || typeFocus ? ' kf-dim' : ''}`)} {...focusAt(member, i)}>—</td>;
+    if (!cell) return <td key={`${member}-${row.type}`} className={colClass(i, `rob-cell ht-cell hold-none${ctx.effOnly ? ' eff-dim' : ''}${focus || typeFocus ? ' kf-dim' : ''}`)} {...grid.focusAt(member, i)}>—</td>;
     const band = HOLD_BANDS[cell.band];
     const tag = effLabel(multipliers.get(row.type as TypeName)?.[member] ?? 1, 'defense');
     return (
       <td key={`${member}-${row.type}`} className={colClass(i, `rob-cell ht-cell ${band.cls}${effClass(tag, ctx.effOnly)}${focus ? (member === focus.slot && cell.band === focus.band ? ' kf-hit' : ' kf-dim') : typeFocus ? (i === typeCol ? ' kf-hit' : ' kf-dim') : ''}`)}
-        onMouseEnter={e => { setHover({ row: member, col: i }); tip.open({ slot: member, col: i }, e.currentTarget); }} onMouseLeave={tip.close}
-        {...focusAt(member, i, { slot: member, col: i })}>
+        {...grid.cellAt(member, i)}>
         <span className="ct-num">{cell.band !== 'ohko' && cell.pct >= 100 ? 99 : cell.pct}<i>%</i></span>
         <span className="visually-hidden"> {band.tag} · {t('ddetail.sides', { p: cell.physical, s: cell.special })}</span>
         <EffTag label={tag} side="defense" />
       </td>
     );
   };
-  const levelCell = (row: (typeof rows)[number], i: number) => (
-    <td key={`lv-${row.type}`} className={colClass(i, 'ct-level')} onMouseEnter={() => setHover({ row: -1, col: i })} {...focusAt(-1, i)}>
-      <span className={`ct-pill ${levelTone(weak.includes(row.type))}`}>{row.level}%</span>
-    </td>
-  );
-  const plate = (long: string, short: string) => (
-    <span className="row-plate"><span className="plate-long">{long}</span><span className="plate-short" aria-hidden="true">{short}</span></span>
-  );
-
   /** Il piede della griglia e delle tessere: da dove si è arrivati (con la ✕), se no la legenda con la sua nota e il meteo. */
   const foot = (note: string) => (
     <div className="rob-legend ht-foot">
@@ -159,7 +124,6 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
   );
 
   if (narrow) {
-    const nameOf = (slot: number) => battleName(team[slot]);
     const held = rows.length - weak.length;
     // Aperta da un pezzo della barra in Generale: si accendono i tipi di quel pezzo per quel membro
     const lit = (i: number) => {
@@ -168,40 +132,25 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
       const cell = defense.typed[slots[focus.slot]!].cells[i];
       return !!cell && cell.band === focus.band;
     };
-    const openRow = sheetCol === null ? null : rows[sheetCol];
+    const openRow = sheetCol === null ? null : types[sheetCol];
     return (
       <div className="def-types ct-tiles-frame">
         <p id={summaryId} hidden>{weakNames.length ? t('sr.types.defense', { list: weakNames.join(', ') }) : t('sr.types.defenseNone')}</p>
         <AreaHero label={t('detail.level')}>
           <HeroCount n={held} of={rows.length} tone={countClass(held, rows.length)}>{t('ddetail.tiles.held')}</HeroCount>
         </AreaHero>
-        <ul className="ct-tiles" aria-label={t('detail.coverageTypes')} aria-describedby={summaryId}>
-          {rows.map((row, i) => {
-            const top = best[i];
-            const on = lit(i);
-            return (
-              <li key={row.type} className={`ct-tile ${levelTone(weak.includes(row.type))}${on === null ? '' : on ? ' kf-hit' : ' kf-dim'}`} style={{ '--tc': typeColor(row.type) } as CSSProperties}>
-                <button type="button" className="ct-tile-open" onClick={() => setSheetCol(i)}
-                  aria-label={`${typeName(row.type as TypeName, lang)}: ${t('detail.level')} ${row.level}%${top ? `, ${t('ddetail.tiles.bestHolder')} ${nameOf(top.slot)}` : weak.includes(row.type) ? `, ${t('analysis.shortfallSerious')}` : ''}`}>
-                  <span className="ct-tile-type" aria-hidden="true"><TypeIcons types={[row.type]} />{typeName(row.type as TypeName, lang)}</span>
-                  <span className="ct-tile-pct" aria-hidden="true">{row.level}<i>%</i></span>
-                  {top && <span className="ct-tile-best" aria-hidden="true"><PokemonIcon name={nameOf(top.slot)} /></span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <TypeTiles types={types} names={names} lit={lit} onOpen={setSheetCol} bestLabel={t('ddetail.tiles.bestHolder')} holeLabel={t('analysis.shortfallSerious')} describedBy={summaryId} />
         {foot(t('ddetail.tiles.note'))}
         {openRow && sheetCol !== null && (
-          <AnalysisSheet title={typeName(openRow.type as TypeName, lang)} lead={<TypeIcons types={[openRow.type]} />} onClose={() => setSheetCol(null)} className="ct-sheet"
+          <AnalysisSheet title={typeName(openRow.type, lang)} lead={<TypeIcons types={[openRow.type]} />} onClose={() => setSheetCol(null)} className="ct-sheet"
             foot={<SheetTipsLink ctx={ctx} subject={openRow.type} onClose={() => setSheetCol(null)} />}
-            sub={`${t('detail.level')} ${openRow.level}%${best[sheetCol] ? ` · ${t('ddetail.tiles.bestHolder')}: ${nameOf(best[sheetCol]!.slot)}` : ''}`}>
+            sub={`${t('detail.level')} ${openRow.level}%${openRow.best !== null ? ` · ${t('ddetail.tiles.bestHolder')}: ${names[openRow.best]}` : ''}`}>
             <ul className="ct-sheet-rows">
               {team.map((_, slot) => {
                 const cell = slots[slot] === null ? null : defense.typed[slots[slot]!].cells[sheetCol];
-                const tag = effLabel(multipliers.get(openRow.type as TypeName)?.[slot] ?? 1, 'defense');
+                const tag = effLabel(multipliers.get(openRow.type)?.[slot] ?? 1, 'defense');
                 return (
-                  <SheetRow key={`${nameOf(slot)}-${slot}`} className={`dt-sheet-row ${cell ? HOLD_BANDS[cell.band].cls : 'hold-none'}`} dim={ctx.effOnly && !tag} name={nameOf(slot)}>
+                  <SheetRow key={`${names[slot]}-${slot}`} className={`dt-sheet-row ${cell ? HOLD_BANDS[cell.band].cls : 'hold-none'}`} dim={ctx.effOnly && !tag} name={names[slot]}>
                     {cell ? <>
                       <span className="dt-sheet-band">{HOLD_BANDS[cell.band].tag}</span>
                       <EffTag label={tag} side="defense" />
@@ -222,59 +171,39 @@ export function DefenseTypes({ defense, ctx }: { defense: TeamDefense; ctx: Area
     <div className={`def-frame def-types${roomy ? ' roomy' : ''}`}>
       <div className="ad-scroll">
         <p id={summaryId} hidden>{weakNames.length ? t('sr.types.defense', { list: weakNames.join(', ') }) : t('sr.types.defenseNone')}</p>
-        <table ref={nav.ref} aria-label={`${t('area.defense')}: ${t('detail.coverageTypes')}`} className="def-grid spaced ct-table"
-          aria-describedby={!focus && notes.length ? `${summaryId} ${notesId}` : summaryId}
-          onMouseLeave={e => { setHover(null); tip.close(e); }} onKeyDown={nav.onKeyDown} onFocus={nav.onFocus} onBlur={leaveGrid}>
+        <table aria-label={`${t('area.defense')}: ${t('detail.coverageTypes')}`} className="def-grid spaced ct-table"
+          aria-describedby={!focus && notes.length ? `${summaryId} ${notesId}` : summaryId} {...grid.table}>
           <colgroup><col className="def-col-mon" />{rows.map(row => <col key={row.type} />)}</colgroup>
           <thead>
             <tr>
               <th scope="col" className="def-mon-h">{t('detail.member')}</th>
-              {rows.map((row, i) => typeHead(row, i))}
+              {types.map(({ type, hole }, i) => (
+                <TypeHead key={type} type={type} hole={hole} holeLabel={t('analysis.shortfallSerious')} stats={attackerLabel(type)} className={colClass(i, hole ? 'sev-serious' : '')} {...grid.cellAt(-1, i)} />
+              ))}
             </tr>
           </thead>
           <tbody>
             {team.map((set, member) => (
-              <tr key={member} className={[hover?.row === member && 'x-row', focus && (member === focus.slot ? 'kf-row' : 'kf-off')].filter(Boolean).join(' ') || undefined}>
-                <th scope="row" onMouseEnter={() => { setHover({ row: member, col: -1 }); tip.close(); }} {...focusAt(member, -1)}><MemberMon name={battleName(set)} set={set} stats /></th>
+              <tr key={member} className={grid.rowClass(member, focus?.slot)}>
+                <th scope="row" {...grid.cellAt(member, -1, false)}><MemberMon name={names[member]} set={set} stats /></th>
                 {rows.map((row, i) => hitCell(member, row, i))}
               </tr>
             ))}
             {/* In fondo, come nell'Offesa: la Copertura di ogni tipo e chi lo regge meglio */}
-            <tr className="ct-sum ct-sum-first">
-              <th scope="row" onMouseEnter={() => setHover(null)} onFocus={() => setHover(null)}>{plate(t('ddetail.level'), t('flip.team'))}</th>
-              {rows.map((row, i) => levelCell(row, i))}
-            </tr>
-            <tr className="ct-sum ct-best">
-              <th scope="row" onMouseEnter={() => setHover(null)} onFocus={() => setHover(null)}>{plate(t('ddetail.types.best'), t('flip.best'))}</th>
-              {rows.map((row, i) => {
-                const top = best[i];
-                const who = top === null ? null : battleName(team[top.slot]);
-                // Col fuoco sulla casella la carta del migliore (col mouse si apre sulla sprite)
-                const cardFocus = top ? card.bind(team[top.slot]) : null;
-                return (
-                  <td key={row.type} className={colClass(i)} onMouseEnter={() => setHover({ row: -1, col: i })}
-                    onFocus={e => { setHover({ row: -1, col: i }); if (cardFocus && keyboardFocus(e.currentTarget)) cardFocus.onFocus(e); }} onBlur={cardFocus?.onBlur}>
-                    {who
-                      ? <span className="ct-best-mon" {...card.bind(team[top!.slot])}><Sprite species={who} size={34} /><span className="visually-hidden">{who}</span></span>
-                      : <span className="ct-best-none" aria-label={weak.includes(row.type) ? t('analysis.shortfallSerious') : undefined}>—</span>}
-                  </td>
-                );
-              })}
-            </tr>
+            <TypeSumRows types={types} team={team} names={names} grid={grid} levelLabel={t('ddetail.level')} bestLabel={t('ddetail.types.best')} holeLabel={t('analysis.shortfallSerious')} />
           </tbody>
         </table>
       </div>
-      {card.tip}
-      {tip.anchor && openType && anchor!.slot < 0 && (
-        <FloatTip rect={tip.anchor.rect} tone={typeColor(openType)} className="tip-w-s tst">
+      {anchor && openType && anchor.key.row < 0 && (
+        <FloatTip rect={anchor.rect} tone={typeColor(openType)} className="tip-w-s tst">
           <TypeStatsTip type={openType} sub={t('ddetail.attackerTip')}
             stats={[[t('stat.atk'), dummyStats(formatId, openType).atk], [t('stat.spa'), dummyStats(formatId, openType).spa]]} />
         </FloatTip>
       )}
-      {tip.anchor && openType && openCell && (
-        <FloatTip rect={tip.anchor.rect} tone={typeColor(openType)} className="tip-w-m tht dht">
-          <DefenseHitTip type={openType} species={battleName(team[anchor!.slot])} cell={openCell}
-            mult={multipliers.get(openType as TypeName)?.[anchor!.slot] ?? 1} />
+      {anchor && openType && openCell && (
+        <FloatTip rect={anchor.rect} tone={typeColor(openType)} className="tip-w-m tht dht">
+          <DefenseHitTip type={openType} species={names[anchor.key.row]} cell={openCell}
+            mult={multipliers.get(openType)?.[anchor.key.row] ?? 1} />
         </FloatTip>
       )}
       {foot(t('ddetail.types.note'))}

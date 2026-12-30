@@ -27,21 +27,16 @@ const logs = new Map<BreakStep, DuelLog>([
 const logOf = (s: BreakStep) => logs.get(s) ?? null;
 
 describe('shownOptions: le carte "chi c\'è prima"', () => {
-  it('pivot, chip damage e un membro qualsiasi, dalla più economica; consigliata la più economica vera', () => {
-    const shown = shownOptions([chip, pivot, any], roles, logOf);
+  it('pivot, chip damage e un membro qualsiasi, dalla più economica', () => {
+    const shown = shownOptions([chip, pivot, any], roles);
     expect(shown.map(o => o.kind)).toEqual(['chip', 'pivot', 'any']);
-    expect(shown[0].best).toBe(true);
-    expect(shown.filter(o => o.best)).toHaveLength(1);
-    expect(shown[0]).toMatchObject({ by: 'Zapdos-Galar', closer: 'Iron Crown', kos: 1, hp: 0.94, move: 'Brave Bird', dealt: 0.69 });
-    expect(shown[1]).toMatchObject({ by: 'Alomomola', kos: 0, hp: 0.18, move: 'Flip Turn' });
-    expect(shown[2]).toMatchObject({ by: null, kos: 1, hp: 0.18 });
   });
 
   it('un sacrificio che non aiuta (meno di 5 punti) è un membro qualsiasi: niente doppioni', () => {
     const useless: RouteOption = { kind: 'sacrifice', lost: 1.8, steps: [step({ species: 'Garchomp', result: 'ko', hp: 0, cost: 1, entry: 'front' }), step({ hp: 0.2, cost: 0.8 })] };
-    expect(shownOptions([useless, any], roles, logOf).map(o => o.kind)).toEqual(['any']);
+    expect(shownOptions([useless, any], roles).map(o => o.kind)).toEqual(['any']);
     // Senza l'alternativa qualsiasi, resta come sacrificio senza nome
-    expect(shownOptions([useless], roles, logOf).map(o => [o.kind, o.by])).toEqual([['any', null]]);
+    expect(shownOptions([useless], roles).map(o => o.kind)).toEqual(['any']);
   });
 });
 

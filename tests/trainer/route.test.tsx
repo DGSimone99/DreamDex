@@ -1,17 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
-import { resetAccount } from '../../src/account/store';
 import { trainerFromPath } from '../../src/trainer/route';
 import { fixtureData } from '../fixtures/data';
-import { fakeServer, profileOf } from '../helpers/fakeServer';
+import { freshApp } from '../helpers/app';
+import { fakeServer, profileOf, SYNC, USER } from '../helpers/fakeServer';
 
-const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
-const SYNC = { '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }] as [number, unknown] };
 
-beforeEach(() => { localStorage.clear(); resetAccount(); history.replaceState(null, '', '/'); });
-afterEach(() => { resetAccount(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
+freshApp();
 
 describe('indirizzo della scheda Trainer', () => {
   it('trainerFromPath: solo /trainer/<nome valido>', () => {

@@ -59,7 +59,7 @@ describe('vista di un\'area sulla pagina', () => {
 
   it("una testata sola sopra il pannello: voto dell'area, problemi e sottoschede (solo i nomi, il valore nella descrizione)", () => {
     const rating = withMeta();
-    const { container } = renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[{ severity: 'serious', category: 'defense', text: 'Debole a Fuoco', fixes: [], key: 'defense:Fire' }]} />);
+    const { container } = renderIt(<AreaView rating={rating} area="defense" team={team} analysis={analysis} problems={[{ severity: 'serious', category: 'defense', text: 'Debole a Fuoco', key: 'defense:Fire' }]} />);
     expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'horizontal');
     const line = screen.getByRole('list', { name: 'Problemi in Difesa' });
     expect(within(line).getByText('Debole a Fuoco').closest('.area-chip')).toHaveClass('serious');
@@ -96,7 +96,7 @@ describe('vista di un\'area sulla pagina', () => {
 
   it('una pillola che non parla di una tabella (Ruoli e Bonus) apre la lista di chi lo risolve (clic e tastiera)', async () => {
     const user = userEvent.setup();
-    const missing: CoachProblem = { severity: 'minor', category: 'roles', text: 'Mancano ruoli', fixes: [], key: 'roles:important', subjects: ['hazards'] };
+    const missing: CoachProblem = { severity: 'minor', category: 'roles', text: 'Mancano ruoli', key: 'roles:important', subjects: ['hazards'] };
     const tips = info([missing]);
     renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis} problems={[missing]} tips={tips} />);
     const chip = screen.getByRole('list', { name: /^Problemi in / }).querySelector<HTMLElement>('.area-chip')!;
@@ -112,7 +112,7 @@ describe('vista di un\'area sulla pagina', () => {
 
   it('col fuoco una pillola mostra il problema intero nel tooltip DreamDex (e dove porta: Coverage tipi)', async () => {
     const user = userEvent.setup();
-    const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
+    const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Nessuno regge Fuoco', key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis}
       problems={[fire]} tips={info([fire])} />);
     const chip = screen.getByRole('button', { name: /Nessuno regge Fuoco/ });
@@ -130,7 +130,7 @@ describe('vista di un\'area sulla pagina', () => {
 
   it('senza niente da aprire la pillola mostra solo il tooltip', async () => {
     const user = userEvent.setup();
-    const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Debole a Fuoco', fixes: [], key: 'defense:Fire' };
+    const fire = { severity: 'serious' as const, category: 'defense' as const, text: 'Debole a Fuoco', key: 'defense:Fire' };
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[fire]} />);
     const list = screen.getByRole('list', { name: 'Problemi in Difesa' });
     const chip = within(list).getByText('Debole a Fuoco').closest<HTMLElement>('.area-chip')!;
@@ -173,7 +173,7 @@ describe('vista di un\'area sulla pagina', () => {
     const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 300 : 0; });
     const scroll = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return this.classList.contains('area-chips') ? 100 * this.children.length : 0; });
     try {
-      const p = (key: string, severity: 'serious' | 'minor') => ({ severity, category: 'redundancy' as const, text: `Problema ${key}`, fixes: [], key });
+      const p = (key: string, severity: 'serious' | 'minor') => ({ severity, category: 'redundancy' as const, text: `Problema ${key}`, key });
       renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis}
         problems={[p('a', 'minor'), p('b', 'serious'), p('c', 'minor'), p('d', 'minor'), p('e', 'serious')]} />);
       const list = screen.getByRole('list', { name: /Problemi/ });
@@ -233,7 +233,7 @@ describe('vista di un\'area sulla pagina', () => {
 
 describe('problemi delle aree', () => {
   it('le minacce del meta (scoperte dai due lati) in Difesa e in Offesa, le condizioni in Ruoli e Bonus, niente debolezze in comune né regole', () => {
-    const p = (category: CoachProblem['category'], key: string): CoachProblem => ({ severity: 'minor', category, text: key, fixes: [], key });
+    const p = (category: CoachProblem['category'], key: string): CoachProblem => ({ severity: 'minor', category, text: key, key });
     const all = [p('defense', 'defense:Fire'), p('meta', 'meta:Zapdos'), p('coverage', 'coverage:Fairy'),
       p('roles', 'roles:important'), p('conditions', 'conditions:pivot'), p('redundancy', 'redundancy:hazards'), p('redundancy', 'redundancy:sharedWeak:Ice'), p('rules', 'rules:ban')];
     const keys = (area: Parameters<typeof problemsOf>[1]) => problemsOf(all, area).map(x => x.key);
@@ -251,7 +251,7 @@ describe('problemi delle aree', () => {
   it('col Meta a sé una minaccia che arriva lo stesso nella testata porta alla scheda Meta su di lei', async () => {
     const user = userEvent.setup();
     const onArea = vi.fn();
-    const threat: CoachProblem = { severity: 'minor', category: 'meta', text: 'Minaccia scoperta: Zapdos', fixes: [], key: 'meta:Zapdos', subjects: ['Zapdos'], usage: 0.118 };
+    const threat: CoachProblem = { severity: 'minor', category: 'meta', text: 'Minaccia scoperta: Zapdos', key: 'meta:Zapdos', subjects: ['Zapdos'], usage: 0.118 };
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[threat]} onArea={onArea} />);
     const chip = screen.getByRole('list', { name: 'Problemi in Difesa' }).querySelector<HTMLElement>('.area-chip')!;
     expect(chip).toHaveAccessibleDescription(/Vai a Meta$/);
@@ -261,7 +261,7 @@ describe('problemi delle aree', () => {
 
   it('una minaccia del meta nella testata della Difesa: icona e nome del Pokémon, il testo intero nel tooltip', async () => {
     const user = userEvent.setup();
-    const threat: CoachProblem = { severity: 'minor', category: 'meta', text: 'Minaccia scoperta: Zapdos. Nessuno regge bene i suoi colpi e nessuno lo manda KO in due colpi', fixes: [], key: 'meta:Zapdos', subjects: ['Zapdos'], usage: 0.118 };
+    const threat: CoachProblem = { severity: 'minor', category: 'meta', text: 'Minaccia scoperta: Zapdos. Nessuno regge bene i suoi colpi e nessuno lo manda KO in due colpi', key: 'meta:Zapdos', subjects: ['Zapdos'], usage: 0.118 };
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[threat]} />);
     const list = screen.getByRole('list', { name: 'Problemi in Difesa' });
     const chip = list.querySelector<HTMLElement>('.area-chip')!;
@@ -283,10 +283,10 @@ describe('problemi delle aree', () => {
 });
 
 describe('dai problemi delle aree a dove si sistemano', () => {
-  const fireProblem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
+  const fireProblem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', key: 'defense:Fire', subjects: ['Fire'], counts: { held: 0 } };
 
   it('Consigli: una sottoscheda in fondo, solo con almeno un problema dell\'area', () => {
-    const steel: CoachProblem = { severity: 'minor', category: 'coverage', text: 'Nessuno colpisce Acciaio', fixes: [], key: 'coverage:Steel', subjects: ['Steel'] };
+    const steel: CoachProblem = { severity: 'minor', category: 'coverage', text: 'Nessuno colpisce Acciaio', key: 'coverage:Steel', subjects: ['Steel'] };
     const { unmount } = renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[]} tips={info([steel])} />);
     expect(screen.queryByRole('tab', { name: 'Consigli' })).toBeNull();
     unmount();
@@ -297,7 +297,7 @@ describe('dai problemi delle aree a dove si sistemano', () => {
   });
 
   it('nelle aree senza Consigli, coi problemi, il link apre la lista sul primo', async () => {
-    const missing: CoachProblem = { severity: 'minor', category: 'roles', text: 'Mancano ruoli', fixes: [], key: 'roles:important', subjects: ['hazards'] };
+    const missing: CoachProblem = { severity: 'minor', category: 'roles', text: 'Mancano ruoli', key: 'roles:important', subjects: ['hazards'] };
     const tips = info([missing]);
     renderIt(<AreaView rating={withMeta()} area="bonusMalus" team={team} analysis={analysis} problems={[missing]} tips={tips} />);
     const link = screen.getByRole('button', { name: 'Trova chi lo risolve' });
@@ -356,7 +356,7 @@ describe('dai problemi ai fogli, sulle carte', () => {
 
   it('il foglio di un tipo che non è un problema non ha il link; quello di un tipo scoperto sì', async () => {
     const user = userEvent.setup();
-    const problem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', fixes: [], key: 'defense:Fire', subjects: ['Fire'] };
+    const problem: CoachProblem = { severity: 'serious', category: 'defense', text: 'Nessuno regge Fuoco', key: 'defense:Fire', subjects: ['Fire'] };
     renderIt(<AreaView rating={withMeta()} area="defense" team={team} analysis={analysis} problems={[problem]} tips={info([problem])} />);
     await user.click(screen.getByRole('button', { name: /Nessuno regge Fuoco/ }));
     const fire = await screen.findByRole('dialog', { name: /^(Fuoco|Fire)$/ });

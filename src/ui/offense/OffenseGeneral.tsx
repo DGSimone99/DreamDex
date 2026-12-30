@@ -72,7 +72,7 @@ export function OffenseGeneral({ offense, ctx, value = null }: { offense: TeamOf
   if (cards) {
     const grade = value === null ? null : gradeFor(value, lang);
     // Nelle carte le barre sono basse (20 px): solo da guardare, la carta si apre toccandola; nel foglio, alte, portano alla sottoscheda
-    const typeRow = (slot: number, m: MemberOffense, name: string, pick = false) => <KoBadges bands={typeBands[slot]!} who={name} mon={name} of={ofTypes} total={18} setupMove={m.setupMove} onceName={onceName(m, t, lang)}
+    const typeRow = (slot: number, m: MemberOffense, name: string, pick = false) => <KoBadges bands={typeBands[slot]!} who={name} mon={name} of={ofTypes} setupMove={m.setupMove} onceName={onceName(m, t, lang)}
       onPick={pick && ctx.openFocus ? (band => { setSheet(null); ctx.openFocus!('types', { kind: 'types', slot, band }); }) : undefined} pickPlace={t('detail.coverageTypes')} />;
     const open = sheet === null ? null : (() => {
       const set = ctx.team[sheet];
@@ -84,7 +84,7 @@ export function OffenseGeneral({ offense, ctx, value = null }: { offense: TeamOf
       <div className="off-frame off-general og-cards-frame">
         {/* La riga del team in cima: la risposta prima dei dettagli */}
         <AreaHero label={teamName} grade={grade}>
-          <div className="og-card-row"><span className="og-card-label">{t('kob.headTypes')}</span><KoBadges bands={koBands(teamTypes)} who={teamName} of={ofTypes} total={18} alarm /></div>
+          <div className="og-card-row"><span className="og-card-label">{t('kob.headTypes')}</span><KoBadges bands={koBands(teamTypes)} who={teamName} of={ofTypes} alarm /></div>
         </AreaHero>
         <CardsLegend pieces={[['ohko', 'OHKO'], ['two', '2HKO'], ['rest', t('odetail.cards.noKo')]]} setup={t('kob.legendSetupShort')} />
         <ul className="og-cards" aria-label={t('detail.member')}>
@@ -118,7 +118,7 @@ export function OffenseGeneral({ offense, ctx, value = null }: { offense: TeamOf
               <h4>{t('detail.coverageTypes')}</h4>
               {typeRow(open.slot, open.m, open.name, true)}
               <p className="og-sheet-cap">{t('kob.movesCaption')}</p>
-              <MoveChips shares={typeMoves(open.m, open.slot)} of={ofTypes} total={18} />
+              <MoveChips shares={typeMoves(open.m, open.slot)} of={ofTypes} />
             </section>
           </AnalysisSheet>
         )}
@@ -154,9 +154,9 @@ export function OffenseGeneral({ offense, ctx, value = null }: { offense: TeamOf
                   <th scope="row"><MemberMon name={name} set={set} stats="offense">{quiet ? <span className="role-note">· {t('sdetail.wall')}</span> : undefined}</MemberMon></th>
                   {m && s
                     ? <>
-                      <td><KoBadges bands={typeBands[slot]!} who={name} mon={name} of={ofTypes} total={18} setupMove={m.setupMove} onceName={onceName(m, t, lang)}
+                      <td><KoBadges bands={typeBands[slot]!} who={name} mon={name} of={ofTypes} setupMove={m.setupMove} onceName={onceName(m, t, lang)}
                         onPick={ctx.openFocus && (band => ctx.openFocus!('types', { kind: 'types', slot, band }))} pickPlace={t('detail.coverageTypes')} />
-                        {roomy && <MoveChips shares={typeMoves(m, slot)} of={ofTypes} total={18} />}</td>
+                        {roomy && <MoveChips shares={typeMoves(m, slot)} of={ofTypes} />}</td>
                       <td>
                         {/* Quanto porta al team: i punti dei membri sommati fanno l'Offesa del team */}
                         <ShareTip who={name} share={s} />
@@ -172,7 +172,7 @@ export function OffenseGeneral({ offense, ctx, value = null }: { offense: TeamOf
           <tfoot>
             <tr className="og-total">
               <th scope="row"><span className="og-plate">{teamName}</span></th>
-              <td><KoBadges bands={koBands(teamTypes)} who={teamName} of={ofTypes} total={18} alarm /></td>
+              <td><KoBadges bands={koBands(teamTypes)} who={teamName} of={ofTypes} alarm /></td>
               {/* Nell'ultima colonna niente: il voto dell'Offesa sta nella testata dell'area */}
               <td />
             </tr>

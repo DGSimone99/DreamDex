@@ -1,12 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import google from '../assets/social/google.svg?raw';
 import discord from '../assets/social/discord.svg?raw';
-import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
 import { Icon } from '../ui/icons';
 import { ModalShell } from '../ui/ModalShell';
 import { useEscape } from '../ui/useEscape';
-import { api, AuthFailure, validUsername, type AuthError } from './api';
+import { api, AuthFailure, reasonFor, validEmail, validUsername, type AuthError } from './api';
 import type { Wanted } from './back';
 import { Banner, errorKey, Field } from './fields';
 import { leavingForProvider, signedIn } from './store';
@@ -21,8 +20,6 @@ export type AuthView =
 
 /** Chiede l'accesso: `wanted` = a cosa serve (si dice in cima alla finestra e, una volta entrati, si riprende da lì). */
 export type SignIn = (wanted?: Wanted) => void;
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Accedi | Registrati: Google e Discord, poi nome utente (o email) e password. Dentro la stessa finestra anche
@@ -39,7 +36,6 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, 
   onPrivacy: () => void;
 }) {
   const t = useT();
-  const titleId = useId();
   useEscape(onClose);
   const [view, setView] = useState<AuthView>(initial);
   const [login, setLogin] = useState('');
@@ -61,7 +57,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, 
     try {
       await run();
     } catch (e) {
-      const reason = e instanceof AuthFailure ? e.reason : 'other';
+      const reason = reasonFor(e);
       setError({ reason, field: field?.(reason) });
     } finally {
       setBusy(false);
@@ -89,7 +85,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, 
       }, reason => (reason === 'wrong' ? 'password' : undefined));
     } else if (view.kind === 'signUp') {
       if (!validUsername(username)) { setError({ reason: 'badName', field: 'username' }); return; }
-      if (!EMAIL.test(email.trim())) { setError({ reason: 'other', field: 'email' }); return; }
+      if (!validEmail(email)) { setError({ reason: 'other', field: 'email' }); return; }
       if (password.length < 8) { setError({ reason: 'short', field: 'password' }); return; }
       void attempt(async () => {
         const { user } = await api.signUp(username, email, password);
@@ -98,7 +94,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, 
         go({ kind: 'sent', why: 'verify', email: email.trim(), back: !!view.why });
       }, reason => (reason === 'nameTaken' || reason === 'badName' ? 'username' : reason === 'emailTaken' ? 'email' : reason === 'short' ? 'password' : undefined));
     } else if (view.kind === 'forgot') {
-      if (!EMAIL.test(email.trim())) { setError({ reason: 'other', field: 'email' }); return; }
+      if (!validEmail(email)) { setError({ reason: 'other', field: 'email' }); return; }
       void attempt(async () => {
         await api.forgot(email);
         go({ kind: 'sent', why: 'reset', email: email.trim() });
@@ -153,7 +149,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, 
     const forgot = view.kind === 'forgot';
     body = (
       <div className="auth-body">
-        <button type="button" className="auth-back" onClick={() => go({ kind: 'signIn' })}><Icon name="prev" />{t('account.back')}</button>
+        <button type="button" className="auth-back" onClick={() => go({ kind: 'signIn' })}><Icon name="prev" />{t('common.back')}</button>
         <h4 className="auth-sub">{t(forgot ? 'account.forgotTitle' : 'account.resetTitle')}</h4>
         {forgot && <p className="auth-lead">{t('account.forgotText')}</p>}
         {banner && <Banner reason={banner} />}
@@ -216,7 +212,7 @@ export function AuthDialog({ initial = { kind: 'signIn' }, onClose, onSignedIn, 
   }
 
   return (
-    <ModalShell className={`auth-dialog${view.kind === 'signUp' ? ' sign-up' : ''}`} titleId={titleId} title={t('account.title')} closeLabel={t('account.close')} onClose={onClose} peek>
+    <ModalShell className={`auth-dialog${view.kind === 'signUp' ? ' sign-up' : ''}`} title={t('account.title')} onClose={onClose} peek>
       {body}
     </ModalShell>
   );

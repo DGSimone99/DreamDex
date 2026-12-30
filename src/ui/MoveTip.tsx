@@ -66,6 +66,10 @@ function MoveTip({ name, rect, layer = false }: { name: string; rect: DOMRect; l
   );
 }
 
+/** Il tooltip di una voce del menu di strumenti o abilità (di lato alla voce attiva), come quello delle mosse. */
+export const kitOptionTip = (kind: 'item' | 'ability') => (option: { value: string }) =>
+  (option.value ? { tone: 'var(--accent)', content: <KitTipBody kind={kind} name={option.value} />, className: 'move kit' } : null);
+
 /**
  * Il tooltip di uno strumento o di un'abilità (vedi DESIGN.md, "Tooltips"): la testata unica con l'icona dello strumento
  * (o il tondo dell'abilità), il nome e a destra il genere ("Strumento", "Abilità"); sotto la descrizione dei giochi:

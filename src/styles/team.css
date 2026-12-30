@@ -207,8 +207,6 @@
 }
 .hint-bubble[hidden] { display: none; }
 .hint-wrap.end .hint-bubble { left: auto; right: 0; }
-.hint-detail { color: var(--muted); }
-.hint-detail::before { content: '·'; margin-right: var(--sp-3); }
 .hint-bubble.done { background: var(--good-bg); color: var(--good); }
 @media (prefers-reduced-motion: reduce) { .hint-bubble { animation: none; } }
 /* Al tocco e sul telefono niente fumetti col nome (il tocco dà il fuoco: coprirebbero i campi); resta solo "Copiato" */

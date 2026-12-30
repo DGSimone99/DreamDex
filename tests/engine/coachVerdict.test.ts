@@ -5,8 +5,8 @@ import { gradeFor, rateTeam } from '../../src/engine/rating';
 import { emptySet, mostCommonSet } from '../../src/engine/sets';
 import { fixtureData, fixtureStats } from '../fixtures/data';
 
-const rules: CoachProblem = { severity: 'serious', category: 'rules', text: 'x', fixes: [], key: 'rules:x' };
-const defense: CoachProblem = { severity: 'serious', category: 'defense', text: 'x', fixes: [], key: 'defense:Fairy' };
+const rules: CoachProblem = { severity: 'serious', category: 'rules', text: 'x', key: 'rules:x' };
+const defense: CoachProblem = { severity: 'serious', category: 'defense', text: 'x', key: 'defense:Fairy' };
 const six = Array.from({ length: 6 }, () => emptySet('Great Tusk'));
 
 describe('tipo scoperto in difesa: come il voto (Coverage tipi della Difesa)', () => {

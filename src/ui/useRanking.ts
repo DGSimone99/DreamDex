@@ -158,24 +158,21 @@ export class RankingClient {
   }
   /** Prima di ogni lavoro preparato in anticipo (un pezzo di voti dei Consigli, Migliora i set): se una lista si sta calcolando, o Migliora i set è aperto, aspetta. */
   private afterLists(background: () => boolean): Promise<void> {
-    if (!background() || (this.listsActive === 0 && !this.improveOpen)) return Promise.resolve();
-    return new Promise<void>(resolve => this.listWaiters.push(resolve)).then(() => this.afterLists(background));
+    return this.waitWhile(() => background() && (this.listsActive > 0 || this.improveOpen));
+  }
+  /** Aspetta finché `busy`: ci si riprova a ogni sveglia (wakeWaiting). */
+  private async waitWhile(busy: () => boolean): Promise<void> {
+    while (busy()) await new Promise<void>(resolve => this.listWaiters.push(resolve));
   }
   /** I giri di Migliora i set in corso: ognuno dice se è solo preparato in anticipo. */
   private improves = new Set<() => boolean>();
   /** Migliora i set è aperto e aspetta i suoi voti (2026-12-17): la correzione della lista e i Consigli in anticipo lo lasciano passare. */
   private get improveOpen(): boolean { return [...this.improves].some(background => !background()); }
-  private afterImprove(): Promise<void> {
-    if (!this.improveOpen) return Promise.resolve();
-    return new Promise<void>(resolve => this.listWaiters.push(resolve)).then(() => this.afterImprove());
-  }
+  private afterImprove(): Promise<void> { return this.waitWhile(() => this.improveOpen); }
   /** I Consigli in corso: ognuno dice se è solo preparato in anticipo. */
   private tipsActive = new Set<() => boolean>();
   /** I Consigli sono aperti e aspettano (2026-12-27): la lista dei candidati, che intanto non si vede, lo lascia passare. */
-  private afterTips = (): Promise<void> => {
-    if (![...this.tipsActive].some(background => !background())) return Promise.resolve();
-    return new Promise<void>(resolve => this.listWaiters.push(resolve)).then(this.afterTips);
-  };
+  private afterTips = (): Promise<void> => this.waitWhile(() => [...this.tipsActive].some(background => !background()));
   /** Il primo calcolo sta facendo i Consigli (nel doppio anche 4 secondi senza pause). */
   private advising = 0;
   /** Il calcolo `i` è fermo su un lavoro lungo: quello che gli si dà aspetta la fine. Con due soli calcoli, mai tutti e due. */
@@ -517,6 +514,7 @@ export class RankingClient {
    */
   async improve(team: TeamSet[], genLimit: number, given: EngineData,
     { background = () => false, dropped = () => false, only }: { background?: () => boolean; dropped?: () => boolean; only?: number } = {}): Promise<SetChange[]> {
+    const here = () => (only === undefined ? improveSets(team, given, genLimit) : []);
     const turn = async () => {
       await this.afterLists(background);
       if (background() && dropped()) throw new Cancelled();
@@ -526,7 +524,7 @@ export class RankingClient {
     try {
       while (true) {
         await turn();
-        if (this.broken) return only === undefined ? improveSets(team, given, genLimit) : [];
+        if (this.broken) return here();
         const data = this.wire(given);
         const planner = this.workers[this.lastBusy && !this.advising ? 0 : this.workers.length - 1];
         const { answer } = await planner.call<'improve'>({ kind: 'improve', team, genLimit, data, votes: [...known], ...(only !== undefined && { only }) });
@@ -536,7 +534,7 @@ export class RankingClient {
     } catch (error) {
       if (error instanceof Cancelled) throw error;
       this.broken = true;
-      return only === undefined ? improveSets(team, given, genLimit) : [];
+      return here();
     } finally {
       this.improves.delete(background);
       this.wakeWaiting();
@@ -598,10 +596,8 @@ export class RankingClient {
     const key = JSON.stringify([team, { ...data, userLists: 0 }]);
     let run = this.pairRuns.get(key);
     if (run) return run;
-    if (!pairMetaPending(team, given)) {
-      // Già in memoria qui (calcolata sulla pagina): i calcoli in sottofondo la rifanno da sé se serve
-      return Promise.resolve();
-    }
+    // Già in memoria qui (calcolata sulla pagina): i calcoli in sottofondo la rifanno da sé se serve
+    if (!pairMetaPending(team, given)) return Promise.resolve();
     const pool = this.workers.filter((_, i) => !this.stuck(i));
     const groups = pool.map((_, w) => Array.from({ length: count }, (_, i) => i).filter(i => i % pool.length === w));
     run = Promise.all(groups.map((only, w) => (only.length
@@ -793,14 +789,14 @@ function useWorkerRanking(input: RankingInput, bestSets = true): Ranking {
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
+  /** Le correzioni in sottofondo di `own`: valgono solo se nel frattempo non si è chiesta un'altra lista. */
+  const updateFor = (own: RankingInput) => (result: RankingResult) => { if (alive.current && latest.current === own) setShown({ input: own, result }); };
   useEffect(() => {
     // Mentre si calcola una lista vecchia: la si ferma (i voti già fatti restano), poi parte l'ultima
     if (busy.current) { worker.cancelList(); return; }
     const run = (next: RankingInput) => {
       busy.current = true;
-      // Le correzioni in sottofondo (doppio): solo se nel frattempo non si è chiesta un'altra lista
-      const update = (result: RankingResult) => { if (alive.current && latest.current === next) setShown({ input: next, result }); };
-      void worker.request(next, update, sets.current).then(result => {
+      void worker.request(next, updateFor(next), sets.current).then(result => {
         busy.current = false;
         if (!alive.current) return;
         if (result) setShown({ input: next, result });
@@ -811,7 +807,7 @@ function useWorkerRanking(input: RankingInput, bestSets = true): Ranking {
   }, [input, worker]);
   if (!shown) return { result: { items: [], excluded: 0, solvers: {} }, pending: true, input };
   const own = shown.input;
-  const update = (result: RankingResult) => { if (alive.current && latest.current === own) setShown({ input: own, result }); };
+  const update = updateFor(own);
   return { result: shown.result, pending: own !== input, input: own,
     ...(!worker.isBroken && { tune: item => worker.tune(own, item, update), bestSetOf: item => { void worker.setOf(own, item, update); } }) };
 }
@@ -896,6 +892,7 @@ export function improveSetsLater(team: TeamSet[], data: EngineData, genLimit: nu
   run.result.catch(() => { if (lastImprove === run) lastImprove = null; });
   return run.result;
 }
+
 /** Un giro di Migliora i set: `ahead` finché è solo preparato, `dropped` se il team è cambiato prima che partisse. */
 interface ImproveRun { key: string; data: EngineData; ahead: boolean; dropped: boolean; result: Promise<SetChange[]> }
 let lastImprove: ImproveRun | null = null;
@@ -916,10 +913,6 @@ export function duelTipsLater(team: TeamSet[], index: number, opp: TeamSet, pool
     : new Promise<DuelTipsResult>(resolve => setTimeout(() => resolve(duelTips(team, index, opp, pool, data)), 30));
 }
 
-/**
- * Il Meta del doppio del team in sottofondo, diviso fra i calcoli (vedi RankingClient.pairMeta): null se non serve
- * (singolo, già in memoria) o se non ci sono calcoli in sottofondo (test, browser vecchi: il voto lo fa la pagina).
- */
 /** C'è chi calcola il Meta del doppio in sottofondo (altrimenti lo fa la pagina, come prima). */
 export function pairMetaInBackground(): boolean {
   const worker = rankingClient();
@@ -936,6 +929,10 @@ export async function ratingLater(team: TeamSet[], data: EngineData, lang: Lang)
   await Promise.all([pairMetaLater(team, data), readyLater(team, data, lang)]);
 }
 
+/**
+ * Il Meta del doppio del team in sottofondo, diviso fra i calcoli (vedi RankingClient.pairMeta): null se non serve
+ * (singolo, già in memoria) o se non ci sono calcoli in sottofondo (test, browser vecchi: il voto lo fa la pagina).
+ */
 export function pairMetaLater(team: TeamSet[], data: EngineData): Promise<void> | null {
   const worker = rankingClient();
   if (!worker || worker.isBroken || !pairMetaPending(team, data)) return null;

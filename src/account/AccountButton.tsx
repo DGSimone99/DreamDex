@@ -1,6 +1,5 @@
-import type { CSSProperties } from 'react';
 import { useT } from '../i18n/react';
-import { Avatar as TrainerAvatar, avatarColors } from '../trainer/Avatar';
+import { RoundAvatar } from '../trainer/Avatar';
 import { useOwnImage } from '../trainer/ownImage';
 import { Icon } from '../ui/icons';
 import { openTrainer, useTrainerRoute } from '../trainer/route';
@@ -13,13 +12,7 @@ export const SAVE_CLASS: Record<SaveState, string> = { ok: 'st-ok', busy: 'st-bu
 /** L'immagine del Trainer (o l'iniziale del nome su due colori) nel cerchio, col pallino dello stato. */
 export function Avatar({ name, save }: { name: string; save: SaveState }) {
   const image = useOwnImage(name);
-  const [av1, av2] = avatarColors(name);
-  return (
-    <span className={`acc-avatar ${SAVE_CLASS[save]}${image ? ' pic' : ' tinted'}`} aria-hidden="true"
-      style={image ? undefined : { '--av1': av1, '--av2': av2 } as CSSProperties}>
-      <TrainerAvatar name={name} image={image} size="rail" /><i className="acc-dot" />
-    </span>
-  );
+  return <RoundAvatar name={name} image={image} className={` ${SAVE_CLASS[save]}`}><i className="acc-dot" /></RoundAvatar>;
 }
 
 /**

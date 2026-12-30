@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duelLog, rollRisk, teamBreakthrough, type BreakStep, type DuelEvent } from '../../src/engine/breakthrough';
+import { duelLog, teamBreakthrough, type BreakStep, type DuelEvent } from '../../src/engine/breakthrough';
 import { hitText } from '../../src/ui/meta/battleText';
 import { importShowdown } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
@@ -222,17 +222,5 @@ describe('duelLog: col Taunt', () => {
     expect(hitText({ ...base, min: 0.4801, max: 0.5649 })).toBe('−48–56%');
     expect(hitText({ ...base, min: 0.3, max: 0.3 })).toBe('−30%');
     expect(hitText(base)).toBe('−42%');
-  });
-
-  it('"dipende dai roll" dice solo cose che cambiano come finisce il passo', () => {
-    for (const team of SAMPLE_TEAMS) for (const row of teamBreakthrough(team.team, fixtureData)!.rows) for (const step of row.steps) {
-      const risk = rollRisk(step);
-      if (!risk) continue;
-      if (risk.unlucky === 'dies') expect(step.result).not.toBe('ko');
-      if (risk.unlucky === 'noKill') expect(step.result).toBe('closes');
-      // Cade (anche chiudendola: Destiny Bond, Rough Skin sul colpo del KO, 2026-12-10)
-      if (risk.lucky === 'survives') expect(step.hp).toBe(0);
-      if (risk.lucky === 'kills') expect(step.result).not.toBe('closes');
-    }
   });
 });

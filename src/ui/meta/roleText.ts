@@ -54,38 +54,19 @@ export function lostNames(steps: Pick<BreakStep, 'species' | 'result' | 'anon' |
   return steps.flatMap((s, k) => (s.result !== 'ko' && !(s.result === 'closes' && s.hp <= 0) ? [] : [(anon && k === 0) || s.anon ? t('meta.loseAnyName') : s.species]));
 }
 
-/**
- * Chi perdi per fermarla, coi nomi (2026-12-03, critique: "Perdi 1 membro · Iron Valiant al 97%" sembrava dire che
- * cadeva Iron Valiant): "Perdi Kingambit", "Perdi Toxapex e Kingambit", "Perdi un membro qualsiasi"; senza nessuno che
- * cade "Non perdi nessuno". `anon`: il primo passo è un membro qualsiasi.
- */
-export function lostWho(steps: Pick<BreakStep, 'species' | 'result' | 'anon' | 'hp'>[], lost: number, anon: boolean, t: T, lang: Lang): string {
-  if (lost <= LOST_FREE) return t('meta.free');
-  const names = lostNames(steps, anon, t);
-  if (!names.length) return threatCostShort({ lost }, t, lang);
-  return t('meta.loseWho', { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(names) });
-}
-
-/** Chi la chiude e con quanta vita: "Iron Valiant la chiude al 97%" ("la ferma" se la blocca). */
-export function closerWho(step: Pick<BreakStep, 'species' | 'result' | 'hp'> | undefined, t: T): string {
-  if (!step || (step.result !== 'closes' && step.result !== 'stops')) return '';
-  if (step.result === 'closes' && step.hp <= 0) return t('meta.closerFalls', { name: step.species });
-  return t(step.result === 'stops' ? 'meta.stopperLeft' : 'meta.closerLeft', { name: step.species, hp: Math.round(step.hp * 100) });
-}
+/** Più nomi in fila: "Toxapex e Kingambit". */
+export const joinNames = (names: string[], lang: Lang) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
 
 /**
  * Quanti membri perdi per fermarla: "non perdi nessuno" fino alla franchigia, "per fermarla perdi 1 membro", "… 2 membri",
  * "… 1,3 membri" (un numero tondo senza ",0").
  */
-export function threatCost(row: Pick<BreakRow, 'lost'>, t: T, lang: Lang, short = false): string {
+export function threatCost(row: Pick<BreakRow, 'lost'>, t: T, lang: Lang): string {
   if (row.lost <= LOST_FREE) return t('meta.free');
   const round = Math.round(row.lost * 10) / 10;
-  if (round === 1) return t(short ? 'meta.loseOne' : 'meta.costOne');
-  return t(short ? 'meta.lose' : 'meta.cost', { n: Number.isInteger(round) ? formatNumber(lang, round, 0) : formatNumber(lang, round, 1) });
+  if (round === 1) return t('meta.costOne');
+  return t('meta.cost', { n: Number.isInteger(round) ? formatNumber(lang, round, 0) : formatNumber(lang, round, 1) });
 }
-
-/** Come threatCost, ma corta per la riga del piano: "perdi 1 membro", "perdi 1,1 membri", "non perdi nessuno". */
-export const threatCostShort = (row: Pick<BreakRow, 'lost'>, t: T, lang: Lang) => threatCost(row, t, lang, true);
 
 /**
  * La parola accanto al punteggio (lista delle minacce, verdetto): la fascia della scheda Generale, un solo vocabolario
@@ -99,5 +80,7 @@ export function threatLevel(row: Pick<BreakRow, 'score' | 'lost'>, t: T): { text
     : { text: '', tone: null };
 }
 
+/** La prima lettera minuscola, per una frase dentro un'altra. */
+export const low = (text: string): string => (text ? text[0].toLocaleLowerCase() + text.slice(1) : text);
 /** La prima lettera maiuscola (2026-12-02, utente: le frasi che stanno da sole non cominciano in minuscolo). */
 export const cap = (text: string): string => (text ? text[0].toLocaleUpperCase() + text.slice(1) : text);

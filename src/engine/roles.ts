@@ -10,17 +10,10 @@ import { t, type Lang } from '../i18n';
 export type Role = SubRole;
 
 /**
- * Ruoli "legacy" (gli 11 di prima): restano solo per riconoscere gli archetipi (passivi, stall, adatti a un archetipo)
+ * Ruoli "legacy" (quelli di prima che servono ancora): restano solo per riconoscere gli archetipi (passivi, stall, adatti a un archetipo)
  * e i difensori del formato, che non devono cambiare. Non vanno mostrati né usati per il voto.
  */
-type LegacyRole =
-  | 'hazards' | 'removal' | 'pivot' | 'priority' | 'speed'
-  | 'setup' | 'wallbreaker' | 'physicalSweeper' | 'specialSweeper' | 'physicalWall' | 'specialWall';
-
-const LEGACY_ORDER: LegacyRole[] = [
-  'hazards', 'removal', 'pivot', 'priority', 'speed', 'setup', 'wallbreaker',
-  'physicalSweeper', 'specialSweeper', 'physicalWall', 'specialWall',
-];
+type LegacyRole = 'hazards' | 'setup' | 'wallbreaker' | 'physicalSweeper' | 'specialSweeper' | 'physicalWall' | 'specialWall';
 
 /**
  * Un ruolo come lo si mostra: i sotto-ruoli, più "Attaccante" e "Muro", le due voci uniche del doppio (lì sweeper,
@@ -116,22 +109,13 @@ export const legacyWall = (set: TeamSet, rules: FormatRules): boolean => legacyR
 export const legacyRoles = memoBySet((set: TeamSet, rules: FormatRules): LegacyRole[] => {
   const species = battleSpecies(set);
   if (!species) return [];
-  const ids = set.moves.map(toID);
   const moves = set.moves.map(getMove).filter(isDefined);
   const stats = effectiveStats(set);
   const item = toID(set.item);
   const roles = new Set<LegacyRole>();
 
-  if (ids.some(id => HAZARD_MOVES.has(id))) roles.add('hazards');
-  if (ids.some(id => REMOVAL_MOVES.has(id))) roles.add('removal');
-  if (ids.some(id => PIVOT_MOVES.has(id))) roles.add('pivot');
-  if (hasPriorityAttack(set)) roles.add('priority');
-  // Controllo velocità solo con mosse che la controllano: essere veloci è un'altra cosa (vedi isFast)
-  if (ids.some(id => SPEED_MOVES.has(id))) roles.add('speed');
-  // Setup: mosse che alzano attacco, attacco speciale o velocità; anche la Difesa con Body Press, che colpisce con la Difesa
-  const bodyPress = ids.includes('bodypress');
-  if (moves.some(m => m.category === 'Status' && m.target === 'self'
-    && ((m.boosts?.atk ?? 0) > 0 || (m.boosts?.spa ?? 0) > 0 || (m.boosts?.spe ?? 0) > 0 || (bodyPress && (m.boosts?.def ?? 0) > 0)))) roles.add('setup');
+  if (set.moves.some(m => HAZARD_MOVES.has(toID(m)))) roles.add('hazards');
+  if (hasSetup(set)) roles.add('setup');
   const offense = Math.max(stats.atk, stats.spa);
   if (offense >= 120 || (offense >= 100 && BREAKER_ITEMS.has(item))) roles.add('wallbreaker');
   // Sweeper: attacca forte e può davvero muoversi per primo: velocità alta, Scarf o abilità di velocità,
@@ -151,7 +135,7 @@ export const legacyRoles = memoBySet((set: TeamSet, rules: FormatRules): LegacyR
   if (walls('def')) roles.add('physicalWall');
   if (walls('spd')) roles.add('specialWall');
 
-  return LEGACY_ORDER.filter(role => roles.has(role));
+  return [...roles];
 });
 
 type AttackStyle = 'physical' | 'special' | 'mixed' | 'none';
@@ -170,11 +154,6 @@ export function attackStyle(set: TeamSet): AttackStyle {
 export function isFast(set: TeamSet): boolean {
   const species = battleSpecies(set);
   return !!species && (species.baseStats.spe >= 100 || toID(set.item) === 'choicescarf' || SPEED_ABILITIES.has(toID(battleAbility(set))));
-}
-
-/** Mossa d'attacco con priorità (filtro di ricerca, non un ruolo). */
-export function hasPriority(set: TeamSet): boolean {
-  return hasPriorityAttack(set);
 }
 
 /** Mossa che controlla la velocità: paralisi, Sticky Web, Trick Room, Tailwind, mosse che rallentano (filtro, non un ruolo). */

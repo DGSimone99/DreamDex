@@ -1,3 +1,4 @@
+import { capitalize } from './text';
 import { slowIn } from './trickRoom';
 import { t, type Lang } from '../i18n';
 import { typeName } from '../i18n/game';
@@ -28,14 +29,9 @@ export interface Suggestion {
   components: Components;
   facts: Facts;
   reasons: Reason[];
-  /** Etichette brevi mostrate sulla carta (es. "Spesso usati insieme: X (23%)"). */
-  tags: string[];
   /** Punti tolti per conflitti di meteo/campo e mosse indebolite dal meteo del team. */
   penalty: number;
 }
-
-/** Quota di team in comune oltre la quale un candidato è "spesso usato insieme" a un membro. */
-const OFTEN_TOGETHER = 0.15;
 
 /** Penalità dei conflitti di meteo/campo con il team (come nella valutazione del team). */
 const CLASH_PENALTY = 5;
@@ -45,24 +41,14 @@ const WEAKENED_COVERAGE_PENALTY = 1;
 function clashFacts(set: TeamSet, team: TeamSet[], lang: Lang): { texts: string[]; penalty: number } {
   const conflicts = clashesWith(set, team, lang);
   const weakened = weakenedMoves([...team, set]).filter(w => w.member === battleName(set) && w.setter !== battleName(set));
-  const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   return {
     texts: [
       ...conflicts.map(c => `⚠ ${t(lang, 'tag.weatherConflict', { who: c })}`),
-      ...weakened.map(w => `⚠ ${t(lang, 'tag.weakened', { condition: cap(conditionLabel(w.condition, lang)), setter: w.setter, type: typeName(w.type, lang) })}`),
+      ...weakened.map(w => `⚠ ${t(lang, 'tag.weakened', { condition: capitalize(conditionLabel(w.condition, lang)), setter: w.setter, type: typeName(w.type, lang) })}`),
     ],
     penalty: CLASH_PENALTY * conflicts.length
       + weakened.reduce((acc, w) => acc + (w.stab ? WEAKENED_STAB_PENALTY : WEAKENED_COVERAGE_PENALTY), 0),
   };
-}
-
-function tagsFor(facts: Facts, lang: Lang): string[] {
-  const s = facts.synergy;
-  return [
-    ...facts.clashes,
-    ...facts.mechanical.map(link => link.text),
-    ...(s && s.pct >= OFTEN_TOGETHER ? [t(lang, 'tag.oftenTogether', { member: s.member, pct: Math.round(s.pct * 100) })] : []),
-  ];
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -168,10 +154,9 @@ export function rolesComponent(set: TeamSet, analysis: TeamAnalysis) {
   }
   // Senza voci essenziali o importanti scoperte il margine è quello delle minori
   const total = required > 0 ? required : minorRoom;
-  const got = gained;
   // Sotto-ruoli mancanti che il candidato porta (per le motivazioni e il coach)
   const filled = missingRoles.filter(role => (candidate[role] ?? 0) >= MISSING_BELOW);
-  return { value: total > 0 ? Math.min(1, got / total) : 0, facts: { filled } };
+  return { value: total > 0 ? Math.min(1, gained / total) : 0, facts: { filled } };
 }
 
 function synergyRaw(set: TeamSet, team: TeamSet[], data: EngineData) {
@@ -251,7 +236,7 @@ export function scoreCandidates(team: TeamSet[], format: Format, data: EngineDat
       if (p.empty) {
         const components: Components = { defense: 0, threats: 0, coverage: 0, roles: 0, synergy: 0, strength };
         const facts = NO_FACTS(p.usage);
-        return { species: p.species, set: p.set, score: Math.round(100 * strength), components, facts, reasons: explain(facts, components, lang), tags: [], penalty: 0 };
+        return { species: p.species, set: p.set, score: Math.round(100 * strength), components, facts, reasons: explain(facts, components, lang), penalty: 0 };
       }
       const components: Components = {
         defense: p.defense.value,
@@ -277,7 +262,7 @@ export function scoreCandidates(team: TeamSet[], format: Format, data: EngineDat
       const power = (memberPower(p.set)?.power ?? 0) / 100;
       const raw = w.defense * components.defense + w.threats * components.threats + w.roles * components.roles + w.power * power;
       const score = Math.max(0, Math.round(100 * raw) - penalty);
-      return { species: p.species, set: p.set, score, components, facts, reasons: explain(facts, components, lang), tags: tagsFor(facts, lang), penalty };
+      return { species: p.species, set: p.set, score, components, facts, reasons: explain(facts, components, lang), penalty };
     })
     .sort((a, b) => b.score - a.score || usageOf(data.stats, battleName(b.set)) - usageOf(data.stats, battleName(a.set)));
 }

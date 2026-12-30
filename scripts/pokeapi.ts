@@ -1,4 +1,5 @@
 import { toID } from '../src/engine/dex';
+import { getText } from './download';
 
 /** CSV con virgolette (RFC 4180): virgole e a capo ammessi dentro "…", "" è una virgoletta. */
 export function parseCsv(text: string): string[][] {
@@ -78,7 +79,9 @@ export function buildGameNames(csv: PokeApiCsv, languageId = 8): GameNames {
   };
 }
 
-const BASE = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/';
+/** Un file di PokeAPI, com'è. */
+export const fetchCsv = (file: string): Promise<string> => getText(`https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/${file}.csv`);
+
 const FILES: Record<keyof PokeApiCsv, string> = {
   moves: 'moves', abilities: 'abilities', items: 'items', types: 'types', natures: 'natures',
   moveNames: 'move_names', abilityNames: 'ability_names', itemNames: 'item_names', typeNames: 'type_names', natureNames: 'nature_names',
@@ -87,10 +90,6 @@ const FILES: Record<keyof PokeApiCsv, string> = {
 
 /** Scarica i CSV di PokeAPI e costruisce i nomi italiani. */
 export async function fetchItalianNames(): Promise<GameNames> {
-  const entriesCsv = await Promise.all(Object.entries(FILES).map(async ([key, file]) => {
-    const response = await fetch(`${BASE}${file}.csv`);
-    if (!response.ok) throw new Error(`HTTP ${response.status} per ${file}.csv`);
-    return [key, await response.text()] as const;
-  }));
-  return buildGameNames(Object.fromEntries(entriesCsv) as unknown as PokeApiCsv);
+  const csv = await Promise.all(Object.entries(FILES).map(async ([key, file]) => [key, await fetchCsv(file)] as const));
+  return buildGameNames(Object.fromEntries(csv) as unknown as PokeApiCsv);
 }

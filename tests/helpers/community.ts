@@ -6,7 +6,7 @@ import type { EngineData } from '../../src/engine/data';
 import { emptySet, exportShowdown, type TeamSet } from '../../src/engine/sets';
 import type { TournamentTeam } from '../../src/engine/tournamentTeams';
 import { fixtureData } from '../fixtures/data';
-import { fakeServer, profileOf, type Handler } from './fakeServer';
+import { fakeServer, profileOf, SYNC, USER, type Handler } from './fakeServer';
 
 export const vote = (overall: number, grade = 'A'): TeamVote =>
   ({ overall, grade, areas: { strength: 81, defense: 72, speed: 63, meta: 54 }, teamType: 'bulkyOffense', styles: [] });
@@ -36,7 +36,6 @@ export const published = (code: string, extra: Partial<PublishedTeam> = {}): Pub
 export const codeOf = (n: number) => `aaaaaa${String.fromCharCode(97 + Math.floor(n / 26))}${String.fromCharCode(97 + (n % 26))}`;
 export const many = (n: number, extra: Partial<PublishedTeam> = {}) => Array.from({ length: n }, (_, i) => published(codeOf(i), { name: `Team ${i + 1}`, ...extra }));
 
-export const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
 /** Un server con i team dei Trainer (pagine da 24). `login`: è entrato Rosso. */
 export function communityServer(teams: PublishedTeam[], routes: Record<string, Handler> = {}, { login = false, admin = false } = {}) {
   if (login) localStorage.setItem('dreamdex.account.hint', '1');
@@ -44,7 +43,7 @@ export function communityServer(teams: PublishedTeam[], routes: Record<string, H
     ...(login ? {
       '/api/auth/get-session': () => [200, { user: USER }],
       '/api/me/account': () => [200, { username: 'Rosso', email: USER.email, emailVerified: true, providers: [], hasPassword: true, admin }],
-      '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }],
+      ...SYNC,
       '/api/trainer/Rosso': () => [200, profileOf('Rosso')],
     } satisfies Record<string, Handler> : {}),
     'GET /api/community': (_body, _init, query) => {

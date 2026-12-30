@@ -49,6 +49,9 @@ export class AuthFailure extends Error {
   constructor(readonly reason: AuthError) { super(reason); }
 }
 
+/** Il motivo di un errore qualsiasi. */
+export const reasonFor = (error: unknown): AuthError => (error instanceof AuthFailure ? error.reason : 'other');
+
 /** Il codice di Better Auth (o il nostro) → il motivo da mostrare. */
 export function reasonOf(status: number, code: string | undefined, path = ''): AuthError {
   if (status === 429) return 'limit';
@@ -145,6 +148,9 @@ export const api = {
 
 /** Il nome da mostrare: il nome utente come l'ha scritto (mai il nome del profilo Google o Discord, spesso nome e cognome veri). */
 export const shownName = (user: AccountUser) => user.displayUsername || user.username || user.email;
+
+/** Un indirizzo email scritto bene. */
+export const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
 /** Nome utente valido: da 3 a 20 caratteri, lettere, numeri e _. */
 export const validUsername = (name: string) => /^[A-Za-z0-9_]{3,20}$/.test(name.trim());

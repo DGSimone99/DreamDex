@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PublishedTeam } from '../../shared/community';
-import { AuthFailure } from '../account/api';
 import { useAccount } from '../account/store';
 import { communityApi } from './api';
 import { useTeamRoute } from './route';
+import { isGone } from './useLike';
 
 type State = { code: string } & ({ kind: 'ready'; team: PublishedTeam } | { kind: 'notFound' } | { kind: 'down' });
 
@@ -18,7 +18,7 @@ export function useLinkedTeam() {
     let alive = true;
     communityApi.get(code).then(
       team => { if (alive) setState({ code, kind: 'ready', team }); },
-      (error: unknown) => { if (alive) setState({ code, kind: error instanceof AuthFailure && error.reason === 'notFound' ? 'notFound' : 'down' }); },
+      (error: unknown) => { if (alive) setState({ code, kind: isGone(error) ? 'notFound' : 'down' }); },
     );
     return () => { alive = false; };
   }, [code, attempt, user?.id]);

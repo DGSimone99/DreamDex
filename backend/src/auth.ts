@@ -15,13 +15,15 @@ const DEV_SITE = 'http://localhost:5173'
 const isLocal = (request?: Request) => !!request && new URL(request.url).hostname === 'localhost'
 const SIGN_IN_LIMIT = { window: 5 * 60, max: 10 }
 
+const badRequest = (code: string, message: string) => APIError.from('BAD_REQUEST', { message, code })
+
 // Prima di ogni richiesta agli account: i controlli che la libreria non fa da sola
 const beforeRequest = createAuthMiddleware(async (ctx) => {
   const body = ctx.body as Record<string, unknown> | undefined
   if (ctx.path === '/sign-up/email' && body) {
     // Iscrizione con email: il nome utente è obbligatorio (Google e Discord lo ricevono in automatico)
     if (typeof body.username !== 'string' || body.username === '')
-      throw APIError.from('BAD_REQUEST', { message: 'Username is required', code: 'USERNAME_REQUIRED' })
+      throw badRequest('USERNAME_REQUIRED', 'Username is required')
     // Il "nome" di Better Auth non lo chiediamo: è il nome utente
     if (typeof body.name !== 'string' || body.name === '') body.name = body.username
     // L'immagine arriva solo da Google o Discord (o caricata dalla scheda Trainer), mai scritta da chi si iscrive
@@ -34,7 +36,7 @@ const beforeRequest = createAuthMiddleware(async (ctx) => {
   if (ctx.path === '/delete-user' && body && !body.password) {
     const session = await getSessionFromCtx(ctx)
     const credential = session && (await ctx.context.internalAdapter.findCredentialAccount(session.user.id))
-    if (credential?.password) throw APIError.from('BAD_REQUEST', { message: 'Password is required', code: 'PASSWORD_REQUIRED' })
+    if (credential?.password) throw badRequest('PASSWORD_REQUIRED', 'Password is required')
   }
   // Cambio email: chi ha una password deve scriverla; chi non ce l'ha (Google, Discord) deve essere entrato da poco
   if (ctx.path === '/change-email' && body) {
@@ -45,11 +47,11 @@ const beforeRequest = createAuthMiddleware(async (ctx) => {
     const credential = await ctx.context.internalAdapter.findCredentialAccount(session.user.id)
     if (credential?.password) {
       if (typeof password !== 'string' || password === '')
-        throw APIError.from('BAD_REQUEST', { message: 'Password is required', code: 'PASSWORD_REQUIRED' })
+        throw badRequest('PASSWORD_REQUIRED', 'Password is required')
       if (!(await ctx.context.password.verify({ hash: credential.password, password })))
-        throw APIError.from('BAD_REQUEST', { message: 'Invalid password', code: 'INVALID_PASSWORD' })
+        throw badRequest('INVALID_PASSWORD', 'Invalid password')
     } else if (Date.now() - new Date(session.session.createdAt).getTime() >= ctx.context.sessionConfig.freshAge * 1000) {
-      throw APIError.from('BAD_REQUEST', { message: 'Session expired. Re-authenticate to perform this action.', code: 'SESSION_EXPIRED' })
+      throw badRequest('SESSION_EXPIRED', 'Session expired. Re-authenticate to perform this action.')
     }
   }
 })

@@ -27,7 +27,6 @@ export function inkFor(hex: string): string {
 export const typePair = (types: readonly string[] | undefined): CSSProperties =>
   ({ '--t1': typeColor(types?.[0] ?? ''), '--t2': typeColor(types?.[1] ?? types?.[0] ?? '') } as CSSProperties);
 
-/** Il tipo come in Pokémon Champions: tessera con l'icona ufficiale nel colore del tipo, poi il nome su una lastra scura. */
 /**
  * Nomi dei tipi divisi in corti, medi e lunghi (misurati in maiuscolo, Kanit 700 a 11px), per lingua: nelle carte del
  * team, quando la larghezza unica non entra, ogni gruppo ha la sua larghezza fissa (team.css, --tw-s/m/l).
@@ -43,6 +42,7 @@ const TYPE_WIDTH: Record<string, 's' | 'm' | 'l'> = {
   volante: 'l', ghiaccio: 'l', normale: 'l', folletto: 'l', coleottero: 'l',
 };
 
+/** Il tipo come in Pokémon Champions: tessera con l'icona ufficiale nel colore del tipo, poi il nome su una lastra scura. */
 export function TypeChip({ type }: { type: string }) {
   const lang = useLang();
   const label = typeName(type, lang);

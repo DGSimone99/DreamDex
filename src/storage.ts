@@ -2,6 +2,7 @@ import { DEFAULT_MEMORY, sanitizeChoice, sanitizeMemory, type FormatChoice, type
 import type { TeamSet } from './engine/sets';
 import { isLang, type Lang } from './i18n';
 import { EMPTY_LISTS, sanitizeLists, type UserLists } from './engine/lists';
+import { createListeners } from './listeners';
 import { PALETTES, type PaletteSetting } from './ui/theme';
 
 export interface SavedTeam {
@@ -28,25 +29,15 @@ const TOMBSTONES_KEY = 'dreamdex.savedTeams.deleted';
 const newId = () => crypto.randomUUID();
 
 /** Chi vuole sapere quando i dati da sincronizzare cambiano qui (team, liste, set). */
-const localListeners = new Set<() => void>();
-export function onLocalChange(listener: () => void): () => void {
-  localListeners.add(listener);
-  return () => { localListeners.delete(listener); };
-}
-const localChanged = () => localListeners.forEach(listener => listener());
-/** Chi vuole sapere quando la sincronizzazione ha scritto dati arrivati da un altro dispositivo (l'interfaccia li rilegge). */
-const syncedListeners = new Set<() => void>();
-export function onSyncedChange(listener: () => void): () => void {
-  syncedListeners.add(listener);
-  return () => { syncedListeners.delete(listener); };
-}
-const syncedChanged = () => syncedListeners.forEach(listener => listener());
-/** I dati del browser sono stati sostituiti in blocco (cambio di account): l'interfaccia li rilegge. */
-export const notifyLocalReplaced = () => syncedChanged();
+const { subscribe, notify: localChanged } = createListeners();
+export const onLocalChange = subscribe;
+/** I dati del browser sono cambiati da fuori (un altro dispositivo, un'altra scheda, un altro account): l'interfaccia li rilegge. */
+export const { subscribe: onSyncedChange, notify: notifyLocalReplaced } = createListeners();
 /** Il contenuto di un team, per capire se è cambiato. */
 const content = (t: SavedTeam) => JSON.stringify([t.name, t.text, t.favorites ?? [], t.custom ?? [], t.choice ?? null]);
 
-function defaultStorage(): Storage | undefined {
+/** localStorage del browser, se accessibile. */
+export function defaultStorage(): Storage | undefined {
   try {
     return window.localStorage;
   } catch {
@@ -54,21 +45,32 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
+/** Una voce dell'archivio, o null se manca o l'archivio non è disponibile. */
+function readText(storage: Storage | undefined, key: string): string | null {
+  try { return storage?.getItem(key) ?? null; } catch { return null; }
+}
+/** Una voce JSON letta con `parse` (null se manca); dati rotti: `fallback`. */
+function readJson<T>(storage: Storage | undefined, key: string, parse: (value: unknown) => T, fallback: T): T {
+  try { return parse(JSON.parse(readText(storage, key) ?? 'null')); } catch { return fallback; }
+}
+/** Scrive una voce (null = la toglie). false = archivio non disponibile o pieno: la scelta vale solo per questa sessione. */
+function writeText(storage: Storage | undefined, key: string, value: string | null): boolean {
+  try {
+    if (!storage) return false;
+    if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+    return true;
+  } catch { return false; }
+}
+const writeJson = (storage: Storage | undefined, key: string, value: unknown) => writeText(storage, key, JSON.stringify(value));
+
 const isSavedTeam = (value: unknown): value is SavedTeam =>
   typeof value === 'object' && value !== null
   && typeof (value as SavedTeam).name === 'string' && typeof (value as SavedTeam).text === 'string'
   && ((value as SavedTeam).favorites === undefined || Array.isArray((value as SavedTeam).favorites));
 
-function readTeams(storage: Storage | undefined): SavedTeam[] {
-  try {
-    const parsed: unknown = JSON.parse(storage?.getItem(KEY) ?? '[]');
-    return Array.isArray(parsed)
-      ? parsed.filter(isSavedTeam).map(t => (t.choice === undefined ? t : { ...t, choice: sanitizeChoice(t.choice) }))
-      : [];
-  } catch {
-    return [];
-  }
-}
+const readTeams = (storage: Storage | undefined): SavedTeam[] => readJson(storage, KEY, parsed => (Array.isArray(parsed)
+  ? parsed.filter(isSavedTeam).map(t => (t.choice === undefined ? t : { ...t, choice: sanitizeChoice(t.choice) }))
+  : []), []);
 
 /** I team salvati, ognuno con id e updatedAt (i team salvati prima li ricevono qui, una volta sola). */
 export function loadSavedTeams(storage: Storage | undefined = defaultStorage()): SavedTeam[] {
@@ -76,21 +78,15 @@ export function loadSavedTeams(storage: Storage | undefined = defaultStorage()):
   if (teams.every(t => t.id && t.updatedAt)) return teams;
   const now = Date.now();
   const fixed = teams.map(t => ({ ...t, id: t.id || newId(), updatedAt: t.updatedAt || now }));
-  try { storage?.setItem(KEY, JSON.stringify(fixed)); } catch { /* resta in memoria: si riprova al prossimo caricamento */ }
+  writeJson(storage, KEY, fixed); // se non riesce resta in memoria: si riprova al prossimo caricamento
   return fixed;
 }
 
 /** Le cancellazioni non ancora portate agli altri dispositivi. */
-export function loadTeamTombstones(storage: Storage | undefined = defaultStorage()): TeamTombstone[] {
-  try {
-    const parsed: unknown = JSON.parse(storage?.getItem(TOMBSTONES_KEY) ?? '[]');
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is TeamTombstone => !!x && typeof x.id === 'string' && typeof x.deletedAt === 'number')
-      : [];
-  } catch {
-    return [];
-  }
-}
+export const loadTeamTombstones = (storage: Storage | undefined = defaultStorage()): TeamTombstone[] =>
+  readJson(storage, TOMBSTONES_KEY, parsed => (Array.isArray(parsed)
+    ? parsed.filter((x): x is TeamTombstone => !!x && typeof x.id === 'string' && typeof x.deletedAt === 'number')
+    : []), []);
 
 /**
  * Salva i team. Confrontando con quelli di prima: un team nuovo riceve id e updatedAt (se sostituisce un team tolto
@@ -137,14 +133,28 @@ export function freeName(base: string, teams: SavedTeam[]): string {
   return name;
 }
 
+/**
+ * Aggiunge un team ai salvati, con un nome libero, e avvisa l'interfaccia: il nome dato e come toglierlo (Annulla).
+ * null = non salvato (archivio non disponibile o pieno).
+ */
+export function addTeamCopy(team: SavedTeam, storage: Storage | undefined = defaultStorage()): { name: string; undo: () => void } | null {
+  const list = loadSavedTeams(storage);
+  const name = freeName(team.name, list);
+  if (!saveTeams([...list, { ...team, name }], storage, list)) return null;
+  notifyLocalReplaced();
+  return {
+    name,
+    undo: () => {
+      const now = loadSavedTeams(storage);
+      if (saveTeams(now.filter(saved => saved.name !== name || saved.text !== team.text), storage, now)) notifyLocalReplaced();
+    },
+  };
+}
+
 /** Quando un documento (liste, set) è cambiato l'ultima volta: 0 = mai. */
 function readUpdatedAt(storage: Storage | undefined, key: string): number {
-  try {
-    const value = Number(storage?.getItem(key + '.updatedAt'));
-    return Number.isFinite(value) && value > 0 ? value : 0;
-  } catch {
-    return 0;
-  }
+  const value = Number(readText(storage, key + '.updatedAt'));
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /** Salva un documento e, se è cambiato, la sua data di modifica (un documento mai salvato vale come vuoto). */
@@ -170,7 +180,7 @@ export function writeSyncedTeams(teams: SavedTeam[], tombstones: TeamTombstone[]
   const changed = storage?.getItem(KEY) !== JSON.stringify(teams);
   storage?.setItem(KEY, JSON.stringify(teams));
   storage?.setItem(TOMBSTONES_KEY, JSON.stringify(tombstones));
-  if (changed) syncedChanged();
+  if (changed) notifyLocalReplaced();
 }
 
 /** Documento arrivato dalla sincronizzazione: valore e data così come sono, senza farlo ripartire. */
@@ -179,20 +189,13 @@ export function writeSyncedDoc(kind: 'lists' | 'mySets', value: unknown, updated
   const changed = storage?.getItem(key) !== JSON.stringify(value);
   storage?.setItem(key, JSON.stringify(value));
   storage?.setItem(key + '.updatedAt', String(updatedAt));
-  if (changed) syncedChanged();
+  if (changed) notifyLocalReplaced();
 }
-
 
 const LISTS_KEY = 'dreamdex.lists';
 
 /** Liste personali (preferiti e bannati); dati assenti o rotti: liste vuote. */
-export function loadLists(storage: Storage | undefined = defaultStorage()): UserLists {
-  try {
-    return sanitizeLists(JSON.parse(storage?.getItem(LISTS_KEY) ?? 'null'));
-  } catch {
-    return EMPTY_LISTS;
-  }
-}
+export const loadLists = (storage: Storage | undefined = defaultStorage()): UserLists => readJson(storage, LISTS_KEY, sanitizeLists, EMPTY_LISTS);
 
 export function saveLists(lists: UserLists, storage: Storage | undefined = defaultStorage()): boolean {
   try {
@@ -213,139 +216,53 @@ const SESSION_KEY = 'dreamdex.session';
 const FORMAT_MEMORY_KEY = 'dreamdex.formatMemory';
 
 /** L'ultima scelta di ogni famiglia del formato; dati assenti o rotti: quelle di base. */
-export function loadFormatMemory(storage: Storage | undefined = defaultStorage()): FormatMemory {
-  try {
-    return sanitizeMemory(JSON.parse(storage?.getItem(FORMAT_MEMORY_KEY) ?? 'null'));
-  } catch {
-    return DEFAULT_MEMORY;
-  }
-}
-
-export function saveFormatMemory(memory: FormatMemory, storage: Storage | undefined = defaultStorage()): boolean {
-  try {
-    if (!storage) return false;
-    storage.setItem(FORMAT_MEMORY_KEY, JSON.stringify(memory));
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const loadFormatMemory = (storage: Storage | undefined = defaultStorage()): FormatMemory => readJson(storage, FORMAT_MEMORY_KEY, sanitizeMemory, DEFAULT_MEMORY);
+export const saveFormatMemory = (memory: FormatMemory, storage: Storage | undefined = defaultStorage()): boolean => writeJson(storage, FORMAT_MEMORY_KEY, memory);
 
 export const isTeamSet = (value: unknown): value is TeamSet =>
   typeof value === 'object' && value !== null && typeof (value as TeamSet).species === 'string'
   && Array.isArray((value as TeamSet).moves);
 
 /** Team e formato dell'ultima sessione, o null se assenti o non validi. */
-export function loadSession(storage: Storage | undefined = defaultStorage()): Session | null {
-  try {
-    const raw = storage?.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { team?: unknown; choice?: unknown };
-    if (!Array.isArray(parsed.team) || !parsed.team.every(isTeamSet)) return null;
-    return { team: parsed.team.slice(0, 6), choice: sanitizeChoice(parsed.choice) };
-  } catch {
-    return null;
-  }
-}
-
-export function saveSession(session: Session, storage: Storage | undefined = defaultStorage()): boolean {
-  try {
-    if (!storage) return false;
-    storage.setItem(SESSION_KEY, JSON.stringify(session));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** localStorage del browser, se accessibile. */
-export const browserStorage = (): Storage | undefined => defaultStorage();
+export const loadSession = (storage: Storage | undefined = defaultStorage()): Session | null => readJson(storage, SESSION_KEY, value => {
+  const { team, choice } = value as { team?: unknown; choice?: unknown };
+  return Array.isArray(team) && team.every(isTeamSet) ? { team: team.slice(0, 6), choice: sanitizeChoice(choice) } : null;
+}, null);
+export const saveSession = (session: Session, storage: Storage | undefined = defaultStorage()): boolean => writeJson(storage, SESSION_KEY, session);
 
 const LANG_KEY = 'dreamdex.lang';
 
 /** Lingua salvata, o null se assente o non valida. */
-export function loadLang(storage: Storage | undefined = defaultStorage()): Lang | null {
-  try {
-    const raw = storage?.getItem(LANG_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return isLang(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveLang(lang: Lang, storage: Storage | undefined = defaultStorage()): void {
-  try {
-    storage?.setItem(LANG_KEY, JSON.stringify(lang));
-  } catch {
-    // Archivio non disponibile: la scelta vale solo per questa sessione
-  }
-}
+export const loadLang = (storage: Storage | undefined = defaultStorage()): Lang | null => readJson(storage, LANG_KEY, value => (isLang(value) ? value : null), null);
+export function saveLang(lang: Lang, storage: Storage | undefined = defaultStorage()): void { writeJson(storage, LANG_KEY, lang); }
 
 const TAB_KEY = 'dreamdex.tab';
 const TABS = ['pokemon', 'analysis', 'meta', 'lists', 'community'] as const;
 type SavedTab = typeof TABS[number];
 
-/** Ultima scheda aperta (Pokémon, Analisi, Meta), o null. */
-export function loadTab(storage: Storage | undefined = defaultStorage()): SavedTab | null {
-  try {
-    const raw = storage?.getItem(TAB_KEY);
-    return (TABS as readonly string[]).includes(raw ?? '') ? raw as SavedTab : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveTab(tab: SavedTab, storage: Storage | undefined = defaultStorage()): void {
-  try {
-    storage?.setItem(TAB_KEY, tab);
-  } catch {
-    // Archivio non disponibile: la scheda vale solo per questa sessione
-  }
-}
+/** Ultima scheda aperta, o null. */
+export const loadTab = (storage: Storage | undefined = defaultStorage()): SavedTab | null => TABS.find(tab => tab === readText(storage, TAB_KEY)) ?? null;
+export function saveTab(tab: SavedTab, storage: Storage | undefined = defaultStorage()): void { writeText(storage, TAB_KEY, tab); }
 
 const PALETTE_KEY = 'dreamdex.palette';
 const PALETTE_SETTINGS: readonly PaletteSetting[] = ['auto', ...PALETTES];
 
 /** Palette scelta nelle impostazioni (segue il gioco o fissa), o null. */
-export function loadPalette(storage: Storage | undefined = defaultStorage()): PaletteSetting | null {
-  try {
-    const raw = storage?.getItem(PALETTE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return PALETTE_SETTINGS.includes(parsed as PaletteSetting) ? parsed as PaletteSetting : null;
-  } catch {
-    return null;
-  }
-}
-
-export function savePalette(setting: PaletteSetting, storage: Storage | undefined = defaultStorage()): void {
-  try {
-    storage?.setItem(PALETTE_KEY, JSON.stringify(setting));
-  } catch {
-    // Archivio non disponibile: la scelta vale solo per questa sessione
-  }
-}
+export const loadPalette = (storage: Storage | undefined = defaultStorage()): PaletteSetting | null =>
+  readJson(storage, PALETTE_KEY, value => PALETTE_SETTINGS.find(setting => setting === value) ?? null, null);
+export function savePalette(setting: PaletteSetting, storage: Storage | undefined = defaultStorage()): void { writeJson(storage, PALETTE_KEY, setting); }
 
 const COLLAPSED_KEY = 'dreamdex.teamCollapsed';
 
 /** Team compresso in una barra sottile (scelta dell'utente), o null se mai scelto. */
-export function loadTeamCollapsed(storage: Storage | undefined = defaultStorage()): boolean | null {
-  try {
-    const raw = storage?.getItem(COLLAPSED_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return typeof parsed === 'boolean' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
+export const loadTeamCollapsed = (storage: Storage | undefined = defaultStorage()): boolean | null =>
+  readJson(storage, COLLAPSED_KEY, value => (typeof value === 'boolean' ? value : null), null);
+export function saveTeamCollapsed(collapsed: boolean, storage: Storage | undefined = defaultStorage()): void { writeJson(storage, COLLAPSED_KEY, collapsed); }
 
-export function saveTeamCollapsed(collapsed: boolean, storage: Storage | undefined = defaultStorage()): void {
-  try {
-    storage?.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
-  } catch {
-    // Archivio non disponibile: la scelta vale solo per questa sessione
-  }
-}
+const BORROWED_KEY = 'dreamdex.borrowedTeam';
+/** Il testo dell'ultimo team preso dalla Community o da un Trainer (null se nessuno): finché il team attivo è uguale non è lavoro proprio. */
+export const loadBorrowedTeam = (storage: Storage | undefined = defaultStorage()): string | null => readText(storage, BORROWED_KEY);
+export function saveBorrowedTeam(text: string | null, storage: Storage | undefined = defaultStorage()): void { writeText(storage, BORROWED_KEY, text); }
 
 const TEAM_CARDS_KEY = 'dreamdex.teamCards';
 /** Community: carte grandi (la Sala d'Onore) o piccole (i sei Pokémon coi nomi). */
@@ -355,31 +272,10 @@ export type TeamCards = 'big' | 'small';
 export type CardsPlace = 'community' | 'trainer';
 const cardsKey = (place: CardsPlace) => (place === 'community' ? TEAM_CARDS_KEY : `${TEAM_CARDS_KEY}.${place}`);
 
-const BORROWED_KEY = 'dreamdex.borrowedTeam';
-/** Il testo dell'ultimo team preso dalla Community o da un Trainer (null se nessuno): finché il team attivo è uguale non è lavoro proprio. */
-export function loadBorrowedTeam(storage: Storage | undefined = defaultStorage()): string | null {
-  try { return storage?.getItem(BORROWED_KEY) ?? null; } catch { return null; }
-}
-export function saveBorrowedTeam(text: string | null, storage: Storage | undefined = defaultStorage()): void {
-  try { if (text === null) storage?.removeItem(BORROWED_KEY); else storage?.setItem(BORROWED_KEY, text); } catch { /* senza archivio si salva una copia in più */ }
-}
-
 /** Le carte scelte; grandi se mai scelte. */
-export function loadTeamCards(place: CardsPlace = 'community', storage: Storage | undefined = defaultStorage()): TeamCards {
-  try {
-    return storage?.getItem(cardsKey(place)) === 'small' ? 'small' : 'big';
-  } catch {
-    return 'big';
-  }
-}
-
-export function saveTeamCards(cards: TeamCards, place: CardsPlace = 'community', storage: Storage | undefined = defaultStorage()): void {
-  try {
-    storage?.setItem(cardsKey(place), cards);
-  } catch {
-    // Archivio non disponibile: la scelta vale solo per questa sessione
-  }
-}
+export const loadTeamCards = (place: CardsPlace = 'community', storage: Storage | undefined = defaultStorage()): TeamCards =>
+  (readText(storage, cardsKey(place)) === 'small' ? 'small' : 'big');
+export function saveTeamCards(cards: TeamCards, place: CardsPlace = 'community', storage: Storage | undefined = defaultStorage()): void { writeText(storage, cardsKey(place), cards); }
 
 const MY_SETS_KEY = 'dreamdex.mySets';
 /** Set salvati dall'utente, per specie (al massimo MY_SETS_MAX ciascuna se ne aggiungono; dopo un'unione fra dispositivi possono essere di più). */
@@ -387,21 +283,16 @@ export interface MySet { name: string; set: TeamSet }
 export type MySets = Record<string, MySet[]>;
 export const MY_SETS_MAX = 5;
 
-export function loadMySets(storage: Storage | undefined = defaultStorage()): MySets {
-  try {
-    const parsed: unknown = JSON.parse(storage?.getItem(MY_SETS_KEY) ?? '{}');
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out: MySets = {};
-    for (const [species, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!Array.isArray(list)) continue;
-      const valid = list.filter((x): x is MySet => !!x && typeof x === 'object' && typeof (x as MySet).name === 'string' && isTeamSet((x as MySet).set));
-      if (valid.length) out[species] = valid;
-    }
-    return out;
-  } catch {
-    return {};
+export const loadMySets = (storage: Storage | undefined = defaultStorage()): MySets => readJson(storage, MY_SETS_KEY, parsed => {
+  const out: MySets = {};
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
+  for (const [species, list] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue;
+    const valid = list.filter((x): x is MySet => !!x && typeof x === 'object' && typeof (x as MySet).name === 'string' && isTeamSet((x as MySet).set));
+    if (valid.length) out[species] = valid;
   }
-}
+  return out;
+}, {});
 
 export function saveMySets(sets: MySets, storage: Storage | undefined = defaultStorage()): boolean {
   try {
@@ -421,6 +312,6 @@ export const mySetsUpdatedAt = (storage: Storage | undefined = defaultStorage())
 // Un'altra scheda ha cambiato team, liste o set: qui si rileggono, come i dati arrivati dalla sincronizzazione
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', event => {
-    if (event.key === null || [KEY, LISTS_KEY, MY_SETS_KEY].includes(event.key)) syncedChanged();
+    if (event.key === null || [KEY, LISTS_KEY, MY_SETS_KEY].includes(event.key)) notifyLocalReplaced();
   });
 }

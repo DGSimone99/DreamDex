@@ -21,7 +21,7 @@ export default defineConfig({
     env: {
       // Il database D1: nel codice si legge come env.DB (come un DataSource iniettato da Spring)
       DB: bindings.d1({ name: 'dreamdex', id: 'd72ca963-b43c-42d0-8d46-77de54489df2' }),
-      // Le immagini dei Trainer (magazzino di file R2, in Europa come il database)
+      // Le immagini dei Trainer e dei team pubblicati (magazzino di file R2, in Europa come il database)
       IMAGES: bindings.r2({ name: 'dreamdex-images', jurisdiction: 'eu' }),
       // Indirizzo pubblico del sito: Better Auth lo usa per i link e per controllare da dove arrivano le richieste
       BETTER_AUTH_URL: bindings.text('https://dreamdex.dev'),

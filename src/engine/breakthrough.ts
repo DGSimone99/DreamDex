@@ -5,7 +5,7 @@ import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf } from './formatRules';
 import { isQuickMeta, teamPairBreakthrough, type PairRow } from './pairBreak';
-import { singleBreakthrough, singleDuelLog, singleRoleFacts, singleRollRisk } from './singleBreak';
+import { singleBreakthrough, singleDuelLog, singleRoleFacts } from './singleBreak';
 import { LOST_FOR_ZERO, LOST_FREE, type StatusKind } from './clashRules';
 export { LOST_FOR_ZERO, LOST_FREE, STALL_COST } from './clashRules';
 import type { TeamSet } from './sets';
@@ -72,16 +72,6 @@ export interface DuelLog { events: DuelEvent[]; conditions: ClashCondition[]; me
 export function duelLog(step: BreakStep): DuelLog | null {
   if (step.result === 'out') return { events: [{ kind: 'out' }], conditions: [], meSpeed: 0, foeSpeed: 0, regen: 0 };
   return singleDuelLog(step) ?? null;
-}
-/**
- * Se l'esito dello scontro di un passo dipende dai roll (2026-12-02, utente; solo da mostrare, il voto usa il danno
- * medio): lo stesso scontro coi roll sfortunati (il membro tira basso, la minaccia alto) e fortunati (il contrario).
- * `unlucky`: 'noKill' non la manda più KO, 'dies' cade; `lucky`: 'kills' la manda KO, 'survives' resta in piedi.
- * Null se non cambia niente o se il passo non ha uno scontro (chi porta il campo, chi esce).
- */
-export interface RollRisk { unlucky?: 'noKill' | 'dies'; lucky?: 'kills' | 'survives' }
-export function rollRisk(step: BreakStep): RollRisk | null {
-  return singleRollRisk(step) ?? null;
 }
 
 /** Un passo dello sfondamento: chi è entrato e com'è finita. */

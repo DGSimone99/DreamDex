@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { attacksOf, getMove, toID } from '../../engine/dex';
 import { PIVOT_ATTACKS } from '../../engine/subRoles';
-import type { TypeName } from '../../engine/types';
+import { TYPES, type TypeName } from '../../engine/types';
 import { gameName, typeName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
 import { FloatTip, HiddenText, useFloatAnchor } from '../FloatTip';
@@ -39,7 +39,7 @@ export function moveShares(moves: string[], targets: KoTarget[], best: (target: 
  * Sotto la barra dei colpi (squadra chiusa): quanto lavora ogni mossa d'attacco, nel colore del suo tipo, col numero dei
  * bersagli; passando su una mossa il tooltip li elenca (in testata il conto "5/18", sotto la parola "tipi"). Pillola chiusa (tessera e numero); il nome si apre passandoci sopra. A 0 spenta (il motivo nel tooltip).
  */
-export function MoveChips({ shares, of, total }: { shares: MoveShare[]; of: string; total: number }) {
+export function MoveChips({ shares, of, total = TYPES.length }: { shares: MoveShare[]; of: string; /** Su quanti bersagli (se manca, i 18 tipi). */ total?: number }) {
   const t = useT();
   const lang = useLang();
   const tip = useFloatAnchor<string>();

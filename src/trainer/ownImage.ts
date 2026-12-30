@@ -1,11 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { createListeners } from '../listeners';
 import { trainerApi } from './api';
 
 /** L'immagine del proprio profilo, per il pulsante account della barra: chiesta una volta, aggiornata dalla propria pagina. */
 let own: { name: string; image: string | null } | null = null;
 let asked = '';
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach(listener => listener());
+const { subscribe, notify } = createListeners();
 
 export function setOwnImage(name: string, image: string | null): void {
   if (own?.name.toLowerCase() === name.toLowerCase() && own.image === image) return;
@@ -22,11 +22,7 @@ export function resetOwnImage(): void {
 
 /** L'immagine di `name` (null = l'iniziale): la prima volta la chiede al server, senza rumore se non risponde. */
 export function useOwnImage(name: string | null): string | null {
-  const current = useSyncExternalStore(
-    listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    () => own,
-    () => null,
-  );
+  const current = useSyncExternalStore(subscribe, () => own, () => null);
   useEffect(() => {
     if (!name || asked === name.toLowerCase()) return;
     asked = name.toLowerCase();

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { COMMUNITY_FORMATS, COMMUNITY_LIMITS, type CommunityFormat, type CommunitySort } from '../../shared/community';
 import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
@@ -74,6 +74,8 @@ export function CommunityBar({ mons, onMons, name, onName, onReset, options, for
     (left[Math.min(was.current, left.length - 1)] ?? bar.current?.querySelector('input'))?.focus();
     was.current = -1;
   });
+  const chip = (key: string, what: string, remove: () => void, text = what) =>
+    <button key={key} type="button" className="filter-chip" aria-label={t('filters.removeChip', { name: what })} onClick={() => drop(remove)}><span>{text}</span><Icon name="close" /></button>;
   // Sul telefono il formato non si vede nella barra: se non è quello di partenza lo dice il chip
   const moved = phone && format !== home;
   const active = Number(moved) + Number(min > 0);
@@ -113,16 +115,10 @@ export function CommunityBar({ mons, onMons, name, onName, onReset, options, for
       </div>
       {(mons.length > 0 || name || min > 0 || moved) && (
         <div className="active-filters" ref={chips}>
-          {name && <button type="button" className="filter-chip" aria-label={t('filters.removeChip', { name })} onClick={() => drop(() => onName(''))}>
-            <span>{t('community.searchName', { name })}</span><Icon name="close" /></button>}
-          {mons.map(mon => (
-            <button key={mon.key} type="button" className="filter-chip" aria-label={t('filters.removeChip', { name: mon.name })}
-              onClick={() => drop(() => onMons(mons.filter(m => m !== mon)))}><span>{mon.name}</span><Icon name="close" /></button>
-          ))}
-          {min > 0 && <button type="button" className="filter-chip" aria-label={t('filters.removeChip', { name: t('community.minChip', { n: min }) })} onClick={() => drop(() => onMin(0))}>
-            <span>{t('community.minChip', { n: min })}</span><Icon name="close" /></button>}
-          {moved && format && <button type="button" className="filter-chip" aria-label={t('filters.removeChip', { name: t(`format.${format}`) })} onClick={() => drop(() => onFormat(home))}>
-            <span>{t(`format.${format}`)}</span><Icon name="close" /></button>}
+          {name && chip('name', name, () => onName(''), t('community.searchName', { name }))}
+          {mons.map(mon => chip(mon.key, mon.name, () => onMons(mons.filter(m => m !== mon))))}
+          {min > 0 && chip('min', t('community.minChip', { n: min }), () => onMin(0))}
+          {moved && format && chip('format', t(`format.${format}`), () => onFormat(home))}
           <button type="button" className="link" onClick={() => drop(() => { onReset(); if (moved) onFormat(home); })}>{t('filters.reset')}</button>
         </div>
       )}
@@ -134,18 +130,17 @@ export function CommunityBar({ mons, onMons, name, onName, onReset, options, for
 /** Telefono: formato, voto minimo e ordine a tutto schermo, come i Filtri della lista Pokémon; valgono subito. */
 function BarDialog({ active, total, onReset, onClose, children }: { active: number; total: number; onReset: () => void; onClose: () => void; children: ReactNode }) {
   const t = useT();
-  const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   useEscape(onClose);
   return (
-    <ModalShell className="filters-dialog" backdropClassName="filters-backdrop" headClassName="filters-head" titleId={titleId} title={t('filters.title')}
-      closeLabel={t('settings.close')} onClose={onClose} closeRef={closeRef}
+    <ModalShell className="filters-dialog" backdropClassName="filters-backdrop" headClassName="filters-head" title={t('filters.title')}
+      onClose={onClose} closeRef={closeRef}
       headExtra={<button type="button" className="filters-head-reset" disabled={!active} onClick={onReset}><Icon name="undo" /> {t('filters.reset')}</button>}>
       <div className="filters-body com-filters">{children}</div>
       <footer className="filters-foot">
         {total ? <button type="button" className="primary" onClick={onClose}>{t(total === 1 ? 'community.showOne' : 'community.showMany', { n: total })}</button>
-          : <><p className="filters-none" role="status">{t('community.noMatch')}</p><button type="button" onClick={onClose}>{t('settings.close')}</button></>}
+          : <><p className="filters-none" role="status">{t('community.noMatch')}</p><button type="button" onClick={onClose}>{t('help.close')}</button></>}
       </footer>
     </ModalShell>
   );

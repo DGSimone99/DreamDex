@@ -289,7 +289,7 @@ export function Combobox({ label, value, options, onChange, restricted = false, 
     <div className="combo-sheet" ref={sheetRef} popover={supportsPopover ? 'manual' : undefined} role="dialog" aria-label={label}>
       <div className="combo-sheet-head">
         <strong>{label}</strong>
-        <button type="button" className="combo-sheet-close" aria-label={t('combobox.close')} onClick={closeSheet}><Icon name="close" /></button>
+        <button type="button" className="combo-sheet-close" aria-label={t('help.close')} onClick={closeSheet}><Icon name="close" /></button>
       </div>
       {typing && (
         <input className="combo-sheet-search" type="search" enterKeyHint="done" spellCheck={false} autoComplete="off"

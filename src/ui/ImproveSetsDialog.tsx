@@ -110,16 +110,16 @@ export function ImproveSetsDialog({ team, data, genLimit, onApply, onCancel }: {
   });
   const grade = (score: number | null) => score === null ? null : gradeFor(score, lang).grade;
   const delta = result && result.before !== null && result.after !== null ? result.after - result.before : null;
-  const apply = changes ? (picked.size === changedCount ? t('team.bestPresetsApply') : t(picked.size === 1 ? 'improve.applyOne' : 'improve.applyMany', { n: picked.size })) : t('team.bestPresetsBusy');
+  const apply = changes ? (picked.size === changedCount ? t('common.apply') : t(picked.size === 1 ? 'improve.applyOne' : 'improve.applyMany', { n: picked.size })) : t('common.busy');
 
   return (
-    <ModalShell className={`improve-dialog${open ? ' open' : ''}`} titleId={`${id}-title`} describedBy={`${id}-text`} title={t('team.bestPresets')}
-      closeLabel={t('help.close')} onClose={onCancel}>
+    <ModalShell className={`improve-dialog${open ? ' open' : ''}`} describedBy={`${id}-text`} title={t('team.bestPresets')}
+      onClose={onCancel}>
         <div className="improve-body">
           {!open && <p id={`${id}-text`} className="improve-text">{t('team.bestPresetsConfirm')}</p>}
           {/* Il risultato: voto di adesso → con i cambi scelti; si aggiorna con le caselle */}
           <div className="improve-total" role="status" aria-live="polite">
-            {!changes ? <span className="improve-busy"><EeveeMoment pose="thinking" /> {t('team.bestPresetsBusy')}</span>
+            {!changes ? <span className="improve-busy"><EeveeMoment pose="thinking" /> {t('common.busy')}</span>
               : changedCount === 0 ? <span className="improve-none">{t('improve.none')}</span>
               : <>
                 {result?.before !== null && result?.after !== null && <>
@@ -183,7 +183,7 @@ export function ImproveSetsDialog({ team, data, genLimit, onApply, onCancel }: {
           {/* Accanto a Nascondi: i +N dei singoli e il totale (in alto) possono non tornare */}
           {open && changes && <p className="improve-note">{t('improve.note')}</p>}
           <span className="improve-grow" />
-          <button type="button" onClick={onCancel}>{t('confirm.cancel')}</button>
+          <button type="button" onClick={onCancel}>{t('common.cancel')}</button>
           <button type="button" className="apply primary" ref={ok} disabled={!changes || picked.size === 0}
             onClick={() => result && onApply(result.next)}>{apply}</button>
         </div>

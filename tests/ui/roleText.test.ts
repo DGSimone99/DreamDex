@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chipHelps, type BreakStep, type DuelFacts, type MemberRoleRow } from '../../src/engine/breakthrough';
 import { t as translate, type MessageKey } from '../../src/i18n';
-import { anonSacrifice, closerWho, lostWho, roleIn, roleName, threatCost, threatCostShort } from '../../src/ui/meta/roleText';
+import { anonSacrifice, lostNames, roleIn, roleName, threatCost } from '../../src/ui/meta/roleText';
 
 const t = (key: MessageKey, values?: Record<string, string | number>) => translate('it', key, values);
 const en = (key: MessageKey, values?: Record<string, string | number>) => translate('en', key, values);
@@ -90,34 +90,22 @@ describe('threatCost e i nomi dei ruoli: le parole corte delle tessere e della t
     expect(threatCost({ lost: 1.34 }, t, 'it')).toBe('Per fermarla perdi 1,3 membri');
     expect(threatCost({ lost: 2 }, en, 'en')).toBe('To stop it you lose 2 members');
   });
-  it('la versione corta per la riga del piano', () => {
-    expect(threatCostShort({ lost: 0 }, t, 'it')).toBe('Non perdi nessuno');
-    expect(threatCostShort({ lost: 1 }, t, 'it')).toBe('Perdi 1 membro');
-    expect(threatCostShort({ lost: 1.06 }, t, 'it')).toBe('Perdi 1,1 membri');
-  });
 });
 
-describe('lostWho e closerWho: chi perdi e chi la chiude, coi nomi (2026-12-03)', () => {
+describe('lostNames: chi perdi, per nome (2026-12-03)', () => {
   const st = (species: string, result: 'ko' | 'closes' | 'stops', hp = 0, anon = false) => ({ species, result, hp, ...(anon ? { anon: true as const } : {}) });
-  it('chi cade per nome; più nomi con la "e"; il membro qualsiasi', () => {
-    expect(lostWho([st('Kingambit', 'ko'), st('Iron Valiant', 'closes', 0.97)], 1, false, t, 'it')).toBe('Perdi Kingambit');
-    expect(lostWho([st('Toxapex', 'ko'), st('Kingambit', 'ko'), st('Iron Valiant', 'closes', 0.5)], 2, false, t, 'it')).toBe('Perdi Toxapex e Kingambit');
-    expect(lostWho([st('', 'ko', 0, true), st('Iron Valiant', 'closes', 0.5)], 1, false, t, 'it')).toBe('Perdi un membro qualsiasi');
-    expect(lostWho([st('Iron Valiant', 'closes', 0.5)], 0, false, t, 'it')).toBe('Non perdi nessuno');
-  });
-  it('chi la chiude o la ferma, con la vita', () => {
-    expect(closerWho(st('Iron Valiant', 'closes', 0.97), t)).toBe('Iron Valiant la chiude e resta al 97%');
-    expect(closerWho(st('Toxapex', 'stops', 0.4), t)).toBe('Toxapex la ferma e resta al 40%');
-    expect(closerWho(st('Kingambit', 'ko'), t)).toBe('');
+  it('chi cade per nome; il membro qualsiasi; nessuno', () => {
+    expect(lostNames([st('Toxapex', 'ko'), st('Kingambit', 'ko'), st('Iron Valiant', 'closes', 0.5)], false, t)).toEqual(['Toxapex', 'Kingambit']);
+    expect(lostNames([st('', 'ko', 0, true), st('Iron Valiant', 'closes', 0.5)], false, t)).toEqual(['un membro qualsiasi']);
+    expect(lostNames([st('Kingambit', 'ko'), st('Iron Valiant', 'closes', 0.5)], true, t)).toEqual(['un membro qualsiasi']);
+    expect(lostNames([st('Iron Valiant', 'closes', 0.5)], false, t)).toEqual([]);
   });
 });
 
 describe('Destiny Bond nei testi (2026-12-03)', () => {
-  const st = (species: string, result: 'ko' | 'closes' | 'stops', hp = 0) => ({ species, result, hp });
   const bond = { dies: true, kills: true, hp: 0, dealt: 1 };
-  it('chi la porta giù cadendo: è fra chi perdi, e non "resta allo 0%"', () => {
-    expect(lostWho([st('Banette-Mega', 'closes', 0)], 1, false, t, 'it')).toBe('Perdi Banette-Mega');
-    expect(closerWho(st('Banette-Mega', 'closes', 0), t)).toBe('Banette-Mega la porta giù cadendo con lei');
+  it('chi la porta giù cadendo è fra chi perdi', () => {
+    expect(lostNames([{ species: 'Banette-Mega', result: 'closes', hp: 0 }], false, t)).toEqual(['Banette-Mega']);
   });
   it('chipHelps: chi viene dopo la porta giù con Destiny Bond anche da solo: chi cade prima non è chip damage', () => {
     const fell: BreakStep = { species: 'Kingambit', result: 'ko', hp: 0, cost: 1, entry: 'front' };

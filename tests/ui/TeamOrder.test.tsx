@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
-import { emptySet } from '../../src/engine/sets';
 import { fixtureData } from '../fixtures/data';
 
 async function importTeam(user: ReturnType<typeof userEvent.setup>, text: string) {

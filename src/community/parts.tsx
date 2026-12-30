@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react';
 import type { AreaId, PublishedTeam, TeamVote } from '../../shared/community';
 import type { Archetype } from '../engine/archetype';
 import { gradeFor } from '../engine/rating';
+import { shortDate } from '../i18n/ago';
 import { useLang, useT } from '../i18n/react';
-import { Avatar, avatarColors } from '../trainer/Avatar';
+import { RoundAvatar } from '../trainer/Avatar';
 import { openTrainer } from '../trainer/route';
 import { FloatTip, useFloatAnchor } from '../ui/FloatTip';
 import { Icon } from '../ui/icons';
@@ -67,15 +67,13 @@ export function Byline({ entry }: { entry: Entry }) {
   const { published } = entry;
   if (!published) return <span className="com-by">{entry.author ? t('fill.by', { author: entry.author }) : t('community.authorUnknown')}</span>;
   const { name, image } = published.trainer;
-  const [av1, av2] = avatarColors(name);
-  const date = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(published.createdAt));
   return (
     <span className="com-by">
       <button type="button" className="com-trainer" onClick={() => openTrainer(name)}>
-        <span className={`acc-avatar ${image ? 'pic' : 'tinted'}`} aria-hidden="true" style={{ '--av1': av1, '--av2': av2 } as CSSProperties}><Avatar name={name} image={image} size="rail" /></span>
+        <RoundAvatar name={name} image={image} />
         <b>{name}</b>
       </button>
-      <span className="com-date">{date}</span>
+      <span className="com-date">{shortDate(lang, published.createdAt)}</span>
       {published.hidden ? <span className="tr-chip warn">{t('community.hidden')}</span> : published.mine && <span className="tr-chip">{t('community.mine')}</span>}
     </span>
   );

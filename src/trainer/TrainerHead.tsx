@@ -5,11 +5,13 @@ import { TRAINER_LIMITS } from '../../shared/trainer';
 import { getSpecies } from '../engine/dex';
 import type { MessageKey } from '../i18n';
 import { useLang, useT } from '../i18n/react';
-import { copyText } from '../ui/clipboard';
+import { copyAndNote } from '../community/teamActions';
 import { Icon } from '../ui/icons';
 import { typePair } from '../ui/Sprite';
 import { Avatar } from './Avatar';
 import { menuStep } from '../ui/tabStep';
+import { useClickAway } from '../ui/useClickAway';
+import { useEscape } from '../ui/useEscape';
 
 export type Patch = (changes: { bio?: string; mons?: string[] }) => Promise<boolean>;
 
@@ -21,11 +23,11 @@ const sinceLabel = (since: number, lang: string) =>
  * La tessera del Trainer: colori e striscia dai tipi del primo Pokémon preferito (grigia se non ce n'è), l'immagine sulla
  * pedana, nome, da quando è Trainer, la descrizione (solo testo: HTML e link restano scritti), e Copia link.
  */
-export function TrainerHead({ profile, own, offline = false, onPatch, onNote, onUpload, publish, onRemoveImage }: {
+export function TrainerHead({ profile, own, offline, onPatch, onNote, onUpload, publish, onRemoveImage }: {
   profile: TrainerProfile;
   own: boolean;
   /** Il server non risponde: solo il nome (niente data). */
-  offline?: boolean;
+  offline: boolean;
   onPatch: Patch;
   onNote: (text: MessageKey, ok: boolean) => void;
   /** La fotocamera (solo sulla propria pagina): Carica un'immagine… */
@@ -48,10 +50,7 @@ export function TrainerHead({ profile, own, offline = false, onPatch, onNote, on
   const openBio = () => setBio(kept.current ?? profile.bio);
   useEffect(() => { if (closed) more.current?.querySelector<HTMLElement>('.tr-bio .tr-pen, .tr-bio-add')?.focus(); }, [closed]);
   const first = profile.mons[0] ? getSpecies(profile.mons[0]) : null;
-  const copyLink = async () => {
-    const ok = await copyText(`${location.origin}/trainer/${encodeURIComponent(profile.name)}`);
-    onNote(ok ? 'showdown.linkCopied' : 'trainer.copyFailed', ok);
-  };
+  const copyLink = () => copyAndNote(`${location.origin}/trainer/${encodeURIComponent(profile.name)}`, 'showdown.linkCopied', onNote);
   const saveBio = async () => {
     if (bio === null) return;
     setSaving(true);
@@ -76,8 +75,8 @@ export function TrainerHead({ profile, own, offline = false, onPatch, onNote, on
       <div className="meta">
         <span className="n" aria-live="polite">{t('trainer.bioCount', { n: bio.length, max: TRAINER_LIMITS.bio })}</span>
         <span>{t('trainer.bioLinks')}</span>
-        <button type="button" className="tr-btn ghost" onClick={() => closeBio()}>{t('trainer.cancel')}</button>
-        <button type="button" className="tr-btn save" disabled={saving} onClick={saveBio}>{t('trainer.save')}</button>
+        <button type="button" className="tr-btn ghost" onClick={() => closeBio()}>{t('common.cancel')}</button>
+        <button type="button" className="tr-btn save" disabled={saving} onClick={saveBio}>{t('common.save')}</button>
       </div>
     </div>
   );
@@ -85,7 +84,7 @@ export function TrainerHead({ profile, own, offline = false, onPatch, onNote, on
   return (
     <header className={`tr-head${first ? '' : ' plain'}`} style={first ? typePair(first.types) : undefined}>
       <div className="tr-stand">
-        <Avatar name={profile.name} image={profile.image} size="head" />
+        <Avatar name={profile.name} image={profile.image} />
         {own && onUpload && <CameraMenu onUpload={onUpload} onRemove={onRemoveImage} />}
       </div>
       <div className="tr-id">
@@ -97,7 +96,7 @@ export function TrainerHead({ profile, own, offline = false, onPatch, onNote, on
         {(bioPart || bioEdit) && <div className={`tr-bio-place${bioEdit ? ' editing' : ''}`}>{bioPart}{bioEdit}</div>}
       </div>
       <div className="tr-side">
-        <button type="button" className="tr-btn" onClick={copyLink}><Icon name="link" /><span className="lbl">{t('trainer.copyLink')}</span></button>
+        <button type="button" className="tr-btn" onClick={copyLink}><Icon name="link" /><span className="lbl">{t('common.copyLink')}</span></button>
         {publish}
       </div>
     </header>
@@ -111,25 +110,16 @@ function CameraMenu({ onUpload, onRemove }: { onUpload: () => void; onRemove?: (
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = () => { setAt(null); button.current?.focus(); };
-  useEffect(() => {
-    if (!at) return;
-    menu.current?.querySelector('button')?.focus();
-    const onDown = (e: PointerEvent) => {
-      if (!menu.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setAt(null);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setAt(null); button.current?.focus(); } };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey, true);
-    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey, true); };
-  }, [at]);
+  useEffect(() => { if (at) menu.current?.querySelector('button')?.focus(); }, [at]);
+  useClickAway(el => !!menu.current?.contains(el) || !!button.current?.contains(el), () => setAt(null), { active: !!at });
+  useEscape(close, { active: !!at, capture: true });
   const open = () => {
     const r = button.current!.getBoundingClientRect();
     setAt({ left: Math.max(8, Math.min(r.left - 8, window.innerWidth - 244)), top: r.bottom + 8 });
   };
-  const items = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
   const onMenuKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Tab') { close(); return; } // il Tab riparte dalla fotocamera, non dal fondo della pagina
-    const list = items();
+    const list = [...menu.current!.querySelectorAll('button')];
     const next = menuStep(e.key, list.indexOf(document.activeElement as HTMLButtonElement), list.length);
     if (next === null) return;
     e.preventDefault();

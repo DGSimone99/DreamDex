@@ -116,7 +116,7 @@ export function ImageCrop({ file, onDone, onOther, onClose }: {
   };
 
   return (
-    <ModalShell className="tr-dlg crop-dlg" titleId={titleId} title={t('trainer.cropTitle')} closeLabel={t('settings.close')} onClose={onClose}>
+    <ModalShell className="tr-dlg crop-dlg" title={t('trainer.cropTitle')} onClose={onClose}>
       <div className="body">
         {broken ? (
           <p className="tr-banner warn" role="alert"><Icon name="warning" /><span>{t('trainer.cropNotImage')}</span></p>
@@ -152,7 +152,7 @@ export function ImageCrop({ file, onDone, onOther, onClose }: {
       </div>
       {error && <p className="feedback-error com-error" role="alert">{t(error)}</p>}
       <div className="confirm-actions">
-        <button type="button" className="tr-btn" onClick={onClose}>{t('trainer.cancel')}</button>
+        <button type="button" className="tr-btn" onClick={onClose}>{t('common.cancel')}</button>
         <button type="button" className="tr-btn pri" disabled={broken || !size} aria-busy={busy || undefined} onClick={() => void use()}>{t('trainer.cropUse')}</button>
       </div>
     </ModalShell>

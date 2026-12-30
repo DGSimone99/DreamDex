@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /** Coppie di colori scuri per l'iniziale (testo bianco leggibile su tutte). */
 const PAIRS: [string, string][] = [
@@ -7,27 +7,28 @@ const PAIRS: [string, string][] = [
 ];
 
 /** I due colori dell'iniziale di un nome: sempre gli stessi per quel nome (maiuscole o no). */
-export function avatarColors(name: string): [string, string] {
+export function avatarColors(name: string): CSSProperties {
   let hash = 0;
   for (const char of name.toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return PAIRS[hash % PAIRS.length];
+  const [av1, av2] = PAIRS[hash % PAIRS.length];
+  return { '--av1': av1, '--av2': av2 } as CSSProperties;
 }
 
-/**
- * L'immagine del Trainer, o la sua iniziale su due colori: grande nella tessera (`head`), piccola nelle Impostazioni
- * (`mini`) e tonda nella barra (`rail`, dentro il cerchio di `acc-avatar`). Sempre decorativa: il nome è scritto accanto.
- */
-export function Avatar({ name, image, size }: { name: string; image: string | null; size: 'rail' | 'head' | 'mini' }) {
-  const [av1, av2] = avatarColors(name);
-  const colors = { '--av1': av1, '--av2': av2 } as CSSProperties;
-  const initial = name.slice(0, 1).toUpperCase();
-  if (size === 'rail') {
-    return image
-      ? <span className="face" aria-hidden="true"><img src={image} alt="" /></span>
-      : <>{initial}</>;
-  }
-  const cls = size === 'head' ? 'tr-av' : 'mini';
+const initialOf = (name: string) => name.slice(0, 1).toUpperCase();
+
+/** L'immagine del Trainer sulla sua tessera, o la sua iniziale su due colori. Sempre decorativa: il nome è scritto accanto. */
+export function Avatar({ name, image }: { name: string; image: string | null }) {
   return image
-    ? <div className={cls} aria-hidden="true"><img src={image} alt="" /></div>
-    : <div className={`${cls} initial`} style={colors} aria-hidden="true">{initial}</div>;
+    ? <div className="tr-av" aria-hidden="true"><img src={image} alt="" /></div>
+    : <div className="tr-av initial" style={avatarColors(name)} aria-hidden="true">{initialOf(name)}</div>;
+}
+
+/** La stessa, piccola e tonda (barra, Impostazioni, carte della Community). `children`: sopra, il pallino dello stato. */
+export function RoundAvatar({ name, image, className = '', children }: { name: string; image: string | null; className?: string; children?: ReactNode }) {
+  return (
+    <span className={`acc-avatar${className} ${image ? 'pic' : 'tinted'}`} aria-hidden="true" style={image ? undefined : avatarColors(name)}>
+      {image ? <span className="face"><img src={image} alt="" /></span> : initialOf(name)}
+      {children}
+    </span>
+  );
 }

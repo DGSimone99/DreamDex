@@ -119,7 +119,7 @@ export function FormatDialog({ choice, memory, family, team = [], onPick, onClos
   const notAllowed = notAllowedNames.length;
 
   return (
-    <ModalShell className="format-dialog" titleId={titleId} title={t('formatDialog.title')} closeLabel={t('settings.close')} onClose={onClose} dialogRef={body}>
+    <ModalShell className="format-dialog" title={t('formatDialog.title')} onClose={onClose} dialogRef={body}>
         <div className="fmt-families" role="radiogroup" aria-label={t('formatDialog.familyAria')}>
           {FAMILIES.map(f => {
             const off = f === 'game' && !gamesReady;
@@ -253,10 +253,10 @@ export function FormatDialog({ choice, memory, family, team = [], onPick, onClos
           {notAllowed > 0 && <p className="fmt-warning" role="status" data-hint={notAllowedNames.join(', ')}>
             {t(notAllowed === 1 ? 'formatDialog.notAllowedOne' : 'formatDialog.notAllowedMany', { n: notAllowed, format: choiceName(drafts[shown], t) })}</p>}
           {/* Senza modifiche Annulla e Chiudi farebbero la stessa cosa: resta solo «Chiudi» */}
-          {!unchanged && <button type="button" onClick={onClose}>{t('formatDialog.cancel')}</button>}
+          {!unchanged && <button type="button" onClick={onClose}>{t('common.cancel')}</button>}
           {/* Il pulsante dice quale formato userà (la scelta della scheda aperta); senza modifiche è un semplice «Chiudi» */}
           {unchanged
-            ? <button type="button" className="fmt-main" onClick={confirm} aria-label={t('formatDialog.closeUnchanged')}>{t('formatDialog.close')}</button>
+            ? <button type="button" className="fmt-main" onClick={confirm} aria-label={t('formatDialog.closeUnchanged')}>{t('help.close')}</button>
             : <button type="button" className="primary fmt-main" onClick={confirm}>{t('formatDialog.use', { format: choiceName(drafts[shown], t) })}</button>}
         </footer>
     </ModalShell>

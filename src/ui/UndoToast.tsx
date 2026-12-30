@@ -114,7 +114,7 @@ export function DoneToast({ note, onClose }: { note: DoneNote; onClose: () => vo
       {action && <div className="undo-actions">
         <button type="button" className="undo-button" onClick={() => { onClose(); action.run(); }}>{t(action.label)}</button>
       </div>}
-      <button type="button" className="undo-close" aria-label={t('undo.close')} onClick={onClose}><Icon name="close" /></button>
+      <button type="button" className="undo-close" aria-label={t('help.close')} onClick={onClose}><Icon name="close" /></button>
       <span className="undo-timer" aria-hidden="true" style={{ animationDuration: `${duration}ms` }} />
     </div>
   );
@@ -203,7 +203,7 @@ export function UndoToast({ action, onUndo, onClose, docked = false }: { action:
       </p>
       <div className="undo-actions">
         <button type="button" className="undo-button" onClick={onUndo}><Icon name="undo" /> {t('undo.undo')}</button>
-        <button type="button" className="undo-close" aria-label={t('undo.close')} onClick={onClose}><Icon name="close" /></button>
+        <button type="button" className="undo-close" aria-label={t('help.close')} onClick={onClose}><Icon name="close" /></button>
       </div>
       <span className="undo-timer" aria-hidden="true" style={{ animationDuration: `${duration}ms` }} />
     </div>

@@ -1,4 +1,6 @@
 import { env, exports } from 'cloudflare:workers'
+import { vi } from 'vitest'
+import { mailer, type EmailMessage } from '../src/email'
 
 let counter = 0
 
@@ -7,16 +9,11 @@ export const newIp = () => `10.${(++counter >> 16) & 255}.${(counter >> 8) & 255
 
 /** Nuovo utente iscritto: restituisce id, cookie della sessione, email, nome utente e password. */
 export async function newUser(username = `u${counter + 1}_${Date.now() % 1e6}`) {
-  const ip = newIp()
-  const email = `u${counter}-${Date.now()}@test.it`
+  const email = `u${++counter}-${Date.now()}@test.it`
   const password = 'password1'
-  const response = await exports.default.fetch('https://dreamdex.dev/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://dreamdex.dev', 'cf-connecting-ip': ip },
-    body: JSON.stringify({ email, password, username }),
-  })
+  const response = await postJson('/auth/sign-up/email', '', { email, password, username })
   if (response.status !== 200) throw new Error(`Iscrizione fallita: ${response.status} ${await response.text()}`)
-  const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0]
+  const cookie = cookieOf(response)
   const row = await env.DB.prepare('SELECT id FROM user WHERE email = ?').bind(email).first<{ id: string }>()
   return { userId: row!.id, cookie, email, username, password }
 }
@@ -68,6 +65,39 @@ export const SIX: [string, string][] = [
 ]
 export const teamText = (mons: [string, string][] = SIX) => mons.map(([name, move]) => `${name}\n${move ? `- ${move}` : ''}`).join('\n\n')
 export const publishBody = (changes: Record<string, unknown> = {}) => ({ savedId: 's1', name: 'Prova', note: '', format: 'gen9ou', text: teamText(), ...changes })
+
+/** Mi piace, segnalazioni e scelte di chi gestisce, come le manda il sito. */
+export const like = (code: string, cookie: string, method = 'PUT') => api(`/me/likes/${code}`, cookie, { method })
+export const report = (code: string, cookie: string, body: unknown = { reason: 'spam', text: '' }) => postJson(`/me/reports/${code}`, cookie, body)
+export const moderate = (code: string, cookie: string, action: string) => postJson(`/me/moderate/${code}`, cookie, { action })
+
+/** Le email non partono davvero: si intercettano e si leggono. `only` = solo quelle a un indirizzo; `fail` = l'invio non riesce. */
+export function catchEmails({ only, fail = false }: { only?: string; fail?: boolean } = {}): EmailMessage[] {
+  const sent: EmailMessage[] = []
+  vi.spyOn(mailer, 'send').mockImplementation(async (message) => {
+    if (only && message.to !== only) return
+    sent.push(message)
+    if (fail) throw new Error('giù')
+  })
+  return sent
+}
+
+const image = (signature: number[]) => (size = 512) => { const bytes = new Uint8Array(size); bytes.set(signature); return bytes }
+export const WEBP = image([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])
+export const PNG = image([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+export const JPEG = image([0xff, 0xd8, 0xff, 0xe0])
+
+/** PUT /api/me/image con i campi indicati (multipart, come il sito). */
+export function uploadImage(cookie: string, fields: Record<string, Uint8Array | string>) {
+  const form = new FormData()
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value === 'string') form.append(key, value)
+    else form.append(key, new Blob([value]), key)
+  }
+  return exports.default.fetch('https://dreamdex.dev/api/me/image', {
+    method: 'PUT', body: form, headers: { origin: 'https://dreamdex.dev', 'cf-connecting-ip': newIp(), cookie },
+  })
+}
 
 let seeded = 0
 /** Un team già pubblicato, scritto direttamente nel database (i voti e le date che servono al test). */

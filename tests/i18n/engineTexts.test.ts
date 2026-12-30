@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { describeDiff } from '../../src/engine/coach';
+import { changeTexts } from '../helpers/changes';
 import { explain } from '../../src/engine/explain';
 import { initGameNames } from '../../src/i18n/game';
 
@@ -10,8 +10,8 @@ describe('testi del motore', () => {
   it('vantaggi e svantaggi in entrambe le lingue, tipi tradotti', () => {
     initGameNames({ moves: {}, abilities: {}, items: {}, natures: {}, types: { fire: 'Fuoco', ground: 'Terra' } });
     const diff = { gains: { roles: ['pivot' as const], covers: [], resists: ['Ground' as const] }, losses: { ...none, covers: ['Fire' as const] }, lostResists: [] };
-    expect(describeDiff(diff, 'en')).toEqual({ pros: ['Pivot', 'Resists Ground'], cons: ['No longer strong against Fire'] });
-    expect(describeDiff(diff, 'it')).toEqual({ pros: ['Pivot', 'Resistente a Terra'], cons: ['Non più forte contro Fuoco'] });
+    expect(changeTexts(diff, 'en')).toEqual({ pros: ['Pivot', 'Resists Ground'], cons: ['No longer strong against Fire'] });
+    expect(changeTexts(diff, 'it')).toEqual({ pros: ['Pivot', 'Resistente a Terra'], cons: ['Non più forte contro Fuoco'] });
   });
 
   it('motivazioni dei suggerimenti in inglese', () => {

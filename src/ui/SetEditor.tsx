@@ -10,7 +10,7 @@ import { formatPercent, type Lang } from '../i18n';
 import { gameName, natureName, statShort, typeName } from '../i18n/game';
 import { useLang, useT } from '../i18n/react';
 import { Combobox, type ComboOption } from './Combobox';
-import { hint, KitTipBody, kitTip, MoveTipBody } from './MoveTip';
+import { hint, kitOptionTip, kitTip, MoveTipBody } from './MoveTip';
 import { describe } from './describe';
 import { SpeedMeta } from './SpeedLine';
 import type { SpeedTier } from '../engine/speed';
@@ -45,12 +45,6 @@ function NatureEffect({ name }: { name: string }) {
   );
 }
 
-
-/** Casella IV (0–31): mentre scrivi tiene il testo (anche vuoto), lo applica subito; vuota torna a 31 uscendo. */
-/**
- * La casella degli IV. A 31 (quasi sempre) è fuori dal giro del Tab, così il Tab passa da un EV all'altro: ci si arriva
- * con la freccia destra dalla casella EV della riga (e la sinistra riporta lì). Un IV diverso da 31 resta nel giro.
- */
 /**
  * Una voce dell'intestazione con la sua spiegazione (EV, IV): sottolineata a puntini, il fumetto al passaggio del mouse.
  * Solo a vista: per i lettori di schermo le caselle hanno già il loro nome.
@@ -65,6 +59,11 @@ function HeadHelp({ text, className, end = false, children }: { text: string; cl
   );
 }
 
+/**
+ * La casella degli IV (0–31): mentre scrivi tiene il testo (anche vuoto), lo applica subito; vuota torna a 31 uscendo.
+ * A 31 (quasi sempre) è fuori dal giro del Tab, così il Tab passa da un EV all'altro: ci si arriva con la freccia destra
+ * dalla casella EV della riga (e la sinistra riporta lì). Un IV diverso da 31 resta nel giro.
+ */
 function IvInput({ value, label, tip, onChange }: { value: number; label: string; tip: string; onChange: (raw: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -90,7 +89,6 @@ function IvInput({ value, label, tip, onChange }: { value: number; label: string
     />
   );
 }
-
 
 /**
  * Categoria, potenza, precisione e tipo di una mossa. `inField`: nella testata del campo, dove categoria, potenza e tipo
@@ -154,11 +152,8 @@ function moveOption(name: string, lang: Lang): ComboOption {
   return option;
 }
 const ALL_MOVES = moveNames();
-/** Il tooltip di una voce del menu di strumenti o abilità (di lato alla voce attiva), come quello delle mosse. */
-const kitTipOf = (kind: 'item' | 'ability') => (option: ComboOption) =>
-  (option.value ? { tone: 'var(--accent)', content: <KitTipBody kind={kind} name={option.value} />, className: 'move kit' } : null);
-const itemTipOf = kitTipOf('item');
-const abilityTipOf = kitTipOf('ability');
+const itemTipOf = kitOptionTip('item');
+const abilityTipOf = kitOptionTip('ability');
 /** Il tooltip di una voce del menu delle mosse (di lato alla voce attiva). */
 const moveTipOf = (option: ComboOption) => {
   const move = getMove(option.value);
@@ -182,6 +177,9 @@ const EV_STEP = 2;
 
 // EV interi tra 0 e 252: un numero con la virgola o fuori scala scritto a mano non entra nel set
 const clampEv = (value: number) => Math.min(252, Math.max(0, Number.isFinite(value) ? Math.floor(value) : 0));
+
+/** Le schede dell'editor sul telefono. */
+type EditorTab = 'set' | 'stats' | 'duel';
 
 interface Props {
   set: TeamSet;
@@ -228,7 +226,7 @@ interface Props {
   /** Strumento vietato nel formato: nel menu in fondo, con l'etichetta Vietato. */
   itemBanned?: (name: string) => boolean;
   /** Telefono: apre l'editor su questa scheda (la Sfida, arrivando da "lascialo a"); `key` cambia a ogni richiesta. */
-  startTab?: { tab: 'set' | 'stats' | 'duel'; key: number } | null;
+  startTab?: { tab: EditorTab; key: number } | null;
   onChange: (set: TeamSet) => void;
   /** Set cambiato per intero (preset, I miei set, spread più usati): chi lo riceve offre Annulla; se manca, va a `onChange`. */
   onSetChange?: (set: TeamSet) => void;
@@ -286,9 +284,8 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
   // (con Custom Skillset sì, e quello già nel set resta); quelli vietati nel formato in fondo, con l'etichetta Vietato
   const forOthers = (name: string) => {
     const users = dex.items.get(name).itemUser;
-    const me = getSpecies(set.species);
-    if (!users?.length || !me) return false;
-    return !users.some(user => user === me.name || getSpecies(user)?.baseSpecies === me.baseSpecies);
+    if (!users?.length || !species) return false;
+    return !users.some(user => user === species.name || getSpecies(user)?.baseSpecies === species.baseSpecies);
   };
   const itemOptions = useMemo<ComboOption[]>(() => {
     const options = ITEMS
@@ -329,6 +326,7 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
     return others.size ? moveOptions.map(option => (others.has(toID(option.value)) ? { ...option, disabled: true } : option)) : moveOptions;
   }), [moveOptions, movesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (patch: Partial<TeamSet>) => onChange({ ...set, ...patch });
+  const changeMove = (slot: number, name: string) => update({ moves: moves.map((move, i) => (i === slot ? name : move)) });
   const [evMax, setEvMax] = useState(false);
   const evMaxTimer = useRef(0);
   const flashEvMax = () => { setEvMax(true); window.clearTimeout(evMaxTimer.current); evMaxTimer.current = window.setTimeout(() => setEvMax(false), 2500); };
@@ -373,19 +371,18 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
     </>
   );
 
-  const customHint = t('editor.customTooltip');
   const customHintId = `${uid}-custom`;
   const [customShown, setCustomShown] = useState(false);
   const [natureHelp, setNatureHelp] = useState(false);
   // Telefono e tablet in verticale: l'editor in tre schede (Set, Statistiche, Sfida) sotto la testata fissa, una cosa alla volta
   const phone = useMediaQuery(EDITOR_TABS_QUERY);
-  const [phoneTab, setPhoneTab] = useState<'set' | 'stats' | 'duel'>('set');
+  const [phoneTab, setPhoneTab] = useState<EditorTab>('set');
   useEffect(() => { if (startTab) setPhoneTab(startTab.tab); }, [startTab?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabsId = useId();
-  const phoneTabs: { id: 'set' | 'stats' | 'duel'; label: string }[] = [
+  const phoneTabs: { id: EditorTab; label: string }[] = [
     { id: 'set', label: t('editor.set') }, { id: 'stats', label: t('editor.stats') }, ...(duel ? [{ id: 'duel' as const, label: t('editor.duel') }] : []),
   ];
-  const pickTab = (id: 'set' | 'stats' | 'duel', focus = false) => {
+  const pickTab = (id: EditorTab, focus = false) => {
     setPhoneTab(id);
     // La scheda nuova parte dall'alto (sotto la testata)
     const drawer = document.getElementById(`${tabsId}-tabs`)?.closest('.drawer');
@@ -401,8 +398,7 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
     onSwipe: dir => { const next = phoneTabs[tabAt + dir]; if (next) pickTab(next.id); },
   });
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const at = phoneTabs.findIndex(tab => tab.id === phoneTab);
-    const next = tabStep(e.key, at, phoneTabs.length);
+    const next = tabStep(e.key, tabAt, phoneTabs.length);
     if (next === null) return;
     e.preventDefault();
     pickTab(phoneTabs[next].id, true);
@@ -606,7 +602,7 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
             onKeyDown={e => { if (e.key === 'Escape') setCustomShown(false); }}
             onChange={e => update({ customSkillset: e.target.checked || undefined })}
           />
-          <span className="hint-bubble" id={customHintId} hidden={!customShown}>{customHint}</span>
+          <span className="hint-bubble" id={customHintId} hidden={!customShown}>{t('editor.customTooltip')}</span>
         </label>
         <div className="editor-group set-plates">
         <div className="field" {...kitTip('item', set.item)}>
@@ -640,7 +636,7 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
               {t('editor.move', { n: i + 1 })}
               {/* Fuori regola: al posto di potenza e precisione (stanno nel tooltip) la parola breve, nel colore del problema */}
               {flags?.moves?.[i] ? (
-                flagHead('move', flags.moves[i]!, move, to => { const next = [...moves]; next[i] = to; update({ moves: next }); })
+                flagHead('move', flags.moves[i]!, move, to => changeMove(i, to))
               ) : <MoveDetail name={move} inField />}
             </span>
             <Combobox
@@ -656,11 +652,7 @@ export function SetEditor({ set, presets = [], genLimit, pokedex = 'natdex', gam
               description={describe.move(move, lang)}
               optionTip={moveTipOf}
               invalid={flags?.moves?.[i]?.text}
-              onChange={value => {
-                const next = [...moves];
-                next[i] = value;
-                update({ moves: next });
-              }}
+              onChange={value => changeMove(i, value)}
             />
           </div>
         ))}

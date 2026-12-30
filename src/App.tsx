@@ -25,10 +25,9 @@ import { TeamPanel } from './ui/TeamPanel';
 import { Rail } from './ui/Rail';
 import { Icon } from './ui/icons';
 import { TabPanel, Tabs, type TabId } from './ui/Tabs';
-import { freeName, loadBorrowedTeam, loadSavedTeams, loadSession, loadTab, notifyLocalReplaced, saveBorrowedTeam, saveTab, saveTeams, type SavedTeam } from './storage';
+import { addTeamCopy, loadBorrowedTeam, loadSavedTeams, loadSession, loadTab, saveBorrowedTeam, saveTab, type SavedTeam } from './storage';
 import { SettingsDialog } from './ui/SettingsDialog';
-import { AuthDialog, type AuthView } from './account/AuthDialog';
-import type { SignIn } from './account/AuthDialog';
+import { AuthDialog, type AuthView, type SignIn } from './account/AuthDialog';
 import { forgetBack, rememberBack, takeBack, type Wanted } from './account/back';
 import { OtherAccountDialog } from './account/OtherAccountDialog';
 import { takeAccountLink } from './account/link';
@@ -55,8 +54,9 @@ import { useTeamLayout, useWorkspaceHeight } from './app/useTeamLayout';
 import { teamEdits, useTeamState } from './app/teamEdits';
 import { railTabs } from './app/railTabs';
 import { lazyPage } from './ui/lazyPage';
+import { useStable } from './ui/useStable';
 import { closeTrainer, notifyRoute, useTrainerRoute } from './trainer/route';
-import { choiceFor, entryName, type Entry } from './community/entries';
+import { entryName, type Entry } from './community/entries';
 import type { CommunityRequest } from './community/CommunityTab';
 import type { Note } from './community/teamActions';
 import { closeTeamLink, teamFromPath, useTeamRoute } from './community/route';
@@ -71,7 +71,7 @@ const TrainerPage = lazyPage(() => import('./trainer/TrainerPage').then(m => m.T
 /** Quanto deve restare fermo il team prima che i Consigli si preparino da chiusi (solo sul computer). */
 const TIPS_EARLY_MS = 3000;
 /** Mentre il voto si calcola: niente problemi (la riga Da sistemare resta vuota un attimo). */
-const COACHING_WAIT: Coaching = { verdict: '', teamType: null, strengths: [], problems: [] };
+const COACHING_WAIT: Coaching = { verdict: '', teamType: null, problems: [] };
 
 interface AppProps {
   /** Dati della fonte iniziale (National Dex OU). */
@@ -111,32 +111,28 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   // Cosa si voleva fare quando si è chiesto l'accesso, e cosa riprendere adesso che si è entrati (lo fa la pagina aperta)
   const asked = useRef<Wanted | null>(null);
   const [wanted, setWanted] = useState<Wanted | null>(null);
-  const wantedTaken = useCallback(() => setWanted(null), []);
-  const closeAuth = useCallback(() => setAuthView(null), []);
+  const wantedTaken = () => setWanted(null);
   const notices = useNotices();
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const closeNotices = useCallback(() => {
+  const closeNotices = () => {
     setNoticesOpen(false);
     document.querySelector<HTMLElement>('.rail-bell')?.focus();
-  }, []);
+  };
   const [creditsOpen, setCreditsOpen] = useState(false);
   const closeCredits = useCallback(() => setCreditsOpen(false), []);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
-  const closeSettings = useCallback(() => {
+  const closeSettings = () => {
     setSettingsOpen(false);
     document.querySelector<HTMLElement>('.rail-settings')?.focus();
-  }, []);
+  };
   const { loaded, loading } = useSourceData(initialData, format, loadSource);
   const { lists, userLists, changeLists, listUndo, setListUndo, undoLists } = useLists(storage, format);
   // Le schede Analisi, Meta e Liste si montano la prima volta che le si apre, poi restano (nascoste non si disegnano
   // all'avvio, e prima di aprirle non si ridisegnano a ogni modifica del team)
-  const [listsOpened, setListsOpened] = useState(false);
-  const [analysisOpened, setAnalysisOpened] = useState(false);
-  const [metaOpened, setMetaOpened] = useState(false);
-  const [communityOpened, setCommunityOpened] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<TabId>>(new Set());
   const booted = useBooted();
-  // Senza meta (single player): voto, analisi, coach e suggerimenti ignorano l'uso nel formato
+  // Senza meta voto, analisi, coach e suggerimenti ignorano l'uso nel formato
   // Il formato scelto entra nei dati: alcune regole del voto cambiano col formato (Ubers)
   // Il voto e l'analisi non dipendono dalle liste: cambiandole non si ricalcolano (solo i suggerimenti le usano)
   const rated = useMemo(() => ({ ...loaded, formatId: format.formatId, format, ...(format.meta ? {} : { ignoreMeta: true }),
@@ -144,7 +140,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     [loaded, format]);
   const data = useMemo(() => ({ ...rated, userLists }), [rated, userLists]);
   const teamState = useTeamState(storage, choice, shared, session);
-  const { teamLoad, initialTeam, team, replaceIndex, setReplaceIndex, undo, setUndo, done, setDone } = teamState;
+  const { teamLoad, initialTeam, team, changeTeam, replaceIndex, setReplaceIndex, undo, setUndo, done, setDone } = teamState;
   // All'avvio: l'account (solo se qui qualcuno era entrato, o se si torna da un link dell'email, da Google o Discord)
   useEffect(() => {
     if (!storage) return;
@@ -185,20 +181,19 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const [closeSignal, setCloseSignal] = useState(0);
   // Completa team aperto: il magenta della pagina si spegne, resta solo quello del pannello (un'azione principale per volta)
   const [fillOpen, setFillOpen] = useState(false);
-  // La pagina non scorre: aprire una sezione basta a mostrarla (e chiude l'editor)
   // La scheda Pokémon aperta dall'Analisi su un problema: c'è il ritorno, finché non si va altrove
   const [fromTips, setFromTips] = useState(false);
+  // La pagina non scorre: aprire una sezione basta a mostrarla (e chiude l'editor)
   const openTab = (next: TabId) => { if (next !== 'community') closeTeamLink(); setTab(next); setCloseSignal(n => n + 1); setFromTips(false); };
-  // Dalla barra delle sezioni (e dal voto): sul telefono la sezione si apre dall'inizio, col team ridotto
   // La scheda Trainer aperta (/trainer/<nome>): null = nessuna
   const trainer = useTrainerRoute();
-  // Una sezione della barra chiude anche la scheda Trainer, se aperta
+  // Dalla barra delle sezioni (e dal voto): sul telefono la sezione si apre dall'inizio, col team ridotto. Chiude anche la scheda
+  // Trainer, se aperta
   const navTo = (next: TabId) => { closeTrainer(); bandControl.current?.(); openTab(next); };
   // Un team pubblicato aperto dal suo indirizzo (/team/<codice>), anche con Indietro: si va nella Community
   const teamCode = useTeamRoute();
-  const openTabRef = useRef(openTab);
-  openTabRef.current = openTab;
-  useEffect(() => { if (teamCode !== null) openTabRef.current('community'); }, [teamCode]);
+  const openTabNow = useStable(openTab);
+  useEffect(() => { if (teamCode !== null) openTabNow('community'); }, [teamCode, openTabNow]);
   // Da Completa team: la Community coi team da torneo che hanno questi Pokémon
   const [communityRequest, setCommunityRequest] = useState<CommunityRequest | null>(null);
   const openCommunity = (section: CommunityRequest['section'], mons: string[]) => {
@@ -207,9 +202,8 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     openTab('community');
   };
   // Account eliminato: la sua scheda Trainer non c'è più, si torna alla scheda Pokémon
-  const navToRef = useRef(navTo);
-  navToRef.current = navTo;
-  useEffect(() => onAccountDeleted(() => navToRef.current('pokemon')), []);
+  const navToNow = useStable(navTo);
+  useEffect(() => onAccountDeleted(() => navToNow('pokemon')), [navToNow]);
   const mainRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useWorkspaceHeight(mainRef, workspaceRef);
@@ -264,10 +258,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const listProblems = useMemo(() => (coaching === COACHING_WAIT ? null : shownProblems(coaching.problems, coachSource.team.length)), [coaching, coachSource]);
   const ruleProblems = coaching.problems.filter(p => p.category === 'rules');
   const metaAverage = metaOn ? metaBoard(data.stats, team).average : null;
-  if (shownTab === 'lists' && !listsOpened) setListsOpened(true);
-  if (shownTab === 'analysis' && !analysisOpened) setAnalysisOpened(true);
-  if (shownTab === 'meta' && !metaOpened) setMetaOpened(true);
-  if (shownTab === 'community' && !communityOpened) setCommunityOpened(true);
+  if (!opened.has(shownTab)) setOpened(new Set([...opened, shownTab]));
   // I Consigli sono lenti: solo con la loro sottoscheda aperta, dopo che si è disegnata
   const [tipsShown, setTipsShown] = useState(false);
   const tipsOpen = shownTab === 'analysis' && tipsShown;
@@ -286,7 +277,6 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
   const tips = useTips(tipsOn ? coachSource : null, !tipsOpen);
 
   const edits = teamEdits(teamState, { format, data, lang, rating, choice, setChoice });
-  const { changeTeam } = teamState;
   const { addSet, replaceAt } = edits;
   const blocked = blockedReason(team, format.formatId);
   /**
@@ -299,12 +289,8 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
     if (!next.length) return;
     const before = exportShowdown(team);
     const borrowed = loadBorrowedTeam(storage);
-    const list = loadSavedTeams(storage);
-    let copy: string | null = null;
-    if (team.length && before !== borrowed && !list.some(saved => saved.text === before)) {
-      const name = freeName(t(lang, 'trainer.usedName', { team: currentSavedName() ?? 'Team', name: trainerName }), list);
-      if (saveTeams([...list, { name, text: before, choice }], storage, list)) { copy = name; notifyLocalReplaced(); }
-    }
+    const own = team.length > 0 && before !== borrowed && !loadSavedTeams(storage).some(saved => saved.text === before);
+    const copy = own ? addTeamCopy({ name: t(lang, 'trainer.usedName', { team: currentSavedName() ?? 'Team', name: trainerName }), text: before, choice }, storage) : null;
     const restoreName = clearCurrentSaved();
     saveBorrowedTeam(exportShowdown(next), storage);
     edits.loadTeam(next, {
@@ -312,8 +298,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
       onUndo: () => {
         restoreName();
         saveBorrowedTeam(borrowed, storage);
-        const now = loadSavedTeams(storage);
-        if (copy && saveTeams(now.filter(saved => saved.name !== copy || saved.text !== before), storage, now)) notifyLocalReplaced();
+        copy?.undo();
       },
     }, readChoice(rawChoice));
     if (trainer !== null) closeTrainer();
@@ -408,13 +393,13 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
           />
         </TabPanel>
         <TabPanel id="analysis" active={shownTab}>
-          {analysisOpened && analysis && <AnalysisPanel team={team} analysis={analysis} data={data} rating={rating} coaching={coaching} tips={tips} onTips={setTipsShown} onList={openProblem} onMove={edits.applyMove} view={analysisView} onView={setAnalysisView}
+          {opened.has('analysis') && analysis && <AnalysisPanel team={team} analysis={analysis} data={data} rating={rating} coaching={coaching} tips={tips} onTips={setTipsShown} onList={openProblem} onMove={edits.applyMove} view={analysisView} onView={setAnalysisView}
             jump={analysisJump}
             teamLoad={teamLoad} ready={coachSource === coachInput && !coachWaits} waiting={ratingWaits} onAdd={startAdd}
             onCollapseTeam={collapseTeam} teamCollapsed={sectionsCollapsed} />}
         </TabPanel>
         <TabPanel id="meta" active={shownTab}>
-          {metaOpened && booted && <MetaTab team={team} data={rated} rating={rating}
+          {opened.has('meta') && booted && <MetaTab team={team} data={rated} rating={rating}
             onMetaThreat={species => {
               setAnalysisJump(j => ({ view: 'meta', focus: { kind: 'metaThreat', species, open: true }, nonce: (j?.nonce ?? 0) + 1 }));
               setTab('analysis');
@@ -422,10 +407,10 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
             onCollapseTeam={collapseTeam} teamCollapsed={sectionsCollapsed} />}
         </TabPanel>
         <TabPanel id="lists" active={shownTab}>
-          {listsOpened && <ListsPanel lists={lists} format={format} data={data} onChange={changeLists} />}
+          {opened.has('lists') && <ListsPanel lists={lists} format={format} data={data} onChange={changeLists} />}
         </TabPanel>
         <TabPanel id="community" active={shownTab}>
-          {communityOpened && <CommunityTab active={shownTab === 'community'} team={team} format={format} data={initialData} loadSource={loadSource} request={communityRequest} onUse={useCommunityTeam}
+          {opened.has('community') && <CommunityTab active={shownTab === 'community'} team={team} format={format} data={initialData} loadSource={loadSource} request={communityRequest} onUse={useCommunityTeam}
             inUse={inUse} onBuild={() => navTo('pokemon')} wanted={trainer === null ? wanted : null} onWanted={wantedTaken}
             onSignIn={askSignIn}
             onNote={showNote} />}
@@ -437,7 +422,7 @@ export function App({ data: initialData, loadSource, storage, initialLang, loadN
         onSignIn={() => { setSettingsOpen(false); askSignIn(); }}
         onCredits={() => { setSettingsOpen(false); setCreditsOpen(true); }}
         onFeedback={() => { setSettingsOpen(false); setFeedbackOpen(true); }} onClose={closeSettings} />}
-      {authView && <AuthDialog initial={authView} onClose={closeAuth} onSignedIn={() => { forgetBack(); setWanted(asked.current); }}
+      {authView && <AuthDialog initial={authView} onClose={() => setAuthView(null)} onSignedIn={() => { forgetBack(); setWanted(asked.current); }}
         onLeave={() => rememberBack({ path: location.pathname, tab: shownTab, wanted: asked.current })} onPrivacy={() => window.open('/privacy', '_blank', 'noopener')} />}
       {askOther && <OtherAccountDialog />}
       {noticesOpen && <NoticesDialog box={notices} onSignIn={() => { setNoticesOpen(false); askSignIn(); }} onClose={closeNotices} />}

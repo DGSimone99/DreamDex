@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Avatar } from '../account/AccountButton';
 import { shownName } from '../account/api';
 import { useAccount } from '../account/store';
@@ -31,14 +31,13 @@ export function SettingsDialog({ palette, onPaletteChange, lang, onLangChange, o
 }) {
   const t = useT();
   const { phase, user, save } = useAccount();
-  const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
   // Il fuoco sul primo comando della finestra (l'account)
   useEffect(() => { body.current?.querySelector<HTMLElement>('.tr-acc-row, input')?.focus(); }, []);
   useEscape(onClose);
   const label = (choice: PaletteSetting) => (choice === 'auto' ? t('settings.paletteAuto') : t(`settings.palette.${choice}`));
   return (
-    <ModalShell className="settings-dialog" titleId={titleId} title={t('settings.title')} closeLabel={t('settings.close')} onClose={onClose}>
+    <ModalShell className="settings-dialog" title={t('settings.title')} onClose={onClose}>
         <div className="settings-body" ref={body}>
           <fieldset className="acc-sec">
             <legend>{t('account.title')}</legend>

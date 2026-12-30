@@ -35,16 +35,16 @@ describe('conflitti di meteo nei suggerimenti', () => {
     expect(clashesWith(set('Tornadus', 'Prankster', ['Rain Dance']), [ninetales])).toEqual([]);
   });
 
-  it('meteo in conflitto: −5 e tag di avviso', () => {
+  it('meteo in conflitto: −5 e avviso', () => {
     const pelipper = byName('Pelipper');
     expect(pelipper.penalty).toBe(5);
-    expect(pelipper.tags).toContain('⚠ Meteo in conflitto con Ninetales (Drought)');
+    expect(pelipper.facts.clashes).toContain('⚠ Meteo in conflitto con Ninetales (Drought)');
   });
 
   it('mosse indebolite dal meteo del team: −3 se STAB', () => {
     const kingdra = byName('Kingdra');
     expect(kingdra.penalty).toBe(3);
-    expect(kingdra.tags).toContain('⚠ Il sole di Ninetales indebolisce le sue mosse Water');
+    expect(kingdra.facts.clashes).toContain('⚠ Il sole di Ninetales indebolisce le sue mosse Water');
   });
 
   it('nessun conflitto: nessuna penalità', () => {

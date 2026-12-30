@@ -25,7 +25,6 @@
 .rc-grade .ma-top-score { font: 800 italic var(--fs-stat)/1 var(--display); }
 .rc-level { font: var(--col-head); letter-spacing: var(--col-head-track); text-transform: uppercase; color: var(--muted); }
 .rc-level.tone-good { color: var(--good); } .rc-level.tone-warn { color: var(--warn); } .rc-level.tone-bad { color: var(--bad); }
-.rc-banner .ma-stop { grid-column: auto; grid-row: auto; }
 /* Il nome della minaccia è il protagonista: intero; è la riga "La migliore…" che va a capo (2026-12-05, critique 3) */
 @container rcb (min-width: 841px) {
   .rc-banner { grid-template-columns: 200px minmax(min-content, 1fr) minmax(0, auto) auto; }

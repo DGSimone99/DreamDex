@@ -1,21 +1,9 @@
 import { env } from 'cloudflare:workers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mailer, type EmailMessage } from '../src/email'
-import { admin, api, newTrainer, newUser, postJson, seedTeam } from './helpers'
+import { admin, api, catchEmails, like, moderate, newTrainer, newUser, postJson, report, seedTeam } from './helpers'
 
-const like = (code: string, cookie: string, method = 'PUT') => api(`/me/likes/${code}`, cookie, { method })
-const report = (code: string, cookie: string, body: unknown = { reason: 'spam', text: '' }) => postJson(`/me/reports/${code}`, cookie, body)
-const moderate = (code: string, cookie: string, action: string) => postJson(`/me/moderate/${code}`, cookie, { action })
 const team = (code: string) => env.DB.prepare('SELECT likes, hidden FROM community_team WHERE code = ?').bind(code).first<{ likes: number; hidden: number }>()
-function catchEmails(fail = false) {
-  const sent: EmailMessage[] = []
-  vi.spyOn(mailer, 'send').mockImplementation(async (message) => {
-    if (message.to !== 'feedback@dreamdex.dev') return // le conferme dell'iscrizione
-    sent.push(message)
-    if (fail) throw new Error('giù')
-  })
-  return sent
-}
+const catchReports = (fail = false) => catchEmails({ only: 'feedback@dreamdex.dev', fail })
 afterEach(() => vi.restoreAllMocks())
 
 describe('mi piace', () => {
@@ -65,7 +53,7 @@ describe('mi piace', () => {
 
 describe('segnalazioni', () => {
   it('tre Trainer diversi nascondono il team e arriva una sola email', async () => {
-    const sent = catchEmails()
+    const sent = catchReports()
     const owner = await newTrainer(), fans = await Promise.all([1, 2, 3, 4].map(newTrainer))
     const code = await seedTeam(owner.userId)
     for (let i = 0; i < 3; i++) expect((await report(code, fans[0].cookie)).status).toBe(204)
@@ -84,7 +72,7 @@ describe('segnalazioni', () => {
     expect(sent[0].text).not.toContain(owner.email)
   })
   it('email che non parte: il team resta nascosto', async () => {
-    catchEmails(true)
+    catchReports(true)
     const owner = await newTrainer(), code = await seedTeam(owner.userId)
     for (let i = 0; i < 3; i++) expect((await report(code, (await newTrainer()).cookie)).status).toBe(204)
     expect(await team(code)).toMatchObject({ hidden: 1 })
@@ -99,7 +87,7 @@ describe('segnalazioni', () => {
 
 describe('chi gestisce il sito', () => {
   it('rimette un team: le segnalazioni vecchie non contano più, tre nuove sì; oppure lo toglie', async () => {
-    catchEmails()
+    catchReports()
     const boss = await admin(), owner = await newTrainer(), code = await seedTeam(owner.userId)
     for (let i = 0; i < 3; i++) await report(code, (await newTrainer()).cookie)
     expect(await (await api(`/community/${code}`, boss.cookie)).json()).toMatchObject({ hidden: true, mine: false, savedId: null })

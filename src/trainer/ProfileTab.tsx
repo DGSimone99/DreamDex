@@ -24,6 +24,7 @@ import { DETAIL_SHEET } from '../ui/useBackClose';
 import { useMediaQuery } from '../ui/useMediaQuery';
 import { useReorder } from '../ui/useReorder';
 import type { Patch } from './TrainerHead';
+import { shortDate } from '../i18n/ago';
 
 function Section({ title, count, tools, children }: { title: string; count?: string; tools?: ReactNode; children: ReactNode }) {
   const id = useId();
@@ -40,7 +41,7 @@ function Section({ title, count, tools, children }: { title: string; count?: str
 }
 
 /** Pokémon preferiti in modifica (null = no): sta nella pagina, così cambiando scheda non si perde. */
-export type MonsDraft = [string[] | null, (draft: string[] | null) => void];
+type MonsDraft = [string[] | null, (draft: string[] | null) => void];
 
 /** Pokémon preferiti: carte Pedana piccole; in modifica × su ognuna, ordine col trascinamento o Alt+frecce, ricerca. */
 function MonsSection({ mons, own, onPatch, edit: [draft, setDraft] }: { mons: string[]; own: boolean; onPatch: Patch; edit: MonsDraft }) {
@@ -75,8 +76,8 @@ function MonsSection({ mons, own, onPatch, edit: [draft, setDraft] }: { mons: st
   const room = TRAINER_LIMITS.mons - shown.length;
   const tools = !own ? undefined : draft !== null
     ? <>{draft.length > 1 && <span className="note">{t(small ? 'trainer.monsFirst' : 'trainer.monsOrder')}</span>}
-        <button type="button" className="tr-btn ghost" disabled={saving} onClick={() => setDraft(null)}>{t('trainer.cancel')}</button>
-        <button type="button" className="tr-btn soft" disabled={saving} onClick={done}><Icon name="check" />{t('trainer.done')}</button></>
+        <button type="button" className="tr-btn ghost" disabled={saving} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+        <button type="button" className="tr-btn soft" disabled={saving} onClick={done}><Icon name="check" />{t('common.done')}</button></>
     : mons.length > 0
       ? <button type="button" className="tr-pen" aria-label={t('trainer.monsEdit')} onClick={() => setDraft(mons)}><Icon name="edit" /></button>
       : undefined;
@@ -98,8 +99,8 @@ function MonsSection({ mons, own, onPatch, edit: [draft, setDraft] }: { mons: st
               <MonName name={name} />
               {species && <TypeIcons types={species.types} className="tys" />}
               {draft && draft.length > 1 && <span className="mv">
-                <button type="button" className="tr-pen" disabled={i === 0} aria-label={t('community.moveLeft')} aria-description={name} onClick={() => move(i, i - 1)}><Icon name="prev" /></button>
-                <button type="button" className="tr-pen" disabled={i === draft.length - 1} aria-label={t('community.moveRight')} aria-description={name} onClick={() => move(i, i + 1)}><Icon name="next" /></button>
+                <button type="button" className="tr-pen" disabled={i === 0} aria-label={t('common.moveLeft')} aria-description={name} onClick={() => move(i, i - 1)}><Icon name="prev" /></button>
+                <button type="button" className="tr-pen" disabled={i === draft.length - 1} aria-label={t('common.moveRight')} aria-description={name} onClick={() => move(i, i + 1)}><Icon name="next" /></button>
               </span>}
             </li>
           );
@@ -146,8 +147,7 @@ function TeamsSection({ teams, own, onUpdate, onOrder, onRemove, onPick, onUse, 
   /** Sotto il nome: il formato e quando è stata fatta la copia. */
   const by = ({ choice: raw, copiedAt }: ShowcaseTeam) => {
     const choice = readChoice(raw);
-    const date = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(copiedAt));
-    return <span className="com-by">{choice && <span className="tr-chip">{choiceName(choice, t)}</span>}<span>{t(own ? 'trainer.teamCopiedOn' : 'trainer.teamDate', { date })}</span></span>;
+    return <span className="com-by">{choice && <span className="tr-chip">{choiceName(choice, t)}</span>}<span>{t(own ? 'trainer.teamCopiedOn' : 'trainer.teamDate', { date: shortDate(lang, copiedAt) })}</span></span>;
   };
   const teamOf = ({ id }: Entry) => shown.find(({ entry }) => entry.id === id)?.team;
   // Telefono e tablet: un tocco apre il team sopra il profilo
@@ -161,16 +161,13 @@ function TeamsSection({ teams, own, onUpdate, onOrder, onRemove, onPick, onUse, 
       tools={own ? <span className="note">{t('trainer.teamsNote')}</span> : undefined}>
       <ul className="tr-teams cards">
         {shown.map(({ team, entry }) => (
-          <TeamCard key={team.slot} entry={entry} selected={false} centre={0} by={by(team)} mon={small ? undefined : setTip.mon} onOpen={small ? () => sheet.open(entry) : undefined} tools={own ? (
-            <CardTools name={team.name} onUse={() => onUse(team)} onCopy={() => void copy(team)} menu={[
+          <TeamCard key={team.slot} entry={entry} selected={false} centre={0} by={by(team)} mon={small ? undefined : setTip.mon} onOpen={small ? () => sheet.open(entry) : undefined} tools={
+            <CardTools name={team.name} onUse={() => onUse(team)} onCopy={() => void copy(team)} onSave={own ? undefined : () => save(entry)} menu={own ? [
               { icon: 'edit', label: t('trainer.teamOrder'), run: () => onOrder(team) },
               { icon: 'sync', label: t('trainer.teamUpdateLong'), run: () => onUpdate(team) },
               { icon: 'trash', label: t('trainer.teamRemoveLong'), danger: true, run: () => onRemove(team) },
-            ]} />
-          ) : (
-            <CardTools name={team.name} onUse={() => onUse(team)} onCopy={() => void copy(team)}
-              onSave={() => save(entry)} />
-          )} />
+            ] : undefined} />
+          } />
         ))}
         {own && teams.length < TRAINER_LIMITS.showcase && (
           <li>

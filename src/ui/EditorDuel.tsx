@@ -12,6 +12,7 @@ import { legalMoves } from '../engine/learnsets';
 import { commonChoices } from '../engine/common';
 import { AVOID_MOVES } from '../engine/generatedSet';
 import { defaultSet, mostCommonSet, presetsFor, type TeamSet } from '../engine/sets';
+import { EV_TOTAL, evTotal } from '../engine/statCalc';
 import { usageOf } from '../engine/stats';
 import { formatPercent, type Lang } from '../i18n';
 import { gameName, statShort } from '../i18n/game';
@@ -28,7 +29,7 @@ import { MovePill } from './MovePill';
 import { StatIcon } from './StatIcon';
 import { Sprite, typePair } from './Sprite';
 import { takeOpponent } from './duelHandoff';
-import { hint, KitTipBody, kitTip } from './MoveTip';
+import { hint, kitOptionTip, kitTip } from './MoveTip';
 import { useClickAway } from './useClickAway';
 
 /** Un set possibile dell'avversario: il più usato nel meta, i preset Smogon, o quello di base se non c'è altro. */
@@ -46,6 +47,8 @@ function oppSets(data: EngineData, species: string, genLimit: number, lang: Lang
   if (!list.length) list.push({ key: 'base', label: baseLabel, set: defaultSet(data, species, genLimit) });
   return list;
 }
+
+const itemTipOf = kitOptionTip('item');
 
 /** Il sesso fisso della specie come in Champions (maschio azzurro, femmina rosa); niente se può essere entrambi o nessuno. */
 function GenderMark({ species }: { species: string }) {
@@ -107,7 +110,6 @@ export function EditorDuel({ set, team, data, format, onApply, onOpenMember }: {
   const [setKey, setSetKey] = useState<string | null>(null);
   // Le Impostazioni dell'avversario: un pannello sotto l'ingranaggio accanto al nome (si chiude con Esc o cliccando fuori)
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const toggleSettings = () => setSettingsOpen(o => !o);
   // Le modifiche all'avversario (strumento, EV): si azzerano cambiando Pokémon o set
   const [edit, setEdit] = useState<{ item?: string; evs?: Partial<Record<StatID, number>> }>({});
   // I potenziamenti accesi (per id); si spengono cambiando avversario
@@ -230,7 +232,7 @@ export function EditorDuel({ set, team, data, format, onApply, onOpenMember }: {
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const oppTypes = species ? getSpecies(species)?.types ?? [] : [];
   const usageBadge = <span className="duel-usage-badge">{t('editor.duelUsageSet')}</span>;
-  const evTotal = opp ? Object.values(opp.evs).reduce((acc, n) => acc + (n ?? 0), 0) : 0;
+  const evs = opp ? evTotal(opp.evs) : 0;
 
   /** L'etichetta corta di un consiglio di EV, per il chip: "+32 DifSp", "+84 PS +28 DifSp". */
   const evShort = (add: Partial<Record<StatID, number>>) => (Object.entries(add) as [StatID, number][])
@@ -417,7 +419,7 @@ export function EditorDuel({ set, team, data, format, onApply, onOpenMember }: {
             {species && <GenderMark species={species} />}
             {species && (
               <button type="button" className="duel-settings" aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls={settingsId}
-                aria-label={t('editor.duelSettings')} {...hint(t('editor.duelSettings'))} onClick={toggleSettings}>
+                aria-label={t('editor.duelSettings')} {...hint(t('editor.duelSettings'))} onClick={() => setSettingsOpen(o => !o)}>
                 <Icon name="gear" />
               </button>
             )}
@@ -448,14 +450,14 @@ export function EditorDuel({ set, team, data, format, onApply, onOpenMember }: {
                     <div className="duel-settings-row" {...kitTip('item', opp.item)}>
                       <span className="duel-settings-label">{t('editor.item')}</span>
                       <Combobox label={t('editor.duelItem')} value={opp.item} options={itemOptions} className="duel-item"
-                        optionTip={option => (option.value ? { tone: 'var(--accent)', content: <KitTipBody kind="item" name={option.value} />, className: 'move kit' } : null)}
+                        optionTip={itemTipOf}
                         leading={opp.item ? <ItemIcon item={opp.item} /> : undefined}
                         onChange={item => setEdit(e => ({ ...e, item }))} />
                     </div>
                     {/* Gli EV a coppie: PS e Velocità, i due attacchi, le due difese */}
                     <div className="duel-evs">
                       <span className="duel-settings-label">EV</span>
-                      <span className={`duel-ev-total${evTotal > 510 ? ' over' : ''}`}>{evTotal} / 510</span>
+                      <span className={`duel-ev-total${evs > EV_TOTAL ? ' over' : ''}`}>{evs} / {EV_TOTAL}</span>
                       {(['hp', 'spe', 'atk', 'spa', 'def', 'spd'] as StatID[]).map(stat => (
                         <label key={stat} className="duel-ev">
                           <span className="duel-ev-name"><StatIcon stat={stat} />{statShort(stat, lang)}</span>

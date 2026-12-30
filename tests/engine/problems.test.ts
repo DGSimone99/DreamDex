@@ -19,8 +19,8 @@ const messy = [
   mk('Hippowdon', 'Choice Specs', 'Sand Stream', ['Trick Room', 'Calm Mind', 'Earth Power', 'Stealth Rock'], 'Quiet', { hp: 252, spa: 252, spd: 4 }),
   mk('Great Tusk', 'Leftovers', 'Protosynthesis', ['Earthquake', 'Close Combat', 'Stealth Rock', 'Rapid Spin'], 'Jolly', { atk: 252, spe: 252, hp: 4 }),
 ];
-const problemsOf = (team: TeamSet[], lang: 'it' | 'en' = 'it') => findProblems(team, DEFAULT_FORMAT, data, analyzeTeam(team, data), [], lang);
-const p = (key: string, over: Partial<CoachProblem> = {}): CoachProblem => ({ category: 'defense', key, severity: 'minor', text: key, fixes: [], ...over });
+const problemsOf = (team: TeamSet[], lang: 'it' | 'en' = 'it') => findProblems(team, DEFAULT_FORMAT, data, analyzeTeam(team, data), lang);
+const p = (key: string, over: Partial<CoachProblem> = {}): CoachProblem => ({ category: 'defense', key, severity: 'minor', text: key, ...over });
 
 describe('i problemi da scegliere', () => {
   it('si mostrano da 4 Pokémon in su; prima solo quelli di regole (2026-12-27, utente)', () => {

@@ -1,6 +1,6 @@
 import { onForget } from './memory';
 import { PROTECT_MOVES, REDIRECT_MOVES } from './clashRules';
-import { battleAbility, battleSpecies, dex, getMove, getSpecies, hasPriorityAttack, isDefined, STAT_ABILITIES, toID } from './dex';
+import { battleAbility, battleSpecies, dex, getMove, getSpecies, hasPriorityAttack, isDefined, STAT_ABILITIES, toID, moveName } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
 import { mostCommonSet, type TeamSet } from './sets';
 import { statLines } from './statCalc';
@@ -369,7 +369,6 @@ function affects(src: StatusSource, rival: StatusRival, corrosion: boolean, pran
  */
 export interface SubRoleReason { role: SubRole; value: number; source: string; share?: number; index?: number; threshold?: number; prankster?: boolean }
 
-const moveName = (id: string) => getMove(id)?.name ?? id;
 
 /** La fonte di un sotto-ruolo del solo set: la mossa (o l'abilità) che vale di più. */
 function setSource(role: SubRole, ids: string[], ability: string, item: string): string {

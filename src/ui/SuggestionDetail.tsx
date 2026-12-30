@@ -108,15 +108,10 @@ function BringGroups({ items, side, none, usageOf }: { items: Bring[]; side: 'ga
   );
 }
 
-/**
- * Il candidato selezionato nella lista, disegnato come la carta del tooltip: testata nei colori dei tipi coi ruoli e quanto
- * sale il voto, cosa porta e cosa toglie, l'effetto sul team area per area (una riga), il set consigliato (griglia,
- * esagono, pillole delle mosse), le azioni.
- */
 export type DetailTab = 'brings' | 'loses' | 'set';
-/** Solo con lista e dettaglio affiancati il dettaglio ha un'altezza sua (sotto è un foglio che scorre). */
 /** Altezza dell'esagono nel corpo del dettaglio con la sua etichetta e lo spazio sopra (CSS .hex-part). */
 const HEX_PART_H = 168;
+/** Solo con lista e dettaglio affiancati il dettaglio ha un'altezza sua (sotto è un foglio che scorre). */
 const wideScreen = () => mediaMatches('(min-width: 1100px)', true);
 
 /** La fila delle azioni sborda, o il nome del pulsante principale (il primo) è tagliato. */
@@ -125,6 +120,11 @@ const actionsOver = (el: HTMLElement) => {
   return el.scrollWidth > el.clientWidth + 1 || (!!first && first.scrollWidth > first.clientWidth + 1);
 };
 
+/**
+ * Il candidato selezionato nella lista, disegnato come la carta del tooltip: testata nei colori dei tipi coi ruoli e quanto
+ * sale il voto, cosa porta e cosa toglie, l'effetto sul team area per area (una riga), il set consigliato (griglia,
+ * esagono, pillole delle mosse), le azioni.
+ */
 export function SuggestionDetail({ item, rank, team, replaceIndex, data, format, rating, usage, banMark, onTune, actionLabel, onAction, teamCollapsed = false, sheet = false, tab: tabProp, onTab }: {
   item: Item;
   rank: number;
@@ -142,7 +142,6 @@ export function SuggestionDetail({ item, rank, team, replaceIndex, data, format,
   banMark: React.ReactNode;
   actionLabel: string;
   onAction: () => void;
-  /** Lo sprite della lista: il dettaglio mostra l'altro (lista Normale → icona box, lista Icona box → sprite animato). */
   /** Team chiuso: il dettaglio è più alto (si rimisura quando cambia). */
   teamCollapsed?: boolean;
   /** Linguetta aperta quando il dettaglio è a linguette (la tiene il pannello, così resta cambiando candidato). */

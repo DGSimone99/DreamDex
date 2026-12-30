@@ -354,17 +354,6 @@ const unmetNeeds = (member: TeamSet, available: Set<Condition>): ConditionLink[]
   return !POWER_HERB_MOVES.has(id) || (toID(member.item) !== 'powerherb' && dex.items.get(member.item).zMoveType !== getMove(id)?.type);
 });
 
-/** Sinergie già attive nel team, una riga per abilitatore: "Ninetales (Drought) → Leafeon (Chlorophyll)". */
-export function teamSynergies(team: TeamSet[], slow: SlowTest, lang: Lang = 'it'): string[] {
-  return team.flatMap(member => enables(member).flatMap(enabler => {
-    const users = team.filter(other => other !== member).flatMap(other => {
-      const benefit = benefitsOf(other, slow, isRoom(enabler)).find(b => b.condition === enabler.condition && !isGeneric(b));
-      return benefit ? [withVia(other, benefit, lang)] : [];
-    });
-    return users.length ? [`${withVia(member, enabler, lang)} → ${users.join(', ')}`] : [];
-  }));
-}
-
 /** Condizioni che dimezzano i danni di un tipo: il sole Water, la pioggia Fire, i campi su chi tocca terra. */
 const MITIGATIONS: Partial<Record<Condition, { type: TypeName; groundedOnly: boolean }>> = {
   sun: { type: 'Water', groundedOnly: false },

@@ -118,9 +118,9 @@ export const STATUS_MOVES: Record<string, { kind: StatusKind; accuracy: number }
   spore: { kind: 'slp', accuracy: 1 }, sleeppowder: { kind: 'slp', accuracy: 0.75 }, hypnosis: { kind: 'slp', accuracy: 0.6 }, yawn: { kind: 'slp', accuracy: 1 },
   leechseed: { kind: 'seed', accuracy: 0.9 },
 };
-/** Abilità che non prendono stati (o che li sfruttano: Guts, Quick Feet, Marvel Scale). */
 /** Follow Me e Rage Powder: chi le usa attira i colpi (doppio). */
 export const REDIRECT_MOVES = new Set(['followme', 'ragepowder']);
+/** Abilità che non prendono stati (o che li sfruttano: Guts, Quick Feet, Marvel Scale). */
 export const NO_STATUS = new Set(['goodasgold', 'magicbounce', 'purifyingsalt', 'comatose', 'guts', 'quickfeet', 'marvelscale', 'poisonheal', 'naturalcure', 'shedskin']);
 
 /** Chi riceve uno stato: tipi, abilità, strumento, e se è immune agli stati in blocco. */
@@ -241,13 +241,6 @@ export function transformedSet(ditto: TeamSet, threat: TeamSet): Target {
   return { ...threat, species: into.name, ability: battleAbility(threat), item: ditto.item, baseStats: { hp, ...rest } };
 }
 
-/** Abilità che ignorano Wonder Guard, e il meteo che fa danno a ogni turno. */
-/**
- * Wonder Guard (Shedinja) contro una minaccia: il set più usato spesso non ha la mossa che lo tocca, ma altri set sì
- * (Knock Off su Great Tusk, Shadow Ball su Tapu Lele). Il colpo vale la quota di set della minaccia che hanno almeno una
- * mossa che gli fa danno: superefficace, o uno stato che logora, o un'abilità che ignora la sua. Si prende la mossa più
- * usata fra quelle (stima prudente). Senza, in un solo confronto fermava da solo 16 minacce su 40.
- */
 /** Wonder Guard negli scontri: una funzione per dati (la stessa fra i team, così le memorie la riconoscono). */
 const wonders = new WeakMap<EngineData, (threat: TeamSet, member: TeamSet) => number>();
 export const wonderOf = (data: EngineData) => {
@@ -256,6 +249,12 @@ export const wonderOf = (data: EngineData) => {
   return w;
 };
 
+/**
+ * Wonder Guard (Shedinja) contro una minaccia: il set più usato spesso non ha la mossa che lo tocca, ma altri set sì
+ * (Knock Off su Great Tusk, Shadow Ball su Tapu Lele). Il colpo vale la quota di set della minaccia che hanno almeno una
+ * mossa che gli fa danno: superefficace, o uno stato che logora, o un'abilità che ignora la sua. Si prende la mossa più
+ * usata fra quelle (stima prudente). Senza, in un solo confronto fermava da solo 16 minacce su 40.
+ */
 function wonderReach(threatSet: TeamSet, memberTypes: string[], data: EngineData): number {
   const ability = toID(battleAbility(threatSet));
   if (MOLD_BREAKERS.has(ability) || ability === 'sandstream') return 1;

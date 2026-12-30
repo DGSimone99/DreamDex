@@ -14,9 +14,8 @@ import { DETAIL_SHEET, useBackClose } from './useBackClose';
 import { useMediaQuery } from './useMediaQuery';
 import { hint } from './MoveTip';
 import { useLeavingSheet, useSheet } from './useSheet';
-import { battleName } from '../engine/dex';
+import { battleName, getSpecies } from '../engine/dex';
 import { statsEntry } from '../engine/stats';
-import { getSpecies } from '../engine/dex';
 import { applyFavorites, isUserBanned, isUserFavorite } from '../engine/lists';
 import { bannedNames } from '../engine/scoring';
 import { EMPTY_FILTERS, filtersFor, isFiltering, searchPool, type CandidateFilters } from '../engine/filters';
@@ -33,7 +32,6 @@ import { CandidateCard } from './CandidateCard';
 import { BanMark, ExclusiveMark, SymbolLegend, memberLabel, reasonsOf, type CandidateProps, type Item } from './candidateParts';
 import { useLang, useT } from '../i18n/react';
 import { PAGE, usePerPage } from './usePerPage';
-
 import { hardThreats, PROBLEMS_FROM, type TeamProblem } from '../engine/problems';
 import { ProblemBar } from './problems/ProblemBar';
 import { AlsoSolves, alsoText, problemLook } from './problems/problemLook';
@@ -41,13 +39,8 @@ import { useFitCount } from './useFit';
 import { ModeSwitch } from './ModeSwitch';
 import { useSearchKey } from './useSearchKey';
 
-
-/** Candidati in tutto: MAX (candidateRanking.ts). Per pagina: misurato (PAGE senza misura). */
-export { MAX };
-
 /** Cosa mostra la lista: aggiunte, scambi liberi con tutto il team, o sostituti di un membro. */
 type View = 'add' | 'all' | 'member';
-
 
 interface Props {
   team: TeamSet[];
@@ -140,10 +133,9 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   // Tipo di team per giudicare i cambi: Qualunque (il voto vero del team) finché non lo scegli a mano
   const [pickedType, setPickedType] = useState<Archetype | null>(null);
   // Doppio: un tipo di team solo, la scelta non c'è (e un tipo scelto prima di cambiare formato non conta)
-  const oneType = isOneType(formatRules(format.formatId));
+  const oneType = isOneType(filterRules);
   const typeChoice = oneType ? null : pickedType;
-  const narrowPhone = useMediaQuery('(max-width: 599px)');
-  const typePicker = <TeamTypePicker types={TEAM_TYPES} value={typeChoice ?? null} onChange={setPickedType} />;
+  const typePicker = <TeamTypePicker types={TEAM_TYPES} value={typeChoice} onChange={setPickedType} />;
   // Vale in tutte le modalità: aggiungendo cerca chi aiuta a costruire quel tipo, migliorando chi lo raggiunge o lo mantiene
   const archetype = typeChoice ?? undefined;
   /** Il team contro cui si valutano i candidati è vuoto: niente adattamento da mostrare. */
@@ -172,8 +164,6 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   const { result: rankingResult, pending: stale, input: shownInput, tune, bestSetOf } = useRanking(rankingInput, !scrollList);
   // Gli input della lista mostrata (con la lista ancora in calcolo, quelli di prima)
   const deferred = shownInput.source;
-  // Quanti cambi ha escluso il tipo di team scelto nell'ultimo calcolo della lista
-  const report = { excluded: rankingResult.excluded };
   // Il problema scelto nella barra: la lista tiene solo chi lo risolve, sempre dal voto più alto. Mentre i problemi si
   // rifanno (team cambiato) restano quelli di prima, così la barra non lampeggia
   const [problemId, setProblemId] = useState<string | null>(null);
@@ -214,6 +204,9 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   }, [revealed, ranking, view, filtering, team, format, applied, replaceIndex]);
 
   const query = filters.query.trim();
+  const clearQuery = () => setFilters(f => ({ ...f, query: '' }));
+  /** C'è qualche filtro oltre alla ricerca. */
+  const hasFilters = isFiltering({ ...filters, query: '' });
   // I risultati valgono solo se la lista è già aggiornata su quello che hai scritto
   const fresh = !!query && applied.query.trim() === query;
   const exact = getSpecies(query);
@@ -320,7 +313,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
       if (replacing) onReplaceWith(replaceIndex, set);
       else onAdd(set);
     }
-    setFilters({ ...filters, query: '' });
+    clearQuery();
   };
   const target = chosen?.species ?? exact?.name ?? fallback?.species;
   /** Frecce: passa al risultato successivo o precedente, nell'ordine della lista; oltre la pagina, a quella accanto. */
@@ -353,14 +346,14 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
     else onAdd(item.set);
     sheet.drop();
     // Il nome cercato ha fatto il suo lavoro: la ricerca riparte vuota (i filtri restano)
-    setFilters(f => ({ ...f, query: '' }));
+    clearQuery();
   };
   /** Chi uscirebbe col candidato, o null se si aggiunge. */
   const outOf = (item: Item) => (item.replaces !== undefined ? item.replaces : replacing ? replaceIndex : null);
   // Il nome dal team per cui la lista è stata calcolata: per un attimo può essere quello di prima (es. team appena svuotato)
-  const memberName = (index: number) => { const member = deferred.team[index] ?? team[index]; return member ? battleName(member) : ''; };
+  const memberAt = (index: number) => deferred.team[index] ?? team[index];
   // Nel pulsante il nome come sulla carta del team (Garchomp, non Garchomp-Mega)
-  const memberText = (index: number) => { const member = deferred.team[index] ?? team[index]; return member ? memberLabel(member) : ''; };
+  const memberText = (index: number) => { const member = memberAt(index); return member ? memberLabel(member) : ''; };
   const actionLabelOf = (item: Item) => (item.replaces !== undefined
     ? tr('suggest.swapAction', { member: memberText(item.replaces) })
     : tr(replacing ? 'suggest.replaceWith' : 'suggest.add'));
@@ -423,7 +416,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
               if (e.key === 'Enter') pickFromSearch();
               else if (e.key === 'ArrowDown') { e.preventDefault(); moveCursor(1); }
               else if (e.key === 'ArrowUp') { e.preventDefault(); moveCursor(-1); }
-              else if (e.key === 'Escape') setFilters({ ...filters, query: '' });
+              else if (e.key === 'Escape') clearQuery();
             }}
           />
           {target && (
@@ -433,7 +426,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
             </span>
           )}
           {filters.query && (
-            <button type="button" className="clear" aria-label={tr('suggest.clear')} onClick={() => setFilters({ ...filters, query: '' })}>
+            <button type="button" className="clear" aria-label={tr('suggest.clear')} onClick={clearQuery}>
               <Icon name="close" />
             </button>
           )}
@@ -441,9 +434,9 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
       </div>
       {/* Tipo di team: un'impostazione, non un filtro (niente chip, Azzera non lo tocca). Sul telefono sta dentro Filtri,
           in cima: la barra perde una riga e la prima carta sale */}
-      {!oneType && !narrowPhone && typePicker}
-      <FilterBar filters={filters} onChange={setFilters} game={!!format.game} rules={filterRules} resultCount={stale ? undefined : items.length}
-        extra={!oneType && narrowPhone ? { label: tr('suggest.teamType'), summary: typeChoice ? tr(`archetype.${typeChoice}`) : tr('suggest.anyType'), on: !!typeChoice, node: typePicker } : undefined} />
+      {!oneType && !scrollList && typePicker}
+      <FilterBar filters={filters} onChange={setFilters} rules={filterRules} resultCount={stale ? undefined : items.length}
+        extra={!oneType && scrollList ? { label: tr('suggest.teamType'), summary: typeChoice ? tr(`archetype.${typeChoice}`) : tr('suggest.anyType'), on: !!typeChoice, node: typePicker } : undefined} />
     </>
   );
 
@@ -457,7 +450,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
   const countText = `${items.length === 1 ? tr('suggest.resultsOne') : tr('suggest.resultsMany', { n: items.length })}${items.length === MAX ? tr('suggest.best') : ''}`;
 
   // La lista è vuota perché il tipo scelto ha escluso tutti i cambi: si propone Nessuno o un altro tipo
-  const typeEmpty = !!deferred.archetype && report.excluded > 0 && items.length === 0 && !stale
+  const typeEmpty = !!deferred.archetype && rankingResult.excluded > 0 && items.length === 0 && !stale
     ? <p className="note type-empty">{tr(view === 'add' ? 'suggest.typeEmptyAdd' : 'suggest.typeEmpty', { type: tr(`archetype.${deferred.archetype}`) })}</p>
     : null;
   // Per i lettori di schermo, sempre nella pagina (un annuncio parte solo se la zona c'era già): quanti risultati, o nessuno
@@ -488,11 +481,11 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
       <div className="list-empty">
         <EeveeMoment pose="thinking" />
         {/* Senza filtri il colpevole è la ricerca: lo si dice (niente "ai filtri" se non ce ne sono) */}
-        <p>{tr(isFiltering({ ...filters, query: '' }) ? 'suggest.noMatch' : 'suggest.noMatchSearch')}</p>
+        <p>{tr(hasFilters ? 'suggest.noMatch' : 'suggest.noMatchSearch')}</p>
         {typeEmpty}
-        {filters.query && <button type="button" onClick={() => setFilters({ ...filters, query: '' })}>{tr('suggest.clear')}</button>}
+        {filters.query && <button type="button" onClick={clearQuery}>{tr('suggest.clear')}</button>}
         {/* Vuota per colpa dei filtri: si azzerano da qui (la ricerca resta) */}
-        {isFiltering({ ...filters, query: '' }) && <button type="button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>{tr('filters.reset')}</button>}
+        {hasFilters && <button type="button" onClick={() => setFilters({ ...EMPTY_FILTERS, query: filters.query })}>{tr('filters.reset')}</button>}
       </div>
     );
   } else if (problem && items.length === 0) {
@@ -508,7 +501,6 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
       <>
         {setterNote && <p className="note">{setterNote}</p>}
         {typeEmpty}
-        {/* Il numero dei risultati si vede una volta sola, nella fascia "Candidati (N)"; qui solo per i lettori di schermo */}
       </>
     );
     body = (
@@ -517,14 +509,14 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
         <ol className={`suggestions cards${stale ? ' stale' : ''}`} ref={listRef} aria-busy={stale || undefined} style={listVars}>
           {pageItems.map((item, i) => {
             const usage = emptyTeam ? usageOf(item.species) : null;
-            const out = item.replaces !== undefined ? memberName(item.replaces) : undefined;
+            const leaving = item.replaces !== undefined ? memberAt(item.replaces) : undefined;
             const candidate: CandidateProps = {
               rank: page * perPage + i + 1,
               item,
               reasons: reasonsOf(item, reasons, usage, format, lang),
               sprite: animated => <Sprite species={item.species} item={item.set.item} size={96} animated={animated} />,
               usage,
-              out,
+              out: item.replaces === undefined ? undefined : leaving ? battleName(leaving) : '',
               picked: page * perPage + i === pickedIndex,
               selected: item === selected && (!phone || sheetOpen),
               onSelect: () => select(item),
@@ -605,7 +597,7 @@ export function SuggestionsPanel({ team, format, data, replaceIndex, onAdd, onRe
           <aside className={`detail detail-empty${stale || arriving ? ' is-loading' : ''}`} aria-hidden="true">
             <Icon name="search" />
             {/* Lista vuota per una ricerca o per i filtri: niente "scegli dalla lista", il rimedio sta nella lista */}
-            <p>{tr(stale || arriving ? 'suggest.detailLoading' : filtering && items.length === 0 ? (isFiltering({ ...filters, query: '' }) ? 'suggest.detailNoMatch' : 'suggest.detailNoMatchSearch') : 'suggest.detailEmpty')}</p>
+            <p>{tr(stale || arriving ? 'suggest.detailLoading' : filtering && items.length === 0 ? (hasFilters ? 'suggest.detailNoMatch' : 'suggest.detailNoMatchSearch') : 'suggest.detailEmpty')}</p>
           </aside>
         )}
         {/* Tablet: il velo scuro sulla lista; toccarlo chiude la scheda (il CSS lo mostra solo lì) */}

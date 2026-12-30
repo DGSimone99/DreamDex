@@ -12,7 +12,7 @@ import { bannedParts, pokedexOf } from './formats';
 import { illegalParts } from './learnsets';
 import type { TeamSet } from './sets';
 import type { LevelKey } from './roleLevels';
-import { netGain, rankByTeamGain, type AreaSnapshot, type TeamGain } from './teamGain';
+import { netGain, rankByTeamGain, type TeamGain } from './teamGain';
 
 interface MoveSwap { slot: number; from: string; to: string }
 /**
@@ -44,8 +44,6 @@ export interface MoveFix {
   /** I problemi che il cambio toglie e quelli nuovi che porta (problems.ts). */
   solves: string[];
   brings: string[];
-  /** I valori delle aree col cambio (assente senza voto): il "da → a" delle proposte. */
-  after?: AreaSnapshot;
   /** Ruoli d'aiuto che il team perde col cambio e quanto il cambio scende in classifica per questo (swapGuard.ts). */
   lostHelpers?: LevelKey[];
   penalty?: number;
@@ -117,9 +115,9 @@ function pick(moves: string[], n: number): string[][] {
 }
 
 /** Quello che una proposta tiene del voto del cambio. */
-type Vote = Pick<MoveFix, 'gain' | 'solves' | 'brings' | 'after' | 'lostHelpers' | 'penalty'>;
+type Vote = Pick<MoveFix, 'gain' | 'solves' | 'brings' | 'lostHelpers' | 'penalty'>;
 const voteOf = (gain: TeamGain | undefined): Vote => ({ gain: gain?.gain ?? 0, solves: gain?.solves ?? [], brings: gain?.brings ?? [],
-  ...(gain?.after && { after: gain.after }), ...(gain?.lostHelpers && { lostHelpers: gain.lostHelpers, penalty: gain.penalty }) });
+  ...(gain?.lostHelpers && { lostHelpers: gain.lostHelpers, penalty: gain.penalty }) });
 
 /**
  * I cambi di una mossa che alzano il voto del team (o a pari voto risolvono un problema), per membro: le mosse più

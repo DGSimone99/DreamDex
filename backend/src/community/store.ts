@@ -1,4 +1,4 @@
-import { COMMUNITY_LIMITS as L, type CommunityFormat, type CommunitySort, type PublishedTeam, type TeamPage, type TeamVote } from '../../../shared/community'
+import { COMMUNITY_LIMITS as L, type CommunityFormat, type CommunitySort, type PublishBody, type PublishedTeam, type TeamPage, type TeamVote } from '../../../shared/community'
 import { dropFiles } from '../files'
 import { imageFiles } from '../trainer/profile'
 import type { CheckedTeam } from './check'
@@ -96,7 +96,7 @@ export async function listTeams(db: D1Database, query: TeamQuery, viewer: Viewer
   }
 }
 
-export interface TeamInput { savedId: string | null; name: string; note: string; format: CommunityFormat }
+type TeamInput = Omit<PublishBody, 'text'>
 
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join('')
 const monRows = (db: D1Database, code: string, mons: string[]) =>
@@ -170,11 +170,10 @@ const engineVote: Voter = async (text, format) => (await import('./engine')).vot
  * tentativo, `vote_tries` = tentativi falliti con quelle: si conta prima di calcolare, così vale anche se Cloudflare ferma
  * il calcolo a metà. Il voto si salva solo se nel frattempo il team non è cambiato.
  */
-export async function refreshVote(db: D1Database, code: string, vote: Voter = engineVote): Promise<boolean> {
+export async function refreshVote(db: D1Database, code: string, vote: Voter = engineVote): Promise<void> {
   const row = await db.prepare('SELECT text, format, vote_version, vote_tries FROM community_team WHERE code = ?').bind(code)
     .first<{ text: string; format: CommunityFormat; vote_version: string | null; vote_tries: number }>()
-  if (!row) return false
-  if (row.vote_version === VOTE_VERSION && row.vote_tries === 0) return true
+  if (!row || (row.vote_version === VOTE_VERSION && row.vote_tries === 0)) return
   const same = 'WHERE code = ? AND text = ? AND format = ?'
   await db.prepare(`UPDATE community_team SET vote_tries = ?, vote_version = ? ${same}`)
     .bind(row.vote_version === VOTE_VERSION ? row.vote_tries + 1 : 1, VOTE_VERSION, code, row.text, row.format).run()
@@ -184,5 +183,4 @@ export async function refreshVote(db: D1Database, code: string, vote: Voter = en
   })
   if (found) await db.prepare(`UPDATE community_team SET overall = ?, vote = ?, vote_tries = 0 ${same}`)
     .bind(found.overall, JSON.stringify(found), code, row.text, row.format).run()
-  return found !== null
 }

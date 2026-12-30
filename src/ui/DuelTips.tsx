@@ -152,7 +152,7 @@ function TipCard({ me, opp, quick, tip, base, pick, onPick, onClose, onApply }: 
 
   // Prima → dopo: il nuovo valore verde se migliora, rosso se peggiora (come in ogni tooltip)
   const trend = (x: number) => (x > 0 ? ' good' : x < 0 ? ' bad' : '');
-  let compare: ReactNode = <p className="duel-tip-busy">{t('duel.tipBusy')}</p>;
+  let compare: ReactNode = <p className="duel-tip-busy">{t('common.busy')}</p>;
   if (tip && option) {
     if (tip.id === 'spe') {
       const theirs = battleSpeed(opp, me);
@@ -224,7 +224,7 @@ function TipCard({ me, opp, quick, tip, base, pick, onPick, onClose, onApply }: 
           ? <span className="tip-title duel-tip-title"><MovePill name={tip.move} size="sm" className="duel-tip-mvp" /></span>
           : <b className="tip-title duel-tip-title">{title}</b>}
         <span className="tip-badge">
-          <button type="button" className="duel-tip-close" aria-label={t('duel.tipClose')} onClick={onClose}><Icon name="close" /></button>
+          <button type="button" className="duel-tip-close" aria-label={t('help.close')} onClick={onClose}><Icon name="close" /></button>
         </span>
       </div>
       <TipSec className="duel-tip-main">
@@ -247,7 +247,7 @@ function TipCard({ me, opp, quick, tip, base, pick, onPick, onClose, onApply }: 
           {diff !== null && diff !== 0 && <span className={`duel-tip-diff ${diff > 0 ? 'up' : 'down'}`}>{diff > 0 ? `+${diff}` : `−${-diff}`}</span>}
         </span>
         <button type="button" className="duel-tip-apply" disabled={!tip || !option}
-          onClick={() => { if (tip && option) onApply(option.set, change(option, tip)); }}>{t('duel.tipApply')}</button>
+          onClick={() => { if (tip && option) onApply(option.set, change(option, tip)); }}>{t('common.apply')}</button>
       </div>
     </>
   );

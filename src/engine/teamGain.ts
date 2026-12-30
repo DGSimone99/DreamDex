@@ -4,14 +4,12 @@ import { isPassive } from './roles';
 import type { EngineData } from './data';
 import { battleSpecies } from './dex';
 import { isOneType, rulesOf, type FormatRules } from './formatRules';
-import { MISSING_BELOW } from './needs';
 import { rateTeam, type TeamRating, type AreaKey } from './rating';
 import { isQuickMeta, setQuickMeta } from './pairBreak';
 import { problemIds, solvedIds } from './problems';
-import { rolesTally } from './rolesArea';
 import type { TeamSet } from './sets';
 import type { LevelKey } from './roleLevels';
-import { HELPER_PENALTY, lostHelpers, lostResistances, type LostRole } from './swapGuard';
+import { HELPER_PENALTY, lostHelpers, lostResistances } from './swapGuard';
 import type { TypeName } from './types';
 
 /** Voto del team col candidato e quanto cambia rispetto a ora. */
@@ -19,9 +17,7 @@ export interface TeamGain {
   grade: string;
   overall: number;
   gain: number;
-  /** Con un archetipo scelto: voci essenziali o importanti che il cambio fa perdere al team. */
-  lost?: LostRole[];
-  /** Quanto il cambio scende in classifica per le voci perse (solo l'ordine, non il voto). */
+  /** Quanto il cambio scende in classifica per i ruoli d'aiuto persi (solo l'ordine, non il voto). */
   penalty?: number;
   /** I ruoli d'aiuto che il voto non misura (Danno nel Tempo, Disruptor, Pivot…) e che il team perde col cambio (swapGuard.ts). */
   lostHelpers?: LevelKey[];
@@ -43,51 +39,10 @@ export interface TeamGain {
   roles?: number;
   /** Come cambia il voto tipo per tipo (Offesa e Difesa): le righe "Forte contro / Resiste a" restano solo se il voto è d'accordo. */
   typeShift?: TypeShift;
-  /** I valori delle aree col cambio (Offesa, Difesa, Velocità, Bonus/Malus, Ruoli): i Consigli li mostrano come "da → a". */
-  after?: AreaSnapshot;
   /** Il bonus "Pivot sfruttato" che il cambio fa guadagnare o perdere al team (assente se non cambia). */
   pivot?: 'gained' | 'lost';
   /** Dal conto veloce del doppio (pairBreak.ts), non ancora dal voto vero: una stima, in fondo alla lista finché non arriva quello vero. */
   rough?: true;
-}
-
-/** I core del voto: difensivo e offensivo in singolo, di sinergia e di controllo in doppio. */
-type CoreKind = 'defense' | 'offense' | 'synergy' | 'control';
-
-/**
- * I valori delle aree di un voto come li mostra l'app: Offesa, Difesa e Velocità (0–100, null senza valore), il netto di
- * Bonus/Malus senza i ruoli (come la scheda Bonus/Malus) e il conteggio dei Ruoli (coperti sul totale e i loro punti, come
- * "8/8 +2"). Per il "da → a" delle proposte dei Consigli: si legge dal voto già calcolato, non costa un voto in più.
- */
-export interface AreaSnapshot {
-  strength: number | null;
-  defense: number | null;
-  speed: number | null;
-  /** Il Meta (prova di sfondamento); null dove non è un'area a sé. */
-  meta: number | null;
-  bonusMalus: number;
-  roles: { covered: number; total: number; points: number };
-  /** I membri dei core che il voto conta, in ordine alfabetico; null se il core manca (o non è di questo formato). */
-  cores: Record<CoreKind, string[] | null>;
-  /** Le voci dei Ruoli coperte da qualcuno: i Consigli propongono un cambio per un ruolo solo se lo copre davvero. */
-  coveredRoles: LevelKey[];
-  /**
-   * Le minacce del Meta (prova di sfondamento): punteggio e membri persi. "Chi la ferma?" legge qui il punteggio di una
-   * minaccia dopo un cambio, senza rifare la prova (nel worker i voti si calcolano altrove). Assente senza Meta a sé.
-   */
-  threats?: Record<string, { score: number; lost: number }>;
-}
-
-const coreMembers = (core: { members: string[] } | null) => (core ? [...core.members].sort() : null);
-
-export function areaSnapshot(rating: TeamRating): AreaSnapshot {
-  const value = (key: ScoredArea) => rating.areas.find(a => a.key === key)?.value ?? null;
-  const { covered, total, points } = rolesTally(rating.roles);
-  const threats = rating.breakthrough ? Object.fromEntries(rating.breakthrough.rows.map(r => [r.species, { score: r.score, lost: r.lost }])) : null;
-  return { strength: value('strength'), defense: value('defense'), speed: value('speed'), meta: value('meta'), bonusMalus: bonusMalusNet(rating), roles: { covered, total, points },
-    cores: { defense: coreMembers(rating.coreDefense), offense: coreMembers(rating.coreOffense), synergy: coreMembers(rating.coreSynergy), control: coreMembers(rating.coreControl) },
-    coveredRoles: rating.roles.rows.filter(r => r.value >= MISSING_BELOW).map(r => r.key),
-    ...(threats && { threats }) };
 }
 
 /** Variazione per tipo delle righe di Offesa e Difesa del voto, e la Difesa dopo il cambio (per "Nessuno resiste più a X"). */
@@ -218,7 +173,6 @@ function swapEvaluator(team: TeamSet[], data: EngineData, lang: Lang, archetype:
         extras: extrasDelta(before, rating),
         roles: rolesDelta(before, rating),
         typeShift: typeShiftOf(before, rating),
-        after: areaSnapshot(rating),
         ...(data.format && !isQuickMeta() && team.length > 1 && problemsAfter(after, rating)),
         ...(pivot && { pivot }),
         ...(helpers.length > 0 && { lostHelpers: helpers, penalty: helpers.length * HELPER_PENALTY }),

@@ -74,7 +74,7 @@ export function ShowdownPanel({ team, format, choice, tera = true, onImport, onE
           <textarea aria-label={t('showdown.text')} rows={8} value={text} placeholder={t('showdown.importPlaceholder')} onChange={e => setText(e.target.value)} />
           <div className="actions">
             <button type="button" className="apply" disabled={!filled} onClick={doImport}><Icon name="paste" />{t(team.length ? 'showdown.importReplace' : 'showdown.import')}</button>
-            {open && <button type="button" onClick={cancel}>{t('showdown.cancel')}</button>}
+            {open && <button type="button" onClick={cancel}>{t('common.cancel')}</button>}
           </div>
           {review && <ImportDialog review={review.review} onYes={unlock} onClose={() => setReview(null)} />}
         </div>
@@ -87,7 +87,7 @@ export function ShowdownPanel({ team, format, choice, tera = true, onImport, onE
               onPointerEnter={() => setHint('text')} onPointerLeave={() => setHint(null)} onFocus={() => setHint('text')} onBlur={() => setHint(null)}>
               <Icon name={copied === 'text' ? 'check' : 'copy'} /><span className="btn-label">{t('showdown.quickCopy')}</span>
             </button>
-            <button type="button" className="export-link" aria-label={t('showdown.copyLink')} aria-describedby={hint === 'link' && !copied ? 'export-note' : undefined} onClick={() => copy('link')}
+            <button type="button" className="export-link" aria-label={t('common.copyLink')} aria-describedby={hint === 'link' && !copied ? 'export-note' : undefined} onClick={() => copy('link')}
               onPointerEnter={() => setHint('link')} onPointerLeave={() => setHint(null)} onFocus={() => setHint('link')} onBlur={() => setHint(null)}>
               <Icon name={copied === 'link' ? 'check' : 'link'} />
             </button>

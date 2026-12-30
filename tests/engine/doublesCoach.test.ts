@@ -27,7 +27,7 @@ const dryIncineroar = mk('Incineroar', 'Intimidate', ['Fake Out', 'Darkest Laria
 const torkoal = mk('Torkoal', 'Drought', ['Eruption', 'Heat Wave', 'Protect']);
 const garchomp = mk('Garchomp', 'Rough Skin', ['Earthquake', 'Dragon Claw', 'Protect']);
 
-const problems = (team: TeamSet[], data = doublesData, format = doubles) => findProblems(team, format, data, analyzeTeam(team, data), [], 'it');
+const problems = (team: TeamSet[], data = doublesData, format = doubles) => findProblems(team, format, data, analyzeTeam(team, data), 'it');
 const conditions = (team: TeamSet[], data = doublesData, format = doubles) => problems(team, data, format).filter(p => p.category === 'conditions');
 const keysOf = (team: TeamSet[]) => problems(team).map(p => p.key);
 const KEY = 'conditions:sabotage:Incineroar';

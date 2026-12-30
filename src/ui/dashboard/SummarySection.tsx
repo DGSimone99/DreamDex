@@ -358,8 +358,6 @@ export function SummarySection({ summary, members, grade, density, rich = false,
   const synergies: Synergy[] = [...countedRows, ...links.filter(link => link.kind !== 'pivot').map(link => ({ link }))];
   const keyOf = (parts: string[]) => `${lang}|${density}|${rich}|${flat}|${parts.join()}`;
   const small = rich ? 44 : 34;
-  // Chi ne approfitta: grandi come le sprite delle righe (due misure sole nel Riassunto: righe e disegni dei core)
-  const mini = small;
 
   // Chi rende il team tale (attaccanti con l'Offesa, muri con la Difesa): niente riga di sprite (ripeteva la squadra in alto),
   // sta nel suggerimento sul nome del tipo di team
@@ -399,7 +397,7 @@ export function SummarySection({ summary, members, grade, density, rich = false,
               <span className="sum-to" aria-hidden="true">→</span>
               <span className="sum-users">
                 {row.users.map((user, i) => (
-                  <span key={`${user.name}#${i}`} className="sum-user"><Sprite species={user.name} size={mini} /><span className="visually-hidden">{userLabel(user)}</span></span>
+                  <span key={`${user.name}#${i}`} className="sum-user"><Sprite species={user.name} size={small} /><span className="visually-hidden">{userLabel(user)}</span></span>
                 ))}
               </span>
             </>
@@ -429,37 +427,34 @@ export function SummarySection({ summary, members, grade, density, rich = false,
       <div className="sum-body">
         {members >= 2 && (
           <div className={`sum-hero${grade ? ` grade-${grade}` : ''}${compactAlerts ? ' compact-alerts' : ''}`}>
-            {members >= 2 && (
-              <div className="sum-type">
-                {archetype
-                  ? (
-                    <span className="sum-arch-box">
-                      <strong className="sum-arch" {...hint(makersHint ? `${t(`archetype.${archetype}.note`)}\n${makersHint}` : t(`archetype.${archetype}.note`))}>{t(`archetype.${archetype}`)}</strong>
-                      {/* Sul confine col tipo accanto: una riga piccola sotto il nome, che non lo accorcia */}
-                    </span>
-                  )
-                  // Senza tipo riconosciuto: a team incompleto "Incompleto · 5/6", a team completo "Misto" (non somiglia a nessun tipo)
-                  : <strong className="sum-arch pending" {...hint(t(members < 6 ? 'sum.archBuildingNote' : 'sum.archMixedNote'))}>
-                    {members < 6 ? t('sum.archBuilding', { n: members }) : t('sum.archMixed')}
-                  </strong>}
-                {/* Con due o più stili solo l'icona su un quadratino del suo colore, così il nome del tipo non si tronca;
-                    il nome resta nel tooltip e ai lettori di schermo (e nella sezione Meteo e campo sotto) */}
-                {styles.map(style => (styles.length > 1
-                  ? (
-                    <span key={style} className="sum-style mini" {...hint(`${t(`teamStyle.${style}`)}: ${t(`teamStyle.${style}.note`)}`)} style={{ '--c': conditionColor(style) } as CSSProperties}>
-                      {CONDITION_TYPE[style] && <img src={typeIconUrl(CONDITION_TYPE[style])} alt="" draggable={false} />}
-                      <span className="visually-hidden">{t(`teamStyle.${style}`)}</span>
-                    </span>
-                  )
-                  : (
-                    <span key={style} className="sum-style" {...hint(t(`teamStyle.${style}.note`))} style={{ '--c': conditionColor(style) } as CSSProperties}>
-                      {t(`teamStyle.${style}`)}
-                    </span>
-                  )))}
-                {/* In doppio c'è un tipo solo: la guida ai tipi di team non serve */}
-                {!noRoles && <TeamTypeHelp />}
-              </div>
-            )}
+            <div className="sum-type">
+              {archetype
+                ? (
+                  <span className="sum-arch-box">
+                    <strong className="sum-arch" {...hint(makersHint ? `${t(`archetype.${archetype}.note`)}\n${makersHint}` : t(`archetype.${archetype}.note`))}>{t(`archetype.${archetype}`)}</strong>
+                  </span>
+                )
+                // Senza tipo riconosciuto: a team incompleto "Incompleto · 5/6", a team completo "Misto" (non somiglia a nessun tipo)
+                : <strong className="sum-arch pending" {...hint(t(members < 6 ? 'sum.archBuildingNote' : 'sum.archMixedNote'))}>
+                  {members < 6 ? t('sum.archBuilding', { n: members }) : t('sum.archMixed')}
+                </strong>}
+              {/* Con due o più stili solo l'icona su un quadratino del suo colore, così il nome del tipo non si tronca;
+                  il nome resta nel tooltip e ai lettori di schermo (e nella sezione Meteo e campo sotto) */}
+              {styles.map(style => (styles.length > 1
+                ? (
+                  <span key={style} className="sum-style mini" {...hint(`${t(`teamStyle.${style}`)}: ${t(`teamStyle.${style}.note`)}`)} style={{ '--c': conditionColor(style) } as CSSProperties}>
+                    {CONDITION_TYPE[style] && <img src={typeIconUrl(CONDITION_TYPE[style])} alt="" draggable={false} />}
+                    <span className="visually-hidden">{t(`teamStyle.${style}`)}</span>
+                  </span>
+                )
+                : (
+                  <span key={style} className="sum-style" {...hint(t(`teamStyle.${style}.note`))} style={{ '--c': conditionColor(style) } as CSSProperties}>
+                    {t(`teamStyle.${style}`)}
+                  </span>
+                )))}
+              {/* In doppio c'è un tipo solo: la guida ai tipi di team non serve */}
+              {!noRoles && <TeamTypeHelp />}
+            </div>
             {/* I malus pesanti (−4 e oltre) in vista sotto il tipo: tolgono molto al voto e in fondo, nella riga Bonus/Malus,
                 passerebbero inosservati. Il clic apre Bonus/Malus */}
             {heavy.length > 0 && (

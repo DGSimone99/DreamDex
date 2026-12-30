@@ -1,7 +1,7 @@
 import type { TeamSet } from '../engine/sets';
 
 /** Quello che si stava scrivendo in Pubblica o Modifica: resta nel browser finché non si pubblica, si preme Ricomincia o si esce dall'account. */
-export interface Draft { savedId: string | null; name: string; note: string; order: TeamSet[]; fresh?: boolean }
+interface Draft { savedId: string | null; name: string; note: string; order: TeamSet[]; fresh?: boolean }
 
 const KEY = 'dreamdex.community.drafts';
 /** Le bozze di team modificati e lasciati lì non si accumulano. */

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { RankingParams } from '../engine/candidateRanking';
-import type { EngineData } from '../engine/data';
-import { DEFAULT_FORMAT } from '../engine/format';
-import type { TipsParams, WorkerRequest } from '../engine/rankingProtocol';
-import type { TeamSet } from '../engine/sets';
-import { RankingClient, workerCount } from './useRanking';
+import type { RankingParams } from '../../src/engine/candidateRanking';
+import type { EngineData } from '../../src/engine/data';
+import { DEFAULT_FORMAT } from '../../src/engine/format';
+import type { TipsParams, WorkerRequest } from '../../src/engine/rankingProtocol';
+import type { TeamSet } from '../../src/engine/sets';
+import { RankingClient, workerCount } from '../../src/ui/useRanking';
 
 const member = (species: string): TeamSet => ({ species, item: '', ability: '', moves: [], nature: 'Serious', evs: {} });
 const team = ['Garchomp', 'Gholdengo'].map(member);

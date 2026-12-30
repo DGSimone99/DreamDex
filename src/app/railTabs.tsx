@@ -64,8 +64,6 @@ export function railTabs({ lang, team, replaceIndex, problems, rating, grading, 
       count: fav || ban ? { text: fav && ban ? `${fav}·${ban}` : String(fav || ban), level: 'info' } : null,
       hint: listsText, status: listsText },
     { id: 'community', label: t(lang, 'tabs.community'), icon: 'users', hint: t(lang, 'rail.community'), status: t(lang, 'rail.community') },
-    // Confronto (in arrivo) non si mostra finché non c'è: quando arriva, si torna ad aggiungere qui
-    // { id: 'compare', label: t(lang, 'tabs.compare'), icon: 'search', disabled: true, note: t(lang, 'tabs.soon'), status: t(lang, 'rail.soon') },
   ];
   if (!editing) return tabs;
   const editingText = t(lang, 'rail.editing', { species: editing.name || battleName(editing) });

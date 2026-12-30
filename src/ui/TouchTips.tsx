@@ -162,10 +162,10 @@ export function TouchTips() {
       {open.kind === 'text' ? (
         <div className="tip-sheet" role="dialog" aria-modal="true" aria-label={t('touchTip.label')}>
           <p>{open.text}</p>
-          <button type="button" className="tip-sheet-close" ref={closeRef} aria-label={t('combobox.close')} onClick={close}><Icon name="close" /></button>
+          <button type="button" className="tip-sheet-close" ref={closeRef} aria-label={t('help.close')} onClick={close}><Icon name="close" /></button>
         </div>
       ) : (
-        <button type="button" className="tip-sheet-close floating" ref={closeRef} aria-label={t('combobox.close')} onClick={close}
+        <button type="button" className="tip-sheet-close floating" ref={closeRef} aria-label={t('help.close')} onClick={close}
           style={{ top: closeAt === null ? undefined : Math.max(8, closeAt - 52) }}><Icon name="close" /></button>
       )}
     </>,

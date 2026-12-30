@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { describeDiff } from '../../src/engine/coach';
+import { changeTexts } from '../helpers/changes';
 import { diffContribution } from '../../src/engine/replace';
 import { initGameNames } from '../../src/i18n/game';
-import { teamNeeds } from '../../src/engine/needs';
-import { levelOf } from '../../src/engine/roleLevels';
 import { emptySet, type TeamSet } from '../../src/engine/sets';
 import { rateTeam } from '../../src/engine/rating';
 import { rankedChanges } from '../../src/engine/coach';
-import { HELPER_PENALTY, lostHelpers, lostResistances, lostRoles } from '../../src/engine/swapGuard';
+import { HELPER_PENALTY, lostHelpers, lostResistances } from '../../src/engine/swapGuard';
 import { netGain, rankByTeamGain } from '../../src/engine/teamGain';
 import { fixtureData } from '../fixtures/data';
 
@@ -27,28 +25,8 @@ const balance: TeamSet[] = [
   set('Toxapex', 'Black Sludge', 'Regenerator', ['Surf', 'Recover', 'Haze', 'Toxic'], 'Calm', { hp: 252, spd: 252, def: 4 }),
 ];
 const attacker = set('Iron Valiant', 'Booster Energy', 'Quark Drive', ['Close Combat', 'Knock Off', 'Spirit Break', 'Swords Dance'], 'Jolly', fast);
-const swapped = balance.map((m, i) => (i === 2 ? attacker : m));
-const needs = (team: TeamSet[]) => teamNeeds(team, fixtureData, undefined, 'balance');
 
 describe('swapGuard', () => {
-  it('perde l\'unico hazard setter: voce persa col livello del tipo scelto', () => {
-    // Gli hazard sono la voce di campo (2026-11-01), essenziale nel Balance: perdere l'unico hazard setter è perdere quella
-    const level = levelOf('balance', 'hazards');
-    expect(level).toBe('essential');
-    const lost = lostRoles(needs(balance), needs(swapped));
-    expect(lost).toEqual([{ key: 'hazards', level }]);
-  });
-
-  it('nel bulky offense la stessa perdita sono gli hazard', () => {
-    const bo = (team: TeamSet[]) => teamNeeds(team, fixtureData, undefined, 'bulkyOffense');
-    expect(lostRoles(bo(balance), bo(swapped)).map(r => r.key)).toContain('hazards');
-  });
-
-  it('una voce che mancava già non conta, una riempita neppure', () => {
-    // Al contrario: gli hazard si riempiono, niente di perso
-    expect(lostRoles(needs(swapped), needs(balance))).toEqual([]);
-  });
-
   it('resistenze uniche perse: Clodsire era l\'unico immune a Elettro', () => {
     const before = [
       set('Clodsire', 'Leftovers', 'Unaware', ['Spikes', 'Recover', 'Earthquake', 'Toxic'], 'Careful', bulky),
@@ -127,12 +105,12 @@ describe('cosa perdi: resistenze uniche', () => {
     expect(diff.losses.resists).not.toContain('Electric');
   });
 
-  it('describeDiff: una sola riga "nessuno resiste più" per tutti i tipi, in italiano e in inglese', () => {
+  it('una sola riga "nessuno resiste più" per tutti i tipi, in italiano e in inglese', () => {
     const diff = { ...diffContribution(clodsire, zamazenta, analyzeTeam(rest, fixtureData), rest), lostResists: ['Electric' as const, 'Rock' as const] };
-    expect(describeDiff(diff, 'en').cons).toContain('Nobody resists Electric, Rock anymore');
+    expect(changeTexts(diff, 'en').cons).toContain('Nobody resists Electric, Rock anymore');
     initGameNames({ moves: {}, abilities: {}, items: {}, natures: {}, types: { electric: 'Elettro', rock: 'Roccia' } });
     try {
-      expect(describeDiff(diff, 'it').cons.filter(c => c.startsWith('Nessuno resiste'))).toEqual(['Nessuno resiste più ad Elettro, Roccia']);
+      expect(changeTexts(diff, 'it').cons.filter(c => c.startsWith('Nessuno resiste'))).toEqual(['Nessuno resiste più ad Elettro, Roccia']);
     } finally {
       initGameNames(null);
     }
@@ -142,7 +120,7 @@ describe('cosa perdi: resistenze uniche', () => {
     initGameNames({ moves: {}, abilities: {}, items: {}, natures: {}, types: { water: 'Acqua', steel: 'Acciaio', fire: 'Fuoco' } });
     try {
       const diff = { gains: { roles: [], covers: [], resists: ['Water' as const] }, losses: { roles: [], covers: [], resists: ['Steel' as const] }, lostResists: ['Fire' as const] };
-      const text = describeDiff(diff, 'it');
+      const text = changeTexts(diff, 'it');
       expect(text.pros).toContain('Resistente ad Acqua');
       expect(text.cons).toContain('Non più resistente ad Acciaio');
       expect(text.cons).toContain('Nessuno resiste più a Fuoco');

@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { resetAccount } from '../../src/account/store';
 import { keepOrder } from '../../src/community/publishable';
-import type { Handler } from '../helpers/fakeServer';
+import { type Handler, USER as ROSSO } from '../helpers/fakeServer';
 import { forgetDrafts } from '../../src/community/drafts';
 import { DEFAULT_CHOICE, type FormatChoice } from '../../src/engine/formatChoice';
 import { exportShowdown, importShowdown, type TeamSet } from '../../src/engine/sets';
 
-import { codeOf, communityData, communityServer, fromMenu, many, mon, published, PUNTE, SOLE, SABBIA, six, USER as ROSSO } from '../helpers/community';
+import { codeOf, communityData, communityServer, fromMenu, many, mon, published, PUNTE, SOLE, SABBIA, six } from '../helpers/community';
 
 beforeEach(() => { localStorage.clear(); resetAccount(); forgetDrafts(); history.replaceState(null, '', '/'); });
 afterEach(() => { resetAccount(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });

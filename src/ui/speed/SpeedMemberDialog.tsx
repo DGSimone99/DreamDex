@@ -194,15 +194,14 @@ function useStatLine(set: TeamSet): string {
  */
 export function SpeedMemberDialog({ onClose, ...props }: Props) {
   const t = useT();
-  const id = useId();
   const first = useRef<HTMLButtonElement>(null);
   const stat = useStatLine(props.set);
   useEffect(() => { first.current?.focus(); }, []);
   useEscape(onClose);
   return (
-    <ModalShell className="sp-dialog" titleId={`${id}-title`}
+    <ModalShell className="sp-dialog"
       title={<><span className="def-box"><PokemonIcon name={props.member.species} /></span>{t('sdetail.dlg.title', { name: props.member.species })}</>}
-      headExtra={<span className="sp-dlg-stat">{stat}</span>} closeLabel={t('help.close')} onClose={onClose} closeRef={first}>
+      headExtra={<span className="sp-dlg-stat">{stat}</span>} onClose={onClose} closeRef={first}>
         <div className="sp-dialog-body"><SpeedMemberBody {...props} /></div>
     </ModalShell>
   );

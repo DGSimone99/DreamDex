@@ -31,7 +31,6 @@ import { useEscape } from './useEscape';
  */
 export type Item = RankedCandidate;
 
-
 /** I motivi sotto il nome: bonus (col "+" verde) o, senza bonus, una frase sola. */
 interface ReasonSummary { pros: boolean; items: Bring[] }
 
@@ -161,14 +160,17 @@ export function ExclusiveMark({ species, format, compact = false }: { species: s
   return <span className={`version-mark ${version}${compact ? ' compact' : ''}`} role="img" aria-label={full} {...hint(full)}>{compact ? tr(`game.exclusiveLetter.${version}`) : full}</span>;
 }
 
+/** Il candidato è nella lista Ban dell'utente, anche se la lista lo mostra lo stesso (`allow`). */
+const isBannedCandidate = (set: TeamSet, lists?: EffectiveLists) => isUserBanned(set, lists && { ...lists, allow: undefined });
+
 /** Il candidato è nei Preferiti dell'utente (e non nella sua lista Ban): il voto lo dice col ♥. */
 export const isFavoriteCandidate = (set: TeamSet, lists?: EffectiveLists) =>
-  !isUserBanned(set, lists && { ...lists, allow: undefined }) && isUserFavorite(set, lists);
+  !isBannedCandidate(set, lists) && isUserFavorite(set, lists);
 
 /** ⊘ nella lista Ban dell'utente (mostrato perché cercato per nome o con "mostra"); il ♥ dei Preferiti sta sul voto. */
 function ListMarks({ set, lists }: { set: TeamSet; lists?: EffectiveLists }) {
   const tr = useT();
-  if (!isUserBanned(set, lists && { ...lists, allow: undefined })) return null;
+  if (!isBannedCandidate(set, lists)) return null;
   return (
     <span className="list-mark ban" role="img" aria-label={tr('lists.bannedMark')} {...hint(tr('lists.bannedMark'))}><Icon name="ban" /></span>
   );
@@ -387,15 +389,16 @@ export function Reasons({ reasons }: { reasons: ReasonSummary }) {
       {reasons.items.map((bring, i) => {
         const title = bring.symbol || (bring.roles && bring.roles.length > 1) ? bring.text : undefined;
         const cls = `reason ${reasons.pros ? 'gain' : 'plain'}${bring.symbol ? ' has-sym' : ''}`;
-        return reasons.pros
-          ? <span key={i} className={cls} {...hint(title)}><b aria-hidden="true">+</b><span className="visually-hidden">+</span><ReasonBody bring={bring} /></span>
-          : <span key={i} className={cls} {...hint(title)}><ReasonBody bring={bring} /></span>;
+        return (
+          <span key={i} className={cls} {...hint(title)}>
+            {reasons.pros && <><b aria-hidden="true">+</b><span className="visually-hidden">+</span></>}<ReasonBody bring={bring} />
+          </span>
+        );
       })}
     </small>
   );
 }
 
-/** Il nome: apre il candidato nel dettaglio (via da tastiera); il posto in classifica solo per gli screen reader. */
 /**
  * Il nome diviso in specie base e forma ("Charizard-Mega-Y" → "Charizard" + "Mega Y"), o null se non ha una forma:
  * sulla carta il nome base non si taglia mai e la forma è un'etichetta che distingue Mega X da Mega Y, le maschere…
@@ -439,7 +442,10 @@ export function FormeName({ species }: { species: string }) {
   );
 }
 
-/** Da tastiera come col mouse: Invio apre il dettaglio (il clic), Maiusc+Invio aggiunge o sostituisce (il doppio clic). */
+/**
+ * Il nome: apre il candidato nel dettaglio (via da tastiera); il posto in classifica solo per gli screen reader.
+ * Da tastiera come col mouse: Invio apre il dettaglio (il clic), Maiusc+Invio aggiunge o sostituisce (il doppio clic).
+ */
 export function PickButton({ rank, species, selected, onSelect, onAction, describedBy }: { rank: number; species: string; selected: boolean; onSelect: () => void; onAction?: () => void; describedBy?: string }) {
   const parts = formeParts(species);
   return (

@@ -198,14 +198,6 @@ export function shotsOf(steps: BreakStep[], logs: (DuelLog | null)[], names: Sho
   return shots.map(({ base, ...shot }) => ({ ...shot, line: shot.why.length ? `${base} (${shot.why.join(', ')})` : base }));
 }
 
-/**
- * La riga col nome di chi entra: "entra" e basta (2026-12-01, utente: come entra lo dicono le righe sotto, le rocce e il
- * colpo che prende); il sacrificio "è già in campo".
- */
-export function entryText(step: BreakStep, t: T): string {
-  return step.entry === 'front' ? t('meta.entry.front') : t('battle.switchIn');
-}
-
 /** Le spiegazioni della lista corta per un attacco: entrata, schermo, meteo e terreno, Supreme Overlord. */
 function reasons(e: Extract<DuelEvent, { kind: 'move' }>, attacker: TeamSet | undefined, conditions: string[], t: T): string[] {
   const out: string[] = [];

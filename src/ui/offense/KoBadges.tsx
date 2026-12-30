@@ -1,7 +1,7 @@
 import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { getMove } from '../../engine/dex';
 import type { KoBand } from '../../engine/offense';
-import type { TypeName } from '../../engine/types';
+import { TYPES, type TypeName } from '../../engine/types';
 import { gameName, typeName } from '../../i18n/game';
 import { useLang, useT } from '../../i18n/react';
 import { FloatTip, goText, HiddenText, TipGo, useFloatAnchor } from '../FloatTip';
@@ -77,8 +77,8 @@ export const pieceSize = (n: number) => ({ '--n': Math.max(0, n) } as CSSPropert
  * La testata dice la fascia nella riga sotto il nome (il badge OHKO o 2HKO e la frase) e a destra il conto "5/18".
  * Coi pezzi cliccabili (`onPick`) il tooltip finisce col piede TipGo verso `pickPlace` ("Clic: vai a Coverage tipi").
  */
-export function KoBadges({ bands, who, mon, of, total, setupMove, onceName, onPick, pickPlace, alarm = false }: {
-  bands: KoBands; who: string; mon?: string; of: string; total: number; setupMove?: string | null; onceName?: string | null;
+export function KoBadges({ bands, who, mon, of, setupMove, onceName, onPick, pickPlace, alarm = false }: {
+  bands: KoBands; who: string; mon?: string; of: string; setupMove?: string | null; onceName?: string | null;
   /** Clic su un pezzo OHKO / 2HKO: apre il dettaglio su quei bersagli. */
   onPick?: (band: KoBand | 'rest') => void;
   /** Dove porta il clic su un pezzo (il nome della sottoscheda, es. "Coverage tipi"): il piede TipGo del tooltip e la descrizione. */
@@ -113,7 +113,8 @@ export function KoBadges({ bands, who, mon, of, total, setupMove, onceName, onPi
   // Quanti bersagli manda KO in due colpi o meglio (giocata base): "11/18", da leggere al volo
   const hit = bands.plain.ohko.length + bands.plain.two.length;
   // Solo il conto del team ha i colori (countClass: verde pieno, giallo da 85%, rosso sotto); quello di un membro è neutro
-  const ratio = total ? hit / total : 0;
+  const total = TYPES.length;
+  const ratio = hit / total;
   // In testata il membro con la sua sprite (un tooltip su un Pokémon), la riga del team con la spada
   const lead = mon ? { sprite: mon } : { lead: <TipGlyph icon="sword" /> };
   const countTone = alarm ? ` ${countClass(hit, total)}` : '';

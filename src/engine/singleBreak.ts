@@ -11,10 +11,10 @@ import { teraAllowedIn } from './formats';
 import { conditionsOf } from './teamField';
 import { openingFacts, type OpeningFacts } from './clashArena';
 import { plansOf } from './clashPlans';
-import type { ClashResult, ClashSetup, ClashStart, FieldState, FoeState, SidePlan } from './clashTypes';
+import type { ClashSetup, ClashStart, FieldState, FoeState, SidePlan } from './clashTypes';
 import { playClash } from './pairClash';
 import {
-  LOST_FOR_ZERO, openingOf, routeScore, roleOf, type BreakRoute, type BreakStep, type DuelEvent, type DuelFacts, type DuelLog, type HitRange, type MemberRole, rangeFrom, type OpeningKind, type RollRisk, type RouteOption,
+  LOST_FOR_ZERO, openingOf, routeScore, roleOf, type BreakRoute, type BreakStep, type DuelEvent, type DuelFacts, type DuelLog, type HitRange, type MemberRole, rangeFrom, type OpeningKind, type RouteOption,
 } from './breakthrough';
 import type { TeamSet } from './sets';
 
@@ -39,7 +39,7 @@ const CARRIER_LIMIT = 3;
 
 /** Dove sta la partita con la minaccia fra uno scontro e il prossimo; undefined = la minaccia appena arrivata, campo dei suoi. */
 interface State { foe?: FoeState; field?: FieldState }
-/** Da dove rigiocare lo scontro di un passo (per il diario e i roll della scheda Meta): fuori dal passo, così i passi restano uguali. */
+/** Da dove rigiocare lo scontro di un passo (per il diario della scheda Meta): fuori dal passo, così i passi restano uguali. */
 interface Replay { setup: ClashSetup; mine: SidePlan; foe: SidePlan; start: ClashStart }
 interface Outcome { kills: boolean; dies: boolean; dealt: number; hp: number; progress: number; state: State; replay: Replay }
 type Mode = 'hit' | 'free' | 'front';
@@ -123,23 +123,6 @@ export function singleDuelLog(step: BreakStep): DuelLog | null | undefined {
   const out = playClash(r.setup, r.mine, r.foe, { ...r.start, log });
   if (out.hp[0] <= EPS) log.regen = 0;
   return log;
-}
-/** I tiri più bassi e più alti rispetto alla media: i roll vanno dall'85% al 100% (media 92,5%). */
-const LOW_ROLL = 0.85 / 0.925, HIGH_ROLL = 1 / 0.925;
-/** Se l'esito dello scontro di un passo dipende dai roll (come rollRisk del vecchio); undefined se il passo non è di questo motore. */
-export function singleRollRisk(step: BreakStep): RollRisk | null | undefined {
-  if (carriersInfo.has(step)) return null;
-  const r = (step as WithReplay)[REPLAY];
-  if (!r) return undefined;
-  const play = (roll?: { me: number; foe: number }) => playClash(r.setup, r.mine, r.foe, { ...r.start, roll });
-  const mean = play(), bad = play({ me: LOW_ROLL, foe: HIGH_ROLL }), good = play({ me: HIGH_ROLL, foe: LOW_ROLL });
-  const dies = (x: ClashResult) => x.hp[0] <= EPS, kills = (x: ClashResult) => x.threatHp <= EPS;
-  const risk: RollRisk = {};
-  if (!dies(mean) && dies(bad)) risk.unlucky = 'dies';
-  else if (kills(mean) && !kills(bad)) risk.unlucky = 'noKill';
-  if (!kills(mean) && kills(good)) risk.lucky = 'kills';
-  else if (dies(mean) && !dies(good)) risk.lucky = 'survives';
-  return risk.unlucky || risk.lucky ? risk : null;
 }
 
 const freshFoe = (): FoeState => ({ hp: 1, boosted: 0, lowered: [0, 0], guard: [0, 0], slowed: 0, brn: 0, par: 0, sleep: 0, toxN: 0, toxTurns: 0, seedN: 0, drowsy: 0, locked: null, knocked: false, taunt: 0, zUsed: false });

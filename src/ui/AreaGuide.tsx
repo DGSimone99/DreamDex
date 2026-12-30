@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { useT } from '../i18n/react';
 import { ModalShell } from './ModalShell';
 import { useEscape } from './useEscape';
 import { tabStep } from './tabStep';
@@ -17,7 +16,6 @@ export function AreaGuide({ title, sections, current, onCurrent, onClose, classN
   onCurrent: (key: string) => void;
   onClose: () => void;
 }) {
-  const t = useT();
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const section = sections.find(s => s.key === current) ?? sections[0];
@@ -40,8 +38,8 @@ export function AreaGuide({ title, sections, current, onCurrent, onClose, classN
 
   return (
     // Eevee sbircia da dietro la finestra, come in "Come funziona il voto"
-    <ModalShell className={`area-guide${className ? ` ${className}` : ''}`} titleId={`${id}-title`} title={title} heading="h2"
-      closeLabel={t('help.close')} onClose={onClose} peek>
+    <ModalShell className={`area-guide${className ? ` ${className}` : ''}`} title={title} heading="h2"
+      onClose={onClose} peek>
         <div className="help-body">
           <nav className="help-nav" role="tablist" aria-orientation="vertical" aria-label={title}>
             {sections.map((item, i) => (

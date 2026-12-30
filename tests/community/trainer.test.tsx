@@ -1,14 +1,13 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
-import { resetAccount } from '../../src/account/store';
 import { DEFAULT_CHOICE } from '../../src/engine/formatChoice';
+import { freshApp } from '../helpers/app';
 import { cardOf, codeOf, communityData, communityServer, fromMenu, many, published, six } from '../helpers/community';
 import type { Handler } from '../helpers/fakeServer';
 
-beforeEach(() => { localStorage.clear(); resetAccount(); history.replaceState(null, '', '/'); });
-afterEach(() => { resetAccount(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
+freshApp();
 
 async function open() {
   const user = userEvent.setup();
@@ -146,7 +145,7 @@ describe('Community: team dei Trainer', () => {
     let seen: IntersectionObserverCallback = () => {};
     vi.stubGlobal('IntersectionObserver', class { constructor(private cb: IntersectionObserverCallback) {} observe(el: Element) { if (el.classList.contains('com-more')) seen = this.cb; } disconnect() {} unobserve() {} });
     const calls = communityServer(many(30));
-    const { user } = await open();
+    await open();
     await ready('Team 1');
     act(() => { const el = slider() as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, '5'); el.dispatchEvent(new Event('input', { bubbles: true })); });
     act(() => seen([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));

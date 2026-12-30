@@ -5,14 +5,14 @@ import { BACK_3D, REAL_BACK } from './spriteBacks';
 
 const SPRITES = 'https://play.pokemonshowdown.com/sprites';
 
+/** Forme che hanno lo stesso aspetto della forma base, senza retro proprio su Showdown (2026-12-05, utente): usano quello della base. */
+const SAME_BACK: Record<string, string> = { 'greninja-bond': 'greninja', 'rockruff-dusk': 'rockruff' };
+
 /**
  * Da dove prendere il Pokémon visto da dietro (regola dell'utente, 2026-12-01: pixel sempre, 3D solo come ripiego, mai
  * animato): il retro pixel di Showdown se è vero, se no il retro 3D fermo salvato da scripts/sprite-backs.ts, se no il
  * fronte pixel girato. `pixel`: va disegnato a pixel netti (classe sprite).
  */
-/** Forme che hanno lo stesso aspetto della forma base, senza retro proprio su Showdown (2026-12-05, utente): usano quello della base. */
-const SAME_BACK: Record<string, string> = { 'greninja-bond': 'greninja', 'rockruff-dusk': 'rockruff' };
-
 export function backSource(id: string): { src: string; mirror: boolean; pixel: boolean } {
   id = SAME_BACK[id] ?? id;
   if (REAL_BACK.has(id)) return { src: `${SPRITES}/gen5-back/${id}.png`, mirror: false, pixel: true };

@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { analyzeTeam } from '../../src/engine/analysis';
-import { coachTeam, voteDiff, describeDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
+import { coachTeam, voteDiff, MIN_COVERAGE_WEIGHT, rankedChanges, verdictFor } from '../../src/engine/coach';
 import { teamOffense } from '../../src/engine/offense';
-import { superEffectiveMove, type TypeName } from '../../src/engine/types';
 import { DEFAULT_FORMAT } from '../../src/engine/format';
 import type { TeamGain } from '../../src/engine/teamGain';
 import { emptySet, importShowdown, mostCommonSet, type TeamSet } from '../../src/engine/sets';
@@ -12,6 +11,7 @@ import { rateTeam } from '../../src/engine/rating';
 import { fixtureData, fixtureStats, gholdengo, tusk } from '../fixtures/data';
 import { megaData } from '../fixtures/megaData';
 
+import { changeTexts } from '../helpers/changes';
 import { solversIn } from '../helpers/tips';
 
 const junk = (species: string): TeamSet => ({ ...emptySet(species), moves: ['Splash'] });
@@ -31,33 +31,6 @@ describe('coachTeam', () => {
     expect(coaching.problems.filter(p => p.category !== 'meta')).toHaveLength(4);
   });
 
-  it('punti di forza', () => {
-    // I tipi retti da due membri; tutti i tipi coperti in attacco (almeno uno li manda KO in due colpi)
-    expect(coaching.strengths).toEqual([
-      'Regge bene Bug, Rock',
-      // Solo le voci essenziali dell'archetipo (balance: Sweeper o Wallbreaker, i muri, Recupero, Controllo Hazard e Hazard); fisico e speciale sono importanti
-      'Ruoli coperti: Sweeper o Wallbreaker, Muro Fisico, Recupero, Controllo Hazard',
-      'Copre 18/18 tipi in attacco',
-    ]);
-  });
-
-  it('punti di forza: "regge bene" i tipi retti da almeno due membri nella Coverage tipi della Difesa', () => {
-    const team = ['Great Tusk', 'Garchomp', 'Dragapult'].map(n => mostCommonSet(fixtureStats, n)!);
-    const rows = rateTeam(team, fixtureData, 'it')!.defense.coverageTypes.rows;
-    const solid = rows.filter(r => r.heldBy.length >= 2).map(r => r.type);
-    expect(solid).toEqual(['Fire', 'Electric', 'Poison', 'Bug', 'Rock']);
-    expect(coachTeam(team, DEFAULT_FORMAT, fixtureData).strengths[0]).toBe('Regge bene Fire, Electric, Poison, Bug, Rock');
-  });
-
-  it("punti di forza: \"copre n/18\" conta i tipi che almeno uno manda KO in due colpi, da 15 in su", () => {
-    const team = ['Great Tusk', 'Garchomp', 'Dragapult'].map(n => mostCommonSet(fixtureStats, n)!);
-    for (const members of [[tusk, gholdengo], team]) {
-      const covered = 18 - rateTeam(members, fixtureData, 'it')!.offense.types.holes.length;
-      const line = coachTeam(members, DEFAULT_FORMAT, fixtureData).strengths.find(x => x.startsWith('Copre '));
-      expect(line).toBe(covered >= 15 ? `Copre ${covered}/18 tipi in attacco` : undefined);
-    }
-  });
-
   it('problemi minori: solo i ruoli; i tipi coperti poco in difesa e in attacco non sono problemi', () => {
     const minor = coaching.problems.filter(p => p.severity === 'minor' && p.category !== 'meta').map(p => p.text);
     expect(minor).toEqual([
@@ -75,7 +48,6 @@ describe('coachTeam', () => {
     expect(coaching.problems.some(p => p.text.startsWith('Coperto poco'))).toBe(false);
     const fire = coaching.problems.find(p => p.key === 'defense:Fire')!;
     expect(fire).toMatchObject({ severity: 'serious', text: 'Scoperto in difesa contro Fire: nessuno regge bene i suoi colpi' });
-    expect([...fire.fixes].sort()).toEqual(['Rotom-Wash', 'Toxapex']);
   });
 
   it('difesa grave: 3 membri deboli a Ice, nessuno lo regge', () => {
@@ -103,14 +75,14 @@ describe('coachTeam', () => {
 
   it('testo di un cambio', () => {
     const diff = { gains: { roles: ['pivot' as const], covers: [], resists: [] }, losses: { roles: [], covers: [], resists: [] }, lostResists: [] };
-    expect(describeDiff(diff)).toEqual({ pros: ['Pivot'], cons: [] });
-    expect(describeDiff({ ...diff, gains: { roles: [], covers: [], resists: [] } })).toEqual({ pros: [], cons: [] });
+    expect(changeTexts(diff)).toEqual({ pros: ['Pivot'], cons: [] });
+    expect(changeTexts({ ...diff, gains: { roles: [], covers: [], resists: [] } })).toEqual({ pros: [], cons: [] });
   });
 
   it('un membro non legale nel formato è un problema serio (Regole)', () => {
     const team = [tusk, gholdengo, { ...emptySet('Mewtwo'), item: 'Mewtwonite Y' }];
     const problems = coachTeam(team, DEFAULT_FORMAT, fixtureData).problems;
-    expect(problems).toContainEqual({ severity: 'serious', category: 'rules', text: 'Mewtwo-Mega-Y non è legale in National Dex OU: tier troppo alto', fixes: [], key: 'rules:species:Mewtwo-Mega-Y', subjects: ['Mewtwo-Mega-Y'] });
+    expect(problems).toContainEqual({ severity: 'serious', category: 'rules', text: 'Mewtwo-Mega-Y non è legale in National Dex OU: tier troppo alto', key: 'rules:species:Mewtwo-Mega-Y', subjects: ['Mewtwo-Mega-Y'] });
     expect(problems.filter(p => p.category === 'rules')).toHaveLength(1);
   });
 
@@ -121,29 +93,21 @@ describe('coachTeam', () => {
     ];
     const text = 'Più Mega nel team (Lopunny-Mega, Charizard-Mega-Y): se ne può usare una sola';
     const strict = coachTeam(megas, DEFAULT_FORMAT, megaData).problems;
-    expect(strict).toContainEqual({ severity: 'serious', category: 'rules', text, fixes: [], key: 'rules:megas' });
+    expect(strict).toContainEqual({ severity: 'serious', category: 'rules', text, key: 'rules:megas' });
     const relaxed = coachTeam(megas, { ...DEFAULT_FORMAT, allowMultipleMegas: true }, megaData).problems;
     expect(relaxed.map(p => p.text)).not.toContain(text);
   });
 
-  it('con una Mega in team i rimedi non propongono altre Mega', () => {
-    const team: TeamSet[] = [{ ...emptySet('Lopunny'), item: 'Lopunnite' }, mostCommonSet(megaData.stats, 'Great Tusk')!];
-    const fixes = coachTeam(team, DEFAULT_FORMAT, megaData).problems.flatMap(p => p.fixes);
-    expect(fixes).not.toContain('Charizard-Mega-Y');
-  });
-
   it('0–1 membri: solo invito ad aggiungere', () => {
     expect(coachTeam([tusk], DEFAULT_FORMAT, fixtureData)).toEqual({
-      verdict: 'Aggiungi un altro Pokémon per vedere problemi e consigli', teamType: null, strengths: [], problems: [],
+      verdict: 'Aggiungi un altro Pokémon per vedere problemi e consigli', teamType: null, problems: [],
     });
   });
 
-  it('senza statistiche: niente minacce, rimedi né sostituzioni', () => {
+  it('senza statistiche: niente minacce né sostituzioni', () => {
     const noData = coachTeam([tusk, gholdengo, emptySet('Fakemon-Xyz')], DEFAULT_FORMAT, { stats: null, sets: null });
     expect(solversIn([tusk, gholdengo, emptySet('Fakemon-Xyz')], DEFAULT_FORMAT, { stats: null, sets: null })).toEqual([]);
-    expect(noData.problems.every(p => p.fixes.length === 0)).toBe(true);
     expect(noData.problems.some(p => p.text.includes('check'))).toBe(false);
-    expect(noData.strengths.some(s => s.startsWith('Ferma'))).toBe(false);
   });
 });
 
@@ -233,19 +197,6 @@ describe('chiavi dei problemi e minacce del meta', () => {
     // In inglese
     const en = coachTeam(holed, DEFAULT_FORMAT, fixtureData, 'en').problems.filter(p => p.category === 'coverage').map(p => p.text);
     expect(en).toEqual(['Uncovered on offense vs Bug: nobody 2HKOs it']);
-  });
-
-  it('coverage: i rimedi sono candidati con una mossa super efficace contro il tipo', () => {
-    const coaching = coachTeam([tusk, junk('Magikarp')], DEFAULT_FORMAT, fixtureData);
-    const found = coaching.problems.filter(p => p.category === 'coverage');
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.some(p => p.fixes.length > 0)).toBe(true);
-    // Solo le specie con statistiche: senza, il set è vuoto e non c'è nulla da verificare
-    const withStats = found.flatMap(p => p.fixes.filter(species => mostCommonSet(fixtureStats, species)).map(species => ({ p, species })));
-    expect(withStats.length).toBeGreaterThan(0);
-    for (const { p, species } of withStats) {
-      expect(superEffectiveMove(mostCommonSet(fixtureStats, species)!, p.subjects![0] as TypeName)).not.toBeNull();
-    }
   });
 
   it('il giudizio non cambia per le minacce', () => {

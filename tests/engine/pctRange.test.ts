@@ -25,9 +25,6 @@ describe('pctRange: la forbice dei tiri in % dei PS', () => {
     expect(pctRange({ min: 0.794, max: 0.926 })).toEqual([79, 92]);
     expect(pctRange({ min: 0.335, max: 0.395 })).toEqual([33, 39]);
   });
-  it('applica il fattore degli schermi', () => {
-    expect(pctRange({ min: 0.8, max: 1 }, 0.5)).toEqual([40, 50]);
-  });
   it('null senza colpo o senza danno', () => {
     expect(pctRange(null)).toBeNull();
     expect(pctRange(undefined)).toBeNull();

@@ -24,7 +24,7 @@ const IDLE = { busy: false, error: null };
 type Dialog = { kind: 'publish' } | { kind: 'edit' | 'report' | 'remove'; team: PublishedTeam };
 
 /** I dati del voto per l'anteprima di Pubblica (come in App). */
-export interface VoteSource { data: EngineData; loadSource?: (source: string) => Promise<EngineData> }
+interface VoteSource { data: EngineData; loadSource?: (source: string) => Promise<EngineData> }
 /** …e il team che si sta usando, il primo fra cui scegliere (null = vuoto); `onBuild`: andare a farne uno. */
 export interface DialogSource extends VoteSource { inUse: () => SavedTeam | null; onBuild: () => void }
 
@@ -86,7 +86,7 @@ export function useTeamDialogs({ data, loadSource, inUse, onBuild, onSaved, onPa
     } catch (error) { onNote(failureText(error), false); }
   };
   const linkItems = (team: PublishedTeam): MenuItem[] => {
-    const items: MenuItem[] = [{ icon: 'link', label: t('community.copyLink'), run: () => void copyLink(team.code) }];
+    const items: MenuItem[] = [{ icon: 'link', label: t('common.copyLink'), run: () => void copyLink(team.code) }];
     if (!team.mine) items.push({ icon: 'flag', label: t('community.report'), run: () => (signedIn ? open({ kind: 'report', team }) : onSignIn({ kind: 'report', code: team.code })) });
     return items;
   };

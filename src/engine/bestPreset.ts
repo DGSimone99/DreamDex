@@ -139,13 +139,12 @@ interface BestPreset {
   reference?: boolean;
 }
 
-/** Il preset con il voto del team più alto per il membro `index`; a pari voto vince il primo in ordine. */
-/** Solo la scelta tra i preset (senza ritocco), resi legali fino a `genLimit`. */
-/** Con `accept`, i preset scartati non si considerano (il migliore fra i rimasti è "il successivo"). */
-function pickPreset(team: TeamSet[], index: number, data: EngineData, genLimit: number, accept?: (set: TeamSet) => boolean): BestPreset {
-  return decide(pickSteps(team, index, data, genLimit, accept), data);
+/** Il preset col voto del team più alto per il membro `index` (senza ritocco), resi legali fino a `genLimit`; a pari voto vince il primo in ordine. */
+function pickPreset(team: TeamSet[], index: number, data: EngineData, genLimit: number): BestPreset {
+  return decide(pickSteps(team, index, data, genLimit), data);
 }
 
+/** La stessa scelta un passo alla volta. Con `accept`, i preset scartati non si considerano (il migliore fra i rimasti è "il successivo"). */
 function* pickSteps(team: TeamSet[], index: number, data: EngineData, genLimit: number, accept: (set: TeamSet) => boolean = () => true): Choosing<BestPreset> {
   const member = team[index];
   const mates = team.filter((_, j) => j !== index), rules = rulesOf(data);
@@ -253,7 +252,8 @@ export interface SetChange {
   gain: number;
 }
 
-const sameSet = (a: TeamSet, b: TeamSet) => JSON.stringify(a) === JSON.stringify(b);
+/** Due set scritti uguali (sets.ts sameSet guarda solo se si giocano uguale). */
+export const sameSet = (a: TeamSet, b: TeamSet) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Le mosse di `after` nell'ordine di `before`: chi resta tiene il suo posto, le nuove prendono i posti liberati. */
 export function alignMoves(before: string[], after: string[]): string[] {

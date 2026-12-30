@@ -29,8 +29,8 @@ export function ImportDialog({ review, onYes, onClose }: {
   const list = (items: string[]) => <ul className="import-list">{items.map((text, i) => <li key={i}>{text}</li>)}</ul>;
   return (
     // Tasti e clic restano qui: nell'albero React la finestra sta dentro il team, e un Esc chiuderebbe anche l'editor
-    <ModalShell className="confirm-dialog import-dialog" role="alertdialog" titleId={`${id}-title`} describedBy={`${id}-text`} title={t(title)}
-      closeLabel={t('help.close')} onClose={onClose} contained>
+    <ModalShell className="confirm-dialog import-dialog" role="alertdialog" describedBy={`${id}-text`} title={t(title)}
+      onClose={onClose} contained>
         <div id={`${id}-text`} className="confirm-text">
           {blocked ? <>
             <p>{t('import.blockedIntro')}</p>

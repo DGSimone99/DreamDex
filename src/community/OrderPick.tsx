@@ -33,9 +33,9 @@ export function OrderPick({ order, onChange }: { order: TeamSet[]; onChange: (or
       ))}
     </ol>
     <div className="com-acts">
-      <button type="button" className="tr-btn" disabled={at === 0} aria-label={t('community.moveLeft')} onClick={() => moveTo(at - 1)}><Icon name="prev" /></button>
+      <button type="button" className="tr-btn" disabled={at === 0} aria-label={t('common.moveLeft')} onClick={() => moveTo(at - 1)}><Icon name="prev" /></button>
       <button type="button" className="tr-btn soft" disabled={at === 0} onClick={() => moveTo(0)}>{t('community.moveCentre')}</button>
-      <button type="button" className="tr-btn" disabled={at === order.length - 1} aria-label={t('community.moveRight')} onClick={() => moveTo(at + 1)}><Icon name="next" /></button>
+      <button type="button" className="tr-btn" disabled={at === order.length - 1} aria-label={t('common.moveRight')} onClick={() => moveTo(at + 1)}><Icon name="next" /></button>
     </div>
   </>;
 }

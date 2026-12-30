@@ -9,7 +9,7 @@ describe('coaching e valutazione in inglese', () => {
   it('verdetto, problemi e categorie', () => {
     const coaching = coachTeam([tusk, gholdengo, { ...emptySet('Mewtwo'), item: 'Mewtwonite Y' }], DEFAULT_FORMAT, fixtureData, 'en');
     expect(coaching.verdict).toBe('Incomplete team');
-    expect(coaching.problems).toContainEqual({ severity: 'serious', category: 'rules', text: 'Mewtwo-Mega-Y is not legal in National Dex OU: tier too high', fixes: [], key: 'rules:species:Mewtwo-Mega-Y', subjects: ['Mewtwo-Mega-Y'] });
+    expect(coaching.problems).toContainEqual({ severity: 'serious', category: 'rules', text: 'Mewtwo-Mega-Y is not legal in National Dex OU: tier too high', key: 'rules:species:Mewtwo-Mega-Y', subjects: ['Mewtwo-Mega-Y'] });
     // Difesa: solo i tipi che nessuno regge (grave); "regge poco" non è più un problema (2026-11-24)
     expect(coaching.problems.some(p => p.category === 'defense' && p.severity === 'serious' && /^Uncovered on defense vs \w+: nobody withstands its hits$/.test(p.text))).toBe(true);
     expect(coaching.problems.some(p => p.category === 'defense' && p.severity === 'minor')).toBe(false);

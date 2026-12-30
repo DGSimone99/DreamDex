@@ -5,6 +5,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './icons';
 import { Sprite } from './Sprite';
 import { UndoToast, type UndoAction } from './UndoToast';
+import { createListeners } from '../listeners';
 import { loadSavedTeams, onSyncedChange, saveTeams, type SavedTeam } from '../storage';
 import { useT } from '../i18n/react';
 import { hint } from './MoveTip';
@@ -15,7 +16,7 @@ const CURRENT_KEY = 'dreamdex.currentSaved';
 // Il menu (nella barra del team) e il nome sulla targa leggono lo stesso valore: sta nella memoria del browser, e chi lo
 // cambia avvisa gli altri. Senza memoria del browser resta qui fino a ricaricare
 let memoryCurrent: string | null = null;
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 const readRaw = (): string | null => {
   try { return window.localStorage.getItem(CURRENT_KEY); } catch { return memoryCurrent; }
 };
@@ -25,9 +26,8 @@ const parseCurrent = (raw: string | null): Current | null => {
 const writeCurrent = (value: Current | null) => {
   const raw = value ? JSON.stringify(value) : null;
   try { if (raw) window.localStorage.setItem(CURRENT_KEY, raw); else window.localStorage.removeItem(CURRENT_KEY); } catch { memoryCurrent = raw; }
-  listeners.forEach(listener => listener());
+  notify();
 };
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 /** Il nome del team salvato in uso (null se nessuno): per dare un nome al team attivo salvato da fuori (scheda Trainer). */
 export const currentSavedName = (): string | null => parseCurrent(readRaw())?.name ?? null;
 /** Il team attivo non è più un team salvato (caricato da fuori, es. il team preferito di un Trainer). Restituisce come rimetterlo (Annulla). */
@@ -155,7 +155,7 @@ export function SavedTeams({ team, choice, onLoad }: {
           {menuOpen && (
             <div className="combo-sheet-head saved-sheet-head">
               <strong>{t('saved.label')}</strong>
-              <button type="button" className="combo-sheet-close" aria-label={t('combobox.close')} onClick={closeMenu}><Icon name="close" /></button>
+              <button type="button" className="combo-sheet-close" aria-label={t('help.close')} onClick={closeMenu}><Icon name="close" /></button>
             </div>
           )}
           {/* Il team caricato è cambiato: una riga lo dice (caricarne un altro si può comunque annullare), e si salvano le

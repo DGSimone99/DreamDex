@@ -126,16 +126,13 @@ export function CoverageSection({ coverage, gentle = false, weak = {}, onView }:
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <th scope="row">{offense}</th>
-                      {cells.map((cell, k) => <Cell key={cell.type} state={cell.offense} gentle={gentle} label={`${names[first + k]}, ${offense.toLocaleLowerCase()}: ${lower(cell.offenseNote)}`}
-                        onEnter={el => tip.open({ side: 'offense', i: first + k }, el)} onLeave={tip.close} />)}
-                    </tr>
-                    <tr>
-                      <th scope="row">{defense}</th>
-                      {cells.map((cell, k) => <Cell key={cell.type} state={cell.defense} gentle={gentle} label={`${names[first + k]}, ${defense.toLocaleLowerCase()}: ${lower(cell.defenseNote)}`}
-                        onEnter={el => tip.open({ side: 'defense', i: first + k }, el)} onLeave={tip.close} />)}
-                    </tr>
+                    {([['offense', offense], ['defense', defense]] as const).map(([side, row]) => (
+                      <tr key={side}>
+                        <th scope="row">{row}</th>
+                        {cells.map((cell, k) => <Cell key={cell.type} state={cell[side]} gentle={gentle} label={`${names[first + k]}, ${row.toLocaleLowerCase()}: ${lower(cell[`${side}Note`])}`}
+                          onEnter={el => tip.open({ side, i: first + k }, el)} onLeave={tip.close} />)}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               );

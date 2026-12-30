@@ -10,6 +10,7 @@ import { tabStep } from '../ui/tabStep';
 import { useEscape } from '../ui/useEscape';
 import { NEWS } from './news';
 import type { Notices } from './useNotices';
+import { RetryButton } from '../ui/RetryButton';
 
 type Section = 'mine' | 'news';
 const ICON: Record<Notice['kind'], IconName> = { like: 'heart', hidden: 'eyeOff', restored: 'check', removed: 'trash' };
@@ -42,7 +43,7 @@ export function NoticesDialog({ box, onSignIn, onClose }: { box: Notices; onSign
     tabs.current[sections[next].id]?.focus();
   };
   return (
-    <ModalShell className="notices-dialog" titleId={titleId} title={t('notices.title')} closeLabel={t('settings.close')} onClose={onClose} closeRef={close}>
+    <ModalShell className="notices-dialog" title={t('notices.title')} onClose={onClose} closeRef={close}>
       <div className="segmented notices-tabs" role="tablist" aria-label={t('notices.title')}>
         {sections.map((s, i) => (
           <button key={s.id} ref={el => { tabs.current[s.id] = el; }} type="button" role="tab" id={`${titleId}-${s.id}`} aria-controls={`${titleId}-panel`}
@@ -71,7 +72,7 @@ function Mine({ box, onSignIn, onClose }: { box: Notices; onSignIn: () => void; 
   );
   if (!box.notices) return box.failed ? (
     <EmptyState heading="h3" alert title={t('notices.down')}>
-      <button type="button" className="tr-btn" onClick={box.load}><Icon name="sync" />{t('trainer.retry')}</button>
+      <RetryButton onClick={box.load} />
     </EmptyState>
   ) : <p className="tr-loading">{t('notices.loading')}</p>;
   if (!box.notices.length) return <EmptyState heading="h3" title={t('notices.empty')} text={t('notices.emptyText')} />;

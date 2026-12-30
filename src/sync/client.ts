@@ -29,8 +29,6 @@ interface SyncOptions {
   fetch?: typeof fetch;
   /** Entra un account diverso da quello a cui sono legati i dati del browser: true = copiarli nel nuovo. */
   onOtherAccount?: () => Promise<boolean>;
-  /** Sono arrivati dati da un altro dispositivo: l'interfaccia li rilegge. */
-  onRemoteChange?: () => void;
 }
 
 const DEBOUNCE = 1500;
@@ -157,8 +155,8 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
   }
 
   /** Team arrivati dal server (pull o risposta all'invio) uniti a quelli del browser. */
-  function applyTeams(remote: SyncTeam[]): boolean {
-    if (!remote.length) return false;
+  function applyTeams(remote: SyncTeam[]): void {
+    if (!remote.length) return;
     const known = read<Record<string, number>>(KNOWN_KEY, {});
     const saved = loadSavedTeams();
     const tombstones = loadTeamTombstones();
@@ -172,9 +170,7 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
     });
     const nextTombstones = merged.filter(t => t.deletedAt !== null && known[t.id] !== t.updatedAt).map(t => ({ id: t.id, deletedAt: t.deletedAt! }));
     write(KNOWN_KEY, known);
-    const changed = JSON.stringify(nextTeams) !== JSON.stringify(saved);
     writeSyncedTeams(nextTeams, nextTombstones);
-    return changed;
   }
 
   /**
@@ -182,7 +178,7 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
    * appena inviati: se torna il nostro (o la base stessa) online non c'è niente di nuovo e il browser resta com'è
    * (unirlo con la base vecchia farebbe tornare le voci tolte nel frattempo).
    */
-  function applyDoc(doc: SyncDoc, sent: SyncDoc[] = []): boolean {
+  function applyDoc(doc: SyncDoc, sent: SyncDoc[] = []): void {
     const spec = DOCS[doc.kind];
     const base = read<Base>(BASE_KEY, {});
     const old = base[doc.kind];
@@ -191,16 +187,15 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
     base[doc.kind] = doc;
     write(BASE_KEY, base);
     const same = (d: SyncDoc | undefined) => !!d && d.kind === doc.kind && d.updatedAt === doc.updatedAt && d.data === doc.data;
-    if (localAt === doc.updatedAt || same(old) || sent.some(same)) return false;
+    if (localAt === doc.updatedAt || same(old) || sent.some(same)) return;
     const localChanged = localAt > (old?.updatedAt ?? 0);
     if (!localChanged) {
       writeSyncedDoc(doc.kind, remoteValue, doc.updatedAt);
-      return true;
+      return;
     }
     const merged = spec.merge(old ? spec.parse(old.data) : null, spec.load(), remoteValue, localAt > doc.updatedAt ? 'local' : 'remote');
     // Il risultato unito va rimandato: data dopo quella del server
     writeSyncedDoc(doc.kind, merged, Math.max(Date.now(), doc.updatedAt + 1));
-    return true;
   }
 
   const refusedKey = (id: string, updatedAt: number) => `${id}:${updatedAt}`;
@@ -233,8 +228,8 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
       stampUndatedDocs();
       const since = read<number>(SEQ_KEY, 0);
       const pulled = await call<SyncPull>(`/api/sync?since=${since}`);
-      let remoteChanged = applyTeams(pulled.teams);
-      for (const doc of pulled.docs) remoteChanged = applyDoc(doc) || remoteChanged;
+      applyTeams(pulled.teams);
+      for (const doc of pulled.docs) applyDoc(doc);
       // Il contatore si prende dal pull, non dall'invio: le modifiche di altri dispositivi arrivate nel frattempo
       // si vedranno al prossimo giro (le nostre tornano indietro, innocue)
       write(SEQ_KEY, pulled.seq);
@@ -243,8 +238,8 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
       const out: SyncPush = { teams: all.teams.slice(0, SYNC_LIMITS.pushTeams), docs: all.docs };
       if (out.teams.length || out.docs.length) {
         const result = await call<SyncPushResult>('/api/sync', { method: 'POST', body: JSON.stringify(out) });
-        remoteChanged = applyTeams(result.teams) || remoteChanged;
-        for (const doc of result.docs) remoteChanged = applyDoc(doc, out.docs) || remoteChanged;
+        applyTeams(result.teams);
+        for (const doc of result.docs) applyDoc(doc, out.docs);
         for (const r of result.rejected) {
           const item = out.teams.find(t => t.id === r.id) ?? out.docs.find(d => d.kind === r.id);
           if (item) refused.set(refusedKey(r.id, item.updatedAt), r);
@@ -258,7 +253,6 @@ export function startSync(options: SyncOptions = {}): SyncHandle {
         ...(Object.keys(DOCS) as DocKind[]).map(kind => refusedKey(kind, DOCS[kind].at())),
       ]);
       rejected = [...refused].filter(([key]) => stillThere.has(key)).map(([, r]) => r);
-      if (remoteChanged) options.onRemoteChange?.();
       if (stopped) return;
       const left = pending();
       if (left.teams.length || left.docs.length) { continuing = true; schedule(0); }

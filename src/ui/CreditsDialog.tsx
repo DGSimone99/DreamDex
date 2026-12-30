@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '../i18n/react';
 import { ModalShell } from './ModalShell';
 import { useEscape } from './useEscape';
@@ -12,7 +12,6 @@ interface Source { name: string; url: string; what: string }
  */
 export function CreditsDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const titleId = useId();
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => { close.current?.focus(); }, [onClose]);
   useEscape(onClose);
@@ -41,7 +40,7 @@ export function CreditsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     // Eevee sbircia da dietro la finestra, come nelle guide
-    <ModalShell className="credits-dialog" titleId={titleId} title={t('credits.title')} closeLabel={t('settings.close')} onClose={onClose} closeRef={close} peek>
+    <ModalShell className="credits-dialog" title={t('credits.title')} onClose={onClose} closeRef={close} peek>
         <div className="credits-body">
           <p className="credits-lead">{t('credits.fan')}</p>
           <p className="credits-legal">{t('credits.trademark')}</p>

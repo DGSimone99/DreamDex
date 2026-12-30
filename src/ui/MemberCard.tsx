@@ -31,8 +31,7 @@ const at = (i: number, r: number) => {
 };
 const ring = (f: number) => HEX_ORDER.map((_, i) => at(i, R * f).map(n => n.toFixed(1)).join(',')).join(' ');
 
-/** Le statistiche finali a esagono; quella che la natura alza in verde, quella che abbassa in rosso. */
-/** L'esagono delle statistiche del set. Con `compare` (chi esce, in Sostituisci) anche il suo esagono, grigio e
+/** L'esagono delle statistiche del set: quella che la natura alza in verde, quella che abbassa in rosso. Con `compare` (chi esce, in Sostituisci) anche il suo esagono, grigio e
  *  tratteggiato dietro: dove il nuovo è più forte si vede a colpo d'occhio; i numeri restano quelli del set. */
 export function StatHex({ set, compare }: { set: TeamSet; compare?: TeamSet }) {
   const lang = useLang();
@@ -125,12 +124,6 @@ export function MemberMoves({ set, was, movesLabel }: { set: TeamSet; was?: Team
   );
 }
 
-/**
- * La carta di un Pokémon del team, per i tooltip DreamDex: testata nei colori dei suoi tipi con la sprite grande, il
- * nome e (`why`) una lastra col perché è lì; strumento, abilità, natura ed EV; le statistiche a esagono e le quattro
- * mosse. Solo a vista: chi la apre ha già il nome in parole. `was`: il set di prima (un set cambiato da Completa team o
- * dai Consigli): le parti diverse (strumento, abilità, natura, EV, mosse nuove) si accendono in azzurro.
- */
 /** Un problema del membro (rosso non legale, giallo da controllare), detto nella carta: nel team compresso non c'è il triangolo. */
 interface MemberAlert { level: 'danger' | 'warn'; text: string }
 
@@ -138,8 +131,8 @@ interface MemberAlert { level: 'danger' | 'warn'; text: string }
  * I ruoli del set in una riga semplice, in fondo alla carta: prima il principale (lo stesso delle carte del team), poi gli
  * altri; la spiegazione di ognuno nel tooltip del nome. Le regole del formato dal contesto dell'app, o passate (il
  * dettaglio dei candidati); senza regole niente riga.
+ * I ruoli del set; `fresh`: quelli che mancavano al team (dettaglio del candidato), in verde col "+".
  */
-/** I ruoli del set; `fresh`: quelli che mancavano al team (dettaglio del candidato), in verde col "+". */
 export function MemberRoles({ set, rules, fresh = [] }: { set: TeamSet; rules?: FormatRules; fresh?: readonly string[] }) {
   const t = useT();
   const lang = useLang();
@@ -163,6 +156,12 @@ export function MemberRoles({ set, rules, fresh = [] }: { set: TeamSet; rules?: 
   );
 }
 
+/**
+ * La carta di un Pokémon del team, per i tooltip DreamDex: testata nei colori dei suoi tipi con la sprite grande, il
+ * nome e (`why`) una lastra col perché è lì; strumento, abilità, natura ed EV; le statistiche a esagono e le quattro
+ * mosse. Solo a vista: chi la apre ha già il nome in parole. `was`: il set di prima (un set cambiato da Completa team o
+ * dai Consigli): le parti diverse (strumento, abilità, natura, EV, mosse nuove) si accendono in azzurro.
+ */
 export function MemberCard({ set, was, alerts }: { set: TeamSet; was?: TeamSet; alerts?: MemberAlert[] }) {
   const species = battleSpecies(set);
   const types = (species?.types ?? []) as string[];

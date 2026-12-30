@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createListeners } from '../listeners';
 import { startSync, type SyncHandle } from '../sync/client';
 import { resetOwnImage } from '../trainer/ownImage';
 import { forgetDrafts } from '../community/drafts';
@@ -29,14 +30,14 @@ interface AccountState {
 const HINT_KEY = 'dreamdex.account.hint';
 
 let state: AccountState = { phase: 'out', user: null, save: 'ok', overLimit: 0, syncedAt: 0, askOther: false };
-const listeners = new Set<() => void>();
+const { subscribe, notify } = createListeners();
 let sync: SyncHandle | null = null;
 let unsubscribe: (() => void) | null = null;
 let otherAnswer: ((copy: boolean) => void) | null = null;
 
 function set(next: Partial<AccountState>) {
   state = { ...state, ...next };
-  listeners.forEach(listener => listener());
+  notify();
 }
 
 const hint = (on: boolean) => {
@@ -59,7 +60,8 @@ function remembered(): AccountUser | null {
 /** L'utente a schermo è quello ricordato: il server non ha ancora risposto. */
 let guessed = false;
 let guessedAt = 0;
-const enter = (user: AccountUser) => { hint(true); remember(user); guessed = false; set({ phase: 'in', user }); startSaving(); };
+/** Appena entrato (o iscritto): si salva subito. */
+export const signedIn = (user: AccountUser): void => { hint(true); remember(user); guessed = false; set({ phase: 'in', user }); startSaving(); };
 const hinted = () => {
   try { return localStorage.getItem(HINT_KEY) === '1'; } catch { return false; }
 };
@@ -109,7 +111,7 @@ async function refresh(): Promise<void> {
   try {
     const session = await api.session();
     if (session?.user) {
-      enter(session.user);
+      signedIn(session.user);
       return;
     }
     hint(false);
@@ -133,39 +135,30 @@ whenSignedOut(recheckAccount);
 /** Rimanda l'email per confermare l'indirizzo. */
 export const resendEmail = async (): Promise<void> => { if (state.user) await api.sendVerification(state.user.email); };
 
-/** Appena entrato (o iscritto): si salva subito. */
-export function signedIn(user: AccountUser): void {
-  enter(user);
-}
-
 /** Prima di andare da Google o Discord: al ritorno si chiede chi è entrato. */
 export const leavingForProvider = () => hint(true);
+
+function leave(): void {
+  hint(false);
+  forgetDrafts();
+  resetOwnImage();
+  stopSaving();
+  set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
+}
 
 /** Esci da questo dispositivo: i dati restano nel browser. */
 export async function signOut(): Promise<void> {
   try { await api.signOut(); } catch { /* fuori comunque */ }
-  hint(false);
-  forgetDrafts();
-  resetOwnImage();
-  stopSaving();
-  set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
+  leave();
 }
 
-/** Account eliminato: come uscire (i dati restano nel browser; se poi entra un altro account, si chiede). */
+const deleted = createListeners();
 /** Chi vuole sapere che l'account è stato eliminato (l'app torna alla scheda Pokémon). */
-const deletedListeners = new Set<() => void>();
-export function onAccountDeleted(listener: () => void): () => void {
-  deletedListeners.add(listener);
-  return () => { deletedListeners.delete(listener); };
-}
-
+export const onAccountDeleted = deleted.subscribe;
+/** Account eliminato: come uscire (i dati restano nel browser; se poi entra un altro account, si chiede). */
 export function accountDeleted(): void {
-  hint(false);
-  forgetDrafts();
-  resetOwnImage();
-  deletedListeners.forEach(listener => listener());
-  stopSaving();
-  set({ phase: 'out', user: null, save: 'ok', overLimit: 0 });
+  leave();
+  deleted.notify();
 }
 
 /** Nome utente cambiato: lo si mostra subito. */
@@ -187,17 +180,12 @@ export function answerOther(copy: boolean): void {
 }
 
 export function useAccount(): AccountState {
-  return useSyncExternalStore(
-    listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    () => state,
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, () => state, () => state);
 }
 
 /** Solo per i test: si riparte da zero. */
 export function resetAccount(): void {
   resetOwnImage();
   stopSaving();
-  otherAnswer = null;
   state = { phase: 'out', user: null, save: 'ok', overLimit: 0, syncedAt: 0, askOther: false };
 }

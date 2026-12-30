@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MessageKey } from '../i18n';
 import { useT } from '../i18n/react';
 import { Icon } from '../ui/icons';
-import { AuthFailure } from './api';
+import { reasonFor } from './api';
 import { recheckAccount, resendEmail, useAccount } from './store';
 
 /** L'email ancora da confermare di chi è entrato (null = confermata, o fuori dall'account). */
@@ -32,7 +32,7 @@ export function ConfirmEmail() {
       await resendEmail();
       setState('sent');
     } catch (failure) {
-      setError(failure instanceof AuthFailure && failure.reason === 'limit' ? 'account.err.limitText' : 'community.failed');
+      setError(reasonFor(failure) === 'limit' ? 'account.err.limitText' : 'community.failed');
       setState('idle');
     }
   };

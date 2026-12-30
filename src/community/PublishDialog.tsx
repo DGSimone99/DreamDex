@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { COMMUNITY_LIMITS, type CommunityFormat, type PublishedTeam } from '../../shared/community';
-import { AuthFailure, shownName } from '../account/api';
+import { reasonFor, shownName } from '../account/api';
 import { ConfirmEmail } from '../account/ConfirmEmail';
 import { useAccount } from '../account/store';
 import { useSourceData } from '../app/useEngineData';
@@ -10,7 +10,7 @@ import { exportShowdown, importShowdown, type TeamSet } from '../engine/sets';
 import { shortVote, votingData } from '../engine/teamVote';
 import type { MessageKey } from '../i18n';
 import { useLang, useT } from '../i18n/react';
-import { freeName, loadSavedTeams, notifyLocalReplaced, saveTeams, type SavedTeam } from '../storage';
+import { addTeamCopy, freeName, loadSavedTeams, type SavedTeam } from '../storage';
 import { useOwnImage } from '../trainer/ownImage';
 import { SavedTeamList } from '../trainer/SavedTeamList';
 import { Icon } from '../ui/icons';
@@ -24,12 +24,13 @@ import { keepOrder, publishable, type Publishable } from './publishable';
 import { TeamCard } from './TeamCard';
 import type { DialogSource } from './useTeamDialogs';
 import { failureText, isGone } from './useLike';
+import { FormError } from './FormError';
 
 /** Il team da pubblicare: `sets` come sono salvati, `order` nell'ordine scelto (stessi oggetti). */
 interface Picked { /** Non si può pubblicare com'è (la copia in modifica, se le regole sono cambiate). */ no?: Extract<Publishable, { ok: false }>['reason']; savedId: string | null; format: CommunityFormat; sets: TeamSet[]; order: TeamSet[]; /** Preso adesso da un team salvato (in modifica: non è più la copia pubblicata). */ fresh?: boolean }
 
 function errorText(error: unknown): MessageKey {
-  const reason = error instanceof AuthFailure ? error.reason : 'other';
+  const reason = reasonFor(error);
   if (reason === 'full') return 'community.full';
   if (reason === 'limit') return 'community.publishLimit';
   return failureText(error);
@@ -51,7 +52,6 @@ export function PublishDialog({ edit, data, loadSource, inUse, onBuild, onSignIn
 } & DialogSource) {
   const t = useT();
   const lang = useLang();
-  const id = useId();
   // Chi scrive: resta lui anche se intanto la sessione finisce (la bozza è sua)
   const account = useAccount().user;
   const [first] = useState(account);
@@ -103,10 +103,10 @@ export function PublishDialog({ edit, data, loadSource, inUse, onBuild, onSignIn
   const keep = (team: SavedTeam): SavedTeam => {
     if (team.id !== undefined) return team;
     const list = loadSavedTeams();
-    const next = list.find(({ text }) => text === team.text) ?? { ...team, name: freeName(team.name, list) };
-    if (next.id !== undefined || !saveTeams([...list, next], undefined, list)) return next;
-    notifyLocalReplaced();
-    return loadSavedTeams().find(({ name }) => name === next.name) ?? next;
+    const same = list.find(({ text }) => text === team.text);
+    if (same) return same;
+    const name = addTeamCopy(team)?.name ?? freeName(team.name, list);
+    return loadSavedTeams().find(saved => saved.name === name) ?? { ...team, name };
   };
   const pick = (chosen: SavedTeam) => {
     const check = checks.get(chosen)!;
@@ -177,8 +177,8 @@ export function PublishDialog({ edit, data, loadSource, inUse, onBuild, onSignIn
   };
 
   return (
-    <ModalShell className={`tr-dlg${choosing ? '' : ' com-publishing'}`} titleId={id} title={t(edit ? 'community.editTitle' : 'community.publish')}
-      closeLabel={t('settings.close')} onClose={onClose} closeRef={close}>
+    <ModalShell className={`tr-dlg${choosing ? '' : ' com-publishing'}`} title={t(edit ? 'community.editTitle' : 'community.publish')}
+      onClose={onClose} closeRef={close}>
       {choosing || !picked ? (
         <div className="body">
           <ConfirmEmail />
@@ -191,7 +191,7 @@ export function PublishDialog({ edit, data, loadSource, inUse, onBuild, onSignIn
               ? <span className="com-why">{reason}</span>
               : <button type="button" className="tr-btn" aria-label={t('community.pickTeam', { name: team.name })} onClick={() => pick(team)}>{t('community.pick')}</button>;
           }} />
-          {picked && <div className="com-acts"><button type="button" className="tr-btn" onClick={() => setChoosing(false)}>{t('trainer.cancel')}</button></div>}
+          {picked && <div className="com-acts"><button type="button" className="tr-btn" onClick={() => setChoosing(false)}>{t('common.cancel')}</button></div>}
         </div>
       ) : (
         <form onSubmit={submit}>
@@ -224,11 +224,11 @@ export function PublishDialog({ edit, data, loadSource, inUse, onBuild, onSignIn
             </div>
           </div>
           {picked.no && <p className="feedback-error com-error" role="alert">{t(picked.no.key, picked.no.values)} {t('community.fixFirst')}</p>}
-          {error && <p className="feedback-error com-error" role="alert">{t(error)} {error === 'account.err.signedOut' && <button type="button" className="auth-link" onClick={onSignIn}>{t('account.tabSignIn')}</button>}</p>}
+          <FormError error={error} onSignIn={onSignIn} className=" com-error" />
           <div className="confirm-actions">
-            <button type="button" className="tr-btn" onClick={onClose}>{t('trainer.cancel')}</button>
+            <button type="button" className="tr-btn" onClick={onClose}>{t('common.cancel')}</button>
             <button type="submit" className="tr-btn pri" disabled={!name.trim() || !!picked.no} aria-busy={busy || undefined}>
-              {t(busy ? 'community.sending' : edit ? 'community.save' : 'community.publishDo')}
+              {t(busy ? 'community.sending' : edit ? 'common.save' : 'community.publishDo')}
             </button>
           </div>
         </form>

@@ -49,10 +49,10 @@ export async function publicProfile(db: D1Database, name: string): Promise<Train
   }
 }
 
-/** Il nome utente (minuscolo) di un utente, per rispondere con la sua scheda dopo una modifica. */
-export async function usernameOf(db: D1Database, userId: string): Promise<string> {
+/** La propria scheda, per rispondere dopo una modifica. */
+export async function ownProfile(db: D1Database, userId: string): Promise<TrainerProfile> {
   const row = await db.prepare('SELECT username FROM user WHERE id = ?').bind(userId).first<{ username: string }>()
-  return row!.username
+  return (await publicProfile(db, row!.username))!
 }
 
 /** Cambia solo i campi presenti del profilo (crea la riga se manca). `format` già in JSON (null = nessuno). */
@@ -97,9 +97,6 @@ export async function deleteShowcase(db: D1Database, userId: string, slot: numbe
 
 /** Per "Scarica i miei dati": profilo e team preferiti. */
 export async function exportTrainer(db: D1Database, userId: string) {
-  const p = await publicProfile(db, await usernameOf(db, userId))
-  return {
-    profile: { bio: p!.bio, mons: p!.mons, format: p!.format, hasImage: p!.image !== null },
-    showcase: p!.showcase,
-  }
+  const { bio, mons, format, image, showcase } = await ownProfile(db, userId)
+  return { profile: { bio, mons, format, hasImage: image !== null }, showcase }
 }

@@ -191,8 +191,6 @@ interface Props {
   onChange: (filters: CandidateFilters) => void;
   /** In Liste (solo un elenco di Pokémon) restano i filtri che non riguardano il meta. */
   context?: 'suggestions' | 'lists';
-  /** Nel gioco (non più usato: Tier e Uso nel meta sono stati tolti dai filtri). */
-  game?: boolean;
   /** Le regole del formato: decidono quali ruoli si possono cercare (in doppio quelli del doppio). */
   rules?: FormatRules;
   /** Quanti Pokémon restano con questi filtri: si legge nella finestra mentre si sceglie (la lista sta sotto, coperta). */
@@ -243,7 +241,6 @@ function FilterDialog({ filters, onChange, meta, rules, resultCount, extra, onCl
 }) {
   const t = useT();
   const lang = useLang();
-  const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const count = activeFilterCount(filters);
   const set = (patch: Partial<CandidateFilters>) => onChange({ ...filters, ...patch });
@@ -264,13 +261,13 @@ function FilterDialog({ filters, onChange, meta, rules, resultCount, extra, onCl
   const typeOptions = (taken: TypeName | undefined) => TYPES.map(type => ({ value: type, label: typeName(type, lang), type, off: type === taken }));
   // Ogni condizione col colore e l'icona del suo tipo (Sole Fuoco, Pioggia Acqua, Trick Room Psico…), come nel Riassunto
   const conditionOptions = CONDITIONS.map(c => ({ value: c, label: conditionName(c, lang), type: CONDITION_TYPE[c] ?? 'Normal' }));
-  const showText = resultCount === undefined ? t('filters.done')
+  const showText = resultCount === undefined ? t('common.done')
     : resultCount === 0 ? t('filters.showNone')
       : resultCount === 1 ? t('filters.showOne') : t('filters.showMany', { n: resultCount });
 
   return (
-    <ModalShell className="filters-dialog" backdropClassName="filters-backdrop" headClassName="filters-head" titleId={titleId} title={t('filters.title')}
-      closeLabel={t('settings.close')} onClose={onClose} closeRef={closeRef} headExtra={<>
+    <ModalShell className="filters-dialog" backdropClassName="filters-backdrop" headClassName="filters-head" title={t('filters.title')}
+      onClose={onClose} closeRef={closeRef} headExtra={<>
           <span className={`filters-head-count${count > 0 ? ' on' : ''}`}>
             {count === 0 ? t('filters.countNone') : count === 1 ? t('filters.countOne') : t('filters.countMany', { n: count })}
           </span>
@@ -326,7 +323,7 @@ function FilterDialog({ filters, onChange, meta, rules, resultCount, extra, onCl
           {resultCount === 0 ? (
             <>
               <p className="filters-none" role="status">{t('filters.noneFound')}</p>
-              <button type="button" onClick={onClose}>{t('settings.close')}</button>
+              <button type="button" onClick={onClose}>{t('help.close')}</button>
             </>
           ) : <button type="button" className="primary" onClick={onClose}>{showText}</button>}
         </footer>

@@ -82,12 +82,7 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   const onStep = (delta: number) => actions.step(index, delta);
   const onMove = (delta: number) => actions.move(index, delta);
   const onDrag = (phase: 'start' | 'over' | 'drop' | 'end') => actions.drag(index, phase);
-  const onPaste = (next: TeamSet, review?: ImportReview) => actions.paste(index, next, review);
-  const onBest = () => actions.best(index);
-  const onIgnoreWarning = actions.ignoreWarning;
   const onChange = (next: TeamSet) => actions.change(index, next);
-  const onSetChange = (next: TeamSet) => actions.setChange(index, next);
-  const onTip = (next: TeamSet, change: string) => actions.tip(index, next, change);
   const onRemove = () => actions.remove(index);
   const onReplace = () => actions.replace(index);
   const lang = useLang();
@@ -99,28 +94,25 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   const presets = useMemo<Preset[]>(() => presetsForSet(data, set, format.genLimit), [data, set, format.genLimit]);
   const common = useMemo<CommonChoices>(() => commonChoices(data, set), [data, set]);
   const speed = useMemo<SpeedTier | null>(() => speedTier(set, data), [data, set]);
-  // Gestori sempre aggiornati anche dentro l'editor memorizzato
-  const onBestIndex = () => actions.bestIndex(index);
   // Apre il riquadro del testo del set (assegnato più sotto, dove c'è il suo stato)
   const textOpen = useRef<() => void>(() => undefined);
-  const live = useRef({ onChange, onSetChange, onTip, onReplace, onPaste, onIgnoreWarning, onBest, onBestIndex });
-  live.current = { onChange, onSetChange, onTip, onReplace, onPaste, onIgnoreWarning, onBest, onBestIndex };
+  // Gestori fermi per l'editor memorizzato (le azioni non cambiano mai, la posizione del membro sì)
+  const at = useRef(index);
+  at.current = index;
   const stable = useMemo(() => ({
-    onChange: (next: TeamSet) => live.current.onChange(next),
-    onSetChange: (next: TeamSet) => live.current.onSetChange(next),
-    onTip: (next: TeamSet, change: string) => live.current.onTip(next, change),
-    onReplace: () => live.current.onReplace(),
-    onPaste: (next: TeamSet, review?: ImportReview) => live.current.onPaste(next, review),
-    onIgnoreWarning: () => live.current.onIgnoreWarning(),
-    onBest: () => live.current.onBest(),
-    onBestIndex: () => live.current.onBestIndex(),
+    onChange: (next: TeamSet) => actions.change(at.current, next),
+    onSetChange: (next: TeamSet) => actions.setChange(at.current, next),
+    onTip: (next: TeamSet, change: string) => actions.tip(at.current, next, change),
+    onReplace: () => actions.replace(at.current),
+    onPaste: (next: TeamSet, review?: ImportReview) => actions.paste(at.current, next, review),
+    onBestIndex: () => actions.bestIndex(at.current),
     // Il preset migliore del menu Set: completato e ritoccato, come faceva il pulsante "Preset migliore"
     applyBest: () => {
-      const next = live.current.onBest();
-      if (next) live.current.onSetChange(next);
+      const next = actions.best(at.current);
+      if (next) actions.setChange(at.current, next);
     },
     openText: () => textOpen.current(),
-  }), []);
+  }), [actions]);
   const species = battleSpecies(set);
   // Con la megapietra il membro è la Mega: nome e abilità della forma in battaglia (il set resta quello di Showdown)
   const name = battleName(set);
@@ -152,7 +144,6 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   // Incolla set: il riquadro col testo del set (Set › Incolla testo)
   const setText = useSetText(set, format, stable.onPaste);
   textOpen.current = setText.open;
-  // Nell'editor gli EV di troppo li dice già "EV usati" (590 / 510 · 80 di troppo: voto bloccato): l'avviso li salta
   const memberTip = useMemberTip(500, '.slot-card');
   // Col dito: tenendo premuta la carta si apre dal basso il menu del membro (modifica, blocca, sposta, sostituisci,
   // togli) al posto dei pulsantini sulla carta; il suggerimento del trascinamento (col dito non si trascina) non serve
@@ -196,6 +187,8 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
   const roleTips = allRoles.map(role => (role === 'weather' ? undefined : roleDescription(role, lang)));
   const itemBannedIn = useCallback((name: string) => !!bannedParts({ moves: [], ability: '', item: name }, format).item, [format]);
   const { fieldFlags, dangers, warns, warnings } = slotAlerts({ set, species, format, common, megaWarning, repeated, lang });
+  const cardHint = bubble(`${tr('team.dragTitle')}\n${tr('team.slotKey', { n: index + 1 })}`);
+  const copySet = () => copyText(exportShowdown([set], { tera: teraAllowed(format) }));
   return (
     // La carta non è un <details>: il clic apre l'editor (stato del team), e lucchetto, × e avvisi stanno accanto al
     // pulsante della carta, non dentro (niente controlli dentro un altro controllo)
@@ -219,8 +212,7 @@ export const TeamSlot = memo(function TeamSlot({ index, total, set, team, subRol
         draggable={!touch}
         // Team ridotto: la carta del Pokémon su tutta la carta (al posto del fumetto "Trascina…"). Carta aperta: niente
         // fumetto (col mouse ancora sopra, ridisegnando la pagina si riapriva sopra l'editor)
-        {...(open || collapsed || touch ? {} : bubble(`${tr('team.dragTitle')}
-${tr('team.slotKey', { n: index + 1 })}`))}
+        {...(open || collapsed || touch ? {} : cardHint)}
         {...(collapsed && !open && !touch ? memberTip.bind(set, undefined, [...dangers, ...warns].map(a => ({ level: a.level === 'danger' ? 'danger' : 'warn', text: a.text }))) : {})}
         data-own-hold={touch || undefined}
         onPointerDown={e => {
@@ -281,8 +273,7 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
             tr('team.position', { n: index + 1, total }),
           ].filter(Boolean).join(', ')}
           aria-keyshortcuts={`${index + 1} Alt+ArrowLeft Alt+ArrowRight`}
-          {...(open ? {} : bubble(`${tr('team.dragTitle')}
-${tr('team.slotKey', { n: index + 1 })}`))}
+          {...(open ? {} : cardHint)}
         />
         {/* Team compresso: solo l'icona del box, con un puntino se c'è un problema o un avviso */}
         <span className="mini-icon" aria-hidden="true">
@@ -294,8 +285,7 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
             </span>
           )}
         </span>
-        {/* Sulla sprite, a carta chiusa: dopo mezzo secondo la carta del Pokémon sotto la carta del team (il set intero senza aprirlo) */}
-        {/* data-hint vuoto: sullo sprite niente fumetto "Trascina…", lì si apre la carta del Pokémon (si sovrapponevano) */}
+        {/* Sulla sprite, a carta chiusa, la carta del Pokémon (il set intero senza aprirlo). data-hint vuoto: niente fumetto "Trascina…", lì si apre la carta del Pokémon (si sovrapponevano) */}
         {/* Carta Pedana (pedana.css): la riga dei tipi in cima, la luce dall'alto solo sulla carta aperta, la pedana sotto lo sprite */}
         <span className="pedana-stripe" aria-hidden="true" />
         <span className="sprite-wrap" {...(open || collapsed ? {} : { ...memberTip.bind(set), 'data-hint': '' })}>
@@ -336,7 +326,6 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
             <ItemIcon item={set.item} size={20} />
             <span className="visually-hidden">{set.item ? gameName('item', set.item, lang) : tr('team.noItem')}</span>
           </small>
-          {/* Il soprannome, se c'è (la specie nel tooltip) */}
         {/* Il nome intero nel tooltip: nella barra compressa si taglia con i puntini */}
         <strong className={`name${nameDots ? ' dots' : ''}`} ref={nameRef} aria-hidden="true" {...bubble(set.name ? `${set.name} (${name})` : name)} style={{ '--name-em': nameEm.toFixed(3), '--name-em-whole': nameEmWhole.toFixed(3), '--name-em-base': nameEmBase.toFixed(3) } as CSSProperties}>{parts ? <><FormeName species={name} /><span className="visually-hidden">{name}</span></> : set.name || name}</strong>
         {/* Avvisi in fondo alla riga del nome, sotto lo sprite: non lo coprono */}
@@ -357,7 +346,6 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
             </span>
           ))}
         </span>
-        {/* Solo il ruolo principale; tutti i ruoli (e il meteo) nel tooltip */}
       </div>
       {menuOpen && (
         <MemberMenu set={set} name={name} index={index} total={total} menuRef={menuRef} run={menuDo}
@@ -384,7 +372,7 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
         bestIndex={stable.onBestIndex}
         onBest={stable.applyBest}
         onText={stable.openText}
-        onCopy={() => copyText(exportShowdown([set], { tera: teraAllowed(format) }))}
+        onCopy={copySet}
         smogonLink={<SmogonLink species={name} format={format} presets={presets} />}
         title={open && <EditorTitle set={set} name={name} types={species?.types} grade={grade} onChange={stable.onChange} />}
         memberAction={
@@ -400,11 +388,9 @@ ${tr('team.slotKey', { n: index + 1 })}`))}
           {/* Copia il set a un clic, senza aprire niente (il testo intero si incolla o si guarda da Set › Incolla testo) */}
           <Hint label={tr('team.copySet')} done={copied ? tr('team.copied') : undefined}>
             <button type="button" className="member-copy" aria-label={tr(copied ? 'team.copied' : 'team.copySet')}
-              onClick={async () => {
-                if (await copyText(exportShowdown([set], { tera: teraAllowed(format) }))) setCopied(true);
-              }}><Icon name={copied ? 'check' : 'copy'} /></button>
+              onClick={async () => { if (await copySet()) setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} /></button>
           </Hint>
-          {megaWarning && <button type="button" onClick={stable.onIgnoreWarning}>{tr('team.keepMega')}</button>}
+          {megaWarning && <button type="button" onClick={actions.ignoreWarning}>{tr('team.keepMega')}</button>}
           <Hint label={tr('team.closeEditor')} end>
             <button type="button" className="editor-close" aria-label={tr('team.closeEditor')}
               onClick={() => { onToggle(false); card.current?.focus(); }}><Icon name="close" /></button>

@@ -22,7 +22,7 @@ describe('Coaching: debolezza comune', () => {
     const rating = rateTeam(team, fixtureData)!;
     const malus = rating.penalty.items.filter(i => i.catalog === 'sharedWeak');
     expect(malus.length).toBeGreaterThan(0);
-    const problems = findProblems(team, DEFAULT_FORMAT, fixtureData, analyzeTeam(team, fixtureData), [], 'it', rating);
+    const problems = findProblems(team, DEFAULT_FORMAT, fixtureData, analyzeTeam(team, fixtureData), 'it', rating);
     for (const item of malus) {
       const line = problems.find(p => p.key === `redundancy:${item.key}`);
       expect(line?.text).toBe(item.text);

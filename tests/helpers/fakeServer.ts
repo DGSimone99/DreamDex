@@ -23,3 +23,8 @@ export function fakeServer(routes: Record<string, Handler>) {
 /** Un profilo Trainer per i test (quello che risponde GET /api/trainer/:name). */
 export const profileOf = (name: string, extra: Record<string, unknown> = {}) =>
   ({ name, since: Date.UTC(2026, 11, 1), bio: '', mons: [], format: null, image: null, preview: null, showcase: [], ...extra });
+
+/** Chi entra nei test. */
+export const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
+/** La risposta del salvataggio online senza niente da salvare. */
+export const SYNC = { '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }] as [number, unknown] };

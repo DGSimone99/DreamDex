@@ -7,48 +7,11 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import puppeteer, { type Page } from 'puppeteer-core';
-import { clickText } from './pageTools';
+import { URL, CHROME, arg, wait, tab, clickText, member, TEAM, SIX, RAIN, STRESS, FORMAT, hash, hashWith } from './pageTools';
 
-const URL = process.env.APP_URL ?? 'http://localhost:5173/';
-const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-
-const arg = (name: string) => {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-};
 const out = arg('out') ?? 'shots';
 const sizes = (arg('sizes') ?? '1440x900,1366x657,1280x620,1536x730').split(',').map(s => s.split('x').map(Number) as [number, number]);
 
-const member = (species: string, item: string, ability: string, moves: string[], nature: string, evs: Record<string, number>) =>
-  ({ species, item, ability, moves, nature, evs });
-const TEAM = [
-  member('Great Tusk', 'Booster Energy', 'Protosynthesis', ['Headlong Rush', 'Ice Spinner', 'Rapid Spin', 'Bulk Up'], 'Jolly', { atk: 252, spe: 252, hp: 4 }),
-  member('Kingambit', 'Black Glasses', 'Supreme Overlord', ['Swords Dance', 'Kowtow Cleave', 'Sucker Punch', 'Iron Head'], 'Adamant', { hp: 200, atk: 252, spe: 56 }),
-  member('Toxapex', 'Black Sludge', 'Regenerator', ['Surf', 'Haze', 'Recover', 'Toxic Spikes'], 'Bold', { hp: 252, def: 252, spd: 4 }),
-  // Attaccante speciale legale in National Dex OU (Dragapult ora è Ubers: il voto sarebbe grigio in ogni foto; il team
-  // fuori regola ha il suo stato, illegal)
-  member('Iron Valiant', 'Choice Specs', 'Quark Drive', ['Moonblast', 'Focus Blast', 'Thunderbolt', 'Shadow Ball'], 'Timid', { def: 4, spa: 252, spe: 252 }),
-  member('Corviknight', 'Leftovers', 'Pressure', ['Brave Bird', 'Defog', 'Roost', 'U-turn'], 'Impish', { hp: 248, def: 168, spd: 92 }),
-];
-const SIX = [...TEAM, member('Gholdengo', 'Air Balloon', 'Good as Gold', ['Make It Rain', 'Shadow Ball', 'Recover', 'Nasty Plot'], 'Timid', { spa: 252, spe: 252, def: 4 })];
-/** Pioggia: tutte le sezioni del Riassunto (sinergie, legami, campo, hazard). */
-const RAIN = [
-  member('Pelipper', 'Damp Rock', 'Drizzle', ['Hurricane', 'Surf', 'U-turn', 'Roost'], 'Bold', { hp: 248, def: 252, spd: 8 }),
-  member('Barraskewda', 'Choice Band', 'Swift Swim', ['Liquidation', 'Close Combat', 'Flip Turn', 'Psychic Fangs'], 'Adamant', { atk: 252, spe: 252, hp: 4 }),
-  member('Zapdos', 'Heavy-Duty Boots', 'Static', ['Thunder', 'Hurricane', 'Roost', 'Heat Wave'], 'Timid', { spa: 252, spe: 252, hp: 4 }),
-  member('Ferrothorn', 'Leftovers', 'Iron Barbs', ['Stealth Rock', 'Spikes', 'Leech Seed', 'Power Whip'], 'Relaxed', { hp: 252, def: 252, spd: 4 }),
-  member('Kingambit', 'Black Glasses', 'Supreme Overlord', ['Swords Dance', 'Kowtow Cleave', 'Sucker Punch', 'Iron Head'], 'Adamant', { hp: 200, atk: 252, spe: 56 }),
-  member('Great Tusk', 'Booster Energy', 'Protosynthesis', ['Headlong Rush', 'Ice Spinner', 'Rapid Spin', 'Bulk Up'], 'Jolly', { atk: 252, spe: 252, hp: 4 }),
-];
-/** Bonus/Malus sotto sforzo: un core, 3 altri bonus e 7 malus (meteo in conflitto, Trick Room in un team veloce, Choice con mosse di stato, buchi in Difesa…). */
-const STRESS = [
-  member('Pelipper', 'Damp Rock', 'Drizzle', ['Hurricane', 'Surf', 'U-turn', 'Roost'], 'Bold', { hp: 248, def: 252, spd: 8 }),
-  member('Tapu Koko', 'Heavy-Duty Boots', 'Electric Surge', ['Dazzling Gleam', 'U-turn', 'Roost', 'Defog'], 'Timid', { hp: 248, spe: 252, spd: 8 }),
-  member('Hippowdon', 'Choice Specs', 'Sand Stream', ['Trick Room', 'Calm Mind', 'Earth Power', 'Stealth Rock'], 'Quiet', { hp: 252, spa: 252, spd: 4 }),
-  member('Luvdisc', 'Choice Scarf', 'Swift Swim', ['Surf', 'Ice Beam', 'Charm', 'Sweet Kiss'], 'Timid', { atk: 252, spe: 252, hp: 4 }),
-  member('Excadrill', 'Leftovers', 'Sand Rush', ['Earthquake', 'Iron Head', 'Stealth Rock', 'Swords Dance'], 'Jolly', { atk: 252, spe: 252, hp: 4 }),
-  member('Barraskewda', 'Choice Band', 'Swift Swim', ['Liquidation', 'Close Combat', 'Flip Turn', 'Swords Dance'], 'Adamant', { atk: 252, spe: 252, hp: 4 }),
-];
 /** Tanti meteo e campi (pioggia, sabbia, elettrico, erboso), chi li sfrutta e Stealth Rock: il Riassunto pieno. */
 const WEATHERS = [
   member('Pelipper', 'Damp Rock', 'Drizzle', ['Hurricane', 'Scald', 'U-turn', 'Roost'], 'Bold', { hp: 248, def: 252, spd: 8 }),
@@ -120,18 +83,6 @@ const FIELD = [
   member('Pelipper', 'Damp Rock', 'Drizzle', ['Hurricane', 'Hydro Pump', 'U-turn', 'Roost'], 'Bold', { hp: 248, def: 252, spe: 8 }),
   SIX[0],
 ];
-const FORMAT = { formatId: 'ou', genLimit: 9, minUsage: 0.01, allowMultipleMegas: false, ignoreBans: false, meta: true };
-const hash = (team: unknown[]) => '#team=' + Buffer.from(JSON.stringify({ team, format: FORMAT })).toString('base64')
-  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-/**
- * Come hash, con qualche impostazione del formato cambiata. Il link condiviso porta la scelta del formato (`choice`), non le
- * regole: il meta non si spegne più a mano (è automatico), quindi "meta spento" è No Format, che il meta non lo ha.
- */
-const hashWith = (team: unknown[], format: Partial<typeof FORMAT>) => '#team=' + Buffer.from(JSON.stringify({ team,
-  ...(format.meta === false ? { choice: { family: 'free', genLimit: format.genLimit ?? 9, multipleMegas: false } } : { format: { ...FORMAT, ...format } }) })).toString('base64')
-  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
 /** Una riga delle aree del voto; col team ridotto le righe stanno nella tendina del voto, che si apre prima. */
 async function gradeRow(page: Page, text: RegExp): Promise<boolean> {
   const opened = await page.evaluate(() => {
@@ -176,7 +127,6 @@ async function focus(page: Page, selector: string): Promise<boolean> {
     return true;
   }, selector);
 }
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 /** Stampa se l'avviso con Annulla tocca il pulsante della scheda del candidato (overlap in px) e se esce dallo schermo. */
 async function toastClear(page: Page): Promise<boolean> {
   const m = await page.evaluate(() => {
@@ -208,8 +158,7 @@ async function editorHead(page: Page): Promise<boolean> {
   console.log(m);
   return true;
 }
-const tab = (page: Page, id: string) => page.evaluate(i => { document.getElementById(`tab-${i}`)?.click(); }, id);
-/** Il foglio della prima minaccia della scheda Meta (schermi stretti); `end`: scorso fin sotto la fila dei passi. */
+/** Il foglio della prima minaccia della scheda Meta (schermi stretti); `end`: scorso fino in fondo alle schede. */
 async function metaSheet(p: Page, end: boolean): Promise<boolean | string> {
   await tab(p, 'analysis');
   await wait(300);
@@ -226,12 +175,12 @@ async function metaSheet(p: Page, end: boolean): Promise<boolean | string> {
   await wait(700);
   if (process.env.SCREEN_ROUTES) { await p.evaluate((n: string) => document.querySelectorAll<HTMLElement>('.ma-sheet .rc.has-alt button.rc-main')[Number(n) - 1]?.click(), process.env.SCREEN_ROUTES); await wait(600); return true; }
   if (process.env.SCREEN_TURNS) { await p.evaluate(() => document.querySelector<HTMLElement>('.ma-sheet .rc-turns')?.click()); await wait(900); return true; }
-  await p.evaluate(e => { const bt = document.querySelector(e ? '.ma-sheet .bt' : '.ma-sheet .ma-verdict'); bt?.scrollIntoView({ block: e ? 'end' : 'center' }); }, end);
+  if (end) await p.evaluate(() => document.querySelector('.ma-sheet .rc-list')?.scrollIntoView({ block: 'end' }));
   await wait(300);
   return true;
 }
-/** La scheda Meta dell'Analisi col dettaglio della prima minaccia: `next` clic su Colpo successivo, `all` la cronaca intera. */
-async function metaBattle(p: Page, next: number, all: boolean): Promise<boolean | string> {
+/** La scheda Meta dell'Analisi col dettaglio della prima minaccia (sottoscheda Matchup). */
+async function metaBattle(p: Page): Promise<boolean | string> {
   await tab(p, 'analysis');
   await wait(300);
   if (!await gradeRow(p, /^Meta/)) return 'no meta row';
@@ -246,24 +195,9 @@ async function metaBattle(p: Page, next: number, all: boolean): Promise<boolean 
     if (!ok) return 'no threat ' + want;
     await wait(800);
   }
-  // SCREEN_DETAIL_W: stringe il dettaglio a N px (il dettaglio "stretto" del computer, sotto i 640 px)
-  if (process.env.SCREEN_DETAIL_W) { await p.evaluate((w: string) => { const d = document.querySelector<HTMLElement>('.ma-detail'); if (d) d.style.width = `${w}px`; }, process.env.SCREEN_DETAIL_W); await wait(800); }
-  // SCREEN_TILE: la tessera del membro da toccare (la sua strada)
-  const tile = process.env.SCREEN_TILE;
-  if (tile) {
-    const ok = await p.evaluate((name: string) => { const el = [...document.querySelectorAll<HTMLElement>('.ma-detail button.ma-other-btn')].find(b => b.querySelector('.ma-tile-name')?.textContent === name); el?.click(); return !!el; }, tile);
-    if (!ok) return 'no tile ' + tile;
-    await wait(800);
-  }
   // SCREEN_ROUTES: apre la tendina della prima scheda con altre vie; SCREEN_TURNS: i turni della prima scheda (2026-12-05)
   if (process.env.SCREEN_ROUTES) { await p.evaluate((n: string) => document.querySelectorAll<HTMLElement>('.rc.has-alt button.rc-main')[Number(n) - 1]?.click(), process.env.SCREEN_ROUTES); await wait(500); }
   if (process.env.SCREEN_TURNS) { await p.evaluate(() => document.querySelector<HTMLElement>('.rc-turns')?.click()); await wait(800); }
-  // SCREEN_PICK: apre la tendina "Prima di X"
-  if (process.env.SCREEN_PICK) { await p.evaluate(() => document.querySelector<HTMLElement>('.ma-detail .ma-pick')?.click()); await wait(400); }
-  // `next`: la carta del piano da toccare (dal passo 1 = 0); `all`: apre i turni chiusi in "+N turni"
-  if (next > 0) { const cards = await p.$$('.ma-detail .bt-step-btn'); const b = cards[Math.min(next, cards.length - 1)]; if (!b) return 'no step'; await b.click(); await wait(500); }
-  if (all) { const b = await p.$('.ma-detail .bt-page:not([disabled]):last-child'); if (b) { await b.click(); await wait(300); } }
-  await p.evaluate(() => document.querySelector('.ma-detail .bt')?.scrollIntoView({ block: 'center' }));
   await wait(300);
   return true;
 }
@@ -902,15 +836,13 @@ const STATES: Record<string, State> = {
   'analysis-bonus-stress-more': bonusState(STRESS, async p => { const el = await p.$('.bm-more-cell'); if (!el) return true; await el.hover(); await wait(500); return true; }),
   'analysis-bonus-guide': bonusState(SIX, async p => { const ok = await clickText(p, '.bm-more', /./); await wait(400); return ok; }),
   'analysis-overview-three': { hash: hash(TEAM.slice(0, 3)), run: async p => { await tab(p, 'analysis'); return true; } },
-  // Scheda Meta: lo schermo di lotta (2026-12-01): aperto, due colpi avanti, la cronaca intera
+  // Scheda Meta
   'analysis-meta-general': { hash: hash(SIX), run: async p => { await tab(p, 'analysis'); await wait(300); if (!await gradeRow(p, /^Meta/)) return 'no meta row'; await wait(1200); return true; } },
   'analysis-meta-general-collapsed': { hash: hash(SIX), only: 'desktop', run: async p => { await tab(p, 'analysis'); await wait(300); if (!await gradeRow(p, /^Meta/)) return 'no meta row'; await wait(800); if (!await clickText(p, 'button.band-toggle', /./)) return 'no band toggle'; await wait(1200); return true; } },
-  'analysis-meta': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 0, false) },
+  'analysis-meta': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p) },
   // Tablet (2026-12-04): il Matchup fra 760 e 1099 px
-  'analysis-meta-tablet': { hash: hash(SIX), only: 'small', run: async p => metaBattle(p, 0, false) },
-  'analysis-meta-next': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 2, false) },
-  'analysis-meta-all': { hash: hash(SIX), only: 'desktop', run: async p => metaBattle(p, 0, true) },
-  // Telefono e tablet: il foglio della prima minaccia con lo schermo di lotta, poi portato in fondo (i comandi fissi)
+  'analysis-meta-tablet': { hash: hash(SIX), only: 'small', run: async p => metaBattle(p) },
+  // Telefono e tablet: il foglio della prima minaccia, poi portato in fondo
   'analysis-meta-sheet': { hash: hash(SIX), only: 'small', run: async p => metaSheet(p, false) },
   'analysis-meta-sheet-end': { hash: hash(SIX), only: 'small', run: async p => metaSheet(p, true) },
   'analysis-meta-off': { hash: hashWith(TEAM, { meta: false }), run: async p => { await tab(p, 'analysis'); return true; } },

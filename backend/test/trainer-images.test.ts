@@ -1,24 +1,10 @@
 import { env, exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import type { TrainerProfile } from '../../shared/trainer'
-import { copySocialImage, imageType, linkCopyWanted } from '../src/trainer/images'
-import { api, newIp, newSocialUser, newUser } from './helpers'
+import { imageType } from '../src/files'
+import { copySocialImage, linkCopyWanted } from '../src/trainer/images'
+import { api, JPEG, newIp, newSocialUser, newUser, PNG, uploadImage, WEBP } from './helpers'
 
-const WEBP = (size = 1024) => { const b = new Uint8Array(size); b.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]); return b }
-const PNG = (size = 512) => { const b = new Uint8Array(size); b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); return b }
-const JPEG = (size = 2048) => { const b = new Uint8Array(size); b.set([0xff, 0xd8, 0xff, 0xe0]); return b }
-
-/** PUT /api/me/image con i campi indicati (multipart, come il sito). */
-function upload(cookie: string, fields: Record<string, Uint8Array | string>) {
-  const form = new FormData()
-  for (const [key, value] of Object.entries(fields)) {
-    if (typeof value === 'string') form.append(key, value)
-    else form.append(key, new Blob([value]), key)
-  }
-  return exports.default.fetch('https://dreamdex.dev/api/me/image', {
-    method: 'PUT', body: form, headers: { origin: 'https://dreamdex.dev', 'cf-connecting-ip': newIp(), cookie },
-  })
-}
 const filesOf = async (userId: string) => (await env.IMAGES.list({ prefix: userId })).objects.map((o) => o.key)
 
 describe('riconoscere il tipo dai primi byte', () => {
@@ -35,7 +21,7 @@ describe('riconoscere il tipo dai primi byte', () => {
 describe('immagine del Trainer', () => {
   it('WebP + anteprima JPEG: indirizzi nuovi, serviti con cache lunga', async () => {
     const { cookie } = await newUser()
-    const response = await upload(cookie, { image: WEBP(), preview: JPEG() })
+    const response = await uploadImage(cookie, { image: WEBP(1024), preview: JPEG() })
     expect(response.status).toBe(200)
     const p = (await response.json()) as TrainerProfile
     expect(p.image).toMatch(/^\/api\/img\/.+\.webp$/)
@@ -50,8 +36,8 @@ describe('immagine del Trainer', () => {
 
   it('un secondo caricamento cambia indirizzo e cancella i file vecchi', async () => {
     const { cookie, userId } = await newUser()
-    const first = (await (await upload(cookie, { image: WEBP(), preview: JPEG() })).json()) as TrainerProfile
-    const second = (await (await upload(cookie, { image: PNG() })).json()) as TrainerProfile
+    const first = (await (await uploadImage(cookie, { image: WEBP(), preview: JPEG() })).json()) as TrainerProfile
+    const second = (await (await uploadImage(cookie, { image: PNG() })).json()) as TrainerProfile
     expect(second.image).not.toBe(first.image)
     expect(second.preview).toBe(second.image)
     expect((await api(first.image!.slice(4), '')).status).toBe(404)
@@ -62,7 +48,7 @@ describe('immagine del Trainer', () => {
   it('file non immagine, campo mancante, troppo grande: rifiutati e niente salvato', async () => {
     const { cookie, userId } = await newUser()
     const bad = async (fields: Record<string, Uint8Array | string>, status: number, error: string) => {
-      const response = await upload(cookie, fields)
+      const response = await uploadImage(cookie, fields)
       expect(response.status).toBe(status)
       expect(await response.json()).toEqual({ error })
     }
@@ -78,15 +64,15 @@ describe('immagine del Trainer', () => {
 
   it('più di 10 cambi in un\'ora: 429', async () => {
     const { cookie } = await newUser()
-    for (let i = 0; i < 10; i++) expect((await upload(cookie, { image: PNG() })).status).toBe(200)
-    const response = await upload(cookie, { image: PNG() })
+    for (let i = 0; i < 10; i++) expect((await uploadImage(cookie, { image: PNG() })).status).toBe(200)
+    const response = await uploadImage(cookie, { image: PNG() })
     expect(response.status).toBe(429)
     expect(await response.json()).toEqual({ error: 'limit' })
   })
 
   it('Togli immagine: torna l\'iniziale, file spariti', async () => {
     const { cookie, userId } = await newUser()
-    await upload(cookie, { image: WEBP(), preview: JPEG() })
+    await uploadImage(cookie, { image: WEBP(), preview: JPEG() })
     const response = await api('/me/image', cookie, { method: 'DELETE' })
     expect(response.status).toBe(200)
     expect(((await response.json()) as TrainerProfile).image).toBeNull()
@@ -105,7 +91,7 @@ describe('immagine del Trainer', () => {
   it('immagine tolta apposta: collegando Google o Discord più tardi non torna', async () => {
     const { cookie, userId } = await newUser()
     expect(await linkCopyWanted(env.DB, userId)).toBe(true)
-    await upload(cookie, { image: WEBP() })
+    await uploadImage(cookie, { image: WEBP() })
     expect(await linkCopyWanted(env.DB, userId)).toBe(false)
     expect((await api('/me/image', cookie, { method: 'DELETE' })).status).toBe(200)
     expect(await linkCopyWanted(env.DB, userId)).toBe(false)
@@ -113,7 +99,7 @@ describe('immagine del Trainer', () => {
 
   it('file che non esiste: 404; senza sessione non si carica', async () => {
     expect((await api('/img/niente.webp', '')).status).toBe(404)
-    expect((await upload('', { image: WEBP() })).status).toBe(401)
+    expect((await uploadImage('', { image: WEBP() })).status).toBe(401)
   })
 })
 

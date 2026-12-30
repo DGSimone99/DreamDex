@@ -54,7 +54,7 @@ export const hardThreats = (rating: TeamRating): TeamProblem[] => (rating.breakt
  */
 export function problemIds(team: TeamSet[], data: EngineData, rating: TeamRating, lang: Lang): string[] {
   if (!data.format || team.length < 2) return [];
-  const problems = findProblems(team, data.format, data, analyzeTeam(team, data), [], lang, rating);
+  const problems = findProblems(team, data.format, data, analyzeTeam(team, data), lang, rating);
   return [...new Set([...teamProblems(problems), ...hardThreats(rating)].map(p => p.id))];
 }
 

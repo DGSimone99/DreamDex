@@ -1,3 +1,4 @@
+import { capitalize } from './text';
 import { roleLabel, type Role } from './roles';
 import { formatPercent, t, type Lang } from '../i18n';
 import { typeName } from '../i18n/game';
@@ -42,7 +43,6 @@ export interface Reason {
   usedWith?: true;
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const list = (items: string[]) => items.join(', ');
 /** In italiano "ad" davanti alla A: "resiste ad Acqua", "immune ad Acciaio". */
 const euphony = (text: string, lang: Lang) => (lang === 'it' ? text.replace(/\b(immune|resiste) a (?=A)/g, '$1 ad ') : text);

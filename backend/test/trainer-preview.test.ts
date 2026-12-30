@@ -1,35 +1,13 @@
-import { env, exports } from 'cloudflare:workers'
+import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { previewPage } from '../src/preview'
-import { api, newIp, newUser } from './helpers'
-
-/** La index.html del sito, ridotta alle parti che l'anteprima riscrive. */
-const INDEX = `<!doctype html><html><head>
-<meta name="description" content="Team grade, weak spots." />
-<meta property="og:title" content="DreamDex: build and rate your Pokémon team" />
-<meta property="og:description" content="Team grade, weak spots." />
-<meta property="og:url" content="https://dreamdex.dev/" />
-<meta property="og:image" content="https://dreamdex.dev/og-image.png" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="DreamDex team" />
-<meta name="twitter:card" content="summary_large_image" />
-<title>DreamDex</title></head><body><div id="root"></div></body></html>`
-
-const origin = async () => new Response(INDEX, { headers: { 'content-type': 'text/html; charset=utf-8' } })
-const page = (path: string, lang = 'it-IT', from = origin) =>
-  previewPage(new Request(`https://dreamdex.dev${path}`, { headers: { 'accept-language': lang } }), env, from)
-const meta = (html: string, attr: string) => html.match(new RegExp(`<meta ${attr} content="([^"]*)"`))?.[1]
+import { api, JPEG, newUser, PNG, uploadImage } from './helpers'
+import { meta, page } from './previewPage'
 
 async function trainer(bio: string, withImage: boolean) {
   const user = await newUser()
   await api('/me/profile', user.cookie, { method: 'PATCH', body: JSON.stringify({ bio }) })
-  if (withImage) {
-    const png = new Uint8Array(64); png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-    const jpg = new Uint8Array(64); jpg.set([0xff, 0xd8, 0xff, 0xe0])
-    const form = new FormData(); form.append('image', new Blob([png]), 'a'); form.append('preview', new Blob([jpg]), 'b')
-    await exports.default.fetch('https://dreamdex.dev/api/me/image', { method: 'PUT', body: form, headers: { origin: 'https://dreamdex.dev', 'cf-connecting-ip': newIp(), cookie: user.cookie } })
-  }
+  if (withImage) await uploadImage(user.cookie, { image: PNG(), preview: JPEG() })
   return user
 }
 
@@ -88,7 +66,7 @@ describe('anteprima del link /trainer/<nome>', () => {
 
   it('se il profilo non si legge: la pagina normale; se anche il sito non risponde: 502', async () => {
     const broken = { ...env, DB: { prepare: () => { throw new Error('giù') } } } as unknown as Env
-    const ok = await previewPage(new Request('https://dreamdex.dev/trainer/rosso'), broken, origin)
+    const ok = await page('/trainer/rosso', undefined, broken)
     expect(ok.status).toBe(200)
     expect(await ok.text()).toContain('<title>DreamDex</title>')
     const down = await previewPage(new Request('https://dreamdex.dev/trainer/rosso'), env, async () => { throw new Error('giù') })

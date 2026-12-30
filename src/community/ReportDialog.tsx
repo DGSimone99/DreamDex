@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMUNITY_LIMITS, REPORT_REASONS, type PublishedTeam, type ReportReason } from '../../shared/community';
 import { ConfirmEmail } from '../account/ConfirmEmail';
 import type { MessageKey } from '../i18n';
@@ -6,13 +6,13 @@ import { useT } from '../i18n/react';
 import { ModalShell } from '../ui/ModalShell';
 import { useEscape } from '../ui/useEscape';
 import { communityApi } from './api';
+import { FormError } from './FormError';
 import type { Note } from './teamActions';
 import { failureText, isGone } from './useLike';
 
 /** Segnalare il team di un altro: un motivo e, se si vuole, una riga. */
 export function ReportDialog({ team, onSignIn, onNote, onGone, onClose }: { team: PublishedTeam; /** La sessione è finita: si rientra. */ onSignIn: () => void; onNote: Note; /** Il team non c'è più. */ onGone: () => void; onClose: () => void }) {
   const t = useT();
-  const titleId = useId();
   const first = useRef<HTMLInputElement>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [text, setText] = useState('');
@@ -40,7 +40,7 @@ export function ReportDialog({ team, onSignIn, onNote, onGone, onClose }: { team
     }
   };
   return (
-    <ModalShell className="feedback-dialog" titleId={titleId} title={t('community.reportTitle', { name: team.name })} closeLabel={t('settings.close')} onClose={onClose}>
+    <ModalShell className="feedback-dialog" title={t('community.reportTitle', { name: team.name })} onClose={onClose}>
       <form className="feedback-body" onSubmit={submit}>
         <ConfirmEmail />
         <p>{t('community.reportIntro')}</p>
@@ -57,9 +57,9 @@ export function ReportDialog({ team, onSignIn, onNote, onGone, onClose }: { team
           <span>{t('community.reportText')}</span>
           <textarea rows={3} maxLength={COMMUNITY_LIMITS.reportText} value={text} onChange={e => setText(e.target.value)} />
         </label>
-        {error && <p className="feedback-error" role="alert">{t(error)} {error === 'account.err.signedOut' && <button type="button" className="auth-link" onClick={onSignIn}>{t('account.tabSignIn')}</button>}</p>}
+        <FormError error={error} onSignIn={onSignIn} />
         <div className="feedback-actions">
-          <button type="button" onClick={onClose}>{t('confirm.cancel')}</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" className="apply" disabled={!reason} aria-busy={busy || undefined}>{t(busy ? 'feedback.sending' : 'community.report')}</button>
         </div>
       </form>

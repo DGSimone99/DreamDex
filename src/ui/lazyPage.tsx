@@ -9,7 +9,7 @@ function Down() {
   const t = useT();
   return (
     <EmptyState alert title={t('page.down')} text={t('page.downText')}>
-      <button type="button" className="tr-btn" onClick={() => location.reload()}><Icon name="sync" />{t('page.reload')}</button>
+      <button type="button" className="tr-btn" onClick={() => location.reload()}><Icon name="sync" />{t('common.reload')}</button>
     </EmptyState>
   );
 }

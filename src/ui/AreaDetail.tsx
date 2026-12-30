@@ -5,7 +5,6 @@ import type { EngineData } from '../engine/data';
 import type { FormatId } from '../engine/format';
 import type { TeamSet } from '../engine/sets';
 import type { TeamRating } from '../engine/rating';
-import { rolesValue as rolesValueOf } from '../engine/rolesArea';
 import { judgesRoles } from '../engine/formatRules';
 import { BonusMalusView, bonusMalusTotals, CatalogueList } from './BonusMalusView';
 import type { EffSide } from './effTag';
@@ -82,11 +81,13 @@ export interface AreaContext { team: TeamSet[]; analysis: TeamAnalysis; open?: (
  */
 export const familyAt = (ctx: AreaContext, slot: number) => ctx.analysis.needs.primary[slot] ?? null;
 
-/** Il dettaglio di una tessera: che tabella, quale membro (posto nel team) e quale fascia (KO in un colpo o in due). */
-/** `band`: OHKO, 2HKO o 'rest' (quelli che il membro non manda KO in due colpi). */
-/** Nella Difesa (kind 'dtypes') `band` è il pezzo della barra: la fascia (4HKO+, 3HKO, 2HKO o OHKO). */
-/** `type` (da una pillola di problema della testata): in Coverage tipi la colonna di quel tipo accesa. */
-/** `open` (pillola della testata): sulle carte (sotto i 1100 px) si apre anche il foglio dal basso della minaccia o del tipo. */
+/**
+ * Il dettaglio di una tessera: che tabella, quale membro (posto nel team) e quale fascia (KO in un colpo o in due).
+ * `band`: OHKO, 2HKO o 'rest' (quelli che il membro non manda KO in due colpi).
+ * Nella Difesa (kind 'dtypes') `band` è il pezzo della barra: la fascia (4HKO+, 3HKO, 2HKO o OHKO).
+ * `type` (da una pillola di problema della testata): in Coverage tipi la colonna di quel tipo accesa.
+ * `open` (pillola della testata): sulle carte (sotto i 1100 px) si apre anche il foglio dal basso della minaccia o del tipo.
+ */
 export type KoFocus = { kind: 'types' | 'meta'; slot: number; band: 'ohko' | 'two' | 'rest' }
   | { kind: 'dtypes'; slot: number; band: HoldBand }
   | { kind: 'type'; side: 'defense' | 'offense'; type: string; open?: boolean }
@@ -106,7 +107,6 @@ export type DetailArea = AreaKey | 'roles';
 /** La sottoscheda di Bonus/Malus coi Ruoli. */
 export const ROLES_SUB = 'roles';
 
-
 /** Le schede di un'area (sottostatistiche col loro valore e contenuto): le usano la finestra e la vista in Analisi. */
 export function areaTabs(rating: TeamRating, area: AreaKey, t: T, lang: Lang, ctx: AreaContext): DetailTab[] {
   if (area === 'bonusMalus') return catalogueTabs(rating, t, lang, ctx);
@@ -115,9 +115,6 @@ export function areaTabs(rating: TeamRating, area: AreaKey, t: T, lang: Lang, ct
     : area === 'defense' ? defenseTabs(rating.defense, t, ctx)
     : speedTabs(rating.speed, !!rating.meta, t, ctx);
 }
-
-/** I Ruoli non hanno un valore 0–100: essenziali e importanti coperte sul totale e i punti ("8/8 +2"), come ovunque. */
-export const rolesValue = (rating: TeamRating): string => rolesValueOf(rating.roles);
 
 /**
  * Bonus e malus: la sottoscheda Generale col netto sul voto, le voci che valgono adesso e i core a tre (BonusMalusView). Il

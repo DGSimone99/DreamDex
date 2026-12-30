@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { isAPIError } from 'better-auth/api'
 import * as z from 'zod'
 import { auth } from './auth'
+import { jsonBody } from './body'
 import { exportCommunity } from './community/moderation'
 import { communityMeRoutes } from './community/routes'
 import { pull } from './sync/pull'
@@ -34,15 +35,13 @@ export const meRoutes = new Hono<AppEnv>()
     })
   })
   // POST /api/me/set-password: chi è entrato solo con Google o Discord si crea una password
-  .post('/set-password', async (c) => {
-    const body = setPasswordSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
+  .post('/set-password', jsonBody(setPasswordSchema), async (c) => {
     const hasPassword = await c.env.DB.prepare("SELECT 1 FROM account WHERE userId = ? AND providerId = 'credential' AND password IS NOT NULL")
       .bind(c.get('userId'))
       .first()
     if (hasPassword) return c.json({ error: 'passwordAlreadySet' }, 400)
     try {
-      await auth.api.setPassword({ headers: c.req.raw.headers, body: body.data })
+      await auth.api.setPassword({ headers: c.req.raw.headers, body: c.get('body') })
     } catch (error) {
       if (isAPIError(error)) return c.json({ error: error.body?.code ?? 'badRequest' }, 400)
       throw error
@@ -59,7 +58,7 @@ export const meRoutes = new Hono<AppEnv>()
     c.header('content-disposition', 'attachment; filename="dreamdex-dati.json"')
     return c.json({ user, teams, docs, ...trainer, community })
   })
-  // PATCH /api/me/profile, PUT e DELETE /api/me/showcase/:slot: la propria scheda Trainer
+  // La propria scheda Trainer: profile, image, showcase
   .route('/', trainerMeRoutes)
-  // POST /api/me/teams, PUT e DELETE /api/me/teams/:code: i team pubblicati nella Community
+  // La Community: teams, likes, reports, notices, moderate
   .route('/', communityMeRoutes)

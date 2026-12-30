@@ -6,7 +6,7 @@ import { ago } from '../i18n/ago';
 import { useLang, useT } from '../i18n/react';
 import { loadSavedTeams } from '../storage';
 import { Icon } from '../ui/icons';
-import { api, AuthFailure, shownName, type AccountInfo } from './api';
+import { api, reasonFor, shownName, type AccountInfo } from './api';
 import { Avatar, SAVE_CLASS } from './AccountButton';
 import { ConfirmEmail, useUnconfirmed } from './ConfirmEmail';
 import { saveNow, signOut, useAccount } from './store';
@@ -41,7 +41,7 @@ export function AccountSection({ onSignIn, onEdit, info, onInfo }: {
     if (phase === 'in' && !info) {
       api.info().then(onInfo, (error: unknown) => {
         // senza: le righe mostrano quello della sessione
-        if (error instanceof AuthFailure && error.reason === 'down') setDown(true);
+        if (reasonFor(error) === 'down') setDown(true);
       });
     }
   }, [phase, info, onInfo]);

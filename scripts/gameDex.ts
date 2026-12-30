@@ -1,8 +1,6 @@
 import { Dex } from '@pkmn/dex';
 import { toID } from '../src/engine/dex';
-import { parseCsv } from './pokeapi';
-
-const BASE = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/';
+import { fetchCsv, parseCsv } from './pokeapi';
 
 /** Pokédex regionali di PokeAPI per ogni gioco (pokedexes.csv): Scarlatto e Violetto = Paldea, Kitakami, Mirtillo. */
 const GAME_POKEDEXES = { sv: [31, 32, 33] } as const;
@@ -30,11 +28,6 @@ export function buildGameDex(dexNumbersCsv: string[][], speciesCsv: string[][], 
 
 /** Scarica i CSV di PokeAPI e costruisce il Pokédex di Scarlatto e Violetto. */
 export async function fetchGameDex(): Promise<{ dex: string[] }> {
-  const read = async (file: string) => {
-    const response = await fetch(`${BASE}${file}.csv`);
-    if (!response.ok) throw new Error(`HTTP ${response.status} per ${file}.csv`);
-    return parseCsv(await response.text());
-  };
-  const [dexNumbers, species] = await Promise.all([read('pokemon_dex_numbers'), read('pokemon_species')]);
+  const [dexNumbers, species] = await Promise.all(['pokemon_dex_numbers', 'pokemon_species'].map(async file => parseCsv(await fetchCsv(file))));
   return { dex: buildGameDex(dexNumbers, species, GAME_POKEDEXES.sv) };
 }

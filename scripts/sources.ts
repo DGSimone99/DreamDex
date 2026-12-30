@@ -7,9 +7,6 @@ export const SOURCES = ['gen9nationaldex', 'gen9nationaldexubers', 'gen9national
  */
 export const DOUBLES_SOURCES = ['gen9nationaldexdoubles', 'gen9doublesou'];
 
-/** Le fonti del doppio da scaricare: tutte, anche per la pubblicazione (il doppio è acceso per tutti dal 2026-11-20). */
-export const doublesToFetch = (): string[] => DOUBLES_SOURCES;
-
 /**
  * Altri formati usati solo per i set di riserva (Pokémon senza dati nel formato scelto),
  * da data.pkmn.cc. Statistiche: si sceglie il formato in cui il Pokémon è in più squadre.

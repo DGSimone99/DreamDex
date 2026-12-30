@@ -13,7 +13,7 @@ import { bannedInPool } from '../engine/scoring';
 import type { TeamSet } from '../engine/sets';
 import { gameName, natureName, typeName } from '../i18n/game';
 import { evsText } from './evsText';
-import type { Lang } from '../i18n';
+import type {  } from '../i18n';
 import { useLang, useT } from '../i18n/react';
 import { useRatingLater } from '../app/usePairMeta';
 import { FloatTip, useFloatAnchor } from './FloatTip';
@@ -297,7 +297,7 @@ export function FillPanel({ team, format, data, onApply, onFindTeams, onClose }:
       <div className="fill-top">
         {/* Telefono: il titolo e la × in testa (a tutto schermo non c'è un "fuori" da toccare per chiudere) */}
         <p className="fill-title" aria-hidden="true">{t('fill.title')}</p>
-        <button type="button" className="fill-close" aria-label={t('combobox.close')} onClick={onClose}><Icon name="close" /></button>
+        <button type="button" className="fill-close" aria-label={t('help.close')} onClick={onClose}><Icon name="close" /></button>
         {onFindTeams && !!data.tournamentTeams?.length && (
           <button type="button" className="link fill-find" onClick={onFindTeams}>{t(team.length ? 'fill.findTeams' : 'fill.findTeamsEmpty')}</button>
         )}
@@ -325,7 +325,7 @@ export function FillPanel({ team, format, data, onApply, onFindTeams, onClose }:
           {phone && (
             <div className="fill-settings-head">
               <strong>{t('fill.settings')}</strong>
-              <button type="button" className="fill-close" aria-label={t('combobox.close')} onClick={() => setSettingsOpen(false)}><Icon name="close" /></button>
+              <button type="button" className="fill-close" aria-label={t('help.close')} onClick={() => setSettingsOpen(false)}><Icon name="close" /></button>
             </div>
           )}
           {team.length > 0 && (

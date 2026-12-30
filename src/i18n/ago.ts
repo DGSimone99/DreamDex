@@ -1,3 +1,7 @@
+/** "30 dic 2026". */
+export const shortDate = (lang: string, at: number): string =>
+  new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at));
+
 /** "2 minuti fa", "adesso". */
 export function ago(lang: string, at: number, now = Date.now()): string {
   const seconds = Math.round((at - now) / 1000);

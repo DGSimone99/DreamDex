@@ -1,18 +1,15 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
-import { resetAccount } from '../../src/account/store';
 import { avatarColors } from '../../src/trainer/Avatar';
 import { PrivacyPage } from '../../src/account/PrivacyPage';
 import { fixtureData } from '../fixtures/data';
-import { fakeServer, profileOf } from '../helpers/fakeServer';
+import { freshApp } from '../helpers/app';
+import { fakeServer, profileOf, SYNC, USER } from '../helpers/fakeServer';
 
-const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
-const SYNC = { '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }] as [number, unknown] };
 
-beforeEach(() => { localStorage.clear(); resetAccount(); history.replaceState(null, '', '/'); });
-afterEach(() => { resetAccount(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
+freshApp();
 
 /** Apre /trainer/<nome>; `own` = entrato come Rosso. */
 function open(name: string, profile: ReturnType<typeof profileOf>, own = false, lang: 'it' | 'en' = 'it') {
@@ -129,7 +126,7 @@ describe('colore dell\'iniziale', () => {
   it('sempre lo stesso per un nome, diverso fra nomi diversi', () => {
     expect(avatarColors('Rosso')).toEqual(avatarColors('Rosso'));
     const names = ['Rosso', 'Marta_92', 'gio_vgc', 'Ash', 'Misty', 'Brock', 'Blu', 'Camilla'];
-    expect(new Set(names.map(n => avatarColors(n).join())).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(names.map(n => JSON.stringify(avatarColors(n)))).size).toBeGreaterThanOrEqual(3);
   });
 });
 

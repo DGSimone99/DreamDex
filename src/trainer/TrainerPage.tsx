@@ -1,8 +1,8 @@
 import type { SignIn } from '../account/AuthDialog';
 import type { Wanted } from '../account/back';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ShowcaseTeam, TrainerProfile } from '../../shared/trainer';
-import { AuthFailure, shownName, type AuthError } from '../account/api';
+import { reasonFor, shownName, type AuthError } from '../account/api';
 import { useAccount } from '../account/store';
 import type { Entry } from '../community/entries';
 import { keepOrder } from '../community/publishable';
@@ -28,6 +28,8 @@ import { closeTrainer } from './route';
 import { SettingsTab } from './SettingsTab';
 import { TrainerHead, type Patch } from './TrainerHead';
 import { useProfile } from './useProfile';
+import { PageTabs, type PageTab } from '../ui/PageTabs';
+import { RetryButton } from '../ui/RetryButton';
 
 /** Quello che si voleva fare prima di entrare; `onWanted`: preso in carico. */
 interface WantedProps { wanted: Wanted | null; onWanted: () => void }
@@ -104,10 +106,8 @@ function Loaded({ name, profile, replace, onRetry, onNote, onUseTeam, onSignIn, 
     onSaved: (team, added) => { published.saved(team, added); if (added) setTab('published'); },
     onSignIn,
   });
-  const like = useLike({ patch: published.list.patch, drop: published.drop, onSignIn: ({ code }) => onSignIn({ kind: 'like', code }), onNote });
-  useWanted({
-    wanted, onTaken: onWanted, onNote, onPublish: () => dialogs.open({ kind: 'publish' }), onLike: like, onReport: team => dialogs.open({ kind: 'report', team }), onEdit: team => dialogs.open({ kind: 'edit', team }),
-  });
+  const like = useLike({ patch: published.list.patch, drop: published.drop, onSignIn, onNote });
+  useWanted({ wanted, onTaken: onWanted, open: dialogs.open, onLike: like, onNote });
   const monsDraft = useState<string[] | null>(null);
   // La propria immagine va anche nel pulsante account della barra
   useEffect(() => { if (own && profile) setOwnImage(profile.name, profile.image); }, [own, profile]);
@@ -118,8 +118,7 @@ function Loaded({ name, profile, replace, onRetry, onNote, onUseTeam, onSignIn, 
       replace(await send());
       return null;
     } catch (error) {
-      const reason = error instanceof AuthFailure ? error.reason : 'other';
-      return FAILED[reason] ?? 'trainer.saveFailed';
+      return FAILED[reasonFor(error)] ?? 'trainer.saveFailed';
     }
   };
   /** Una modifica mandata al server: la risposta diventa la pagina; se non va, l'avviso e si resta in modifica. */
@@ -160,19 +159,18 @@ function Loaded({ name, profile, replace, onRetry, onNote, onUseTeam, onSignIn, 
   };
   const takeEntry = (entry: Entry) => onUseTeam(entry.text, entry.choice, entry.author);
   const [removing, setRemoving] = useState(false);
-  const removeImage = () => setRemoving(true);
   const publish = (className = '') => <button type="button" className={`tr-btn soft${className}`} onClick={() => dialogs.open({ kind: 'publish' })}><Icon name="upload" />{t('community.publish')}</button>;
 
   const countOf = ({ count }: { count: number | null }) => count !== null && <span className="tab-count">{count}</span>;
   const lock = <span title={t('trainer.onlyYou')}><svg className="tab-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3" /></svg></span>;
-  const tabs: { id: Tab; label: string; short: string; icon: 'user' | 'box' | 'heart' | 'gear'; extra?: ReactNode }[] = [
-    { id: 'profile', label: t('trainer.tab.profile'), short: t('trainer.tab.profile'), icon: 'user' },
+  const tabs: PageTab<Tab>[] = [
+    { id: 'profile', label: t('trainer.tab.profile'), icon: 'user' },
     { id: 'published', label: t('trainer.tab.published'), short: t('trainer.tab.publishedShort'), icon: 'box', extra: countOf(published) },
   ];
   if (own) {
     tabs.push(
-      { id: 'liked', label: t('trainer.tab.liked'), short: t('trainer.tab.liked'), icon: 'heart', extra: <>{countOf(liked)}{lock}</> },
-      { id: 'settings', label: t('trainer.tab.settings'), short: t('trainer.tab.settings'), icon: 'gear', extra: lock },
+      { id: 'liked', label: t('trainer.tab.liked'), icon: 'heart', extra: <>{countOf(liked)}{lock}</> },
+      { id: 'settings', label: t('trainer.tab.settings'), icon: 'gear', extra: lock },
     );
   }
   return (
@@ -180,47 +178,26 @@ function Loaded({ name, profile, replace, onRetry, onNote, onUseTeam, onSignIn, 
       {profile === null && shownTab === 'settings' && (
         <div className="tr-banner" role="status">
           <Icon name="cloudOff" /><span>{t('trainer.offline')}</span>
-          <button type="button" className="tr-btn" onClick={onRetry}><Icon name="sync" />{t('trainer.retry')}</button>
+          <RetryButton onClick={onRetry} />
         </div>
       )}
       <TrainerHead profile={shown} own={own} offline={profile === null} onPatch={onPatch} onNote={onNote}
-        onUpload={own && profile ? chooseFile : undefined} publish={own && profile && !(shownTab === 'published' && !published.all) && publish(' tr-publish')} onRemoveImage={own && profile?.image ? removeImage : undefined} />
-      <div className={`analysis-tabs tr-tabs${own ? ' four' : ''}`} style={{ '--n': tabs.length } as CSSProperties}>
-        <div role="tablist" aria-label={t('trainer.tabsLabel')}>
-          {tabs.map(tb => (
-            <button key={tb.id} type="button" role="tab" id={`tr-tab-${tb.id}`} aria-controls="tr-panel" aria-selected={shownTab === tb.id}
-              tabIndex={shownTab === tb.id ? 0 : -1} onClick={() => setTab(tb.id)}
-              onKeyDown={e => {
-                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-                const i = tabs.findIndex(x => x.id === shownTab);
-                const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-                setTab(next.id);
-                document.getElementById(`tr-tab-${next.id}`)?.focus();
-              }}>
-              <span className="tab-icon" aria-hidden="true"><Icon name={tb.icon} /></span>
-              <span className="tab-name">{tb.label}</span>
-              <span className="tab-short" aria-hidden="true">{tb.short}</span>
-              {tb.extra}
-            </button>
-          ))}
-        </div>
-      </div>
+        onUpload={own && profile ? chooseFile : undefined} publish={own && profile && !(shownTab === 'published' && !published.all) && publish(' tr-publish')} onRemoveImage={own && profile?.image ? () => setRemoving(true) : undefined} />
+      <PageTabs prefix="tr" label={t('trainer.tabsLabel')} tabs={tabs} active={shownTab} onChange={setTab} className={own ? ' four' : ''} />
       <div id="tr-panel" role="tabpanel" aria-labelledby={`tr-tab-${shownTab}`}>
         {shownTab === 'profile' && (profile ? (
           <ProfileTab profile={profile} own={own} monsDraft={monsDraft} onPatch={onPatch} onUpdate={onUpdate} onOrder={setOrdering} onRemove={onRemove}
             onPick={() => setPicking(true)} onUse={team => onUseTeam(team.text, team.choice, profile.name)} onNote={onNote} />
         ) : (
           <EmptyState alert title={t('trainer.downTitle')} text={t('trainer.downText')}>
-            <button type="button" className="tr-btn" onClick={onRetry}><Icon name="sync" />{t('trainer.retry')}</button>
+            <RetryButton onClick={onRetry} />
           </EmptyState>
         ))}
         {shownTab === 'published' && <Shelf key="published" shelf={published} onUse={takeEntry} onSignIn={onSignIn} onNote={onNote} dialogs={dialogs} label={t('trainer.tab.published')} title={t('trainer.pubEmpty')}
           text={own ? t('trainer.pubOwn') : t('trainer.pubOther', { name: shown.name })}
           action={own && publish()} />}
         {shownTab === 'liked' && <Shelf key="liked" shelf={liked} onUse={takeEntry} onSignIn={onSignIn} onNote={onNote} dialogs={dialogs} label={t('trainer.tab.liked')} title={t('trainer.likedEmpty')} text={t('trainer.likedText')} />}
-        {shownTab === 'settings' && (
-          <SettingsTab onSignIn={() => onSignIn()} />
-        )}
+        {shownTab === 'settings' && <SettingsTab onSignIn={() => onSignIn()} />}
       </div>
       {own && (
         <input ref={fileInput} type="file" accept="image/*" hidden aria-hidden="true" tabIndex={-1}
@@ -245,7 +222,7 @@ function Shelf({ shelf, dialogs, label, title, text, action, onUse, onSignIn, on
   if (shelf.list.state === 'ready') return <EmptyState title={title} text={text}>{action}</EmptyState>;
   return (
     <EmptyState alert title={t('community.down')}>
-      <button type="button" className="tr-btn" onClick={shelf.list.reload}><Icon name="sync" />{t('trainer.retry')}</button>
+      <RetryButton onClick={shelf.list.reload} />
     </EmptyState>
   );
 }

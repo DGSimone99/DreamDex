@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useT } from '../i18n/react';
 import { Icon, type IconName } from '../ui/icons';
 import { hint } from '../ui/MoveTip';
+import { menuStep } from '../ui/tabStep';
 import { supportsPopover, useAnchoredPop } from '../ui/useAnchoredPop';
 import { useClickAway } from '../ui/useClickAway';
 import { useEscape } from '../ui/useEscape';
@@ -23,9 +24,8 @@ function CardMenu({ name, items }: { name: string; items: MenuItem[] }) {
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Tab') { close(); return; } // il Tab riparte dal pulsante ⋯, non dal fondo della pagina
     const list = [...pop.current!.querySelectorAll<HTMLElement>('[role=menuitem]')];
-    const at = list.indexOf(document.activeElement as HTMLElement);
-    const next = { ArrowDown: (at + 1) % list.length, ArrowUp: (at - 1 + list.length) % list.length, Home: 0, End: list.length - 1 }[e.key];
-    if (next === undefined) return;
+    const next = menuStep(e.key, list.indexOf(document.activeElement as HTMLElement), list.length);
+    if (next === null) return;
     e.preventDefault();
     list[next].focus();
   };

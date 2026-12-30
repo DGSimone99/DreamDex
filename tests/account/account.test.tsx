@@ -6,29 +6,11 @@ import { reasonOf } from '../../src/account/api';
 import { takeAccountLink } from '../../src/account/link';
 import { accountDeleted, resetAccount } from '../../src/account/store';
 import { fixtureData } from '../fixtures/data';
-
-type Handler = (body: Record<string, unknown> | null, init?: RequestInit) => [number, unknown];
-
-/** Server finto: per ogni indirizzo una risposta; registra le chiamate. */
-function fakeServer(routes: Record<string, Handler>) {
-  const calls: { path: string; body: Record<string, unknown> | null }[] = [];
-  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(String(input), 'https://dreamdex.dev').pathname;
-    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
-    calls.push({ path, body });
-    const route = routes[path];
-    const [status, data] = route ? route(body, init) : [404, { error: 'notFound' }];
-    return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
-  });
-  vi.stubGlobal('fetch', fetch);
-  return calls;
-}
+import { fakeServer, SYNC, USER } from '../helpers/fakeServer';
 
 /** Il pulsante che manda il modulo (la linguetta in alto si chiama uguale). */
 const submit = (dialog: HTMLElement) => within(dialog).getAllByRole('button', { name: 'Accedi' }).find(b => b.getAttribute('type') === 'submit')!;
 
-const USER = { id: 'u1', email: 'rosso@esempio.it', emailVerified: true, name: 'Rosso', username: 'rosso', displayUsername: 'Rosso' };
-const SYNC = { '/api/sync': () => [200, { seq: 0, teams: [], docs: [], rejected: [] }] as [number, unknown] };
 
 beforeEach(() => {
   localStorage.clear();
@@ -58,7 +40,7 @@ describe('account: barra e finestra Accedi', () => {
     await user.type(within(dialog).getByLabelText('Password'), 'pikachu123');
     await user.click(submit(dialog));
     expect(await within(dialog).findByText('Nome utente, email o password sbagliata.')).toBeInTheDocument();
-    expect(calls.at(-1)).toEqual({ path: '/api/auth/sign-in/username', body: { username: 'Rosso', password: 'pikachu123' } });
+    expect(calls.at(-1)).toMatchObject({ path: '/api/auth/sign-in/username', body: { username: 'Rosso', password: 'pikachu123' } });
   });
 
   it('con "@" si entra con l\'email; dentro, la barra mostra il nome e lo stato', async () => {

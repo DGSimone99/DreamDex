@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '../i18n/react';
 import { loadSavedTeams } from '../storage';
 import { Icon } from '../ui/icons';
@@ -11,13 +11,12 @@ import { answerOther } from './store';
  */
 export function OtherAccountDialog() {
   const t = useT();
-  const titleId = useId();
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
   const teams = loadSavedTeams().length;
   const [before, after] = t('account.other.text', { teams: '\u0000' }).split('\u0000');
   return (
-    <ModalShell className="other-dialog" role="alertdialog" titleId={titleId} title={t('account.other.title')} closeLabel={t('account.close')} closable={false}
+    <ModalShell className="other-dialog" role="alertdialog" title={t('account.other.title')} closable={false}
       onClose={() => { /* serve una scelta */ }}>
       <div className="other-body">
         <p>{teams ? <>{before}<b>{t('account.teams', { n: teams })}</b>{after}</> : t('account.other.textNone')}</p>

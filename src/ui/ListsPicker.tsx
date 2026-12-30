@@ -82,7 +82,7 @@ function NameField({ label, initial, onDone, onCancel }: { label: string; initia
       <input ref={input} className="lists-menu-input" aria-label={label} placeholder={tr('lists.namePlaceholder')} value={value} maxLength={40}
         onChange={e => setValue(e.target.value)}
         onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } }} />
-      <button type="submit" className="lists-menu-ok" disabled={!ok}>{tr('lists.nameOk')}</button>
+      <button type="submit" className="lists-menu-ok" disabled={!ok}>{tr('common.save')}</button>
     </form>
   );
 }

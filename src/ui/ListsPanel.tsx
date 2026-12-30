@@ -25,6 +25,7 @@ import { DETAIL_SHEET, useBackClose } from './useBackClose';
 import { TOUCH_QUERY } from './TouchTips';
 import { useMediaQuery } from './useMediaQuery';
 import { useRoving } from './useRoving';
+import { useStable } from './useStable';
 import { useLeavingSheet, useSheet } from './useSheet';
 
 interface Props {
@@ -233,15 +234,15 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
     onChange(putIn(lists, editing, kind, name));
     setAnnounce(tr('lists.addedNote', { species: name, list: kindLabel(kind) }));
   };
-  const toggle = (kind: ListKind, species: string) => onChange(toggleIn(lists, editing, kind, species));
-  // Le carte restano ferme finché non cambia il loro stato: il gestore passa da un riferimento stabile
-  const live = useRef(toggle);
-  live.current = toggle;
-  const toggleRef = useCallback((kind: ListKind, species: string) => live.current(kind, species), []);
+  // Le carte restano ferme finché non cambia il loro stato
+  const toggle = useStable((kind: ListKind, species: string) => onChange(toggleIn(lists, editing, kind, species)));
   // Vista grande: ♥ e ⊘ agiscono dove sta la voce (le universali nell'Universale)
-  const liveOwner = useRef((kind: ListKind, species: string) => onChange(toggleIn(lists, ownerOf(species), kind, species)));
-  liveOwner.current = (kind: ListKind, species: string) => onChange(toggleIn(lists, ownerOf(species), kind, species));
-  const toggleOwner = useCallback((kind: ListKind, species: string) => liveOwner.current(kind, species), []);
+  const toggleOwner = useStable((kind: ListKind, species: string) => onChange(toggleIn(lists, ownerOf(species), kind, species)));
+  /** Una carta della vista grande (e del foglio di una lista). */
+  const bigCard = (kind: ListKind) => (name: string) => {
+    const owner = pairOf(lists, ownerOf(name));
+    return <DexCard key={name} name={name} fav={kind === 'favorites'} ban={kind === 'bans'} favHere={owner.favorites.includes(name)} banHere={owner.bans.includes(name)} onToggle={toggleOwner} />;
+  };
 
   // ── Trascinare: da un box (fuori lo toglie, nell'altro lo sposta) o dal Pokédex (in un box lo aggiunge) ──
   const drag = useRef<Drag | null>(null);
@@ -273,6 +274,7 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
     e.preventDefault();
     if (over !== kind) setOver(kind);
   };
+  const leaveBox = (kind: ListKind) => () => setOver(o => (o === kind ? null : o));
   // Rilasciato nella scheda ma fuori dai box: tolto (annullabile). Fuori dalla scheda: niente
   const overPanel = (e: DragEvent) => {
     if (drag.current && drag.current.from !== 'dex') e.preventDefault();
@@ -390,13 +392,7 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
                   onPage={p => setBoxPage({ ...boxPage, [kind]: p })} />
                 {names.length === 0 && <p className="lists-big-empty">{tr(kind === 'favorites' ? 'lists.noFavorites' : 'lists.noBans')}</p>}
                 <ol className="lists-big-grid" aria-label={kindLabel(kind)}>
-                  {names.slice(at * per, (at + 1) * per).map(name => {
-                    const owner = pairOf(lists, ownerOf(name));
-                    return (
-                      <DexCard key={name} name={name} fav={kind === 'favorites'} ban={kind === 'bans'}
-                        favHere={owner.favorites.includes(name)} banHere={owner.bans.includes(name)} onToggle={toggleOwner} />
-                    );
-                  })}
+                  {names.slice(at * per, (at + 1) * per).map(bigCard(kind))}
                 </ol>
               </section>
             );
@@ -434,7 +430,7 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
           {KINDS.map(kind => (
             <button key={kind} type="button" className={`lists-tab ${kind}${over === kind ? ' over' : ''}`} aria-haspopup="dialog"
               aria-expanded={sheet === kind} aria-label={tr('lists.openBox', { list: kindLabel(kind), n: entries[kind].length })}
-              onClick={() => openSheet(kind)} onDragOver={overBox(kind)} onDrop={dropOn(kind)} onDragLeave={() => setOver(o => (o === kind ? null : o))}>
+              onClick={() => openSheet(kind)} onDragOver={overBox(kind)} onDrop={dropOn(kind)} onDragLeave={leaveBox(kind)}>
               <span className="lists-tab-plate"><Icon name={MARK[kind]} filled={kind === 'favorites'} /> {kindLabel(kind)}</span>
               <b className="lists-tab-count">{entries[kind].length}</b>
               <span className="lists-tab-peek" aria-hidden="true">
@@ -455,7 +451,7 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
               page={at} pages={pages} onPage={p => setBoxPage({ ...boxPage, [kind]: p })} effective={effective}
               over={over === kind} dragFrom={dragging && dragging.from === kind ? dragging.name : null} dragOther={!!dragging && dragging.from !== kind}
               onRemove={remove} onMove={move} onDragStart={startDrag} onDragEnd={endDrag} onDragOver={overBox(kind)} onDrop={dropOn(kind)}
-              onDragLeave={() => setOver(o => (o === kind ? null : o))} />
+              onDragLeave={leaveBox(kind)} />
           );
         })}
       </div>}
@@ -483,17 +479,15 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
             <DexCard key={name} name={name} fav={isUserFavorite({ species: name, item: '' }, effective)}
               ban={isUserBanned({ species: name, item: '' }, effective)} target={name === target}
               favHere={here.favorites.includes(name)} banHere={here.bans.includes(name)}
-              onToggle={toggleRef} onDragStart={dexDragStart} onDragEnd={endDrag} />
+              onToggle={toggle} onDragStart={dexDragStart} onDragEnd={endDrag} />
           ))}
         </ol>
       </section>
-      {small && sheet && <div className={`lists-sheet-scrim${sheetClosing ? ' closing' : ''}`} aria-hidden="true" onClick={closeSheet} />}
-      {small && sheet && (
+      {small && sheet && <>
+        <div className={`lists-sheet-scrim${sheetClosing ? ' closing' : ''}`} aria-hidden="true" onClick={closeSheet} />
         <button type="button" className={`lists-sheet-back${sheetClosing ? ' closing' : ''}`} onClick={closeSheet}>
           <Icon name="prev" /> {tr('lists.backToLists')}
         </button>
-      )}
-      {small && sheet && (
         <section className={`lists-sheet lists-big ${sheet}${sheetClosing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={kindLabel(sheet)} tabIndex={-1}>
           <BoxHead kind={sheet} count={entries[sheet].length} label={kindLabel(sheet)} page={0} pages={1} onPage={() => {}}
             note={tr(sheet === 'favorites' ? 'lists.favMeaning' : 'lists.banMeaning')} />
@@ -501,16 +495,10 @@ export const ListsPanel = memo(function ListsPanel({ lists, format, data, onChan
             ? <p className="lists-sheet-empty">{tr(sheet === 'favorites' ? 'lists.noFavoritesTouch' : 'lists.noBansTouch')}</p>
             : <p className="lists-sheet-note">{tr('lists.sheetKeys')}</p>}
           <ol className="lists-big-grid" aria-label={kindLabel(sheet)}>
-            {entries[sheet].map(name => {
-              const owner = pairOf(lists, ownerOf(name));
-              return (
-                <DexCard key={name} name={name} fav={sheet === 'favorites'} ban={sheet === 'bans'}
-                  favHere={owner.favorites.includes(name)} banHere={owner.bans.includes(name)} onToggle={toggleOwner} />
-              );
-            })}
+            {entries[sheet].map(bigCard(sheet))}
           </ol>
         </section>
-      )}
+      </>}
       <p className="visually-hidden" aria-live="polite">{announce}</p>
     </section>
   );

@@ -304,13 +304,6 @@ export function SpeedGeneral({ speed, meta, ctx, room = false, roomNone = false,
   );
 }
 
-/**
- * La barra a segmenti, a tutta larghezza e col lato destro inclinato come i pezzi di Offesa e Difesa: la velocità pura
- * (piena, nel colore del voto o grigia per i muri, con un filo di luce in alto), i guadagni propri (righe ciano) e quelli
- * del team (righe neutre); la riga tratteggiata a metà. A destra i pezzi piccoli ("55 +20") e il totale grande. Per i
- * membri sta in un bottone che apre il modale; nella barra della carta del team senza il totale (`bare`: il numero grande sta
- * accanto, sp-big).
- */
 /** Il tooltip delle mosse con priorità di un membro: ognuna col suo tipo e la priorità ("+1"). */
 function PrioTip({ rect, moves }: { rect: DOMRect; moves: string[] }) {
   const t = useT();
@@ -334,6 +327,13 @@ function PrioTip({ rect, moves }: { rect: DOMRect; moves: string[] }) {
   );
 }
 
+/**
+ * La barra a segmenti, a tutta larghezza e col lato destro inclinato come i pezzi di Offesa e Difesa: la velocità pura
+ * (piena, nel colore del voto o grigia per i muri, con un filo di luce in alto), i guadagni propri (righe ciano) e quelli
+ * del team (righe neutre); la riga tratteggiata a metà. A destra i pezzi piccoli ("55 +20") e il totale grande. Per i
+ * membri sta in un bottone che apre il modale; nella barra della carta del team senza il totale (`bare`: il numero grande sta
+ * accanto, sp-big).
+ */
 function Stack({ raw, own, team, total, bare = false }: Parts & { bare?: boolean }): ReactNode {
   return (
     <>

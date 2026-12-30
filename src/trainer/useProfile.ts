@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TrainerProfile } from '../../shared/trainer';
-import { AuthFailure } from '../account/api';
+import { reasonFor } from '../account/api';
 import { trainerApi } from './api';
 
 type ProfileState =
@@ -18,10 +18,7 @@ export function useProfile(name: string) {
     setState({ kind: 'loading' });
     trainerApi.get(name).then(
       profile => { if (alive) setState({ kind: 'ready', profile }); },
-      (error: unknown) => {
-        if (!alive) return;
-        setState(error instanceof AuthFailure && error.reason === 'notFound' ? { kind: 'notFound' } : { kind: 'down' });
-      },
+      (error: unknown) => { if (alive) setState({ kind: reasonFor(error) === 'notFound' ? 'notFound' : 'down' }); },
     );
     return () => { alive = false; };
   }, [name, attempt]);

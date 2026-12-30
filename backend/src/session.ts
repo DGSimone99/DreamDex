@@ -26,6 +26,12 @@ export const requireVerified = createMiddleware<AppEnv>(async (c, next) => {
   await next()
 })
 
+/** Dopo requireUser: solo chi gestisce il sito. */
+export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.get('viewer').admin) return c.json({ error: 'forbidden' }, 403)
+  await next()
+})
+
 /** Pagine aperte a tutti che cambiano un po' per chi è entrato: senza sessione va avanti lo stesso. */
 export const optionalUser = createMiddleware<AppEnv>(async (c, next) => {
   const session = c.req.header('cookie') ? await auth.api.getSession({ headers: c.req.raw.headers }) : null

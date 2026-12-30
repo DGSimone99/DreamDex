@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { jsonBody } from '../body'
 import { requireUser, type AppEnv } from '../session'
 import { pull } from './pull'
 import { push } from './push'
@@ -13,8 +14,6 @@ export const syncRoutes = new Hono<AppEnv>()
     return c.json(await pull(c.env.DB, c.get('userId'), since))
   })
   // POST /api/sync: le modifiche del browser; risponde con quello che è stato salvato o tenuto
-  .post('/', async (c) => {
-    const body = pushSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) return c.json({ error: 'badRequest' }, 400)
-    return c.json(await push(c.env.DB, c.get('userId'), body.data))
+  .post('/', jsonBody(pushSchema), async (c) => {
+    return c.json(await push(c.env.DB, c.get('userId'), c.get('body')))
   })

@@ -1,3 +1,4 @@
+import { capitalize } from './text';
 import { getSpecies, toID } from './dex';
 import { TYPES, type TypeName } from './types';
 
@@ -43,7 +44,6 @@ export interface ChaosFile {
 }
 
 const IGNORED_KEYS = new Set(['', 'nothing']);
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const byValueDesc = (a: [string, number], b: [string, number]) => b[1] - a[1];
 
 function topShares(
@@ -200,9 +200,12 @@ export function topThreats(stats: StatsData | null, n: number, exclude: string[]
     .slice(0, n);
 }
 
-export function metaTypeWeights(stats: StatsData | null, topN = 50): Record<TypeName, number> {
+/** Quanti Pokémon, dai più usati, contano nel peso dei tipi. */
+const TYPE_WEIGHTS_TOP = 50;
+
+export function metaTypeWeights(stats: StatsData | null): Record<TypeName, number> {
   const weights = Object.fromEntries(TYPES.map(type => [type, 0])) as Record<TypeName, number>;
-  for (const [name, entry] of stats ? byUsage(stats).slice(0, topN) : []) {
+  for (const [name, entry] of stats ? byUsage(stats).slice(0, TYPE_WEIGHTS_TOP) : []) {
     const species = getSpecies(name);
     if (!species) continue;
     for (const type of species.types) {

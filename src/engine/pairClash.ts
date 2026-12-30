@@ -103,7 +103,6 @@ function makeTable() {
   const hp = [0.5, 0, 0, 0];
   /** Il diario (solo singolo, solo per la scheda Meta): gli eventi del nostro al posto 0 e della minaccia al posto 2. */
   let L: DuelLog | undefined;
-  let roll: ClashStart['roll'];
   let PL: PairLog | undefined;
   /** Si sta scrivendo un diario. */
   let logging = false;
@@ -395,7 +394,6 @@ function makeTable() {
     if (knocked[at]) v /= knockedAttack(f.item, attack.physical);
     if (knocked[t]) v *= knockedDefense(d.item, attack.physical);
     if (attack.knock && (knocked[t] || !d.removable)) v /= 1.5;
-    if (roll) v *= f.side === 0 ? roll.me : roll.foe;
     if (helpedNow & (1 << at)) v *= 1.5;
     return v;
   };
@@ -767,7 +765,6 @@ function makeTable() {
     down = -1; downBy = null; gone = 0;
     plans[0] = mine; plans[1] = foes;
     L = from?.log && !s.mine[1] && !s.foes[1] ? from.log : undefined;
-    roll = from?.roll;
     PL = from?.pairLog;
     logging = !!L || !!PL;
     called = 0; scenes = null;
@@ -1114,7 +1111,7 @@ function makeTable() {
           const target = aimAt(at, fakeTo[at]);
           if (cur) { cur.to = target; if (guarded & (1 << target)) cur.blocked = [target]; }
           if (hp[target] <= EPS || (guarded & (1 << target)) || (arena.psychic && F[target]!.grounded) || prioWall(target)) { if (cur && !cur.blocked) cur.fail = true; continue; }
-          const dealt = dmgP(at, f.attacks.length, target, false) * cutPhys * (roll ? (f.side === 0 ? roll.me : roll.foe) : 1);
+          const dealt = dmgP(at, f.attacks.length, target, false) * cutPhys;
           const hadSub = subHp[target] > EPS;
           if (logging) held = [];
           hurt(target, dealt, false, at, f.attacks.length, true);
